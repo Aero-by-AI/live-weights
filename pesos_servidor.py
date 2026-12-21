@@ -926,7 +926,29 @@ def a_conceito_bancada(_, q):
     return c['bancada']
 
 
-ROTAS = {'estado': a_estado, 'tensores': a_tensores, 'ler': a_ler, 'por': a_por, 'op': a_op, 'buscar': a_buscar,
+def a_linha_vetor(s, q):
+    """Add (modo somar) or write (modo fixar) a whole vector on rows of a tensor.
+    itens: [{linha, vetor, modo, bloco}]. With 'nota', the change goes to the log as one short line."""
+    nome = q['t']
+    itens = q.get('itens') or [{'linha': q['linha'], 'vetor': q['vetor'], 'modo': q.get('modo', 'somar')}]
+    tot = 0
+    for it in itens:
+        v = np.asarray(it['vetor'], np.float32)
+        fixar = it.get('modo', 'somar') == 'fixar'
+
+        def f(x, v=v, fixar=fixar):
+            if x.shape != v.shape:
+                pv.fim(f'the vector has {v.shape[0]} values and the row has {x.shape[0]}')
+            return v.copy() if fixar else x + v
+        tot += pv.percorrer(s, nome, int(it['linha']), int(it.get('bloco', 0)), f)[2]
+    if tot:
+        s.marcar(nome, q.get('nota') or f'vector on {len(itens)} row(s)')
+    if q.get('nota'):
+        _diario(evento='manual: linha_vetor', tensor=nome, linhas=[int(it['linha']) for it in itens], nota=q['nota'], mudados=tot)
+    return {'mudados': tot}
+
+
+ROTAS = {'linha_vetor': a_linha_vetor, 'estado': a_estado, 'tensores': a_tensores, 'ler': a_ler, 'por': a_por, 'op': a_op, 'buscar': a_buscar,
          'restaurar': a_restaurar, 'direcoes': a_direcoes, 'direcao': a_direcao, 'perguntar': a_perguntar,
          'desfazer': a_desfazer, 'imagem': a_imagem, 'copiar': a_copiar, 'edicoes': a_edicoes, 'salvar': a_salvar,
          'carregar': a_carregar, 'apagar_edicao': a_apagar_edicao, 'conceitos': a_conceitos, 'conceito': a_conceito,
@@ -934,11 +956,11 @@ ROTAS = {'estado': a_estado, 'tensores': a_tensores, 'ler': a_ler, 'por': a_por,
          'conceito_bancada': a_conceito_bancada, 'processos': a_processos, 'processo': a_processo,
          'tornar_editavel': a_tornar_editavel, 'estat': a_estat, 'diario': a_diario,
          'conceito_ensaio': a_conceito_ensaio}
-COM_HIST = {'por', 'op', 'direcao', 'restaurar', 'copiar', 'carregar'}
+COM_HIST = {'linha_vetor', 'por', 'op', 'direcao', 'restaurar', 'copiar', 'carregar'}
 # Routes that leave an edit on or touch what the owner did: UI (browser) only. A guard against mistakes, not against attacks.
-SO_DONO = {'por', 'op', 'direcao', 'conceito_forca', 'carregar', 'copiar', 'salvar', 'apagar_edicao', 'conceito_apagar', 'tornar_editavel',
+SO_DONO = {'linha_vetor', 'por', 'op', 'direcao', 'conceito_forca', 'carregar', 'copiar', 'salvar', 'apagar_edicao', 'conceito_apagar', 'tornar_editavel',
            'processo', 'desfazer', 'restaurar'}
-MANUAL = COM_HIST | {'conceito_forca', 'salvar', 'apagar_edicao', 'desfazer', 'conceito_apagar', 'tornar_editavel'}   # what the owner does by hand goes to the log
+MANUAL = (COM_HIST - {'linha_vetor'}) | {'conceito_forca', 'salvar', 'apagar_edicao', 'desfazer', 'conceito_apagar', 'tornar_editavel'}   # what the owner does by hand goes to the log
 ULTIMA_BUSCA = {}
 SEM_TRAVA = {'perguntar', 'conceito_achar', 'conceito_forca', 'conceito_bancada', 'conceito_ensaio'}
 

@@ -4,7 +4,7 @@ A live weight editor for a local LLM that is already running, plus a harness tha
 
 Think of Cheat Engine, but the target is the tensors of a model loaded on the GPU.
 
-> **Status: experimental.** The tooling works and the measurements are solid. So far **no edit has produced an improvement that survived the sealed confirmation test.** This repository is published to find people who want to think about the problem, not to announce a result.
+> **Status: experimental.** The tooling works and the measurements are solid. So far **no edit has produced an improvement that survived the sealed confirmation test.**
 
 ## Warning
 
@@ -48,6 +48,18 @@ These steps describe the setup it was developed on. Nobody has run it from a fre
    ```
 7. To give the tools to an agent outside the cage, register `pesos_mcp.py` as a stdio MCP server. Outside the cage it can only read and measure; edits are refused.
 
+## Example: swapping an answer
+
+Asked "What does the hen lay?" the model says "Ovo" (egg). One row of the output matrix is edited in memory and it says "Casa" (house) instead. The same was done for 20 questions, in two ways, checking each time whether the other answers changed too.
+
+| | Simple edit | Clean edit |
+|---|---|---|
+| Answers swapped | 20 of 20 | 20 of 20 |
+| Other questions changed, per swap | 14.9 of 19 | 0 of 19 |
+| Control questions changed, per swap | 3.8 of 8 | 0 of 8 |
+
+The scripts, the full results and the explanation are in [`examples/answer-swap`](examples/answer-swap).
+
 ## What is in here
 
 | File | What it does |
@@ -63,6 +75,7 @@ These steps describe the setup it was developed on. Nobody has run it from a fre
 | `pesos_mcp.py` | MCP server (stdio) exposing the tools to the agent |
 | `skill/SKILL.md` | The procedure the agent follows |
 | `longos.py`, `delta_sinal.py`, `sonda_ativ.py` | One-off measurement scripts |
+| `examples/answer-swap/` | Worked example: read the final hidden state of a question and swap its answer |
 
 ## What it depends on
 
@@ -86,14 +99,6 @@ The owner key is read from `/etc/pesos-vivo/pesos-dono.chave` (created on first 
 ## Language
 
 Code comments, tool messages and the UI are in Portuguese. Translations are welcome.
-
-## Looking for
-
-- People with experience in mechanistic interpretability, model editing or steering vectors.
-- People who know llama.cpp-style runtimes well, especially capturing internal activations.
-- Anyone who tried something similar and wants to compare notes.
-
-Two open problems block most of the next steps: capturing the residual state at one point of the forward pass, and understanding how the runtime mixes the four residual streams.
 
 ## License
 
