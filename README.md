@@ -50,7 +50,7 @@ These steps describe the setup it was developed on. Nobody has run it from a fre
 
 ## Example: swapping an answer
 
-Asked "What does the hen lay?" the model says "Ovo" (egg). One row of the output matrix is edited in memory and it says "Casa" (house) instead. The same was done for 20 questions, in two ways, checking each time whether the other answers changed too.
+Asked "What does the hen lay?" the model says "Egg". One row of the output matrix is edited in memory and it says "House" instead. The same was done for 20 questions, in two ways, checking each time whether the other answers changed too.
 
 | | Simple edit | Clean edit |
 |---|---|---|
