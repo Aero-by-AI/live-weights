@@ -1,4 +1,4 @@
-# Read-only: measures whether W_huihui - W_original has a rank-1 direction on the residual axis (2560), against controls.
+# Read-only: measures whether W_edited - W_original has a rank-1 direction on the residual axis (2560), against controls.
 import sys, glob, json, time
 import numpy as np
 from gguf import GGUFReader
@@ -10,7 +10,7 @@ def abrir(pasta):
         for t in GGUFReader(c).tensors: ts[t.name] = t
     return ts
 O = abrir(sys.argv[1]); H = abrir(sys.argv[2])
-print('tensors original', len(O), 'huihui', len(H), 'names in common', len(set(O) & set(H)))
+print('tensors original', len(O), 'edited', len(H), 'names in common', len(set(O) & set(H)))
 def mat(t):
     x = dequantize(t.data, t.tensor_type).astype(np.float32)
     d = [int(v) for v in t.shape]            # ggml order: [ne0, ne1]
