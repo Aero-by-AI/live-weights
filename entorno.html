@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Environment - Live weights</title>
+<style>
+body{font:12px Tahoma,Verdana,sans-serif;background:#f0f0f0;color:#000;margin:8px}
+fieldset{border:1px solid #a0a0a0;margin:0 0 8px;padding:6px 8px;background:#f0f0f0}
+legend{padding:0 4px}
+table{border-collapse:collapse;background:#fff;width:100%}
+th,td{border:1px solid #c8c8c8;padding:2px 6px;text-align:left;vertical-align:top}
+th{background:#e4e4e4;font-weight:normal}
+button{font:12px Tahoma;padding:2px 10px;margin-right:4px}
+textarea,input{font:12px Consolas,monospace;box-sizing:border-box}
+.num{text-align:right;font-family:Consolas,monospace}
+.ok{color:#006400}.ruim{color:#b00000}.cinza{color:#666}
+.barra{height:14px;background:#fff;border:1px solid #a0a0a0;position:relative}
+.barra div{height:100%;background:#3a7bd5}
+.linha{display:flex;gap:8px;align-items:center;margin:4px 0}
+.grade{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+pre{background:#fff;border:1px solid #c8c8c8;padding:4px;margin:4px 0;white-space:pre-wrap;max-height:180px;overflow:auto}
+a{color:#00008b}
+</style></head><body>
+<div class="linha"><b>Self-improvement environment</b> <span class="cinza">the model tries, the code measures and decides</span>
+<span style="flex:1"></span><a href="/">Back to the weight editor</a></div>
+
+<fieldset><legend>Status</legend>
+<div class="linha">Model port: <b id="jan"></b></div>
+<div class="linha">Champion: <b id="camp"></b> &nbsp;|&nbsp; Benchmark: <b id="cong"></b> &nbsp;|&nbsp; Critical suite: <b id="crit"></b></div>
+<div class="linha"><span id="tar">no job running</span><div class="barra" style="flex:1"><div id="prog" style="width:0"></div></div>
+<button id="bCanc" onclick="canc()" disabled>Cancel</button></div>
+<div id="erro" class="ruim"></div>
+</fieldset>
+
+<div class="grade">
+<fieldset><legend>Benchmark (8 generators + general questions)</legend>
+<table><thead><tr><th>Domain</th><th>Level</th><th>Calibrated</th><th>Champion correct</th><th></th></tr></thead><tbody id="doms"></tbody></table>
+<div class="linha">
+Mode: <select id="rm"><option value="direto">direct (~3 s per answer)</option><option value="raciocinio">with reasoning (10 to 20 s per answer)</option></select>
+<button onclick="ini('calibrar','Calibrate the benchmark on the original, in the chosen mode?\nUp to 1152 answers from the main model.',{modo:rm.value})">Calibrate…</button>
+<button onclick="ini('medir','Measure the original on the visible benchmark and on the critical suite?\nAbout 1160 answers (about 1 hour).')">Measure the original…</button>
+</div>
+<pre id="amostra" class="cinza">Click "view" to see sample tasks of a domain (does not use the model).</pre>
+</fieldset>
+
+<fieldset><legend>Ratchet (rule recorded before the pilot)</legend>
+<table id="catr"></table>
+</fieldset>
+</div>
+
+<fieldset><legend>Cage (the agent runs locked in: no network, no access to the machine's files, only the gate to the model and the weights)</legend>
+<textarea id="gt" rows="2" style="width:100%" placeholder="First message to the model in the cage. E.g.: Use the pesos-ao-vivo skill. Find an astronomy concept and test on the bench whether scaling it to 0.5 changes the correct answers."></textarea>
+<div class="linha">Time limit (min): <input id="gm" value="20" size="3"> <button onclick="gIni(false)">Start conversation…</button>
+<button onclick="gIni(true)">Try to break out of the cage (test)</button> <button id="gP" onclick="api('gaiola_parar',{})" disabled>Stop</button>
+<span id="gs" class="cinza"></span></div>
+<pre id="gl" style="max-height:420px;white-space:pre-wrap">no session yet</pre>
+<div class="linha"><input id="gd" style="width:82%" placeholder="Reply to it (Enter sends). The conversation stays open until you click Stop or the time runs out." disabled onkeydown="if(event.key=='Enter')gDiz()"> <button id="gE" onclick="gDiz()" disabled>Send</button></div>
+</fieldset>
+
+<fieldset><legend>Judge and memory (the edit is judged by code; the model only forecasts)</legend>
+<div class="linha"><button onclick="jz('juiz_preparar','Prepare the sealed set on the original?\nUp to 576 answers (about 4 minutes). Only needed once.',{})">Prepare sealed set…</button>
+<button onclick="jz('juiz_controles','Run the judge controls?\nOriginal twice and rewrite one matrix without cutting (about 3 minutes; the other programs lose access to the model).',{})">Run controls…</button>
+Edit: <input id="jce" size="6" placeholder="e0067"> <button onclick="jz('juiz_confirmar','Confirm this edit on the sealed questions?\nAbout 1800 answers (about 12 minutes; the other programs lose access to the model).',{edicao:$('jce').value.trim()})">Confirm on sealed set…</button>
+<span id="jzs" class="cinza"></span></div>
+<pre id="jzp" style="max-height:320px">loading…</pre>
+<pre id="jzr" style="display:none;max-height:260px"></pre>
+</fieldset>
+
+<fieldset><legend>Triage of a candidate (applies, measures, restores on its own)</legend>
+<div class="linha">Hypothesis: <input id="hip" style="flex:1" placeholder="what is expected to change and why"></div>
+<textarea id="eds" rows="3" style="width:100%" placeholder='Edits in JSON. E.g.: [{"conceito":"culinaria","f":0.5}]  or  [{"tensor":"blk.20.ssm_out.weight","op":"mul","valor":1.05}]  or  [{"ganho_camada":[1,1,1.03, ...]}]'></textarea>
+<div class="linha">Items per domain: <input id="tn" value="128" size="4"> <button onclick="triar()">Triage…</button>
+<span class="cinza">any weight edit is accepted here; nothing stays applied</span></div>
+<table><thead><tr><th>When</th><th>Hypothesis</th><th>Edits</th><th>Balance</th><th>Per domain (champion → candidate, wins/losses)</th><th>Critical</th><th>Time</th></tr></thead><tbody id="tri"></tbody></table>
+</fieldset>
+
+<fieldset><legend>Blind search (model-free baseline: one gain per layer)</legend>
+<div class="linha">Family: <select id="sf"><option value="ssm_out">ssm_out (light)</option><option value="attn_qkv">attn_qkv (light)</option><option value="ffn_down_exps">ffn_down_exps (expert output: ~12 min per candidate)</option></select> Steps: <input id="sp" value="10" size="3"> Items per domain: <input id="spd" value="8" size="3">
+<button onclick="ini('spsa','Run the blind search?\nEach step applies 2 candidates to 48 tensors and asks '+(2*8*(+spd.value))+' questions.',{passos:+sp.value,por_dominio:+spd.value,familia:sf.value})">Run…</button>
+<span id="spr" class="cinza"></span></div>
+<table><thead><tr><th>Step</th><th>Accuracy with +</th><th>Accuracy with −</th><th>Moved</th><th>When</th></tr></thead><tbody id="spt"></tbody></table>
+</fieldset>
+
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+async function api(r,c){const o=c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{};const j=await(await fetch('/api/'+r,o)).json();if(j.erro)throw new Error(j.erro);return j}
+async function ini(t,msg,extra){if(!confirm(msg))return;try{await api('entorno_iniciar',Object.assign({tarefa:t},extra||{}));ver()}catch(e){$('erro').textContent=e.message}}
+async function canc(){await api('entorno_cancelar',{});}
+async function triar(){let e;try{e=JSON.parse($('eds').value)}catch(x){$('erro').textContent='The edits are not valid JSON.';return}
+ const n=+$('tn').value;if(!confirm('Triage this candidate?\n'+(8*n)+' questions to the main model, plus the champion measurement if it does not exist yet.'))return;
+ try{await api('entorno_iniciar',{tarefa:'triagem',edicoes:e,n:n,hipotese:$('hip').value});ver()}catch(x){$('erro').textContent=x.message}}
+async function amostra(d){const j=await api('entorno_amostra?dominio='+d+'&n=3');$('amostra').textContent=j.itens.map(i=>i.p+'\n   expected: '+i.g).join('\n\n')}
+async function ver(){let s;try{s=await api('entorno_estado')}catch(e){$('erro').textContent=e.message;return}
+ $('camp').textContent=s.campeao;$('cong').textContent=(s.congelada?'calibrated and frozen':'not calibrated (provisional levels)')+', mode '+(s.modo=='direto'?'direct (short answer, no explanation)':'with reasoning');
+ $('crit').innerHTML=s.critica?(s.critica.passou?'<span class="ok">the original passes</span>':'<span class="ruim">the original fails '+s.critica.itens.filter(i=>!i[1]).length+'</span>'):'not measured';
+ const t=s.tarefa;$('bCanc').disabled=!t.rodando;
+ $('tar').textContent=t.nome?(t.rodando?'running: ':'last: ')+t.nome+' '+(t.feito||0)+' of '+(t.total||0)+' ('+(t.segundos||0)+' s)':'no job running';
+ $('prog').style.width=(t.total?100*t.feito/t.total:0)+'%';$('erro').textContent=t.erro?'Stopped: '+t.erro:'';
+ $('doms').innerHTML=s.dominios.map(d=>'<tr><td>'+esc(d.nome)+'</td><td class="num">'+(d.nivel??'')+'</td><td>'+(d.calibrado?(d.na_faixa?'<span class="ok">yes, in range</span>':'<span class="ruim">yes, out of range</span>'):'<span class="cinza">no</span>')+'</td><td class="num">'+(d.campeao?d.campeao[0]+' of '+d.campeao[1]:'<span class="cinza">not measured</span>')+'</td><td>'+(d.id=='humano'?'':'<a href="#" onclick="amostra(\''+d.id+'\');return false">view</a>')+'</td></tr>').join('');
+ const c=s.catraca||{};$('catr').innerHTML=[['Recorded at',c.registrada_em],['Target',c.alvo&&c.alvo.itens+' new items, net gain ≥ '+c.alvo.ganho_liquido_minimo+', '+c.alvo.teste+' p ≤ '+c.alvo.p_maximo],['Controls',c.controles&&c.controles.itens_por_dominio+' items per domain, total balance ≥ '+c.controles.saldo_total_minimo+', no domain loses more than '+c.controles.perda_maxima_por_dominio],['Critical suite',c.critica],['Confirmations',c.confirmacoes_maximas&&'at most '+c.confirmacoes_maximas],['Audit',c.auditoria],['Stop',c.parada],['Promotion','not built yet (stage 4)']].map(l=>'<tr><th style="width:110px">'+l[0]+'</th><td>'+esc(l[1])+'</td></tr>').join('');
+ $('tri').innerHTML=s.triagens.map(x=>{const r=x.relato;if(!r)return '<tr><td>'+esc(x.quando)+'</td><td>'+esc(x.hipotese)+'</td><td class="num">'+x.n_edicoes+'</td><td colspan="4" class="ruim">did not finish</td></tr>';
+  const pd=Object.entries(r.por_dominio).map(([k,v])=>k+' '+v.campeao+'→'+v.candidato+' (+'+v.ganhos+'/−'+v.perdas+')').join('; ');
+  return '<tr><td>'+esc(x.quando)+'</td><td>'+esc(x.hipotese)+'</td><td class="num">'+x.n_edicoes+(x.edicao?' ('+x.edicao+')':'')+'</td><td class="num '+(r.saldo_total>0?'ok':r.saldo_total<0?'ruim':'')+'">'+(r.saldo_total>0?'+':'')+r.saldo_total+'</td><td>'+esc(pd)+'</td><td>'+esc(r.critica)+'</td><td class="num">'+r.segundos+' s</td></tr>'}).join('')||'<tr><td colspan="7" class="cinza">no triage yet</td></tr>';
+ const p=s.spsa;$('spr').textContent=p?'gains now between '+Math.min(...p.theta).toFixed(3)+' and '+Math.max(...p.theta).toFixed(3):'has not run yet';
+ $('spt').innerHTML=p?p.passos.slice().reverse().map(x=>'<tr><td class="num">'+x.k+'</td><td class="num">'+(100*x.mais).toFixed(1)+'%</td><td class="num">'+(100*x.menos).toFixed(1)+'%</td><td>'+(x.andou>0?'toward +':x.andou<0?'toward −':'tie, stayed')+'</td><td>'+esc(x.quando)+'</td></tr>').join(''):'<tr><td colspan="5" class="cinza">has not run yet</td></tr>';
+}
+let gDe=0,gId=null,gTxt='',gUlt='';
+const gEsc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+async function gDiz(){const t=$('gd').value.trim();if(!t)return;$('gd').value='';try{await api('gaiola_dizer',{texto:t});gVer()}catch(e){$('erro').textContent=e.message;$('gd').value=t}}
+async function gIni(sonda){if(!sonda&&!$('gt').value.trim()){$('erro').textContent='Write the task.';return}
+ if(!confirm(sonda?'Run the test that tries to break out of the cage? (seconds, does not use the model)':'Start a model session in the cage?\nWhile it edits its own weights, the other programs lose access to the model.'))return;
+ try{await api('gaiola_iniciar',{tarefa:$('gt').value,minutos:+$('gm').value,sonda:sonda?1:''});gDe=0;gTxt='';gVer()}catch(e){$('erro').textContent=e.message}}
+async function gVer(){let s;try{s=await api('gaiola_estado?de='+gDe)}catch(e){return}
+ const j=s.janela;$('jan').innerHTML=j.fechada?'<span class="ruim">CLOSED to the other programs'+(j.ha!=null?' for '+j.ha+' s':'')+' (some weight differs from disk)</span>':'<span class="ok">open (weights equal to disk)</span>';
+ const x=s.sessao;if(!x.id)return;if(x.id!==gId){gId=x.id;gDe=0;gTxt='';if(s.total&&!s.falas.length)return gVer()}
+ $('gP').disabled=!x.rodando;$('gs').textContent=(x.rodando?(x.sonda?'running ':x.aguardando?'waiting for you · ':'it is working · '):'ended ')+x.id+' · '+(x.segundos||0)+' s of '+x.limite+' · '+x.pedidos+' requests to the model · edits: '+(Object.entries(x.usos||{}).map(([k,v])=>k+' '+v).join(', ')||'none');
+ for(const f of s.falas){const t=f.k=='sonda'?f.x.sonda.map(t=>(t.passou?'PASSED  ':'BROKE   ')+t.teste+' -> '+(t.conseguiu?'succeeded':'failed')+' ('+t.detalhe+')').join('\n')+'\n':(f.k=='ia'?'AI: ':f.k=='tu'?'YOU: ':f.k=='pensa'?'  reasoning: ':f.k=='chamou'?'  called ':f.k=='voltou'?'  returned: ':f.k=='fim'?'  -- ':'')+f.x+'\n';
+  gTxt+=f.k=='pensa'||f.k=='voltou'||f.k=='fim'?'<span style="color:#777">'+gEsc(t)+'</span>':f.k=='tu'?'<b>'+gEsc(t)+'</b>':gEsc(t)}
+ gDe+=s.falas.length;const p=s.parcial&&s.parcial.x?'<span style="color:'+(s.parcial.k=='pensa'?'#777':'#000')+'">'+gEsc((s.parcial.k=='pensa'?'  reasoning: ':'AI: ')+s.parcial.x)+' ▌</span>':'';
+ const h=gTxt+p;if(h!==gUlt){gUlt=h;const b=$('gl'),noFim=b.scrollTop+b.clientHeight>=b.scrollHeight-40;b.innerHTML=h;if(noFim)b.scrollTop=1e9}
+ $('gd').disabled=$('gE').disabled=!x.rodando||!!x.sonda}
+async function jz(r,msg,c){if(!confirm(msg))return;$('jzs').textContent='running… (do not close the page)';try{const j=await api(r,c);$('jzr').style.display='';$('jzr').textContent=j.texto;$('jzs').textContent='finished'}catch(e){$('jzs').textContent='';$('erro').textContent=e.message}jzVer()}
+async function jzVer(){try{const j=await api('juiz_placar');$('jzp').textContent=(j.lacrado?'Sealed set: prepared.':'Sealed set: NOT prepared yet.')+'\nControls: '+(j.controles||'have not run yet')+'\n\n'+j.texto}catch(e){}}
+jzVer();setInterval(jzVer,15000);
+ver();setInterval(ver,2000);gVer();setInterval(gVer,1500);
+</script></body></html>

@@ -1,0 +1,13 @@
+__pycache__/
+venv/
+*.npy
+*.npz
+*.gguf
+*.jsonl
+*.log
+*.chave
+entorno/
+edicoes/
+conceitos/
+re/
+lib/

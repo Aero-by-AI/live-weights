@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live weights</title>
+<style>
+:root { color-scheme:light; --f:#f0f0f0; --b:#a0a0a0; --bl:#d4d4d4; --t:#000; --m:#555; --sel:#0078d7; --ok:#0a7a22; --er:#c00000; }
+* { box-sizing:border-box; }
+html,body { height:100%; margin:0; }
+body { background:var(--f); color:var(--t); font:12px/1.3 Tahoma,"Segoe UI",sans-serif; display:grid; grid-template-rows:auto 1fr auto; }
+input, select, textarea, button { font:12px Tahoma,"Segoe UI",sans-serif; color:#000; }
+.lista td, #grade td, #grade th { font-family:Consolas,"Courier New",monospace; font-size:12px; }
+header { display:flex; gap:8px; align-items:center; padding:4px 8px; border-bottom:1px solid var(--b); }
+header .ico { width:26px; height:26px; border:2px solid #2a7a2a; background:#fff; display:grid; place-items:center; font-weight:bold; color:#2a7a2a; }
+header .proc { flex:1; min-width:0; text-align:center; border:1px solid var(--b); background:#fff; padding:3px 8px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+main { display:grid; grid-template-columns:310px minmax(0,1fr) 330px; grid-template-rows:minmax(0,1.55fr) minmax(0,1fr); gap:6px; padding:6px; min-height:0; }
+fieldset { border:1px solid var(--b); margin:0; padding:0; display:flex; flex-direction:column; min-height:0; min-width:0; background:var(--f); }
+fieldset > legend { margin-left:6px; padding:0 4px; font-weight:bold; white-space:nowrap; max-width:96%; overflow:hidden; text-overflow:ellipsis; }
+fieldset > legend span { font-weight:normal; color:var(--m); }
+.corpo { overflow:auto; min-height:0; flex:1; background:#fff; border-top:1px solid var(--bl); }
+.barra { display:flex; flex-wrap:wrap; gap:4px; align-items:center; padding:4px 6px; }
+.fraco { color:var(--m); }
+input, select, textarea { background:#fff; border:1px solid #7a7a7a; padding:2px 4px; }
+input[type=number] { width:80px; } input.c { width:58px; } input[type=checkbox] { margin:0; vertical-align:middle; }
+button { background:#e1e1e1; border:1px solid #adadad; padding:3px 10px; cursor:pointer; white-space:nowrap; }
+button:hover { background:#e5f1fb; border-color:var(--sel); } button:disabled { color:#999; cursor:default; background:#e1e1e1; border-color:#ccc; }
+button.aba.on { background:#fff; font-weight:bold; }
+table { border-collapse:collapse; width:100%; }
+th { position:sticky; top:0; background:var(--f); text-align:left; font-weight:normal; padding:2px 6px; border-right:1px solid var(--bl); border-bottom:1px solid var(--b); z-index:1; white-space:nowrap; }
+td { padding:1px 6px; white-space:nowrap; }
+tr.cl { cursor:pointer; } tr.cl:hover td { background:#e5f1fb; } tr.sel td { background:var(--sel) !important; color:#fff !important; } tr.sel td * { color:#fff !important; }
+td.n, th.n { text-align:right; } .ed { color:var(--er); } .at { color:var(--ok); font-weight:bold; } tr.ativo td { background:#e3f6e6; }
+.tag { font:10.5px Tahoma; padding:0 4px; border:1px solid var(--bl); color:var(--m); margin-left:4px; background:#fff; }
+#lista { grid-column:1; grid-row:1; } #visor { grid-column:2; grid-row:1; } #dir { grid-column:3; grid-row:1; display:grid; grid-template-rows:minmax(0,1fr) auto; gap:6px; min-height:0; }
+#tabela { grid-column:1 / span 2; grid-row:2; } #teste { grid-column:3; grid-row:2; }
+#tCorpo td { padding:2px 6px; border-bottom:1px solid #eee; }
+#grade { border-collapse:separate; border-spacing:1px; width:100%; }
+#grade th { position:static; text-align:right; padding:1px 5px; background:none; border:0; color:var(--m); }
+#grade td { text-align:right; padding:2px 5px; border:1px solid transparent; cursor:pointer; }
+#grade td.mud { border-color:var(--er); color:var(--er); font-weight:bold; } #grade td.alvo { outline:2px solid var(--sel); }
+#grade td input { width:74px; padding:0 2px; text-align:right; }
+.inativo { opacity:.35; }
+#imgCx { position:relative; flex:1; min-height:60px; margin:0 6px; background:#101214; border:1px solid var(--b); overflow:hidden; }
+#iCv { position:absolute; inset:0; width:100%; height:100%; image-rendering:pixelated; cursor:crosshair; }
+#iSel { position:absolute; border:1px solid #fff; background:rgba(77,163,255,.3); pointer-events:none; display:none; }
+#aCv { width:calc(100% - 12px); margin:0 6px; height:84px; flex:none; image-rendering:pixelated; display:block; cursor:crosshair; background:#101214; border:1px solid var(--b); }
+.est { color:var(--m); padding:3px 6px; } .est b { color:#000; font-weight:normal; }
+.chip { display:inline-block; padding:0 5px; margin:1px; border:1px solid #2f7a45; cursor:pointer; color:var(--ok); background:#fff; } .chip:hover { background:#e3f6e6; } .chip.aqui { background:#2f7a45; color:#fff; }
+footer { padding:3px 8px; border-top:1px solid var(--b); color:var(--m); min-height:22px; } footer.ok { color:var(--ok); } footer.er { color:var(--er); font-weight:bold; }
+textarea { width:100%; resize:vertical; flex:none; }
+#teste .barra > * { flex:none; }
+.resp { white-space:pre-wrap; background:#fff; border:1px solid #7a7a7a; padding:4px; min-height:34px; margin-top:2px; }
+.rot { color:var(--m); margin-top:5px; }
+#fundo { position:fixed; inset:0; background:rgba(0,0,0,.35); display:none; z-index:10; align-items:center; justify-content:center; }
+#dlg { background:var(--f); border:1px solid #444; box-shadow:4px 4px 0 rgba(0,0,0,.3); width:min(1360px,96vw); max-height:94vh; display:flex; flex-direction:column; }
+#dlg h3 { margin:0; padding:5px 8px; background:var(--sel); color:#fff; font:bold 12px Tahoma; display:flex; justify-content:space-between; }
+#dlg h3 a { color:#fff; cursor:pointer; padding:0 6px; }
+#dCorpo { padding:8px; overflow:auto; display:grid; grid-template-columns:330px minmax(0,1fr); gap:10px; }
+.passo { font-weight:bold; margin:8px 0 3px; } .passo:first-child { margin-top:0; }
+.passo i { font-style:normal; display:inline-block; width:18px; height:18px; background:var(--sel); color:#fff; text-align:center; margin-right:5px; }
+.veredito { padding:6px 8px; border:1px solid var(--b); background:#fff; margin:4px 0; }
+.veredito.bom { border-color:var(--ok); background:#e9f8ec; } .veredito.ruim { border-color:var(--er); background:#fdeeee; }
+#bTab td { white-space:normal; vertical-align:top; border:1px solid var(--bl); padding:3px 5px; font-size:11.5px; background:#fff; } #bTab th { position:static; }
+.pc { font-weight:bold; }
+</style>
+</head>
+<body>
+<header>
+  <div class="ico" title="Live weights">P</div>
+  <div class="proc"><b id="pPid">–</b> – <span id="pMod">–</span> · <span id="pAch">–</span> tensors on GPU (<span id="pGb">–</span> GB) · differ from disk: <b id="pEd" class="ed">0</b></div>
+  <a href="/entorno" title="benchmark, triage and search: the environment where the model improves itself" style="margin-right:8px">Environment</a>
+  <select id="pSel" onchange="trocaProc(this.value)" title="process being edited" style="max-width:250px;min-width:0"></select>
+  <button id="bEdit" style="display:none" onclick="tornarEditavel()"><b>Make editable…</b></button>
+  <button id="bDesf" onclick="desfazer()" disabled>Undo</button>
+  <button onclick="restaurar('tudo')">Restore all</button>
+  <button onclick="tudo()">Refresh</button>
+</header>
+<main>
+  <fieldset id="lista">
+    <legend>Tensors <span id="lQt"></span></legend>
+    <div class="barra"><input id="fTxt" placeholder="filter by name (blk.23. / attn_output)" style="flex:1;min-width:110px" oninput="desenhaLista()">
+      <select id="fTipo" onchange="desenhaLista()"><option value="efeito">edit has effect</option><option value="gpu">on GPU</option><option value="exps">experts</option><option value="edit">edited</option><option value="todos">all</option></select></div>
+    <div class="corpo lista"><table><thead><tr><th>Address</th><th>Type</th><th>Tensor</th><th class="n">MB</th></tr></thead><tbody id="lCorpo"></tbody></table></div>
+  </fieldset>
+
+  <fieldset id="visor">
+    <legend>Memory viewer <span id="vTit">– pick a tensor from the list</span></legend>
+    <div class="barra">
+      <button class="aba on" id="abaI" onclick="aba('img')">Image</button><button class="aba" id="abaN" onclick="aba('num')">Numbers</button>
+      <label>block</label><button onclick="anda('vBlo',-1)">◀</button><input class="c" id="vBlo" type="number" value="0" min="0" onchange="mostrar()"><button onclick="anda('vBlo',1)">▶</button>
+      <span id="navNum" style="display:none"><label>row</label> <button onclick="anda('vLin',-1)">◀</button><input class="c" id="vLin" type="number" value="0" min="0" onchange="ler()"><button onclick="anda('vLin',1)">▶</button>
+        <label>column</label> <button onclick="anda('vCol',-128)">◀</button><input class="c" id="vCol" type="number" value="0" min="0" step="128" onchange="ler()"><button onclick="anda('vCol',128)">▶</button></span>
+      <span id="navImg"><select id="iModo" onchange="imagem()"><option value="valor">weight value</option><option value="diff">difference from disk</option></select>
+        <button onclick="zoomSel()" id="bZoom" disabled>Zoom to selection</button><button onclick="vr=null;sel=null;imagem()">Show all</button></span>
+    </div>
+    <div id="vAt" class="barra" style="display:none;padding-top:0"></div>
+    <div id="imgCx"><canvas id="iCv" width="2" height="2"></canvas><div id="iSel"></div></div>
+    <div class="corpo" id="numCx" style="display:none;margin:0 6px;border:1px solid var(--b)"><table id="grade"></table></div>
+    <div class="est" id="vEst">–</div>
+    <div class="barra" style="padding-top:0">
+      <select id="oOp"><option value="escala">multiply by</option><option value="fixar">set to</option><option value="somar">add</option><option value="ruido">noise of size</option></select>
+      <input id="oVal" type="number" value="0" step="any">
+      <label>on</label><select id="oAlc"><option value="regiao">image selection</option><option value="linha">current row</option><option value="bloco">this block</option><option value="tensor">whole tensor</option><option value="achados">search hits</option></select>
+      <button onclick="operar()"><b>Apply</b></button>
+      <span id="oEsp" style="display:none"><button onclick="desligar()">Turn off this expert</button><button onclick="copiarBloco()">Copy another one here…</button></span>
+      <span style="flex:1"></span><button onclick="restaurar(atual)">Restore this tensor</button>
+    </div>
+    <div class="est" id="aTit" style="padding-bottom:1px"><b>Activation of the last question:</b> ask a question in "Test on the model"</div>
+    <canvas id="aCv" width="1024" height="192"></canvas>
+    <div class="est" id="aInfo">row = layer (0 at top) · column = one of the 512 experts · color = how much it was used · click opens its weights</div>
+  </fieldset>
+
+  <div id="dir">
+    <fieldset>
+      <legend>Hits: <span id="bQt">0</span></legend>
+      <div class="corpo lista"><table><thead><tr><th class="n">Row</th><th class="n">Block</th><th class="n">Column</th><th class="n">Value</th></tr></thead><tbody id="bCorpo"></tbody></table></div>
+    </fieldset>
+    <fieldset>
+      <legend>Search <span id="bTit"></span></legend>
+      <div class="barra"><button onclick="buscar(true)"><b>First search</b></button><button id="bProx" onclick="buscar(false)" disabled>Next search</button></div>
+      <div class="barra" style="padding-top:0"><label style="width:40px">Value</label><input id="bA" type="number" value="0.1" step="any"><input id="bB" type="number" value="0" step="any" style="display:none"></div>
+      <div class="barra" style="padding-top:0"><label style="width:40px">Type</label><select id="bCond" style="flex:1" onchange="bB.style.display=this.value=='entre'?'':'none'">
+        <option value="abs_maior">|value| greater than</option><option value="igual">exact value</option><option value="maior">greater than</option><option value="menor">less than</option>
+        <option value="entre">value between</option><option value="abs_menor">|value| less than</option><option value="mudou">changed (differs from disk)</option><option value="nao_mudou">unchanged (same as disk)</option></select></div>
+      <div class="est">Searches the open tensor. "Next search" filters the hits. Click a hit to view and edit it.</div>
+    </fieldset>
+  </div>
+
+  <fieldset id="tabela">
+    <legend>Table <span>– what you control in the model</span></legend>
+    <div class="barra"><button id="bNovoC" onclick="abreConceito()"><b>+ New concept…</b></button>
+      <input id="sNome" placeholder="edit name" style="width:150px"><button onclick="salvar()">Save current edit</button>
+      <span style="flex:1"></span><span class="fraco">The edit lives only on the GPU; the GGUF on disk never changes.</span></div>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) 330px;flex:1;min-height:0">
+      <div class="corpo"><table><thead><tr><th style="width:44px">Active</th><th>Description</th><th>Where</th><th>Type</th><th>Value</th><th></th></tr></thead><tbody id="tCorpo"></tbody></table></div>
+      <div class="corpo" style="border-left:1px solid var(--b)"><table><thead><tr><th>Time</th><th>History (newest on top)</th></tr></thead><tbody id="hCorpo"></tbody></table></div>
+    </div>
+  </fieldset>
+
+  <fieldset id="teste">
+    <legend>Test on the model <span>temperature 0</span></legend>
+    <div class="barra" style="flex-direction:column;align-items:stretch;overflow:auto;flex-wrap:nowrap">
+      <textarea id="tTxt" rows="2">Count from 1 to 12 in words, separated by commas.</textarea>
+      <div><button id="tBt" onclick="perguntar()"><b>Ask</b></button> <span id="tSeg" class="fraco"></span></div>
+      <div class="rot">Current answer</div><div class="resp" id="tAgora"></div>
+      <div class="rot">Previous answer</div><div class="resp fraco" id="tAntes"></div>
+    </div>
+  </fieldset>
+</main>
+<footer id="rod">ready</footer>
+
+<div id="fundo"><div id="dlg">
+  <h3><span id="dTit">Concept</span><a onclick="fecha()">✕</a></h3>
+  <div id="dCorpo">
+    <div>
+      <div class="passo"><i>1</i>Teach the topic</div>
+      <label>Name</label> <input id="cNome" style="width:200px" placeholder="e.g.: cooking">
+      <div class="rot">Sentences ON the topic (one per line, 4 or more)</div><textarea id="cA" rows="8"></textarea>
+      <div class="rot">Sentences on OTHER topics, same format (4 or more)</div><textarea id="cB" rows="8"></textarea>
+      <div style="margin-top:5px">up to <input class="c" id="cN" type="number" value="6" min="1" max="30"> experts per layer <button onclick="achar()"><b>Find experts</b></button></div>
+      <div class="est" style="padding-left:0">The model reads both lists. The experts kept are those used in almost all topic sentences and in almost none of the others.</div>
+    </div>
+    <div>
+      <div class="passo"><i>2</i>Evidence <span id="cRes" class="fraco" style="font-weight:normal"></span></div>
+      <div class="corpo lista" style="max-height:150px;border:1px solid var(--b)"><table><thead><tr><th class="n">Layer</th><th class="n">Expert</th><th class="n">Topic sentences</th><th class="n">Other-topic sentences</th><th class="n">Use on topic</th><th class="n">Use on others</th></tr></thead><tbody id="cEv"></tbody></table></div>
+      <div class="passo"><i>3</i>Prove it works (bench)</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+        <div><div class="rot" style="margin:0">Topic questions (new, not used in step 1)</div><textarea id="cPa" rows="3"></textarea></div>
+        <div><div class="rot" style="margin:0">Other-topic questions</div><textarea id="cPb" rows="3"></textarea></div>
+      </div>
+      <div style="margin-top:4px">expert contribution <select id="cF"><option value="0">0 – off</option><option value="0.5">0.5 – half</option><option value="2">2 – doubled (experimental)</option></select>
+        <button id="cBt" onclick="bancada()"><b>Run bench</b></button> <span class="fraco">1 to 2 min: original, concept and 2 random groups</span></div>
+      <div id="cVer"></div>
+      <table id="bTab"></table>
+      <div class="passo"><i>4</i>Turn it on in the model</div>
+      <div class="est" style="padding-left:0">Close and tick <b>Active</b> on the concept's row in the Table, with the value the bench approved. Unticking returns to the original.</div>
+    </div>
+  </div>
+</div></div>
+<script>
+let tens = [], atual = null, alvo = null, vis = null, ativ = null, modo = 'img', img = null, vr = null, sel = null, estAt = '', dimsAt = [1, 1, 1];
+let avisoProc = '', concs = [], forcas = {}, edicoesL = [], dirs = [], estadoAt = {editados: [], historico: []}, noMapa = null, valConc = {};
+const reExp = /^blk\.(\d+)\.ffn_(down|up|gate)_exps\.weight$/;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function rod(msg, tipo) { $('rod').textContent = msg; $('rod').className = tipo || ''; }
+async function api(nome, corpo) {
+  const r = await fetch('/api/' + nome, corpo ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(corpo)} : undefined);
+  const d = await r.json();
+  if (!r.ok) { rod(d.erro || 'erro', 'er'); throw new Error(d.erro); }
+  return d;
+}
+const fmt = v => v === 0 ? '0' : (Math.abs(v) >= 1000 || Math.abs(v) < 1e-4 ? v.toExponential(3) : v.toFixed(6));
+const pct = v => Math.round(v * 100) + '%';
+
+// ---------- state, list, table ----------
+async function estado() {
+  const e = estadoAt = await api('estado');
+  $('pPid').textContent = e.pid; $('pMod').textContent = e.modelo; $('pAch').textContent = e.achados + ' of ' + e.tensores; $('pGb').textContent = e.gb; $('pEd').textContent = e.editados.length;
+  const eds = new Set(e.editados.map(x => x.nome));
+  tens.forEach(t => t[7] = eds.has(t[0]));
+  const h = e.historico.slice().reverse();
+  $('hCorpo').innerHTML = h.map(x => `<tr><td class="fraco">${x.hora}</td><td title="${x.desfaz ? x.mb + ' MB kept for undo' : 'too large to undo; use Restore or untick the concept'}">${esc(x.desc)}${x.desfaz ? '' : ' <span class="tag">no undo</span>'}</td></tr>`).join('') || '<tr><td colspan="2" class="fraco">no edits in this session</td></tr>';
+  $('bDesf').disabled = !h.length || !h[0].desfaz; $('bDesf').title = h.length ? 'undoes: ' + h[0].desc : '';
+  const c = await api('conceitos'); concs = c.conceitos; forcas = c.forcas;
+  const pr = await api('processos');
+  $('pSel').innerHTML = pr.lista.map(p => `<option value="${p.pid}" ${p.pid === pr.atual ? 'selected' : ''}>${p.motor} :${p.porta} · ${esc(p.modelo.replace(/\.gguf$/, ''))} · ${p.modo}</option>`).join('');
+  $('bEdit').style.display = e.so_leitura ? '' : 'none'; $('bNovoC').style.display = e.motor === 'gufo' ? '' : 'none';
+  avisoProc = e.so_leitura ? 'This llama.cpp reads the weights straight from the file (read-only). Click "Make editable" to be able to edit.' : (e.repack ? 'This llama.cpp runs on CPU with repacking: editing Q4_K tensors does not change the answer (marked "no effect"). To edit everything, start it with --no-repack.' : '');
+  desenhaLista(); desenhaTabela();
+}
+async function tudo() { tens = (await api('tensores')).tensores; edicoesL = (await api('edicoes')).edicoes; dirs = (await api('direcoes')).direcoes; await estado(); if (atual) await mostrar(); rod(avisoProc || 'refreshed', avisoProc ? 'er' : 'ok'); }
+async function trocaProc(pid) {
+  rod('opening the process and locating the tensors (may take 1 min)…');
+  try { await api('processo', {pid: +pid}); } catch (e) { await estado(); return; }
+  atual = null; ativ = null; img = null; noMapa = null; $('vTit').textContent = '– pick a tensor from the list'; $('grade').innerHTML = ''; $('bCorpo').innerHTML = '';
+  const c = $('iCv'); c.width = c.height = 2; desenhaAtiv(); await tudo();
+}
+async function tornarEditavel() {
+  if (!confirm('The process will be paused for a moment to replace the file mapping with a private copy in memory. The GGUF file does not change. Continue?')) return;
+  rod('replacing the mapping…'); const r = await api('tornar_editavel', {}); await tudo(); rod(`done: ${r.mapas} mapping(s) now editable; edits stay only in the process memory`, 'ok');
+}
+function desenhaLista() {
+  const f = $('fTxt').value.trim().toLowerCase(), tp = $('fTipo').value;
+  const v = tens.filter(t => (!f || t[0].toLowerCase().includes(f)) && (tp === 'todos' || (tp === 'gpu' && t[4]) || (tp === 'efeito' && t[4] && t[8] !== false) || (tp === 'exps' && reExp.test(t[0])) || (tp === 'edit' && t[7])));
+  $('lQt').textContent = v.length + ' of ' + tens.length;
+  $('lCorpo').innerHTML = v.slice(0, 800).map(t => {
+    const m = ativ && reExp.exec(t[0]); const na = m ? ativ.mapa[+m[1]].filter(x => x > 0).length : 0;
+    const marca = !t[4] ? '<span class="tag" title="the engine uses a converted copy of this tensor; it cannot be edited live">off-GPU</span>' : (t[8] === false ? '<span class="tag" title="in testing, editing this tensor type on the GPU did not change the answer">no effect</span>' : '');
+    return `<tr class="cl${t[0]===atual?' sel':''}${na?' ativo':''}" onclick="escolher('${esc(t[0])}')"><td class="fraco">${t[4] || '–'}</td><td class="fraco">${t[1]}</td><td class="${t[7]?'ed':(t[8]===false||!t[4]?'fraco':'')}" title="${t[2].join('×')}">${esc(t[0])}${na?` <span class="at">${na}</span>`:''}${marca}</td><td class="n fraco">${(t[3]/1048576).toFixed(1)}</td></tr>`; }).join('');
+}
+function desenhaTabela() {
+  let h = '';
+  const gufo = estadoAt.motor === 'gufo';   // concepts and direction were measured on the gufo model
+  for (const c of gufo ? concs : []) {
+    const on = c.nome in forcas, v = on ? forcas[c.nome] : (valConc[c.nome] ?? 0), n = esc(c.nome);
+    h += `<tr><td style="text-align:center"><input type="checkbox" ${on?'checked':''} onchange="ligaConc('${n}',this.checked)"></td><td class="${on?'ed':''}"><b>${n}</b></td><td>${c.n} experts</td><td>concept</td>
+      <td><select onchange="valConc['${n}']=+this.value;${on?`ligaConc('${n}',true)`:''}">${[[0,'0 – off'],[0.5,'0.5 – half'],[2,'2 – doubled (exp.)']].map(o => `<option value="${o[0]}" ${o[0]==v?'selected':''}>${o[1]}</option>`).join('')}</select> <span class="fraco">${on?'':'unticked = 1 (original)'}</span></td>
+      <td><button onclick="abreConceito('${n}')">Evidence and bench…</button> <button onclick="mapaConc('${n}')">${noMapa&&noMapa.nome===c.nome?'Remove from map':'Show on map'}</button> <button onclick="apagaConc('${n}')">✕</button></td></tr>`;
+  }
+  for (const d of gufo ? dirs : []) h += `<tr><td></td><td>${esc(d.arquivo)}</td><td>attn_output, ssm_out</td><td>direction</td><td><input class="c" id="dF_${esc(d.arquivo)}" type="number" value="0" step="0.05" min="-1" max="2"> <span class="fraco">0 = original</span></td><td><button onclick="direcao('${esc(d.arquivo)}')">Apply</button></td></tr>`;
+  for (const x of edicoesL) h += `<tr><td></td><td title="${esc(x.modelo)} · ${x.criado}">${esc(x.nome)}</td><td>${x.tensores} tensor(s) · ${x.mb} MB</td><td>saved edit</td><td>${x.serve?'':'<span class="tag">from another model</span>'}</td><td><button onclick="carregar('${esc(x.nome)}')" ${x.serve?'':'disabled'}>Load</button> <button onclick="apagarEd('${esc(x.nome)}')">✕</button></td></tr>`;
+  const n = estadoAt.editados.length;
+  h += `<tr><td></td><td class="${n?'ed':'fraco'}">${n ? n + ' tensor(s) differ from disk' : 'model same as disk'}</td><td></td><td>${n?'edited':''}</td><td></td><td>${n ? `<button onclick="$('fTipo').value='edit';desenhaLista()">Show in list</button> <button onclick="restaurar('tudo')">Restore all</button>` : ''}</td></tr>`;
+  $('tCorpo').innerHTML = h;
+}
+async function escolher(nome) {
+  atual = nome; alvo = null; vr = null; sel = null; $('vLin').value = 0; $('vBlo').value = 0; $('vCol').value = 0;
+  $('bProx').disabled = true; $('bCorpo').innerHTML = ''; $('bQt').textContent = '0'; desenhaLista(); await mostrar();
+}
+function anda(id, d) { const e = $(id); e.value = Math.max(0, (+e.value||0) + d); id === 'vBlo' ? mostrar() : ler(); }
+function aba(m) { modo = m; $('abaI').classList.toggle('on', m==='img'); $('abaN').classList.toggle('on', m==='num'); $('imgCx').style.display = m==='img'?'':'none'; $('numCx').style.display = m==='num'?'':'none'; $('navImg').style.display = m==='img'?'':'none'; $('navNum').style.display = m==='num'?'':'none'; if (atual) (m==='img' ? imagem() : ler()); }
+async function mostrar() { if (!atual) return; await ler(); if (modo === 'img') await imagem(); }
+
+// ---------- numbers ----------
+async function ler() {
+  if (!atual) return;
+  const d = vis = await api(`ler?t=${encodeURIComponent(atual)}&linha=${+$('vLin').value||0}&bloco=${+$('vBlo').value||0}&col=${+$('vCol').value||0}&n=128`);
+  dimsAt = d.dims;
+  $('vTit').innerHTML = `– <b style="color:#000">${esc(d.nome)}</b> · ${d.tipo} · ${d.dims[0]} columns × ${d.dims[1]} rows${d.dims[2]>1?' × '+d.dims[2]+' blocks':''} · ${d.endereco}`;
+  $('bTit').textContent = '– ' + d.nome; $('vCol').value = d.col;
+  const mx = Math.max(Math.abs(d.min), Math.abs(d.max)) || 1;
+  let h = '<tr><th></th>' + [0,1,2,3,4,5,6,7].map(i => `<th>+${i}</th>`).join('') + '</tr>';
+  for (let l = 0; l < d.valores.length; l += 8) {
+    h += `<tr><th>${d.col + l}</th>`;
+    for (let i = l; i < Math.min(l + 8, d.valores.length); i++) {
+      const v = d.valores[i], a = Math.min(1, Math.abs(v) / mx) * 0.55, cor = v >= 0 ? `rgba(230,60,50,${a})` : `rgba(50,110,230,${a})`;
+      const mud = v !== d.disco[i], c = d.col + i;
+      h += `<td style="background:${cor}" class="${mud?'mud':''}${alvo===c?' alvo':''}" title="column ${c}${mud?' · on disk: '+fmt(d.disco[i]):''}" onclick="editar(this,${c},${v})">${fmt(v)}</td>`;
+    }
+    h += '</tr>';
+  }
+  $('grade').innerHTML = h;
+  const me = reExp.exec(d.nome);
+  $('oEsp').style.display = me ? '' : 'none';
+  let apagado = false;
+  if (me && ativ) {
+    const linha = ativ.mapa[+me[1]], uso = linha[d.bloco];
+    const tops = linha.map((x, i) => [x, i]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]);
+    $('vAt').style.display = '';
+    $('vAt').innerHTML = `<label>${tops.length} active experts in this layer:</label>` + tops.slice(0, 22).map(x => `<span class="chip${x[1]===d.bloco?' aqui':''}" title="use ${x[0].toFixed(3)}" onclick="$('vBlo').value=${x[1]};mostrar()">${x[1]}</span>`).join('') + (tops.length > 22 ? `<span class="fraco">+${tops.length-22}</span>` : '');
+    apagado = !(uso > 0);
+    estAt = uso > 0 ? `<span class="at">expert ${d.bloco} ACTIVE in the question (use ${uso.toFixed(3)})</span> · ` : `<span class="fraco">expert ${d.bloco} was not used in the question (dimmed)</span> · `;
+  } else { $('vAt').style.display = 'none'; estAt = ''; }
+  $('grade').classList.toggle('inativo', apagado); $('iCv').classList.toggle('inativo', apagado);
+  if (modo === 'num') $('vEst').innerHTML = estAt + `row ${d.linha}, block ${d.bloco}: <b>${d.largura}</b> values · min <b>${fmt(d.min)}</b> · max <b>${fmt(d.max)}</b> · norm <b>${fmt(d.norma)}</b> · click a value, Enter writes · <span class="ed">red with border = differs from disk</span>`;
+}
+function editar(td, col, v) {
+  if (td.querySelector('input')) return;
+  if (!vis.editavel) return rod(`Type ${vis.tipo} is read-only.`, 'er');
+  td.innerHTML = `<input value="${v}">`;
+  const i = td.firstChild; i.focus(); i.select();
+  i.onkeydown = async e => {
+    if (e.key === 'Escape') return ler();
+    if (e.key !== 'Enter') return;
+    const novo = parseFloat(i.value.replace(',', '.'));
+    if (isNaN(novo)) return rod('invalid value', 'er');
+    i.onblur = null;
+    const r = await api('por', {t:atual, linha:vis.linha, bloco:vis.bloco, coluna:col, valor:novo});
+    await ler(); await estado();
+    rod(`written to GPU: ${fmt(r.antes)} → ${fmt(r.depois)}` + (Math.abs(r.depois-novo) > Math.abs(novo)*0.02+1e-6 ? ' (rounded by the block quantization)' : ''), 'ok');
+  };
+  i.onblur = () => ler();
+}
+
+// ---------- image ----------
+async function imagem() {
+  if (!atual) return;
+  const cx = $('imgCx'), w = Math.max(64, Math.min(1000, Math.round(cx.clientWidth))), h = Math.max(32, Math.min(600, Math.round(cx.clientHeight)));
+  let u = `imagem?t=${encodeURIComponent(atual)}&bloco=${+$('vBlo').value||0}&modo=${$('iModo').value}&w=${w}&h=${h}`;
+  if (vr) u += `&c0=${vr.c0}&c1=${vr.c1}&l0=${vr.l0}&l1=${vr.l1}`;
+  rod('reading the matrix…');
+  const d = img = await api(u);
+  const cv = $('iCv'), bin = atob(d.dados), c = cv.getContext('2d');
+  cv.width = d.w; cv.height = d.h;
+  const im = c.createImageData(d.w, d.h), px = im.data, dif = d.modo === 'diff';
+  for (let i = 0; i < bin.length; i++) {
+    let v = bin.charCodeAt(i); if (v > 127) v -= 256;
+    const a = Math.pow(Math.abs(v) / 127, 0.6), k = i * 4;
+    if (dif) { px[k] = v >= 0 ? 16 + 239 * a : 16; px[k+1] = 18 + 170 * a; px[k+2] = v >= 0 ? 20 : 20 + 235 * a; }
+    else { px[k] = v >= 0 ? 16 + 230 * a : 16 + 30 * a; px[k+1] = 18 + (v >= 0 ? 50 : 100) * a; px[k+2] = v >= 0 ? 20 + 40 * a : 20 + 225 * a; }
+    px[k+3] = 255;
+  }
+  c.putImageData(im, 0, 0);
+  sel = null; desenhaSel();
+  $('vEst').innerHTML = estAt + `columns <b>${d.c0}–${d.c1-1}</b> · rows <b>${d.l0}–${d.l1-1}</b> · block <b>${d.bloco}</b> · largest value <b>${fmt(d.escala)}</b> · ` + (dif ? 'yellow = went up, blue = went down vs disk, black = same' : 'red = positive, blue = negative, black = zero') + (d.amostra ? ' · large tensor: one row per pixel' : '') + ' · drag to select, click to see the number';
+  rod('ready', 'ok');
+}
+function celula(e) {
+  const r = $('iCv').getBoundingClientRect(), fx = Math.min(0.9999, Math.max(0, (e.clientX - r.left) / r.width)), fy = Math.min(0.9999, Math.max(0, (e.clientY - r.top) / r.height));
+  return {c: img.c0 + Math.floor(fx * (img.c1 - img.c0)), l: img.l0 + Math.floor(fy * (img.l1 - img.l0))};
+}
+function desenhaSel() {
+  const s = $('iSel'); $('bZoom').disabled = !sel;
+  if (!sel || !img) { s.style.display = 'none'; return; }
+  const W = img.c1 - img.c0, H = img.l1 - img.l0;
+  s.style.display = ''; s.style.left = (sel.c0 - img.c0) / W * 100 + '%'; s.style.width = (sel.c1 - sel.c0) / W * 100 + '%';
+  s.style.top = (sel.l0 - img.l0) / H * 100 + '%'; s.style.height = (sel.l1 - sel.l0) / H * 100 + '%';
+}
+let arr = null;
+$('iCv').onmousedown = e => { if (img) { arr = celula(e); arr.x = e.clientX; arr.y = e.clientY; } };
+window.addEventListener('mousemove', e => {
+  if (!img || modo !== 'img') return;
+  if (arr) { const p = celula(e); sel = {c0: Math.min(arr.c, p.c), c1: Math.max(arr.c, p.c) + 1, l0: Math.min(arr.l, p.l), l1: Math.max(arr.l, p.l) + 1}; desenhaSel(); rod(`selection: rows ${sel.l0}–${sel.l1-1}, columns ${sel.c0}–${sel.c1-1} (${((sel.l1-sel.l0)*(sel.c1-sel.c0)).toLocaleString('en-US')} values)`); }
+  else if (e.target === $('iCv')) { const p = celula(e); rod(`row ${p.l}, column ${p.c}`); }
+});
+window.addEventListener('mouseup', e => {
+  if (!arr) return;
+  const curto = Math.abs(e.clientX - arr.x) < 4 && Math.abs(e.clientY - arr.y) < 4, p = arr; arr = null;
+  if (curto) { sel = null; desenhaSel(); $('vLin').value = p.l; $('vCol').value = Math.floor(p.c / 128) * 128; alvo = p.c; aba('num'); }
+});
+function zoomSel() { if (sel) { vr = sel; sel = null; imagem(); } }
+
+// ---------- operations ----------
+async function depois(msg) { await estado(); await mostrar(); rod(msg, 'ok'); }
+async function operar() {
+  if (!atual) return rod('pick a tensor', 'er');
+  const alc = $('oAlc').value, corpo = {t:atual, op:$('oOp').value, v:+$('oVal').value, alcance:alc, linha:+$('vLin').value||0, bloco:+$('vBlo').value||0};
+  if (alc === 'regiao') { if (!sel) return rod('drag on the image to select a region', 'er'); Object.assign(corpo, sel); }
+  if ((alc === 'tensor' || alc === 'bloco' || alc === 'achados') && !confirm(`Apply "${$('oOp').selectedOptions[0].text} ${corpo.v}" on: ${$('oAlc').selectedOptions[0].text} of ${atual}?`)) return;
+  rod('applying…');
+  const r = await api('op', corpo);
+  await depois(`${r.mudados.toLocaleString('en-US')} values changed on the GPU in ${r.seg} s`);
+}
+async function desligar() {
+  const m = reExp.exec(atual), b = +$('vBlo').value || 0;
+  if (!m || !confirm(`Zero out expert ${b} of layer ${m[1]} (its output, ffn_down_exps)? This can be undone.`)) return;
+  rod('zeroing…');
+  const r = await api('op', {t:`blk.${m[1]}.ffn_down_exps.weight`, op:'fixar', v:0, alcance:'bloco', bloco:b});
+  await depois(`expert ${b} of layer ${m[1]} turned off (${r.mudados.toLocaleString('en-US')} values)`);
+}
+async function copiarBloco() {
+  const b = +$('vBlo').value || 0, o = prompt(`Copy which block (expert) of this tensor into block ${b}? (0 to ${dimsAt[2]-1})`);
+  if (o === null || o === '' || isNaN(+o)) return;
+  await api('copiar', {t:atual, bloco_o:+o, bloco_d:b});
+  await depois(`block ${b} is now a copy of block ${+o}`);
+}
+async function restaurar(nome) { if (!nome) return; rod('restoring…'); const r = await api('restaurar', {t:nome}); await depois(`${r.restaurados} tensor(s) restored from disk`); }
+async function desfazer() { const r = await api('desfazer', {}); await depois('undone: ' + r.desfeito); }
+
+// ---------- search ----------
+async function buscar(nova) {
+  if (!atual) return rod('pick a tensor', 'er');
+  rod('searching…');
+  const r = await api('buscar', {t:atual, cond:$('bCond').value, a:$('bA').value, b:$('bB').value, nova});
+  $('bQt').textContent = r.total.toLocaleString('en-US') + (r.total > r.mostra.length ? ` (showing ${r.mostra.length})` : '');
+  $('bCorpo').innerHTML = r.mostra.map(x => `<tr class="cl" onclick="ir(${x.linha},${x.bloco},${x.coluna})"><td class="n">${x.linha}</td><td class="n">${x.bloco}</td><td class="n">${x.coluna}</td><td class="n">${fmt(x.valor)}</td></tr>`).join('') || '<tr><td colspan="4" class="fraco">nothing found</td></tr>';
+  $('bProx').disabled = r.total === 0;
+  rod(`search in ${r.seg} s: ${r.total.toLocaleString('en-US')} hits`, 'ok');
+}
+function ir(l, b, c) { $('vLin').value = l; $('vBlo').value = b; $('vCol').value = Math.floor(c / 128) * 128; alvo = c; aba('num'); }
+
+// ---------- saved edits, direction ----------
+async function salvar() { const n = $('sNome').value.trim(); if (!n) return rod('give the edit a name', 'er'); rod('saving…'); const r = await api('salvar', {nome:n}); edicoesL = (await api('edicoes')).edicoes; desenhaTabela(); rod(`edit "${r.nome}" saved: ${r.tensores} tensor(s), ${r.mb} MB`, 'ok'); }
+async function carregar(n) { rod('loading…'); const r = await api('carregar', {nome:n}); await depois(`edit "${n}" applied on the GPU: ${r.tensores} tensor(s)`); }
+async function apagarEd(n) { if (!confirm(`Delete the saved edit "${n}"?`)) return; await api('apagar_edicao', {nome:n}); edicoesL = (await api('edicoes')).edicoes; desenhaTabela(); }
+async function direcao(arq) {
+  const f = +document.getElementById('dF_' + arq).value;
+  rod('applying direction…');
+  const r = await api('direcao', {arquivo:arq, forca:f});
+  await depois(`direction ${arq} at strength ${f}: ${r.tensores} tensors in ${r.seg} s`);
+  const i = document.getElementById('dF_' + arq); if (i) i.value = f;
+}
+
+// ---------- concepts ----------
+async function ligaConc(nome, on) {
+  const f = on ? (valConc[nome] ?? (nome in forcas ? forcas[nome] : 0)) : 1;
+  rod(`concept ${nome}: writing contribution ${f}…`);
+  const r = await api('conceito_forca', {nome, forca:f});
+  await depois(on ? `concept "${nome}" active: ${r.especialistas} experts at contribution ${f}` : `concept "${nome}" back to original`);
+}
+async function apagaConc(nome) {
+  if (nome in forcas) return rod('untick the concept before deleting it', 'er');
+  if (!confirm(`Delete the concept "${nome}"?`)) return;
+  await api('conceito_apagar', {nome}); if (noMapa && noMapa.nome === nome) noMapa = null; await estado(); desenhaAtiv();
+}
+async function mapaConc(nome) { noMapa = noMapa && noMapa.nome === nome ? null : await api('conceito?nome=' + encodeURIComponent(nome)); desenhaTabela(); desenhaAtiv(); }
+function fecha() { $('fundo').style.display = 'none'; }
+function poeConceito(c) {
+  $('cNome').value = c.nome || ''; $('cA').value = (c.frases || []).join('\n'); $('cB').value = (c.contraste || []).join('\n'); $('cN').value = c.por_camada || 6;
+  $('cPa').value = (c.p_assunto || []).join('\n'); $('cPb').value = (c.p_controle || []).join('\n');
+  const na = (c.frases || []).length, nb = (c.contraste || []).length;
+  $('cRes').textContent = c.alvo ? `– ${c.alvo.length} experts are specific to the topic (click a row to open the weights)` : '– not searched yet';
+  $('cEv').innerHTML = (c.alvo || []).map(a => `<tr class="cl" onclick="fecha();escolher('blk.${a[0]}.ffn_down_exps.weight').then(()=>{$('vBlo').value=${a[1]};mostrar()})"><td class="n">${a[0]}</td><td class="n">${a[1]}</td><td class="n">${Math.round(a[4]*na)} of ${na}</td><td class="n">${Math.round(a[5]*nb)} of ${nb}</td><td class="n">${a[2].toFixed(3)}</td><td class="n">${a[3].toFixed(3)}</td></tr>`).join('');
+  poeBancada(c.bancada);
+}
+async function abreConceito(nome) {
+  $('fundo').style.display = 'flex'; $('dTit').textContent = nome ? 'Concept: ' + nome : 'New concept';
+  poeConceito(nome ? await api('conceito?nome=' + encodeURIComponent(nome)) : {});
+}
+async function achar() {
+  rod('the model is reading the sentences…');
+  const c = await api('conceito_achar', {nome:$('cNome').value, frases:$('cA').value, contraste:$('cB').value, por_camada:+$('cN').value});
+  $('dTit').textContent = 'Concept: ' + c.nome; poeConceito(c); await estado();
+  rod(`concept "${c.nome}": ${c.alvo.length} experts found in ${c.seg} s`, 'ok');
+}
+function poeBancada(b) {
+  if (!b) { $('cVer').innerHTML = ''; $('bTab').innerHTML = ''; return; }
+  const m = b.media, ac = ['acaso 1', 'acaso 2'], ca = m.conceito.assunto, cc = m.conceito.controle;
+  const aA = Math.min(...ac.map(x => m[x].assunto)), aC = Math.min(...ac.map(x => m[x].controle));
+  const mudou = ca < aA - 0.15, poupou = cc >= aC - 0.10;
+  const txt = mudou && poupou ? ['bom', 'Selective effect measured: it changed the topic more than chance and did not damage other topics more than chance.']
+    : mudou ? ['ruim', 'It changed the topic, but other topics too: not selective. Use contrast sentences closer to the topic ones, or fewer experts per layer.']
+    : ['ruim', 'It did not change the topic more than random experts: this set does not control the topic.'];
+  $('cVer').innerHTML = `<div class="veredito ${txt[0]}"><b>${txt[1]}</b><br>With the contribution at ${b.forca}, answers stayed the same as the original on: topic <b>${pct(ca)}</b>, other topics <b>${pct(cc)}</b>. Random groups: topic ${ac.map(x => pct(m[x].assunto)).join(' and ')}, other topics ${ac.map(x => pct(m[x].controle)).join(' and ')}. <span class="fraco">"Same" compares the text; read the answers below to judge quality. ${b.quando} · ${b.seg} s</span></div>`;
+  const cor = v => v >= 0.8 ? '#0a7a22' : v >= 0.5 ? '#9a6b00' : '#c00000';
+  $('bTab').innerHTML = '<tr><th>Question</th><th>Original</th><th>Concept</th><th>Random 1</th><th>Random 2</th></tr>' + b.linhas.map(l => `<tr><td><b>${esc(l.pergunta)}</b><br><span class="fraco">${l.tipo === 'assunto' ? 'on topic' : 'other topic'}</span></td><td>${esc(l.respostas.original.slice(0, 260))}</td>` + ['conceito', 'acaso 1', 'acaso 2'].map(n => `<td><span class="pc" style="color:${cor(l.igual[n])}">${pct(l.igual[n])} same</span><br>${esc(l.respostas[n].slice(0, 260))}</td>`).join('') + '</tr>').join('');
+}
+async function bancada() {
+  $('cBt').disabled = true; rod('bench running: original, concept and 2 random groups…');
+  try { const b = await api('conceito_bancada', {nome:$('cNome').value, forca:+$('cF').value, p_assunto:$('cPa').value, p_controle:$('cPb').value}); poeBancada(b); await estado(); rod(`bench done in ${b.seg} s`, 'ok'); } catch (e) {}
+  $('cBt').disabled = false;
+}
+
+// ---------- question and activation ----------
+async function perguntar() {
+  $('tBt').disabled = true; $('tSeg').textContent = 'generating…';
+  try {
+    const r = await api('perguntar', {texto:$('tTxt').value});
+    $('tAntes').textContent = $('tAgora').textContent; $('tAgora').textContent = r.resposta; $('tSeg').textContent = r.seg + ' s';
+    ativ = r.ativ || null; desenhaAtiv(r.aviso); desenhaLista(); if (atual) await ler();
+  } catch (e) { $('tSeg').textContent = ''; }
+  $('tBt').disabled = false;
+}
+function desenhaAtiv(aviso) {
+  const cv = $('aCv'), c = cv.getContext('2d'), L = 48, E = 512, lw = cv.width / E, lh = cv.height / L;
+  c.fillStyle = '#101214'; c.fillRect(0, 0, cv.width, cv.height);
+  let t = '<b>Activation of the last question:</b> ' + (aviso || 'ask a question in "Test on the model"');
+  if (ativ) {
+    let mx = 0, usados = 0; ativ.mapa.forEach(l => l.forEach(v => { if (v > mx) mx = v; if (v > 0) usados++; }));
+    for (let y = 0; y < L; y++) for (let x = 0; x < E; x++) {
+      const v = ativ.mapa[y][x]; if (v <= 0) continue;
+      const f = Math.sqrt(v / mx);
+      c.fillStyle = `hsl(${Math.round(130 - 130 * f)},85%,${Math.round(30 + 30 * f)}%)`;
+      c.fillRect(x * lw, y * lh, lw, lh);
+    }
+    t = `<b>Activation of the last question:</b> ${ativ.tokens} tokens · <b>${usados}</b> of ${L * E} experts used (${ativ.k} per token and layer)`;
+  }
+  if (noMapa) {
+    c.fillStyle = '#00e5ff';
+    let pegou = 0;
+    for (const a of noMapa.alvo) { c.fillRect(a[1] * lw - 1, a[0] * lh, lw + 2, lh); if (ativ && ativ.mapa[a[0]][a[1]] > 0) pegou++; }
+    t += ` · <span style="color:#007a8a"><b>light blue = concept "${esc(noMapa.nome)}"</b> (${noMapa.alvo.length} experts${ativ ? `, ${pegou} used in this question` : ''})</span>`;
+  }
+  $('aTit').innerHTML = t;
+}
+function celAtiv(e) {
+  const r = $('aCv').getBoundingClientRect();
+  return [Math.min(47, Math.max(0, Math.floor((e.clientY - r.top) / r.height * 48))), Math.min(511, Math.max(0, Math.floor((e.clientX - r.left) / r.width * 512)))];
+}
+$('aCv').onmousemove = e => { const p = celAtiv(e), u = ativ ? ativ.mapa[p[0]][p[1]] : 0; $('aInfo').innerHTML = `layer <b>${p[0]}</b> · expert <b>${p[1]}</b>` + (ativ ? ` · use <b>${u.toFixed(3)}</b>` + (u > 0 ? ' <span class="at">active</span>' : ' not used') : '') + ' · click to open the weights'; };
+$('aCv').onclick = async e => { const p = celAtiv(e); await escolher(`blk.${p[0]}.ffn_down_exps.weight`); $('vBlo').value = p[1]; await mostrar(); };
+window.addEventListener('resize', () => { clearTimeout(window._rz); window._rz = setTimeout(() => { if (atual && modo === 'img') imagem(); }, 300); });
+tudo().catch(() => {});
+</script>
+</body>
+</html>
