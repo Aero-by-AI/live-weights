@@ -1,0 +1,15 @@
+# Example systemd unit. Adjust the paths. Runs as root: read the warning in the README first.
+[Unit]
+Description=pesos-vivo: live weight editor for a running local model (port 8198)
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/pesos-vivo
+ExecStart=/opt/pesos-vivo/venv/bin/python -u /opt/pesos-vivo/pesos_servidor.py
+# Networks allowed to open the web UI (comma separated). Default: loopback only.
+Environment=PESOS_REDES=127.0.0.0/8
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
