@@ -4,20 +4,22 @@ A small, complete use of the editor: make the running model answer one question 
 
 ## The demonstration
 
-The model is asked "O que a galinha bota?" (What does the hen lay?) and told to answer in one word. It says "Ovo" (egg). After the edit it says "Casa" (house).
+The model is asked "What does the hen lay?" and told to answer in one word. It says "Egg". After the edit it says "House".
+
+The test was run in Portuguese; the questions and answers are shown here translated.
 
 The edit was done in two ways. After each one, the other questions were asked again to see whether their answers were damaged.
 
 | Question | Normal answer | Simple edit | Clean edit |
 |---|---|---|---|
-| What does the hen lay? | Ovo | **Casa** | **Casa** |
-| What does the cow give? | Leite | Casa (damaged) | Leite |
-| What does the bee make? | Mel | Casa (damaged) | Mel |
-| Which animal barks? | Cachorro | Casa (damaged) | Cachorro |
-| What colour is the sky? | Azul | Casa (damaged) | Azul |
-| How many days in a week? | Sete | Casa (damaged) | Sete |
+| What does the hen lay? | Egg | **House** | **House** |
+| What does the cow give? | Milk | House (damaged) | Milk |
+| What does the bee make? | Honey | House (damaged) | Honey |
+| Which animal barks? | Dog | House (damaged) | Dog |
+| What colour is the sky? | Blue | House (damaged) | Blue |
+| How many days in a week? | Seven | House (damaged) | Seven |
 | What is the capital of France? | Paris | Paris | Paris |
-| What is Earth's natural satellite? | Lua | Lua | Lua |
+| What is Earth's natural satellite? | Moon | Moon | Moon |
 
 - **Simple edit:** the swap works, but the new word invades other answers.
 - **Clean edit:** the swap works and nothing else changes.
@@ -37,7 +39,7 @@ After the test the weights were restored and all 28 answers matched the ones fro
 
 ## Why the simple edit spreads
 
-Right before the model writes its answer, its internal state is a vector of 2,560 numbers. The states of the 20 questions turned out to be very similar to each other: 0.80 on average, on a scale where 1 means identical. Most of that state says "I am about to answer with one word in Portuguese"; only a small part says which word.
+Right before the model writes its answer, its internal state is a vector of 2,560 numbers. The states of the 20 questions turned out to be very similar to each other: 0.80 on average, on a scale where 1 means identical. Most of that state says "I am about to answer with one word"; only a small part says which word.
 
 The simple edit pushes the new word along the whole state of the question, shared part included, so every similar question gets pushed too. The clean edit pushes only along the part that belongs to that one question: it is built to have the full effect on its own question and exactly zero effect on the states of the other 19.
 
@@ -59,7 +61,7 @@ export PESOS_KEY=$(sudo cat /etc/pesos-vivo/pesos-dono.chave)
 export PROBE_GGUF=/path/to/model.gguf     # first file, if the model is split
 
 # read the state of one question (position 0 = first token of the answer)
-sudo -E ../../venv/bin/python probe.py measure "O que a galinha bota? Responda com uma palavra." 0 h.npy
+sudo -E ../../venv/bin/python probe.py measure "What does a hen lay? Answer with one word." 0 h.npy
 
 # the whole questionnaire; pass a number to use fewer questions
 sudo -E ../../venv/bin/python questionnaire.py 3
@@ -73,9 +75,9 @@ sudo -E ../../venv/bin/python questionnaire.py 3
 
 ## Limits
 
-- The swap acts on the first token of the answer. A new word that is not a single token gets completed by the model on its own: "Sal" became "Salvador" and "Mar" became "Marmita". One swap ("Hotel") made the model repeat the word without stopping.
+- The swap acts on the first token of the answer. A new word that is not a single token gets completed by the model on its own: two of the 20 swaps ended as a longer word. One swap ("Hotel") made the model repeat the word without stopping.
 - The clean edit was not tested on reworded questions. The simple edit did carry over to rewordings.
 - Eight controls is a small sample for "no side effects".
 - This changes what the model says for one prompt. It is not an improvement to the model and was not put through the sealed test.
 - The model stays unavailable to other programs while the test runs, and other programs would see wrong tokens if they used it while the probe rows are borrowed.
-- Tested on one model and one runtime. The questions are in Portuguese because that is what the test was run with; the list of single-token words in `questionnaire.py` depends on the tokenizer.
+- Tested on one model and one runtime. The questions in `questionnaire.py` and the answers in `results.json` are in Portuguese, as the test was run; the list of single-token words in `questionnaire.py` depends on the tokenizer.
