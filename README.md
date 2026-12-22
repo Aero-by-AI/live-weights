@@ -10,7 +10,7 @@
 
 **live-weights** opens a local LLM that is already running, finds every tensor in GPU memory and lets you read and rewrite the numbers while the model keeps answering. Ask a question, change a weight, ask again, undo. Nothing on disk changes.
 
-On top of the editor there is a harness that lets the model study and edit its own weights, with a judge written in plain code deciding whether anything improved.
+On top of the editor there is a harness that lets the model study and edit its own weights, with a judge written in plain code deciding whether anything improved. That makes it **a testbed for recursive self-improvement experiments**: the model proposes an edit to itself, the edit is applied and measured, and the result feeds the next attempt.
 
 <p align="center"><img src="docs/editor.jpg" alt="The weight editor: tensor list, weight image, expert activation map and a test question" width="100%"></p>
 <p align="center"><sub>The weight editor. Left: the tensors of the loaded model. Centre: one tensor as an image, and the map of which of the 512 experts each layer used for the last question. Right: ask the model, compare before and after.</sub></p>
