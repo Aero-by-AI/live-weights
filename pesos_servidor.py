@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""UI server for the live weight editor (Cheat Engine style). Runs as root on the model's machine, port 8198.
+"""UI server for the live weight editor. Runs as root on the model's machine, port 8198.
 Uses pesos_vivo.py to read and write the GPU memory of the loaded model."""
 import base64
 import difflib
