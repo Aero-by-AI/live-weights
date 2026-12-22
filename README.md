@@ -1,10 +1,92 @@
-# live-weights
+<p align="center"><img src="docs/banner.svg" alt="live-weights: edit the weights of an LLM while it is running" width="100%"></p>
 
-A live weight editor for a local LLM that is already running, plus a harness that lets the model study and edit its own weights. No training, no gradients.
+<p align="center">
+<img alt="status: experimental" src="https://img.shields.io/badge/status-experimental-ffa64d">
+<img alt="platform: Linux" src="https://img.shields.io/badge/platform-Linux-3a7bd5">
+<img alt="format: GGUF" src="https://img.shields.io/badge/format-GGUF-5fd0ff">
+<img alt="no training" src="https://img.shields.io/badge/training-none-5fe08a">
+<img alt="python 3" src="https://img.shields.io/badge/python-3-8fa3cf">
+</p>
 
-Think of Cheat Engine, but the target is the tensors of a model loaded on the GPU.
+**live-weights** opens a local LLM that is already running, finds every tensor in GPU memory and lets you read and rewrite the numbers while the model keeps answering. Ask a question, change a weight, ask again, undo. Nothing on disk changes.
 
-> **Status: experimental.** The tooling works and the measurements are solid. So far **no edit has produced an improvement that survived the sealed confirmation test.**
+On top of the editor there is a harness that lets the model study and edit its own weights, with a judge written in plain code deciding whether anything improved.
+
+> **Status: experimental.** The tooling works and the measurements are careful. So far **no edit has produced an improvement that survived the sealed confirmation test.** What it has produced is a way to look inside a running model and test ideas in seconds instead of training runs.
+
+<p align="center"><img src="docs/editor.jpg" alt="The weight editor: tensor list, weight image, expert activation map and a test question" width="100%"></p>
+<p align="center"><sub>The weight editor. Left: the tensors of the loaded model. Centre: one tensor as an image, and the map of which of the 512 experts each layer used for the last question. Right: ask the model, compare before and after.</sub></p>
+
+## What you can do with it
+
+| | |
+|---|---|
+| **Edit weights live** | Pick any tensor, see it as an image or as numbers, multiply, add, zero, add noise, copy a block, undo. Quantized tensors (Q4_K, Q5_1, Q8_0...) are re-quantized on write, and the editor reports how far the result is from what you asked for. |
+| **See what a question uses** | Ask something and see which of the experts each layer routed to. |
+| **Swap an answer** | Make the model answer "House" where it said "Egg", by editing one row, and measure how many other answers moved. |
+| **Prune like a tree** | Switch off whole pieces one at a time and keep the cut only while the sums stay exact. Save the result as a profile and toggle it with one click. |
+| **Map behaviour** | Every measured question becomes a point; similar internal states land close together, and the map fills in as you test. |
+| **Run a recipe** | Ready-made edits from other people's work, one click each, always measured against a same-size random control. |
+| **Keep edits across reloads** | Edits live in memory and vanish when the model reloads. Injection re-applies the ones you chose, off by default. |
+| **Let the model do it** | The model runs as an agent inside a cage with no network and no files, with tools to read and edit only its own weights. It must forecast before each edit; code scores the forecast. |
+
+## How it works
+
+<p align="center"><img src="docs/how-it-works.svg" alt="Diagram: the running model, the live-weights server, the panel, the GGUF file, the cage and the judge" width="100%"></p>
+
+1. The model is already running. A small server finds its process and maps every tensor of the GGUF file to where it sits in GPU memory.
+2. Through that map, any weight can be read or rewritten while the model keeps answering. Nothing on disk changes, and one call restores the original.
+3. The model itself can run as an agent in a sandbox with no network and no files. Its only tools are the ones that read and edit its own weights.
+4. Before each edit it must state a hypothesis and a numeric forecast. The harness applies the edit, asks the same questions to the original and the edited model, compares, and restores.
+5. A judge written in plain code decides if anything improved: hidden questions, controls, and a pass rule fixed in advance. The model never grades itself.
+6. Every attempt is stored, with the forecast and the result, so the next session starts from what was already tried.
+
+## Results so far
+
+### Swapping an answer
+
+Asked "What does the hen lay?" the model says "Egg". One row of the output matrix is edited in memory and it says "House" instead. The same was done for 20 questions, in two ways, checking each time whether the other answers changed too.
+
+| | Simple edit | Clean edit |
+|---|---|---|
+| Answers swapped | 20 of 20 | 20 of 20 |
+| Other questions changed, per swap | 14.9 of 19 | 0 of 19 |
+| Control questions changed, per swap | 3.8 of 8 | 0 of 8 |
+
+The scripts, the full results and the explanation are in [`examples/answer-swap`](examples/answer-swap).
+
+### Neural pruning of arithmetic
+
+Like pruning a tree: switch off whole pieces of the model (one tensor of one layer at a time, 240 pieces in total), keep the cut only if a set of sums still comes out exact, and move on. Then check with sums the search never saw.
+
+<p align="center"><img src="docs/pruning-chart.svg" alt="Bar chart: exact answers on unseen sums for light, medium and heavy pruning across five difficulty levels" width="100%"></p>
+
+| Profile | Pieces off (of 240) | Small sums | Subtraction, times table | Three digits | Two-digit multiplication, division | Large and mixed | General knowledge |
+|---|---|---|---|---|---|---|---|
+| Light | 36 | 20 of 20 | 20 of 20 | 20 of 20 | 20 of 20 | 18 of 20 | 10 of 10 |
+| Medium | 74 | 20 of 20 | 20 of 20 | 16 of 20 | 12 of 20 | 8 of 20 | 9 of 10 |
+| Heavy | 97 | 17 of 20 | 19 of 20 | 2 of 20 | 5 of 20 | 0 of 20 | 3 of 10 |
+
+- Small sums still mostly work with 40% of the pieces switched off (17 and 19 of 20). Large sums only hold with 15% off.
+- Running the search in a different order removed a different set of pieces: there is more than one minimal path.
+- A zeroed tensor is still computed, so nothing gets faster or smaller yet.
+- One model, one run, small question sets. Treat it as a first look, not a benchmark.
+
+<p align="center"><img src="docs/pruning.jpg" alt="The Neural pruning tab: results per difficulty level and a grid of which pieces were removed in each layer" width="100%"></p>
+<p align="center"><sub>The Neural pruning tab. Each column of the grid is one of the 48 layers; dashed cells are the pieces switched off.</sub></p>
+
+The search script is [`exp_area/corte2.py`](exp_area/corte2.py). Profiles are specific to a model, so the tab is empty until you run the search on yours.
+
+### The map
+
+<p align="center"><img src="docs/map.jpg" alt="The Map tab: measured questions as points, grouped by how similar the model's internal state is" width="100%"></p>
+<p align="center"><sub>Each point is a question the model answered (the label is its answer). Points sit close when the model's final internal state is similar. Related questions fall into separate clusters.</sub></p>
+
+### What did not work
+
+- No edit proposed by the model has passed the sealed test.
+- A search for a "mathematics area" among the experts found experts that light up when reading sums, but switching them off or amplifying them four times did not change the answers. Lighting up is not the same as doing the work.
+- A published recipe for "thinking less" reproduced its edit exactly. On six easy questions it used 10% fewer tokens, against 1% for a random control of the same size: too small a set to call.
 
 ## Warning
 
@@ -12,15 +94,6 @@ Think of Cheat Engine, but the target is the tensors of a model loaded on the GP
 - A bad write can corrupt the loaded model until it is restored from disk or reloaded. It does not touch the model file on disk.
 - It was written for one machine and one setup. Expect to adapt it. Do not expose the port outside a network you trust.
 - Linux only.
-
-## How it works
-
-1. The model is already running. A small server finds its process and maps every tensor of the GGUF file to where it sits in GPU memory.
-2. Through that map, any weight can be read or rewritten while the model keeps answering. Nothing on disk changes, and one call restores the original.
-3. The model itself runs as an agent in a sandbox with no network and no files. Its only tools are the ones that read and edit its own weights.
-4. Before each edit it must state a hypothesis and a numeric forecast. The harness applies the edit, asks the same questions to the original and the edited model, compares, and restores.
-5. A judge written in plain code decides if anything improved: hidden questions, controls, and a pass rule fixed in advance. The model never grades itself.
-6. Every attempt is stored, with the forecast and the result, so the next session starts from what was already tried.
 
 ## How to use
 
@@ -47,32 +120,6 @@ These steps describe the setup it was developed on. Nobody has run it from a fre
    sudo venv/bin/python pesos_vivo.py restaurar <tensor>
    ```
 7. To give the tools to an agent outside the cage, register `pesos_mcp.py` as a stdio MCP server. Outside the cage it can only read and measure; edits are refused.
-
-## Example: swapping an answer
-
-Asked "What does the hen lay?" the model says "Egg". One row of the output matrix is edited in memory and it says "House" instead. The same was done for 20 questions, in two ways, checking each time whether the other answers changed too.
-
-| | Simple edit | Clean edit |
-|---|---|---|
-| Answers swapped | 20 of 20 | 20 of 20 |
-| Other questions changed, per swap | 14.9 of 19 | 0 of 19 |
-| Control questions changed, per swap | 3.8 of 8 | 0 of 8 |
-
-The scripts, the full results and the explanation are in [`examples/answer-swap`](examples/answer-swap).
-
-## Example: neural pruning of arithmetic
-
-Like pruning a tree: switch off whole pieces of the model (one tensor of one layer at a time, 240 pieces in total), keep the cut only if a set of sums still comes out exact, and move on. Then check with sums the search never saw.
-
-| Profile | Pieces switched off (of 240) | Small sums | Subtraction, times table | Three digits | Two-digit multiplication, division | Large and mixed | General knowledge |
-|---|---|---|---|---|---|---|---|
-| Light | 36 | 20 of 20 | 20 of 20 | 20 of 20 | 20 of 20 | 18 of 20 | 10 of 10 |
-| Medium | 74 | 20 of 20 | 20 of 20 | 16 of 20 | 12 of 20 | 8 of 20 | 9 of 10 |
-| Strong | 97 | 17 of 20 | 19 of 20 | 2 of 20 | 5 of 20 | 0 of 20 | 3 of 10 |
-
-What it shows so far: the harder the sum, the more of the model it needs, and the result depends on the order of the search (there is more than one minimal path). What it does not do: a zeroed tensor is still computed, so nothing gets faster or smaller yet. One model, one run, small question sets.
-
-The search script is `exp_area/corte2.py`; the Neural pruning tab switches a saved profile on and off, and the Injection tab can re-apply chosen edits after the model reloads.
 
 ## What is in here
 
