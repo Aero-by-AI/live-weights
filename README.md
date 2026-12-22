@@ -187,3 +187,7 @@ Code comments, tool messages and the UI are in Portuguese. Translations are welc
 ## License
 
 Not chosen yet.
+
+## Why this exists
+
+Let the age of exploration begin, interactive and in real time. The weights run on your machine: you can open them, read them and change them. Always defend the right to study, build, edit, modify and own your hardware and your software. This was built with knowledge that belongs to humanity. Do not let it become a closed product in the hands of a few.
