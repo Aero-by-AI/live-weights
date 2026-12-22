@@ -133,6 +133,7 @@ def a_imagem(s, q):
     t, _ = s.tensor(nome)
     d, c0, c1, l0, l1, bloco = _regiao(t, q)
     diff = q.get('modo') == 'diff'
+    forca = q.get('modo') == 'forca'
     W, H = min(int(q.get('w', 640)), c1 - c0), min(int(q.get('h', 320)), l1 - l0)
     xs = (np.arange(W) * (c1 - c0) // W).astype(np.int64)
     ys = (np.arange(H + 1) * (l1 - l0) // H).astype(np.int64)
@@ -150,6 +151,14 @@ def a_imagem(s, q):
         if diff:
             x = x - pv.ler_disco(t, base + r0 * d[0], (r1 - r0) * d[0])
         x = x.reshape(-1, d[0])[:, c0:c1]
+        if forca:
+            a = np.add.reduceat(x.astype(np.float64) ** 2, xs, axis=1) / np.diff(np.r_[xs, c1 - c0])
+            if not amostra:
+                loc = ys[i:j] - ys[i]
+                a = np.add.reduceat(a, loc, axis=0) / np.diff(np.r_[loc, ys[j] - ys[i]])[:, None]
+            saida[i:j] = np.sqrt(a)
+            i = j
+            continue
         a, b = np.maximum.reduceat(x, xs, axis=1), np.minimum.reduceat(x, xs, axis=1)
         if not amostra:
             loc = ys[i:j] - ys[i]
@@ -159,7 +168,7 @@ def a_imagem(s, q):
     topo = float(np.abs(saida).max()) or 1.0
     esc = float(np.percentile(np.abs(saida), 99.5)) or topo   # one outlier does not darken the rest
     return {'nome': nome, 'tipo': t['tipo'], 'dims': d, 'bloco': bloco, 'c0': c0, 'c1': c1, 'l0': l0, 'l1': l1, 'w': W, 'h': H,
-            'escala': topo, 'modo': 'diff' if diff else 'valor', 'amostra': bool(amostra),
+            'escala': topo, 'modo': 'diff' if diff else ('forca' if forca else 'valor'), 'amostra': bool(amostra),
             'dados': base64.b64encode(np.round(np.clip(saida / esc, -1, 1) * 127).astype(np.int8).tobytes()).decode()}
 
 
@@ -386,6 +395,42 @@ def _funcao(op, v, semente=None):
     pv.fim(f'unknown operation: {op}')
 
 
+def _relato_antes(s, nome, idx=None, ini=None, n=None):
+    """Keeps the numbers before the edit (with the whole blocks around them) to measure what quantization did to the request."""
+    t, _ = s.tensor(nome)
+    if t['tipo'] in ('F32', 'F16', 'BF16') or t['tipo'] not in pv.LEITURA:
+        return None
+    e = pv.LEITURA[t['tipo']][0]
+    if idx is not None:
+        if not len(idx):
+            return None
+        lo, hi = int(idx.min()), int(idx.max()) + 1
+    else:
+        lo, hi = int(ini), int(ini + n)
+    lo, hi = lo // e * e, -(-hi // e) * e
+    if hi - lo > (16 << 20):
+        return None
+    sel = np.ones(hi - lo, bool)
+    if idx is not None:
+        sel[:] = False
+        sel[np.asarray(idx, np.int64) - lo] = True
+    return {'lo': lo, 'n': hi - lo, 'sel': sel, 'bloco': e, 'tipo': t['tipo'], 'x0': np.array(pv.ler_faixa(s, nome, lo, hi - lo), np.float32)}
+
+
+def _relato_depois(s, nome, r, f):
+    if r is None:
+        return None
+    d = np.array(pv.ler_faixa(s, nome, r['lo'], r['n']), np.float32) - r['x0']
+    sel = r['sel']
+    nrm = lambda x: float(np.sqrt((x.astype(np.float64) ** 2).sum()))
+    saida = {'tipo': r['tipo'], 'bloco': r['bloco'], 'realizado': nrm(d[sel]), 'vizinhos': int((d[~sel] != 0).sum()), 'vizinhos_forca': nrm(d[~sel]),
+             'blocos': int((d.reshape(-1, r['bloco']) != 0).any(1).sum())}
+    if f is not None:
+        quer = f(r['x0'][sel].copy()).astype(np.float32) - r['x0'][sel]
+        saida.update(pedido=nrm(quer), sobra=nrm(d[sel] - quer))
+    return saida
+
+
 def a_op(s, q):
     nome, op, v = q['t'], q['op'], float(q.get('v', 0))
     alcance = q.get('alcance', 'linha')
@@ -395,6 +440,7 @@ def a_op(s, q):
     if alcance == 'achados':
         if BUSCA.get('t') != nome or BUSCA.get('idx') is None:
             pv.fim('No search has been run on this tensor.')
+        rel = _relato_antes(s, nome, idx=BUSCA['idx'])
         m = pv.editar_indices(s, nome, BUSCA['idx'], _funcao_(op, v))
         onde = f'{len(BUSCA["idx"])} search hits'
     elif alcance == 'regiao':
@@ -403,16 +449,22 @@ def a_op(s, q):
         if (c1 - c0) * (l1 - l0) > (8 << 20):
             pv.fim('Region has more than 8 million values; use "this block" or "whole tensor".')
         idx = (d[0] * d[1] * bloco + np.arange(l0, l1, dtype=np.int64)[:, None] * d[0] + np.arange(c0, c1, dtype=np.int64)[None, :]).ravel()
+        rel = _relato_antes(s, nome, idx=idx)
         m = pv.editar_indices(s, nome, idx, _funcao_(op, v))
         onde = f'region rows {l0}-{l1 - 1} columns {c0}-{c1 - 1} block {bloco}'
     else:
         linha = int(q['linha']) if alcance == 'linha' else None
         bloco = int(q.get('bloco', 0)) if alcance in ('linha', 'bloco') else None
+        rel = _relato_antes(s, nome, None, *pv.faixa(s.tensor(nome)[0], linha, bloco))
         _, _, m = pv.percorrer(s, nome, linha, bloco, _funcao_(op, v))
         onde = {'linha': f'row {linha} block {bloco}', 'bloco': f'block {bloco}', 'tensor': 'whole tensor'}[alcance]
     if m:
         s.marcar(nome, f'{op} {v:g} on {onde}')
-    return dict({'mudados': m, 'seg': round(time.time() - t0, 2)}, **({'semente': sem} if sem is not None else {}))
+    try:
+        rel = _relato_depois(s, nome, rel, None if op == 'ruido' else _funcao(op, v))
+    except Exception:
+        rel = None
+    return dict({'mudados': m, 'seg': round(time.time() - t0, 2), 'quant': rel}, **({'semente': sem} if sem is not None else {}))
 
 
 def _mascara(x, cond, a, b, disco):
@@ -971,11 +1023,29 @@ import gaiola
 import caminho
 import medida
 import juiz
+import troca
+import mapa
+import nomes
+import areas
 ROTAS.update(juiz.rotas())
 ROTAS.update(entorno.rotas())
 ROTAS.update(conhecer.rotas())
 ROTAS.update(gaiola.rotas())
 ROTAS.update(caminho.rotas())
+ROTAS.update(troca.rotas())
+ROTAS.update(mapa.rotas())
+ROTAS.update(nomes.rotas())
+ROTAS.update(areas.rotas())
+import prova
+ROTAS.update(prova.rotas())
+import receitas
+ROTAS.update(receitas.rotas())
+import triagem
+ROTAS.update(triagem.rotas())
+import poda
+ROTAS.update(poda.rotas())
+import injecao
+ROTAS.update(injecao.rotas())
 SEM_TRAVA |= set(entorno.rotas()) | set(conhecer.rotas()) | set(gaiola.rotas()) | set(caminho.rotas()) | set(juiz.rotas())
 
 
@@ -997,7 +1067,13 @@ class Pedido(BaseHTTPRequestHandler):
             return self._envia(403, {'erro': 'local network only'})
         u = urlparse(self.path)
         if u.path in ('/', '/index.html'):
-            return self._envia(200, open(os.path.join(AQUI, 'pesos_tela.html'), 'rb').read(), 'text/html')
+            return self._envia(200, open(os.path.join(AQUI, 'painel.html'), 'rb').read(), 'text/html')
+        if u.path == '/tema.css':
+            return self._envia(200, open(os.path.join(AQUI, 'tema.css'), 'rb').read(), 'text/css')
+        PAGINAS = {'/editor': 'pesos_tela.html', '/mapa': 'mapa.html', '/nomes': 'nomes.html', '/areas': 'areas.html', '/injecao': 'injecao.html',
+                   '/poda': 'poda.html', '/triagem': 'triagem.html', '/receitas': 'receitas.html', '/prova': 'prova.html', '/troca': 'troca.html'}
+        if u.path in PAGINAS:
+            return self._envia(200, open(os.path.join(AQUI, PAGINAS[u.path]), 'rb').read(), 'text/html')
         if u.path == '/entorno':
             return self._envia(200, open(os.path.join(AQUI, 'entorno.html'), 'rb').read(), 'text/html')
         nome = u.path.replace('/api/', '', 1)
@@ -1046,4 +1122,13 @@ if __name__ == '__main__':
     medida.ligar(sys.modules[__name__])
     juiz.ligar(sys.modules[__name__])
     gaiola.ligar(sys.modules[__name__])
+    troca.ligar(sys.modules[__name__])
+    mapa.ligar(sys.modules[__name__])
+    nomes.ligar(sys.modules[__name__])
+    areas.ligar(sys.modules[__name__])
+    prova.ligar(sys.modules[__name__])
+    receitas.ligar(sys.modules[__name__])
+    triagem.ligar(sys.modules[__name__])
+    poda.ligar(sys.modules[__name__])
+    injecao.ligar(sys.modules[__name__])
     ThreadingHTTPServer(('0.0.0.0', PORTA), Pedido).serve_forever()

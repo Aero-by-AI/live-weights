@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Live weights</title>
+<style>
+html,body{height:100%;margin:0}
+body{font:13px "Segoe UI",Inter,system-ui,sans-serif;background:#0a0f1e;color:#dfe6f5;display:flex;flex-direction:column}
+#topo{display:flex;align-items:center;gap:6px;padding:0 16px;height:52px;flex:none;background:#0d1426;border-bottom:1px solid #1b2747}
+#marca{display:flex;align-items:center;gap:10px;margin-right:22px;font-weight:600;font-size:15px;color:#fff;letter-spacing:.01em}
+#marca i{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,#3a7bd5,#5fd0ff);display:grid;place-items:center}
+#marca i::after{content:"";width:10px;height:10px;border-radius:50%;background:#06101f;box-shadow:0 0 0 3px rgba(6,16,31,.35)}
+#topo button{font:13px "Segoe UI",Inter,system-ui,sans-serif;color:#8fa3cf;background:none;border:0;padding:0 14px;height:52px;cursor:pointer;border-bottom:2px solid transparent;border-top:2px solid transparent;transition:color .12s}
+#topo button:hover{color:#fff}
+#topo button.on{color:#fff;font-weight:600;border-bottom-color:#4da3ff}
+#topo span{flex:1}
+#porta{display:flex;align-items:center;gap:7px;padding:5px 12px;border-radius:14px;font-size:12px;background:#111a30;border:1px solid #1b2747;color:#8fa3cf}
+#porta::before{content:"";width:8px;height:8px;border-radius:50%;background:#5fe08a;box-shadow:0 0 8px #5fe08a}
+#porta.fechada{color:#ffb3b3;border-color:#6b2c2c;background:#2a1418}
+#porta.fechada::before{background:#ff7b7b;box-shadow:0 0 8px #ff7b7b}
+iframe{flex:1;border:0;width:100%;display:none;background:#0a0f1e}
+iframe.on{display:block}
+</style></head><body>
+<div id="topo"><div id="marca"><i></i>Live weights</div><span></span><div id="porta">model available</div></div>
+<script>
+const ABAS=[['triagem','Triage','/triagem'],['mapa','Map','/mapa'],['editor','Weight editor','/editor'],['troca','Answer swap','/troca'],['areas','Areas','/areas'],['prova','Approval','/prova'],['poda','Neural pruning','/poda'],['receitas','Recipes','/receitas'],['injecao','Injection','/injecao'],['nomes','Tensor names','/nomes'],['entorno','Environment','/entorno']];
+const barra=document.getElementById('topo'),fim=barra.querySelector('span');
+for(const [id,nome,url] of ABAS){
+ const b=document.createElement('button');b.id='b_'+id;b.textContent=nome;b.onclick=()=>{location.hash=id};barra.insertBefore(b,fim);
+ const f=document.createElement('iframe');f.id='f_'+id;f.dataset.url=url+'?'+Date.now();f.title=nome;document.body.appendChild(f)}
+function abre(){let id=location.hash.slice(1);if(!ABAS.some(a=>a[0]==id))id=localStorage.getItem('aba')||'mapa';if(!ABAS.some(a=>a[0]==id))id='mapa';
+ localStorage.setItem('aba',id);
+ for(const [a] of ABAS){const f=document.getElementById('f_'+a),on=a==id;document.getElementById('b_'+a).className=on?'on':'';f.className=on?'on':'';if(on&&!f.src)f.src=f.dataset.url}}
+window.onhashchange=abre;abre();
+async function porta(){try{const j=await (await fetch('/api/gaiola_estado')).json(),p=document.getElementById('porta');
+ p.className=j.janela.fechada?'fechada':'';p.textContent=j.janela.fechada?'model closed to the other programs':'model available'}catch(e){}}
+porta();setInterval(porta,3000);
+</script></body></html>

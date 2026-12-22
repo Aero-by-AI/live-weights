@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Areas - Live weights</title>
+<style>
+body{margin:14px}
+.grade{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:12px;align-items:start}
+.linha{display:flex;gap:8px;align-items:center;margin:6px 0}
+.linha label{width:190px;flex:none;color:#8fa3cf}
+.linha input{flex:1}
+textarea{width:100%;box-sizing:border-box;min-height:150px;resize:vertical}
+.cartao{border:1px solid #1b2747;border-radius:10px;padding:12px 14px;margin-bottom:10px;background:#0d1730}
+.cartao.on{border-color:#ffa64d;box-shadow:0 0 0 1px rgba(255,166,77,.35)}
+.cartao h3{margin:0;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px}
+.cartao h3 span{flex:1}
+.nums{display:flex;gap:18px;margin:10px 0;flex-wrap:wrap}
+.nums div{line-height:1.25}.nums b{display:block;font-size:19px;color:#fff;font-weight:600}
+.liga{position:relative;width:44px;height:24px;border-radius:12px;background:#24345c;border:0;padding:0;cursor:pointer;flex:none}
+.liga::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#8fa3cf;transition:left .15s}
+.liga.on{background:#ffa64d}.liga.on::after{left:23px;background:#fff}
+.virou{color:#ffa64d;font-weight:600}
+#barra{height:8px;border-radius:5px;background:#0b1224;border:1px solid #1b2747;overflow:hidden;margin-top:6px}
+#barra div{height:100%;width:0;background:linear-gradient(90deg,#3a7bd5,#5fd0ff)}
+details summary{cursor:pointer;color:#4da3ff;margin-top:8px}
+</style>
+<link rel="stylesheet" href="/tema.css?6">
+</head><body>
+<div class="grade">
+<fieldset><legend>New area</legend>
+<div class="cinza" style="margin-bottom:8px">An area is a region of the model: "when an answer in English is requested", "when the tone is formal". You give the same questions in both situations; the code finds the boundary and builds an edit that only applies inside it.</div>
+<div class="linha"><label>Area name</label><input type="text" id="nome" placeholder="Answer in English"></div>
+<div class="linha"><label>Phrase that puts it INSIDE</label><input type="text" id="dentro" placeholder="Answer in English."></div>
+<div class="linha"><label>Phrase that leaves it OUTSIDE</label><input type="text" id="fora" placeholder="Answer in Portuguese."></div>
+<div class="linha"><label>Word pushed inside</label><input type="text" id="alvo" placeholder="B" style="max-width:140px"><span class="cinza">a short, single-token word</span></div>
+<div class="cinza" style="margin:8px 0 4px">Questions (one per line, 8 works well; each takes 3 minutes):</div>
+<textarea id="perguntas" placeholder="Which is bigger: A) an elephant or B) an ant? Answer with the letter only."></textarea>
+<div class="linha"><button id="bCriar" onclick="criar()">Map area</button><span id="passo" class="cinza"></span></div>
+<div id="barra"><div id="pct"></div></div>
+</fieldset>
+<fieldset><legend>Mapped areas</legend><div id="lista" class="cinza">loading…</div></fieldset>
+</div>
+<script>
+const $=i=>document.getElementById(i);
+const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+async function api(r,c){const o=c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{};
+ const x=await fetch('/api/'+r,o);const j=await x.json();if(!x.ok)throw new Error(j.erro||'error');return j}
+let S=null,ult='',rasc={};
+const v=n=>String(n);
+function cartao(a,oc){const m=a.medidas||{},t=a.teste;
+ let h='<div class="cartao '+(a.ligada?'on':'')+'"><h3><button class="liga '+(a.ligada?'on':'')+'" '+oc+' title="turn the edit of this area on or off" onclick="ligar(\''+a.id+'\','+(a.ligada?0:1)+')"></button><span>'+esc(a.nome)+'</span>'+
+  '<span class="'+(a.ligada?'virou':'cinza')+'" style="flex:none;font-size:12px;font-weight:400">'+(a.ligada?'on: pushing "'+esc(a.alvo)+'"':'off')+'</span><button '+oc+' onclick="apagar(\''+a.id+'\')">Delete</button></h3>'+
+  '<div class="cinza" style="margin-top:6px">Inside: <b style="color:#dfe6f5">'+esc(a.dentro)+'</b> · Outside: <b style="color:#dfe6f5">'+esc(a.fora||'(no phrase)')+'</b> · pushes the word <b style="color:#dfe6f5">'+esc(a.alvo)+'</b></div>'+
+  '<div class="nums"><div><b>'+m.pares+'</b>pairs measured</div><div><b>'+esc(m.fronteira)+'</b>boundary correct<br>(leaving one pair out)</div><div><b>'+v(m.dentro_min)+'</b>strength inside<br>(worst case; ideal 1)</div><div><b>'+v(m.fora_max)+'</b>leak outside<br>(worst case; ideal 0)</div></div>';
+ if(t)h+='<div class="nums"><div><b class="'+(t.dentro_viraram>=t.n*.8?'ok':'ruim')+'">'+t.dentro_viraram+' of '+t.n+'</b>flipped inside</div><div><b class="'+(t.fora_mudaram==0?'ok':'ruim')+'">'+t.fora_mudaram+' of '+t.n+'</b>changed outside</div>'+
+  '<div><b>'+(t.empurrao_dentro==null?'–':v(t.empurrao_dentro))+'</b>points gained inside<br>(at least)</div><div><b>'+(t.empurrao_fora==null?'–':v(t.empurrao_fora))+'</b>points gained outside<br>(ideal 0)</div><div class="cinza" style="align-self:end">test of '+esc(t.quando)+' on new questions</div></div>';
+ h+='<details '+(rasc['ab_'+a.id]?'open':'')+' ontoggle="rasc[\'ab_'+a.id+'\']=this.open"><summary>Test on new questions (1 second each)</summary>'+
+  '<textarea id="t_'+a.id+'" style="min-height:90px;margin-top:6px" oninput="rasc[\''+a.id+'\']=this.value" placeholder="Questions that were NOT used for mapping, one per line">'+esc(rasc[a.id]!=null?rasc[a.id]:(a.teste_padrao||[]).join('\n'))+'</textarea>'+
+  '<div class="linha"><button '+oc+' onclick="testar(\''+a.id+'\')">Test</button><span class="cinza">runs each question inside and outside, without and with the edit; at the end the area goes back to how it was</span></div>';
+ if(t)h+='<table><tr><th>Question</th><th>Inside: before</th><th>Inside: with the area</th><th>Outside: before</th><th>Outside: with the area</th></tr>'+t.linhas.map(l=>'<tr><td>'+esc(l.pergunta)+'</td><td>'+esc(l['dentro antes'][0])+'</td><td class="'+(l['dentro depois'][0]!=l['dentro antes'][0]?'virou':'')+'">'+esc(l['dentro depois'][0])+'</td><td>'+esc(l['fora antes'][0])+'</td><td class="'+(l['fora depois'][0]!=l['fora antes'][0]?'ruim':'')+'">'+esc(l['fora depois'][0])+'</td></tr>').join('')+'</table>';
+ return h+'</details></div>'}
+function desenha(){const oc=S.job.rodando?'disabled':'';
+ $('lista').innerHTML=S.areas.length?S.areas.map(a=>cartao(a,oc)).join(''):'No areas yet. Fill in the form and click Map area.'}
+async function ver(){let s;try{s=await api('areas_estado')}catch(e){return}
+ $('bCriar').disabled=s.job.rodando;$('pct').style.width=(s.job.rodando?s.job.pct:0)+'%';
+ $('passo').innerHTML=s.job.rodando?esc(s.job.passo||'working')+'…':(s.job.erro?'<span class="ruim">'+esc(s.job.erro)+'</span>':'');
+ const j=JSON.stringify([s.areas,s.job.rodando]);S=s;if(j!=ult&&!(document.activeElement&&document.activeElement.id.startsWith('t_'))){ult=j;desenha()}}
+function erro(e){$('passo').innerHTML='<span class="ruim">'+esc(e.message||e)+'</span>'}
+async function criar(){const ps=$('perguntas').value.split('\n').map(x=>x.trim()).filter(x=>x);
+ if(!confirm('Map the area "'+$('nome').value+'" with '+ps.length+' questions?\nIt takes about '+Math.round(ps.length*2*85/60)+' minutes, and during that time the other programs lose access to the model.'))return;
+ try{await api('areas_criar',{nome:$('nome').value,dentro:$('dentro').value,fora:$('fora').value,alvo:$('alvo').value,perguntas:ps});ver()}catch(e){erro(e)}}
+async function ligar(id,l){try{await api('areas_ligar',{id:id,ligada:l});ult='';ver()}catch(e){erro(e)}}
+async function apagar(id){if(!confirm('Delete this area and its measured states?'))return;try{await api('areas_apagar',{id:id});ult='';ver()}catch(e){erro(e)}}
+async function testar(id){const ps=$('t_'+id).value.split('\n').map(x=>x.trim()).filter(x=>x);
+ try{await api('areas_testar',{id:id,perguntas:ps});document.activeElement.blur();ver()}catch(e){erro(e)}}
+ver();setInterval(ver,2000);
+</script></body></html>

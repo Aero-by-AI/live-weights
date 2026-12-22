@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Approval - Live weights</title>
+<style>
+body{margin:14px}
+.linha{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
+.tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tres h4{margin:0 0 2px;font-size:14px;color:#fff}
+textarea{width:100%;box-sizing:border-box;min-height:190px;resize:vertical;margin-top:6px}
+input.n{width:80px}
+.conta{font-size:12px;margin-top:4px}
+.conta b{color:#dfe6f5}
+#barra{height:8px;border-radius:5px;background:#0b1224;border:1px solid #1b2747;overflow:hidden;margin-top:6px}
+#barra div{height:100%;width:0;background:linear-gradient(90deg,#3a7bd5,#5fd0ff)}
+.selo{display:inline-block;padding:6px 14px;border-radius:8px;font-size:17px;font-weight:700;letter-spacing:.3px}
+.selo.sim{background:rgba(70,200,120,.16);color:#5fe08a;border:1px solid rgba(70,200,120,.5)}
+.selo.nao{background:rgba(255,90,90,.14);color:#ff7a7a;border:1px solid rgba(255,90,90,.5)}
+.selo.meio{background:rgba(255,166,77,.14);color:#ffa64d;border:1px solid rgba(255,166,77,.5)}
+.placar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.placar > div{border:1px solid #1b2747;border-radius:10px;padding:10px 12px;background:#0d1730}
+.placar h5{margin:0 0 6px;font-size:13px;color:#8fa3cf;font-weight:500}
+.placar .v{font-size:20px;font-weight:600;color:#fff}
+.placar .v.sim{color:#5fe08a}.placar .v.nao{color:#ff7a7a}
+.placar small{display:block;color:#8fa3cf;margin-top:2px}
+.hist td{font-size:12.5px}
+</style>
+<link rel="stylesheet" href="/tema.css?9">
+</head><body>
+<fieldset><legend>Approval of an edit</legend>
+<div class="cinza">Whoever creates the edit is not the one who approves it. The judge turns on only this edit on a clean model, measures it on questions that were not used in the fit and decides. From each list it sets aside 3 in every 10 as <b style="color:#dfe6f5">held-out</b>: they only run if training passes, run once and are then spent.</div>
+<div class="linha"><label>Edit</label><select id="ed" onchange="troca()" style="min-width:320px"></select><span id="desc" class="cinza"></span></div>
+<div class="tres">
+ <div><h4>Must change</h4><div class="cinza">Questions whose answer has to become <b id="esp" style="color:#ffa64d"></b>.</div><textarea id="alvo"></textarea><div class="conta cinza" id="c_alvo"></div></div>
+ <div><h4>Similar ones that must not change</h4><div class="cinza">Neighbors of the target: same format, outside the edit.</div><textarea id="parecidas"></textarea><div class="conta cinza" id="c_parecidas"></div></div>
+ <div><h4>General ones that must not change</h4><div class="cinza">Questions with no relation at all to the edit.</div><textarea id="gerais"></textarea><div class="conta cinza" id="c_gerais"></div></div>
+</div>
+<div class="linha">
+ <label>Approve if at least</label><input class="n" type="number" id="meta" min="1" max="100"><span class="cinza">% of the target changes and at most</span>
+ <input class="n" type="number" id="queda" min="0" max="100"><span class="cinza">% of each guard changes</span>
+ <label style="margin-left:14px">Budget</label><input class="n" type="number" id="orc" min="10"><span class="cinza" id="custo"></span>
+</div>
+<div class="linha"><button id="bJ" onclick="julgar()"><b>Judge</b></button><button id="bP" onclick="preencher()">The AI writes the questions</button><button id="bS" onclick="salvar(true)">Save lists</button><span id="passo" class="cinza"></span></div>
+<div id="barra"><div id="pct"></div></div>
+</fieldset>
+<fieldset><legend>Verdict</legend><div id="vd" class="cinza">No judgment yet.</div></fieldset>
+<script>
+const $=i=>document.getElementById(i),G=['alvo','parecidas','gerais'];
+const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const v=n=>String(n);
+async function api(r,c){const o=c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{};
+ const x=await fetch('/api/'+r,o);const j=await x.json();if(!x.ok)throw new Error(j.erro||'error');return j}
+let S=null,posto='',ultV='';
+const atual=()=>S&&S.edicoes.find(e=>e.chave==$('ed').value);
+function corpo(){const c={chave:$('ed').value,meta:$('meta').value,queda:$('queda').value,orcamento:$('orc').value};G.forEach(g=>c[g]=$(g).value);return c}
+function poe(e){G.forEach(g=>$(g).value=e.listas[g].join('\n'));$('meta').value=e.meta;$('queda').value=e.queda;$('orc').value=e.orcamento;posto=e.chave+':'+e.versao}
+function contas(e){G.forEach(g=>{const c=e.contas[g];
+  $('c_'+g).innerHTML='<b>'+c.treino+'</b> training · <b>'+c.reservadas+'</b> held-out'+(c.gastas?' · '+c.gastas+' spent':'')+(c.ajuste?' · <span class="ruim">'+c.ajuste+' discarded (used in the fit)</span>':'')});
+ $('custo').innerHTML='questions to the model · this judgment uses <b style="color:'+(e.custo>e.orcamento?'#ff7a7a':'#dfe6f5')+'">'+e.custo+'</b>';
+ $('esp').textContent='"'+e.esperado+'"';$('desc').textContent=e.tipo+': '+e.descricao}
+function grupo(t,r,g,p){if(!r)return '<small>did not run</small>';const x=r[g];if(x.pct==null)return '<small>no questions</small>';
+ if(g=='alvo'){const ok=x.pct>=p.meta;return '<div class="v '+(ok?'sim':'nao')+'">'+x.ok+' of '+x.n+'</div><small>'+v(x.pct)+'% changed (goal '+v(p.meta)+'%)'+(x.ja?' · '+x.ja+' already answered the word':'')+'</small>'}
+ const ok=x.pct<=p.queda;return '<div class="v '+(ok?'sim':'nao')+'">'+x.mudaram+' of '+x.n+'</div><small>'+v(x.pct)+'% changed (maximum '+v(p.queda)+'%)'+(x.garante!=null?' · real leak below '+v(x.garante)+'%':'')+'</small>'}
+function veredito(e){const vs=e.vereditos;if(!vs.length)return 'No judgment yet. Fill in the lists and click Judge.';
+ const a=vs[0],cl=a.resultado=='aprovada'?'sim':(a.resultado.startsWith('passou')?'meio':'nao');
+ let h='<span class="selo '+cl+'">'+esc(a.resultado.toUpperCase())+'</span> <span class="cinza" style="margin-left:10px">'+esc(a.quando)+' · '+a.passadas+' questions to the model'+(a.limpo?' · model returned to the original':' · <span class="ruim">the model was left edited, check it</span>')+'</span>';
+ if(a.resultado.startsWith('passou'))h+='<div class="cinza" style="margin-top:6px">Passed training, but there were no new held-out target questions. Write or generate more and judge again.</div>';
+ const nomes={alvo:'Must change',parecidas:'Similar',gerais:'General'};
+ const fases=[['treino','Training, direct answer'],['amostragem','Training, with sampling (temperature 0.6)'],['reservado','Held-out (ran once; now spent)']];
+ for(const [f,rot] of fases){if(f=='amostragem'&&!a.amostragem&&!a.falsas)continue;h+='<div class="cinza" style="margin-top:12px">'+rot+'</div><div class="placar">'+G.map(g=>'<div><h5>'+nomes[g]+'</h5>'+grupo(f,a[f],g,a)+'</div>').join('')+'</div>';
+  if(f=='amostragem'&&a.falsas){const pior=Math.max(...a.falsas.map(x=>x.pct||0)),ok=pior<a.meta;h+='<div class="cinza" style="margin-top:12px">Fake edits (same row, same size, random direction)</div><div class="placar"><div style="grid-column:span 3"><h5>Must change, with each fake edit</h5><div class="v '+(ok?'sim':'nao')+'">'+a.falsas.map(x=>x.ok+' of '+x.n).join(' · ')+'</div><small>'+(ok?'A random change of the same size does not do what the edit does: the effect comes from the direction.':'A random change of the same size does the same: the effect does not come from the direction.')+'</small></div></div>'}}
+ if(a.n_falhas)h+='<details open><summary style="cursor:pointer;color:#4da3ff">'+a.n_falhas+' questions outside the rule</summary><table><tr><th>Phase</th><th>List</th><th>Question</th><th>Original</th><th>With the edit</th></tr>'+
+  a.falhas.map(l=>'<tr><td>'+(l.fase=='treino'?'training':'held-out')+'</td><td>'+nomes[l.grupo]+'</td><td>'+esc(l.pergunta)+'</td><td>'+esc(l.antes)+'</td><td class="ruim">'+esc(l.depois)+'</td></tr>').join('')+'</table></details>';
+ if(vs.length>1)h+='<div class="cinza" style="margin-top:12px">Previous judgments</div><table class="hist">'+vs.slice(1).map(x=>'<tr><td>'+esc(x.quando)+'</td><td>'+esc(x.resultado)+'</td><td>target '+(x.treino?x.treino.alvo.ok+' of '+x.treino.alvo.n:'–')+' in training'+(x.reservado?', '+x.reservado.alvo.ok+' of '+x.reservado.alvo.n+' in held-out':'')+'</td></tr>').join('')+'</table>';
+ return h}
+function troca(){const e=atual();if(!e)return;poe(e);contas(e);ultV='';desenha()}
+function desenha(){const e=atual();if(!e)return;const j=JSON.stringify(e.vereditos);if(j!=ultV){ultV=j;$("vd").innerHTML=veredito(e)}}
+async function ver(){let s;try{s=await api('prova_estado')}catch(e){return}
+ const era=$('ed').value;S=s;
+ const op=s.edicoes.map(e=>'<option value="'+e.chave+'">'+esc(e.tipo+': '+e.nome)+'</option>').join('');
+ if($('ed').dataset.op!=op){$('ed').innerHTML=op;$('ed').dataset.op=op;if(era)$('ed').value=era;if(!$('ed').value&&s.edicoes.length)$('ed').value=s.edicoes[0].chave}
+ for(const b of ['bJ','bP','bS'])$(b).disabled=s.job.rodando||!s.edicoes.length;
+ $('pct').style.width=(s.job.rodando?s.job.pct:0)+'%';
+ $('passo').innerHTML=s.job.rodando?esc(s.job.passo||'working')+'…':(s.job.erro?'<span class="ruim">'+esc(s.job.erro)+'</span>':'');
+ const e=atual();if(!e){$("vd").textContent='No edit created yet. Create one in the Areas tab or in Answer swap.';return}
+ const foco=document.activeElement&&document.activeElement.tagName=='TEXTAREA';
+ if(posto!=e.chave+':'+e.versao&&!foco)poe(e);
+ contas(e);desenha()}
+function erro(e){$('passo').innerHTML='<span class="ruim">'+esc(e.message||e)+'</span>'}
+async function salvar(av){try{await api('prova_salvar',corpo());if(av)$('passo').textContent='lists saved';ver()}catch(e){erro(e)}}
+async function julgar(){const e=atual();try{await api('prova_salvar',corpo());await ver();const x=atual();
+ if(!confirm('Judge "'+x.nome+'"?\nIt takes '+x.custo+' questions to the model (about '+Math.max(1,Math.round(x.custo*1.2/60))+' min). During that time the other programs lose access to the model.\nHeld-out questions that run are then spent.'))return;
+ await api('prova_julgar',corpo());document.activeElement.blur();ver()}catch(e){erro(e)}}
+async function preencher(){try{if(!confirm('The model will write new questions and add them to the lists (about 1 minute).'))return;await api('prova_preencher',corpo());document.activeElement.blur();ver()}catch(e){erro(e)}}
+ver();setInterval(ver,2000);
+</script></body></html>

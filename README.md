@@ -37,8 +37,8 @@ These steps describe the setup it was developed on. Nobody has run it from a fre
    sudo venv/bin/python -u pesos_servidor.py
    ```
    On first start it creates the owner key in `/etc/pesos-vivo/pesos-dono.chave` (root only). `deploy/pesos-vivo.service` is an example systemd unit.
-4. Open `http://127.0.0.1:8198/` for the editor: pick a tensor, read its values, change them, compare with disk, restore.
-5. Open `http://127.0.0.1:8198/entorno` for the measuring side: calibrate the tasks, prepare the sealed set, run the controls, and start a session of the model inside the cage.
+4. Open `http://127.0.0.1:8198/` for the panel. Every tool is a tab: Triage, Map, Weight editor, Answer swap, Areas, Approval, Neural pruning, Recipes, Injection, Tensor names, Environment. In the Weight editor tab: pick a tensor, read its values, change them, compare with disk, restore.
+5. Open the Environment tab for the measuring side: calibrate the tasks, prepare the sealed set, run the controls, and start a session of the model inside the cage.
 6. Without the UI, the same core works from the command line:
    ```
    sudo venv/bin/python pesos_vivo.py mapa            # list tensors and where they are
@@ -60,6 +60,20 @@ Asked "What does the hen lay?" the model says "Egg". One row of the output matri
 
 The scripts, the full results and the explanation are in [`examples/answer-swap`](examples/answer-swap).
 
+## Example: neural pruning of arithmetic
+
+Like pruning a tree: switch off whole pieces of the model (one tensor of one layer at a time, 240 pieces in total), keep the cut only if a set of sums still comes out exact, and move on. Then check with sums the search never saw.
+
+| Profile | Pieces switched off (of 240) | Small sums | Subtraction, times table | Three digits | Two-digit multiplication, division | Large and mixed | General knowledge |
+|---|---|---|---|---|---|---|---|
+| Light | 36 | 20 of 20 | 20 of 20 | 20 of 20 | 20 of 20 | 18 of 20 | 10 of 10 |
+| Medium | 74 | 20 of 20 | 20 of 20 | 16 of 20 | 12 of 20 | 8 of 20 | 9 of 10 |
+| Strong | 97 | 17 of 20 | 19 of 20 | 2 of 20 | 5 of 20 | 0 of 20 | 3 of 10 |
+
+What it shows so far: the harder the sum, the more of the model it needs, and the result depends on the order of the search (there is more than one minimal path). What it does not do: a zeroed tensor is still computed, so nothing gets faster or smaller yet. One model, one run, small question sets.
+
+The search script is `exp_area/corte2.py`; the Neural pruning tab switches a saved profile on and off, and the Injection tab can re-apply chosen edits after the model reloads.
+
 ## What is in here
 
 | File | What it does |
@@ -75,6 +89,16 @@ The scripts, the full results and the explanation are in [`examples/answer-swap`
 | `pesos_mcp.py` | MCP server (stdio) exposing the tools to the agent |
 | `skill/SKILL.md` | The procedure the agent follows |
 | `longos.py`, `delta_sinal.py`, `sonda_ativ.py` | One-off measurement scripts |
+| `painel.html`, `tema.css` | The single panel: one tab per tool, shared theme |
+| `triagem.py`, `triagem.html` | Triage: baseline on a graded question set, how much reasoning happens after the answer is already known, a scan of every 2D matrix for outliers, and edit tests against same-size random controls |
+| `mapa.py`, `mapa.html` | Map: where each measured question lands, built up as tests are run |
+| `troca.py`, `troca.html` | Answer swap as a tool: create, switch, and measure swaps |
+| `areas.py`, `areas.html` | Areas: a direction found from examples, turned into an on/off switch |
+| `prova.py`, `prova.html` | Approval: the judge applied to an edit, with the result shown |
+| `receitas.py`, `receitas.html` | Recipes: ready-made edits from other people's work, one click each, measured against a random control |
+| `poda.py`, `poda.html`, `exp_area/corte2.py` | Neural pruning: the search for pieces arithmetic does not use, and saved profiles that switch on and off |
+| `injecao.py`, `injecao.html` | Injection: edits live in the loaded model's memory, so this re-applies the chosen ones when the model reloads (off by default) |
+| `nomes.py`, `nomes.html` | Tensor names: the model proposes a plain name for each tensor; names without a test behind them are guesses |
 | `examples/answer-swap/` | Worked example: read the final hidden state of a question and swap its answer |
 
 ## What it depends on

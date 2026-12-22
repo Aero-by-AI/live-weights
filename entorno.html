@@ -17,9 +17,11 @@ textarea,input{font:12px Consolas,monospace;box-sizing:border-box}
 .grade{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 pre{background:#fff;border:1px solid #c8c8c8;padding:4px;margin:4px 0;white-space:pre-wrap;max-height:180px;overflow:auto}
 a{color:#00008b}
-</style></head><body>
+</style>
+<link rel="stylesheet" href="/tema.css?5">
+</head><body>
 <div class="linha"><b>Self-improvement environment</b> <span class="cinza">the model tries, the code measures and decides</span>
-<span style="flex:1"></span><a href="/">Back to the weight editor</a></div>
+<span style="flex:1"></span></div>
 
 <fieldset><legend>Status</legend>
 <div class="linha">Model port: <b id="jan"></b></div>
@@ -112,8 +114,8 @@ async function gVer(){let s;try{s=await api('gaiola_estado?de='+gDe)}catch(e){re
  const x=s.sessao;if(!x.id)return;if(x.id!==gId){gId=x.id;gDe=0;gTxt='';if(s.total&&!s.falas.length)return gVer()}
  $('gP').disabled=!x.rodando;$('gs').textContent=(x.rodando?(x.sonda?'running ':x.aguardando?'waiting for you · ':'it is working · '):'ended ')+x.id+' · '+(x.segundos||0)+' s of '+x.limite+' · '+x.pedidos+' requests to the model · edits: '+(Object.entries(x.usos||{}).map(([k,v])=>k+' '+v).join(', ')||'none');
  for(const f of s.falas){const t=f.k=='sonda'?f.x.sonda.map(t=>(t.passou?'PASSED  ':'BROKE   ')+t.teste+' -> '+(t.conseguiu?'succeeded':'failed')+' ('+t.detalhe+')').join('\n')+'\n':(f.k=='ia'?'AI: ':f.k=='tu'?'YOU: ':f.k=='pensa'?'  reasoning: ':f.k=='chamou'?'  called ':f.k=='voltou'?'  returned: ':f.k=='fim'?'  -- ':'')+f.x+'\n';
-  gTxt+=f.k=='pensa'||f.k=='voltou'||f.k=='fim'?'<span style="color:#777">'+gEsc(t)+'</span>':f.k=='tu'?'<b>'+gEsc(t)+'</b>':gEsc(t)}
- gDe+=s.falas.length;const p=s.parcial&&s.parcial.x?'<span style="color:'+(s.parcial.k=='pensa'?'#777':'#000')+'">'+gEsc((s.parcial.k=='pensa'?'  reasoning: ':'AI: ')+s.parcial.x)+' ▌</span>':'';
+  gTxt+=f.k=='pensa'||f.k=='voltou'||f.k=='fim'?'<span style="color:#8fa3cf">'+gEsc(t)+'</span>':f.k=='tu'?'<b>'+gEsc(t)+'</b>':gEsc(t)}
+ gDe+=s.falas.length;const p=s.parcial&&s.parcial.x?'<span style="color:'+(s.parcial.k=='pensa'?'#8fa3cf':'inherit')+'">'+gEsc((s.parcial.k=='pensa'?'  reasoning: ':'AI: ')+s.parcial.x)+' ▌</span>':'';
  const h=gTxt+p;if(h!==gUlt){gUlt=h;const b=$('gl'),noFim=b.scrollTop+b.clientHeight>=b.scrollHeight-40;b.innerHTML=h;if(noFim)b.scrollTop=1e9}
  $('gd').disabled=$('gE').disabled=!x.rodando||!!x.sonda}
 async function jz(r,msg,c){if(!confirm(msg))return;$('jzs').textContent='running… (do not close the page)';try{const j=await api(r,c);$('jzr').style.display='';$('jzr').textContent=j.texto;$('jzs').textContent='finished'}catch(e){$('jzs').textContent='';$('erro').textContent=e.message}jzVer()}

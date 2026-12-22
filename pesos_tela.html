@@ -63,12 +63,12 @@ textarea { width:100%; resize:vertical; flex:none; }
 #bTab td { white-space:normal; vertical-align:top; border:1px solid var(--bl); padding:3px 5px; font-size:11.5px; background:#fff; } #bTab th { position:static; }
 .pc { font-weight:bold; }
 </style>
+<link rel="stylesheet" href="/tema.css?9">
+
 </head>
-<body>
+<body class="editor">
 <header>
-  <div class="ico" title="Live weights">P</div>
-  <div class="proc"><b id="pPid">–</b> – <span id="pMod">–</span> · <span id="pAch">–</span> tensors on GPU (<span id="pGb">–</span> GB) · differ from disk: <b id="pEd" class="ed">0</b></div>
-  <a href="/entorno" title="benchmark, triage and search: the environment where the model improves itself" style="margin-right:8px">Environment</a>
+  <div class="proc"><span id="pMod">–</span> · <span id="pAch">–</span> editable tensors · <span id="pGb">–</span> GB · edited now: <b id="pEd" class="ed">0</b><span id="pPid" style="display:none"></span></div>
   <select id="pSel" onchange="trocaProc(this.value)" title="process being edited" style="max-width:250px;min-width:0"></select>
   <button id="bEdit" style="display:none" onclick="tornarEditavel()"><b>Make editable…</b></button>
   <button id="bDesf" onclick="desfazer()" disabled>Undo</button>
@@ -80,17 +80,17 @@ textarea { width:100%; resize:vertical; flex:none; }
     <legend>Tensors <span id="lQt"></span></legend>
     <div class="barra"><input id="fTxt" placeholder="filter by name (blk.23. / attn_output)" style="flex:1;min-width:110px" oninput="desenhaLista()">
       <select id="fTipo" onchange="desenhaLista()"><option value="efeito">edit has effect</option><option value="gpu">on GPU</option><option value="exps">experts</option><option value="edit">edited</option><option value="todos">all</option></select></div>
-    <div class="corpo lista"><table><thead><tr><th>Address</th><th>Type</th><th>Tensor</th><th class="n">MB</th></tr></thead><tbody id="lCorpo"></tbody></table></div>
+    <div class="corpo lista"><table><thead><tr><th>Address</th><th>Type</th><th>Tensor (name and technical name)</th><th class="n">MB</th></tr></thead><tbody id="lCorpo"></tbody></table></div>
   </fieldset>
 
   <fieldset id="visor">
-    <legend>Memory viewer <span id="vTit">– pick a tensor from the list</span></legend>
+    <legend>Weights <span id="vTit">– pick a tensor from the list</span></legend>
     <div class="barra">
       <button class="aba on" id="abaI" onclick="aba('img')">Image</button><button class="aba" id="abaN" onclick="aba('num')">Numbers</button>
       <label>block</label><button onclick="anda('vBlo',-1)">◀</button><input class="c" id="vBlo" type="number" value="0" min="0" onchange="mostrar()"><button onclick="anda('vBlo',1)">▶</button>
       <span id="navNum" style="display:none"><label>row</label> <button onclick="anda('vLin',-1)">◀</button><input class="c" id="vLin" type="number" value="0" min="0" onchange="ler()"><button onclick="anda('vLin',1)">▶</button>
         <label>column</label> <button onclick="anda('vCol',-128)">◀</button><input class="c" id="vCol" type="number" value="0" min="0" step="128" onchange="ler()"><button onclick="anda('vCol',128)">▶</button></span>
-      <span id="navImg"><select id="iModo" onchange="imagem()"><option value="valor">weight value</option><option value="diff">difference from disk</option></select>
+      <span id="navImg"><label>show</label><select id="iModo" onchange="imagem()"><option value="forca">weight strength</option><option value="valor">sign (positive / negative)</option><option value="diff">what changed from disk</option></select>
         <button onclick="zoomSel()" id="bZoom" disabled>Zoom to selection</button><button onclick="vr=null;sel=null;imagem()">Show all</button></span>
     </div>
     <div id="vAt" class="barra" style="display:none;padding-top:0"></div>
@@ -106,8 +106,8 @@ textarea { width:100%; resize:vertical; flex:none; }
       <span style="flex:1"></span><button onclick="restaurar(atual)">Restore this tensor</button>
     </div>
     <div class="est" id="aTit" style="padding-bottom:1px"><b>Activation of the last question:</b> ask a question in "Test on the model"</div>
-    <canvas id="aCv" width="1024" height="192"></canvas>
-    <div class="est" id="aInfo">row = layer (0 at top) · column = one of the 512 experts · color = how much it was used · click opens its weights</div>
+    <canvas id="aCv" width="1024" height="336"></canvas>
+    <div class="est" id="aInfo">each row is a layer (0 at the top), each column one of the 512 experts · blue = little used, yellow = heavily used · click opens its weights</div>
   </fieldset>
 
   <div id="dir">
@@ -127,7 +127,7 @@ textarea { width:100%; resize:vertical; flex:none; }
   </div>
 
   <fieldset id="tabela">
-    <legend>Table <span>– what you control in the model</span></legend>
+    <legend>Controls <span>– concepts, direction and saved edits</span></legend>
     <div class="barra"><button id="bNovoC" onclick="abreConceito()"><b>+ New concept…</b></button>
       <input id="sNome" placeholder="edit name" style="width:150px"><button onclick="salvar()">Save current edit</button>
       <span style="flex:1"></span><span class="fraco">The edit lives only on the GPU; the GGUF on disk never changes.</span></div>
@@ -140,7 +140,7 @@ textarea { width:100%; resize:vertical; flex:none; }
   <fieldset id="teste">
     <legend>Test on the model <span>temperature 0</span></legend>
     <div class="barra" style="flex-direction:column;align-items:stretch;overflow:auto;flex-wrap:nowrap">
-      <textarea id="tTxt" rows="2">Count from 1 to 12 in words, separated by commas.</textarea>
+      <textarea id="tTxt" rows="4">Count from 1 to 12 in words, separated by commas.</textarea>
       <div><button id="tBt" onclick="perguntar()"><b>Ask</b></button> <span id="tSeg" class="fraco"></span></div>
       <div class="rot">Current answer</div><div class="resp" id="tAgora"></div>
       <div class="rot">Previous answer</div><div class="resp fraco" id="tAntes"></div>
@@ -148,6 +148,11 @@ textarea { width:100%; resize:vertical; flex:none; }
   </fieldset>
 </main>
 <footer id="rod">ready</footer>
+<script>
+(function(){const m=document.querySelector('main'),l=document.createElement('div');l.id='lado';m.appendChild(l);l.appendChild(document.getElementById('teste'));l.appendChild(document.getElementById('tabela'));
+ const q=document.createElement('fieldset');q.id='ativq';q.innerHTML='<legend>Activation <span>– which experts the last question used</span></legend>';for(const i of ['aTit','aCv','aInfo'])q.appendChild(document.getElementById(i));m.appendChild(q);
+ const d=document.createElement('details');d.id='avanc';d.innerHTML='<summary>Search by value (advanced)</summary>';d.appendChild(document.getElementById('dir'));l.appendChild(d);})();
+</script>
 
 <div id="fundo"><div id="dlg">
   <h3><span id="dTit">Concept</span><a onclick="fecha()">✕</a></h3>
@@ -173,7 +178,7 @@ textarea { width:100%; resize:vertical; flex:none; }
       <div id="cVer"></div>
       <table id="bTab"></table>
       <div class="passo"><i>4</i>Turn it on in the model</div>
-      <div class="est" style="padding-left:0">Close and tick <b>Active</b> on the concept's row in the Table, with the value the bench approved. Unticking returns to the original.</div>
+      <div class="est" style="padding-left:0">Close and tick <b>Active</b> on the concept's row under Controls, with the value the bench approved. Unticking returns to the original.</div>
     </div>
   </div>
 </div></div>
@@ -187,7 +192,7 @@ function rod(msg, tipo) { $('rod').textContent = msg; $('rod').className = tipo 
 async function api(nome, corpo) {
   const r = await fetch('/api/' + nome, corpo ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(corpo)} : undefined);
   const d = await r.json();
-  if (!r.ok) { rod(d.erro || 'erro', 'er'); throw new Error(d.erro); }
+  if (!r.ok) { rod(d.erro || 'error', 'er'); throw new Error(d.erro); }
   return d;
 }
 const fmt = v => v === 0 ? '0' : (Math.abs(v) >= 1000 || Math.abs(v) < 1e-4 ? v.toExponential(3) : v.toFixed(6));
@@ -209,7 +214,7 @@ async function estado() {
   avisoProc = e.so_leitura ? 'This llama.cpp reads the weights straight from the file (read-only). Click "Make editable" to be able to edit.' : (e.repack ? 'This llama.cpp runs on CPU with repacking: editing Q4_K tensors does not change the answer (marked "no effect"). To edit everything, start it with --no-repack.' : '');
   desenhaLista(); desenhaTabela();
 }
-async function tudo() { tens = (await api('tensores')).tensores; edicoesL = (await api('edicoes')).edicoes; dirs = (await api('direcoes')).direcoes; await estado(); if (atual) await mostrar(); rod(avisoProc || 'refreshed', avisoProc ? 'er' : 'ok'); }
+async function tudo() { try { NOMES = (await api('nomes_estado')).nomes; } catch (e) {} tens = (await api('tensores')).tensores; edicoesL = (await api('edicoes')).edicoes; dirs = (await api('direcoes')).direcoes; await estado(); if (atual) await mostrar(); rod(avisoProc || 'refreshed', avisoProc ? 'er' : 'ok'); }
 async function trocaProc(pid) {
   rod('opening the process and locating the tensors (may take 1 min)…');
   try { await api('processo', {pid: +pid}); } catch (e) { await estado(); return; }
@@ -222,12 +227,19 @@ async function tornarEditavel() {
 }
 function desenhaLista() {
   const f = $('fTxt').value.trim().toLowerCase(), tp = $('fTipo').value;
-  const v = tens.filter(t => (!f || t[0].toLowerCase().includes(f)) && (tp === 'todos' || (tp === 'gpu' && t[4]) || (tp === 'efeito' && t[4] && t[8] !== false) || (tp === 'exps' && reExp.test(t[0])) || (tp === 'edit' && t[7])));
+  const v = tens.filter(t => (!f || t[0].toLowerCase().includes(f) || apelido(t[0])[0].toLowerCase().includes(f)) && (tp === 'todos' || (tp === 'gpu' && t[4]) || (tp === 'efeito' && t[4] && t[8] !== false) || (tp === 'exps' && reExp.test(t[0])) || (tp === 'edit' && t[7])));
   $('lQt').textContent = v.length + ' of ' + tens.length;
   $('lCorpo').innerHTML = v.slice(0, 800).map(t => {
     const m = ativ && reExp.exec(t[0]); const na = m ? ativ.mapa[+m[1]].filter(x => x > 0).length : 0;
     const marca = !t[4] ? '<span class="tag" title="the engine uses a converted copy of this tensor; it cannot be edited live">off-GPU</span>' : (t[8] === false ? '<span class="tag" title="in testing, editing this tensor type on the GPU did not change the answer">no effect</span>' : '');
-    return `<tr class="cl${t[0]===atual?' sel':''}${na?' ativo':''}" onclick="escolher('${esc(t[0])}')"><td class="fraco">${t[4] || '–'}</td><td class="fraco">${t[1]}</td><td class="${t[7]?'ed':(t[8]===false||!t[4]?'fraco':'')}" title="${t[2].join('×')}">${esc(t[0])}${na?` <span class="at">${na}</span>`:''}${marca}</td><td class="n fraco">${(t[3]/1048576).toFixed(1)}</td></tr>`; }).join('');
+    return `<tr class="cl${t[0]===atual?' sel':''}${na?' ativo':''}" onclick="escolher('${esc(t[0])}')"><td class="fraco">${t[4] || '–'}</td><td class="fraco">${t[1]}</td><td class="${t[7]?'ed':(t[8]===false||!t[4]?'fraco':'')}" title="${esc(apelido(t[0])[1])} (${t[2].join('×')})"><b style="font-weight:normal">${esc(apelido(t[0])[0])}</b><br><span class="fraco" style="font-size:10.5px">${esc(t[0])}</span>${na?` <span class="at">${na}</span>`:''}${marca}</td><td class="n fraco">${(t[3]/1048576).toFixed(1)}</td></tr>`; }).join('');
+}
+// ---------- plain-language names given by the model itself ("Tensor names" tab) ----------
+let NOMES = {};
+function apelido(n) {
+  const m = /^blk\.(\d+)\.(.+)$/.exec(n), a = NOMES[m ? m[2] : n];
+  if (!a) return [n, 'No name yet: use the Tensor names tab.'];
+  return [(m ? 'Layer ' + m[1] + ' · ' : '') + a[0], a[1]];
 }
 function desenhaTabela() {
   let h = '';
@@ -257,7 +269,7 @@ async function ler() {
   if (!atual) return;
   const d = vis = await api(`ler?t=${encodeURIComponent(atual)}&linha=${+$('vLin').value||0}&bloco=${+$('vBlo').value||0}&col=${+$('vCol').value||0}&n=128`);
   dimsAt = d.dims;
-  $('vTit').innerHTML = `– <b style="color:#000">${esc(d.nome)}</b> · ${d.tipo} · ${d.dims[0]} columns × ${d.dims[1]} rows${d.dims[2]>1?' × '+d.dims[2]+' blocks':''} · ${d.endereco}`;
+  $('vTit').innerHTML = `– <b style="color:inherit">${esc(d.nome)}</b> · ${d.tipo} · ${d.dims[0]} columns × ${d.dims[1]} rows${d.dims[2]>1?' × '+d.dims[2]+' blocks':''} · ${d.endereco}`;
   $('bTit').textContent = '– ' + d.nome; $('vCol').value = d.col;
   const mx = Math.max(Math.abs(d.min), Math.abs(d.max)) || 1;
   let h = '<tr><th></th>' + [0,1,2,3,4,5,6,7].map(i => `<th>+${i}</th>`).join('') + '</tr>';
@@ -307,23 +319,27 @@ function editar(td, col, v) {
 async function imagem() {
   if (!atual) return;
   const cx = $('imgCx'), w = Math.max(64, Math.min(1000, Math.round(cx.clientWidth))), h = Math.max(32, Math.min(600, Math.round(cx.clientHeight)));
-  let u = `imagem?t=${encodeURIComponent(atual)}&bloco=${+$('vBlo').value||0}&modo=${$('iModo').value}&w=${w}&h=${h}`;
+  const perto = vr && (vr.c1 - vr.c0) <= w && (vr.l1 - vr.l0) <= h;
+  let u = `imagem?t=${encodeURIComponent(atual)}&bloco=${+$('vBlo').value||0}&modo=${perto && $('iModo').value === 'forca' ? 'valor' : $('iModo').value}&w=${w}&h=${h}`;
   if (vr) u += `&c0=${vr.c0}&c1=${vr.c1}&l0=${vr.l0}&l1=${vr.l1}`;
   rod('reading the matrix…');
   const d = img = await api(u);
   const cv = $('iCv'), bin = atob(d.dados), c = cv.getContext('2d');
   cv.width = d.w; cv.height = d.h;
-  const im = c.createImageData(d.w, d.h), px = im.data, dif = d.modo === 'diff';
+  const im = c.createImageData(d.w, d.h), px = im.data, dif = d.modo === 'diff', frc = d.modo === 'forca';
+  const RAMPA = [[6,10,20],[24,44,120],[36,120,190],[60,200,190],[255,211,92],[255,255,255]];
+  const rampa = f => { const p = Math.min(0.9999, Math.max(0, f)) * (RAMPA.length - 1), i = Math.floor(p), u = p - i, A = RAMPA[i], Bc = RAMPA[i + 1]; return [A[0] + (Bc[0] - A[0]) * u, A[1] + (Bc[1] - A[1]) * u, A[2] + (Bc[2] - A[2]) * u]; };
   for (let i = 0; i < bin.length; i++) {
     let v = bin.charCodeAt(i); if (v > 127) v -= 256;
     const a = Math.pow(Math.abs(v) / 127, 0.6), k = i * 4;
-    if (dif) { px[k] = v >= 0 ? 16 + 239 * a : 16; px[k+1] = 18 + 170 * a; px[k+2] = v >= 0 ? 20 : 20 + 235 * a; }
-    else { px[k] = v >= 0 ? 16 + 230 * a : 16 + 30 * a; px[k+1] = 18 + (v >= 0 ? 50 : 100) * a; px[k+2] = v >= 0 ? 20 + 40 * a : 20 + 225 * a; }
+    if (frc) { const r = rampa(Math.pow(Math.abs(v) / 127, 0.8)); px[k] = r[0]; px[k+1] = r[1]; px[k+2] = r[2]; }
+    else if (dif) { px[k] = v >= 0 ? 16 + 239 * a : 16; px[k+1] = 18 + 170 * a; px[k+2] = v >= 0 ? 20 : 20 + 235 * a; }
+    else { px[k] = v >= 0 ? 10 + 245 * a : 10 + 20 * a; px[k+1] = 14 + (v >= 0 ? 110 : 150) * a; px[k+2] = v >= 0 ? 24 + 50 * a : 24 + 231 * a; }
     px[k+3] = 255;
   }
   c.putImageData(im, 0, 0);
   sel = null; desenhaSel();
-  $('vEst').innerHTML = estAt + `columns <b>${d.c0}–${d.c1-1}</b> · rows <b>${d.l0}–${d.l1-1}</b> · block <b>${d.bloco}</b> · largest value <b>${fmt(d.escala)}</b> · ` + (dif ? 'yellow = went up, blue = went down vs disk, black = same' : 'red = positive, blue = negative, black = zero') + (d.amostra ? ' · large tensor: one row per pixel' : '') + ' · drag to select, click to see the number';
+  $('vEst').innerHTML = estAt + `columns <b>${d.c0}–${d.c1-1}</b> · rows <b>${d.l0}–${d.l1-1}</b> · block <b>${d.bloco}</b> · largest value <b>${fmt(d.escala)}</b> · ` + (frc ? 'dark = weak weights, yellow and white = strong weights' : dif ? 'yellow = went up, blue = went down vs disk, black = same' : 'orange = positive, blue = negative, dark = zero') + (d.amostra ? ' · large tensor: one row per pixel' : '') + ' · drag to select, click to see the number';
   rod('ready', 'ok');
 }
 function celula(e) {
@@ -360,7 +376,16 @@ async function operar() {
   if ((alc === 'tensor' || alc === 'bloco' || alc === 'achados') && !confirm(`Apply "${$('oOp').selectedOptions[0].text} ${corpo.v}" on: ${$('oAlc').selectedOptions[0].text} of ${atual}?`)) return;
   rod('applying…');
   const r = await api('op', corpo);
-  await depois(`${r.mudados.toLocaleString('en-US')} values changed on the GPU in ${r.seg} s`);
+  let m = `${r.mudados.toLocaleString('en-US')} values changed on the GPU in ${r.seg} s`;
+  const k = r.quant, n3 = x => x.toLocaleString('en-US', {maximumSignificantDigits: 3});
+  if (k) {
+    m += ` · quantized weight (${k.tipo}, blocks of ${k.bloco})`;
+    if (k.pedido != null) m += k.pedido > 0 && k.realizado === 0 ? ' · THE EDIT DID NOT TAKE: the requested change is smaller than the quantization step' : ` · requested ${n3(k.pedido)}, achieved ${n3(k.realizado)} (${k.pedido ? Math.round(100 * (1 - k.sobra / k.pedido)) : 100}% faithful)`;
+    else m += ` · achieved ${n3(k.realizado)}`;
+    m += k.vizinhos ? ` · ${k.vizinhos.toLocaleString('en-US')} neighbors outside the selection also changed (strength ${n3(k.vizinhos_forca)})` : ' · no neighbor touched';
+  }
+  await depois(m);
+  if (k && (k.vizinhos || (k.pedido > 0 && k.realizado === 0))) $('rod').className = 'er';
 }
 async function desligar() {
   const m = reExp.exec(atual), b = +$('vBlo').value || 0;
@@ -464,14 +489,15 @@ async function perguntar() {
 }
 function desenhaAtiv(aviso) {
   const cv = $('aCv'), c = cv.getContext('2d'), L = 48, E = 512, lw = cv.width / E, lh = cv.height / L;
-  c.fillStyle = '#101214'; c.fillRect(0, 0, cv.width, cv.height);
+  c.fillStyle = '#060a14'; c.fillRect(0, 0, cv.width, cv.height);
+  c.fillStyle = 'rgba(143,163,207,.07)'; for (let y = 0; y < L; y += 2) c.fillRect(0, y * lh, cv.width, lh);
   let t = '<b>Activation of the last question:</b> ' + (aviso || 'ask a question in "Test on the model"');
   if (ativ) {
     let mx = 0, usados = 0; ativ.mapa.forEach(l => l.forEach(v => { if (v > mx) mx = v; if (v > 0) usados++; }));
     for (let y = 0; y < L; y++) for (let x = 0; x < E; x++) {
       const v = ativ.mapa[y][x]; if (v <= 0) continue;
       const f = Math.sqrt(v / mx);
-      c.fillStyle = `hsl(${Math.round(130 - 130 * f)},85%,${Math.round(30 + 30 * f)}%)`;
+      c.fillStyle = `hsl(${Math.round(205 - 165 * f)},95%,${Math.round(42 + 30 * f)}%)`;
       c.fillRect(x * lw, y * lh, lw, lh);
     }
     t = `<b>Activation of the last question:</b> ${ativ.tokens} tokens · <b>${usados}</b> of ${L * E} experts used (${ativ.k} per token and layer)`;
@@ -480,7 +506,7 @@ function desenhaAtiv(aviso) {
     c.fillStyle = '#00e5ff';
     let pegou = 0;
     for (const a of noMapa.alvo) { c.fillRect(a[1] * lw - 1, a[0] * lh, lw + 2, lh); if (ativ && ativ.mapa[a[0]][a[1]] > 0) pegou++; }
-    t += ` · <span style="color:#007a8a"><b>light blue = concept "${esc(noMapa.nome)}"</b> (${noMapa.alvo.length} experts${ativ ? `, ${pegou} used in this question` : ''})</span>`;
+    t += ` · <span style="color:#5fd0ff"><b>light blue = concept "${esc(noMapa.nome)}"</b> (${noMapa.alvo.length} experts${ativ ? `, ${pegou} used in this question` : ''})</span>`;
   }
   $('aTit').innerHTML = t;
 }

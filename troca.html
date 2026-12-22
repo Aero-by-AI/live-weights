@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Answer swap - Live weights</title>
+<style>
+body{font:12px Tahoma,Verdana,sans-serif;background:#f0f0f0;color:#000;margin:8px}
+fieldset{border:1px solid #a0a0a0;margin:0 0 8px;padding:6px 8px;background:#f0f0f0}
+legend{padding:0 4px}
+table{border-collapse:collapse;background:#fff;width:100%}
+th,td{border:1px solid #c8c8c8;padding:3px 6px;text-align:left;vertical-align:top}
+th{background:#e4e4e4;font-weight:normal}
+button{font:12px Tahoma;padding:2px 10px;margin-right:4px}
+input[type=text]{font:12px Tahoma;box-sizing:border-box;padding:3px 4px}
+.ok{color:#006400}.ruim{color:#b00000}.cinza{color:#666}
+.barra{height:14px;background:#fff;border:1px solid #a0a0a0;position:relative}
+.barra div{height:100%;background:#3a7bd5}
+.linha{display:flex;gap:8px;align-items:center;margin:4px 0}
+.grade{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+tr.mudou td{background:#fdeeee}
+tr.desl td{color:#888}
+.res{background:#fff;border:1px solid #c8c8c8;padding:6px;margin:4px 0;min-height:34px}
+a{color:#00008b}
+</style>
+<link rel="stylesheet" href="/tema.css?5">
+</head><body>
+<div class="linha"><b>Answer swap</b> <span class="cinza">pick a question, give the new answer, see what else changed</span>
+<span style="flex:1"></span></div>
+
+<fieldset><legend>Status</legend>
+<div class="linha">Model port: <b id="porta"></b></div>
+<div class="linha"><span id="passo">no job running</span><div class="barra" style="flex:1"><div id="prog" style="width:0"></div></div></div>
+<div id="erro" class="ruim"></div>
+</fieldset>
+
+<fieldset><legend>1. New swap</legend>
+<div class="linha">Question: <input type="text" id="np" style="flex:3" placeholder="What does a hen lay? Answer with one word.">
+New answer: <input type="text" id="nr" style="flex:1" placeholder="Pumpkin">
+<button id="bCriar" onclick="criar()"><b>Swap</b></button></div>
+<div class="cinza">Takes about a minute and a half per piece of the new word. Works best with questions that have a short answer.</div>
+</fieldset>
+
+<fieldset><legend>2. Swaps made</legend>
+<table><thead><tr><th style="width:60px">On</th><th>Question</th><th>Original answer</th><th>New answer</th><th>Answers now</th><th style="width:70px"></th></tr></thead>
+<tbody id="trocas"></tbody></table>
+<div class="linha"><button onclick="ligar('todas',1)">Turn all on</button><button onclick="ligar('todas',0)">Turn all off</button>
+<span class="cinza" id="resumo"></span></div>
+</fieldset>
+
+<div class="grade">
+<fieldset><legend>3. Ask (with the swaps and without them)</legend>
+<div class="linha"><input type="text" id="pq" style="flex:1" placeholder="Write any question, for example the same one in other words" onkeydown="if(event.key=='Enter')perguntar()">
+<button onclick="perguntar()">Ask</button></div>
+<table><thead><tr><th style="width:50%">With the swaps on</th><th>Original model</th></tr></thead>
+<tbody><tr><td class="res" id="rc"></td><td class="res" id="rs"></td></tr></tbody></table>
+<div id="rv" class="cinza"></div>
+</fieldset>
+
+<fieldset><legend>4. What else changed (control set)</legend>
+<div class="linha"><b id="bres"></b></div>
+<div class="linha"><input type="text" id="bq" style="flex:1" placeholder="Add a question to the control set" onkeydown="if(event.key=='Enter')bat()">
+<button onclick="bat()">Add</button>
+<label><input type="checkbox" id="so" onchange="ver()"> only the ones that changed</label></div>
+<div style="max-height:420px;overflow:auto">
+<table><thead><tr><th>Question</th><th>Original</th><th>Now</th><th style="width:24px"></th></tr></thead><tbody id="bat"></tbody></table></div>
+</fieldset>
+</div>
+
+<script>
+const $=i=>document.getElementById(i);
+const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+async function api(r,c){const o=c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{};
+ const x=await fetch('/api/'+r,o);const j=await x.json();if(!x.ok)throw new Error(j.erro||'error');return j}
+function erro(e){$('erro').textContent=e&&e.message?e.message:(e||'')}
+let E=null;
+async function ver(){let s;try{s=await api('troca_estado')}catch(e){return}
+ E=s;const j=s.job;
+ $('porta').innerHTML=s.porta_fechada?'<span class="ruim">CLOSED to the other programs (a swap is on or a job is running)</span>':'<span class="ok">open (weights identical to disk)</span>';
+ $('passo').textContent=j.rodando?(j.passo||'working')+'…':(j.fim?'last job finished at '+j.fim:'no job running');
+ $('prog').style.width=(j.rodando?j.pct:0)+'%';
+ if(j.erro&&!j.rodando)$('erro').textContent=j.erro;
+ $('bCriar').disabled=j.rodando;
+ $('trocas').innerHTML=s.trocas.length?s.trocas.map(t=>{const ok=t.ligada?(t.agora===t.nova):(t.agora===t.original);
+  return '<tr class="'+(t.ligada?'':'desl')+'"><td><input type="checkbox" '+(t.ligada?'checked':'')+' '+(j.rodando?'disabled':'')+' onchange="ligar(\''+t.id+'\',this.checked?1:0)"></td><td>'+esc(t.pergunta)+'</td><td>'+esc(t.original)+'</td><td><b>'+esc(t.nova)+'</b></td><td class="'+(ok?'ok':'ruim')+'">'+esc(t.agora||'')+'</td><td><button '+(j.rodando?'disabled':'')+' onclick="apagar(\''+t.id+'\')">Delete</button></td></tr>'}).join(''):'<tr><td colspan="6" class="cinza">No swaps yet. Write a question and the new answer above.</td></tr>';
+ const lig=s.trocas.filter(t=>t.ligada).length;$('resumo').textContent=s.trocas.length+' swap(s), '+lig+' on · '+s.biblioteca+' protection states';
+ const med=s.bateria.filter(b=>b.agora!=null&&b.base!=null&&!b.trocada),mud=med.filter(b=>b.mudou);
+ $('bres').innerHTML=!s.bateria.length?'<span class="cinza">control set is empty</span>':!med.length?'<span class="cinza">not measured yet</span>':mud.length?'<span class="ruim">'+mud.length+' of '+med.length+' control answers changed</span>':'<span class="ok">none of the '+med.length+' control answers changed</span>';
+ const so=$('so').checked;
+ $('bat').innerHTML=s.bateria.filter(b=>!so||b.mudou).map(b=>'<tr class="'+(b.mudou?'mudou':'')+'"><td>'+esc(b.pergunta)+(b.trocada?' <span class="cinza">(this is a swap that is on)</span>':'')+'</td><td>'+esc(b.base)+'</td><td>'+esc(b.agora)+'</td><td><a href="#" title="remove from the control set" onclick="tirar(\''+encodeURIComponent(b.pergunta)+'\');return false">✕</a></td></tr>').join('')}
+async function criar(){erro('');const p=$('np').value.trim(),r=$('nr').value.trim();if(!p||!r){erro('Write the question and the new answer.');return}
+ if(!confirm('Swap the answer to this question for "'+r+'"?\nWhile any swap is on, the other programs lose access to the model.'))return;
+ try{await api('troca_criar',{pergunta:p,nova:r});$('np').value='';$('nr').value='';ver()}catch(e){erro(e)}}
+async function ligar(id,v){erro('');try{await api('troca_ligar',{id:id,ligada:v});ver()}catch(e){erro(e);ver()}}
+async function apagar(id){if(!confirm('Delete this swap?'))return;erro('');try{await api('troca_apagar',{id:id});ver()}catch(e){erro(e)}}
+async function perguntar(){erro('');const t=$('pq').value.trim();if(!t)return;$('rc').textContent=$('rs').textContent='…';$('rv').textContent='';
+ try{const j=await api('troca_perguntar',{texto:t});$('rc').textContent=j.com;$('rs').textContent=j.sem;
+  $('rv').innerHTML=j.mudou?'<span class="ruim">The swaps changed this answer.</span>':'<span class="ok">Same answer as the original model.</span>'}catch(e){$('rc').textContent=$('rs').textContent='';erro(e)}}
+async function bat(){erro('');const t=$('bq').value.trim();if(!t)return;try{await api('troca_bateria',{texto:t});$('bq').value='';ver()}catch(e){erro(e)}}
+async function tirar(p){erro('');try{await api('troca_bateria',{tirar:decodeURIComponent(p)});ver()}catch(e){erro(e)}}
+ver();setInterval(ver,1500);
+</script></body></html>

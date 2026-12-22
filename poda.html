@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Neural pruning - Live weights</title>
+<style>
+body{margin:14px}
+.linha{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
+.cartao{border:1px solid #1b2747;border-radius:10px;padding:14px 16px;margin-bottom:12px;background:#0d1730}
+.cartao.on{border-color:#ffa64d;box-shadow:0 0 0 1px rgba(255,166,77,.35)}
+.cartao h3{margin:0;font-size:16px;color:#fff;display:flex;align-items:center;gap:10px}
+.cartao h3 span{flex:1}
+.liga{position:relative;width:44px;height:24px;border-radius:12px;background:#24345c;border:0;padding:0;cursor:pointer;flex:none}
+.liga::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#8fa3cf;transition:left .15s}
+.liga.on{background:#ffa64d}.liga.on::after{left:23px;background:#fff}
+.liga:disabled{opacity:.45;cursor:default}
+.corpo{display:grid;grid-template-columns:minmax(300px,1fr) minmax(420px,1.5fr);gap:18px;margin-top:12px;align-items:start}
+@media(max-width:900px){.corpo{grid-template-columns:1fr}}
+.num{font-size:26px;font-weight:600;color:#fff;font-family:system-ui,sans-serif !important}.num small{font-family:system-ui,sans-serif !important;font-size:13px;font-weight:400;color:#8fa3cf}
+.sim{color:#5fe08a}.nao{color:#ff7a7a}.meio{color:#ffd166}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td .cinza{display:block;font-size:12px}
+.bar{display:inline-block;vertical-align:middle;width:90px;height:8px;border-radius:4px;background:#0b1224;border:1px solid #1b2747;overflow:hidden;margin-right:8px}
+.bar i{display:block;height:100%}
+.arv{display:grid;grid-template-columns:auto repeat(48,minmax(0,1fr));gap:2px;align-items:center;font-size:12px}
+.arv .r{color:#8fa3cf;padding-right:8px;white-space:nowrap}
+.arv .c{height:14px;border-radius:2px}
+.arv .v{background:#2f9e62}.arv .p{background:transparent;border:1px dashed #c9743a;box-sizing:border-box}.arv .x{background:#111a30}
+.arv .e{color:#55668f;font-size:10px;text-align:center}
+.leg{display:flex;gap:14px;margin-top:8px;color:#8fa3cf;font-size:12px;flex-wrap:wrap}.leg i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-2px;margin-right:5px}
+#barra{height:8px;border-radius:5px;background:#0b1224;border:1px solid #1b2747;overflow:hidden;margin:6px 0 12px}
+#barra div{height:100%;width:0;background:linear-gradient(90deg,#3a7bd5,#5fd0ff)}
+</style>
+<link rel="stylesheet" href="/tema.css?9">
+</head><body>
+<div class="cinza" style="margin-bottom:10px">Like pruning a tree: it removes the branches that arithmetic does not use and checks that the sums still come out exact. Each profile is a list of model parts that were switched off one by one, keeping the cut only when the sums did not change. Switch on and off with one click; only one profile at a time.</div>
+<div class="linha"><span id="passo" class="cinza"></span></div><div id="barra"><div id="pct"></div></div>
+<div id="cartoes" class="cinza">loading…</div>
+<script>
+const $=i=>document.getElementById(i);
+const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+async function api(r,c){const o=c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{};
+ const x=await fetch('/api/'+r,o);const j=await x.json();if(!x.ok)throw new Error(j.erro||'error');return j}
+let ult='';
+const cor=(a,t)=>a>=t?'sim':(a>=t*.75?'meio':'nao'),hex={sim:'#5fe08a',meio:'#ffd166',nao:'#ff7a7a'};
+function linha(rot,ex,a,t){const c=cor(a,t);return '<tr><td>'+esc(rot)+(ex?' <span class="cinza">'+esc(ex)+'</span>':'')+'</td><td class="n"><span class="bar"><i style="width:'+100*a/t+'%;background:'+hex[c]+'"></i></span><span class="'+c+'">'+a+' of '+t+'</span></td></tr>'}
+function arvore(s,p){let h='<div class="arv"><div></div>';for(let c=0;c<48;c++)h+='<div class="e">'+(c%6==0?c:'')+'</div>';
+ for(const [f,rot] of s.familias){const tem=s.tem[f]||[],cut=p.grade[f]||[];h+='<div class="r">'+esc(rot)+'</div>';
+  for(let c=0;c<48;c++)h+='<div class="c '+(cut.includes(c)?'p':(tem.includes(c)?'v':'x'))+'" title="'+esc(rot)+', layer '+c+': '+(cut.includes(c)?'pruned':(tem.includes(c)?'kept':'does not exist in this layer'))+'"></div>'}
+ return h+'</div><div class="leg"><span><i style="background:#2f9e62"></i>kept</span><span><i style="border:1px dashed #c9743a;box-sizing:border-box"></i>pruned</span><span><i style="background:#111a30"></i>does not exist in this layer</span><span>columns = layers 0 to 47</span></div>'}
+function cartao(s,p,oc){const pct=Math.round(100*p.n/s.total);
+ return '<div class="cartao '+(p.ligado?'on':'')+'"><h3><button class="liga '+(p.ligado?'on':'')+'" '+oc+' onclick="ligar(\''+p.id+'\','+(p.ligado?0:1)+')"></button><span>'+esc(p.nome)+'</span><span class="'+(p.ligado?'':'cinza')+'" style="flex:none;font-size:12px;font-weight:400;'+(p.ligado?'color:#ffa64d':'')+'">'+(p.ligado?'on':'off')+'</span></h3>'+
+  '<div style="margin-top:8px">'+esc(p.faz)+'</div><div class="corpo"><div><div class="num">'+p.n+' <small>of '+s.total+' parts pruned ('+pct+'%)</small></div>'+
+  '<div class="cinza" style="margin:10px 0 4px">New sums, never seen by the pruning</div><table>'+s.niveis.map(n=>linha(n[0]+'. '+n[1],n[2],p.novas[n[0]],20)).join('')+linha('General knowledge','capital, colour, animal',p.gerais,10)+'</table></div>'+
+  '<div><div class="cinza" style="margin-bottom:6px">What was removed, by part type and layer</div>'+arvore(s,p)+'</div></div></div>'}
+async function ver(){let s;try{s=await api('poda_estado')}catch(e){return}
+ $('pct').style.width=(s.job.rodando?s.job.pct:0)+'%';
+ $('passo').innerHTML=s.job.rodando?esc(s.job.passo||'working')+'…':(s.job.erro?'<span class="nao">'+esc(s.job.erro)+'</span>':(s.ligado=='parcial'?'<span class="meio">There are '+s.podadas+' pruned parts that do not make up a whole profile. <button onclick="ligar(\'\',0)">Restore all</button></span>':(s.outros?'<span class="cinza">There are other edited weights outside pruning; turn them off before pruning.</span>':'')));
+ const j=JSON.stringify([s.perfis,s.job.rodando,s.outros]);if(j==ult)return;ult=j;
+ if(!s.tem){s.tem={};}
+ s.tem=TEM;$('cartoes').innerHTML=s.perfis.map(p=>cartao(s,p,s.job.rodando?'disabled':'')).join('')}
+let TEM={};
+async function inicio(){try{const t=(await api('tensores')).tensores;for(const x of t){const m=/^blk\.(\d+)\.(.+)\.weight$/.exec(x[0]);if(m&&x[4])(TEM[m[2]]=TEM[m[2]]||[]).push(+m[1])}}catch(e){}
+ ver();setInterval(ver,2000)}
+function erro(e){$('passo').innerHTML='<span class="nao">'+esc(e.message||e)+'</span>'}
+async function ligar(id,l){try{await api('poda_ligar',{id:id,ligada:l});ult='';ver()}catch(e){erro(e)}}
+inicio();
+</script></body></html>

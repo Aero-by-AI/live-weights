@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Map - Live weights</title>
+<style>
+html,body{height:100%;margin:0}
+body{font:12px Tahoma,Verdana,sans-serif;background:#070b16;color:#dfe6f5;display:flex;flex-direction:column;overflow:hidden}
+#topo{display:flex;gap:8px;align-items:center;padding:8px 10px;background:#0d1426;border-bottom:1px solid #1d2a4a}
+#topo input{flex:1;font:12px Tahoma;padding:5px 7px;background:#0a1020;border:1px solid #2a3b66;color:#dfe6f5;border-radius:3px}
+button{font:12px Tahoma;padding:5px 12px;background:#1b2a50;border:1px solid #35508f;color:#dfe6f5;border-radius:3px;cursor:pointer}
+button:hover{background:#253970}button:disabled{opacity:.45;cursor:default}
+#meio{flex:1;display:flex;min-height:0}
+#tela{flex:1;position:relative;min-width:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+#lado{width:310px;background:#0d1426;border-left:1px solid #1d2a4a;padding:10px;overflow:auto;box-sizing:border-box}
+#lado h3{margin:0 0 6px;font-size:13px;font-weight:bold;color:#fff}
+#lado .q{font-size:13px;line-height:1.4;margin-bottom:8px}
+.cx{background:#0a1020;border:1px solid #1d2a4a;border-radius:4px;padding:8px;margin:8px 0}
+.cx input[type=text]{width:100%;box-sizing:border-box;font:12px Tahoma;padding:5px 7px;background:#070b16;border:1px solid #2a3b66;color:#dfe6f5;border-radius:3px;margin:4px 0}
+.rot{color:#8fa3cf}.ok{color:#5fe08a}.ruim{color:#ff7b7b}
+.viz{display:block;padding:3px 0;color:#9fc0ff;cursor:pointer;text-decoration:none}.viz:hover{color:#fff}
+.bola{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+#leg{position:absolute;left:10px;bottom:10px;background:rgba(13,20,38,.85);border:1px solid #1d2a4a;border-radius:4px;padding:6px 9px;line-height:1.7}
+#cont{position:absolute;left:10px;top:10px;color:#8fa3cf;line-height:1.6}
+#cont b{color:#fff;font-size:20px;font-weight:normal}
+#dica{position:absolute;pointer-events:none;background:rgba(13,20,38,.95);border:1px solid #35508f;border-radius:4px;padding:5px 8px;display:none;max-width:280px;line-height:1.4}
+#barra{height:3px;background:#3a7bd5;width:0;transition:width .4s}
+</style></head><body>
+<div id="topo"><input id="np" placeholder="Map a new question (short answers work best). E.g.: What is the capital of Spain? Answer with one word." onkeydown="if(event.key=='Enter')mapear()">
+<button id="bMap" onclick="mapear()">Map</button><span id="passo" class="rot"></span></div>
+<div id="barra"></div>
+<div id="meio">
+<div id="tela"><canvas id="c"></canvas>
+<div id="cont"><b id="n">0</b> mapped points<br><span id="sub"></span></div>
+<div id="leg"><span class="bola" style="background:#4da3ff"></span>mapped &nbsp; <span class="bola" style="background:#ffa64d"></span>swap on &nbsp; <span class="bola" style="background:#8d96ab"></span>swap off<br>
+<span id="legG"></span><span class="rot">close = similar states · line = most similar neighbour · drag to move, scroll to zoom</span></div>
+<div id="dica"></div></div>
+<div id="lado"><h3>Point</h3><div class="rot">Click a point on the map to see the question and its neighbours, and to swap the answer.</div></div>
+</div>
+<script>
+const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d');
+const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+async function api(r,c){const o=c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{};
+ const x=await fetch('/api/'+r,o);const j=await x.json();if(!x.ok)throw new Error(j.erro||'error');return j}
+let cru='',P=[],sel=null,hov=null,Z=1,OX=0,OY=0,novo={},vistos=null,job={},T0=performance.now();
+const PALETA=['#5fe08a','#c58cff','#ffd35c','#ff7eb6','#5fd0ff','#ff9d5c'],GR={};
+function corGrupo(g){if(!(g in GR))GR[g]=PALETA[Object.keys(GR).length%PALETA.length];return GR[g]}
+const cor=p=>p.troca?(p.troca.ligada?'#ffa64d':'#8d96ab'):(p.grupo?corGrupo(p.grupo):'#4da3ff');
+function tam(){const r=cv.parentElement.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;g.setTransform(d,0,0,d,0,0);cv._w=r.width;cv._h=r.height}
+function pos(p){const s=Math.min(cv._w,cv._h)*0.42*Z;return [cv._w/2+OX+p.xy[0]*s,cv._h/2+OY-p.xy[1]*s]}
+function desenha(){const w=cv._w,h=cv._h,t=(performance.now()-T0)/1000;g.clearRect(0,0,w,h);
+ const gr=g.createRadialGradient(w/2,h/2,0,w/2,h/2,Math.max(w,h)*0.7);gr.addColorStop(0,'#101a36');gr.addColorStop(1,'#070b16');g.fillStyle=gr;g.fillRect(0,0,w,h);
+ const xy=P.map(pos);
+ for(let i=0;i<P.length;i++)for(const [j,c] of P[i].viz.slice(0,3)){if(!xy[j])continue;const dest=sel!=null&&(i==sel||j==sel)||hov!=null&&(i==hov||j==hov);
+  g.strokeStyle=dest?'rgba(160,200,255,.85)':'rgba(90,130,220,'+Math.max(.06,(c-.7)*1.1).toFixed(2)+')';g.lineWidth=dest?1.6:1;g.beginPath();g.moveTo(xy[i][0],xy[i][1]);g.lineTo(xy[j][0],xy[j][1]);g.stroke()}
+ for(let i=0;i<P.length;i++){const p=P[i],[x,y]=xy[i],c=cor(p),r=(i==sel?9:i==hov?8:6)+(novo[p.id]?3*Math.abs(Math.sin(t*3)):0);
+  const gl=g.createRadialGradient(x,y,0,x,y,r*4);gl.addColorStop(0,c+'aa');gl.addColorStop(1,c+'00');g.fillStyle=gl;g.beginPath();g.arc(x,y,r*4,0,7);g.fill();
+  g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill();
+  if(i==sel){g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(x,y,r+4+Math.sin(t*4),0,7);g.stroke()}
+  if(p.troca&&p.troca.ligada){g.strokeStyle='#ffa64d';g.lineWidth=1.5;g.beginPath();g.arc(x,y,r+3,0,7);g.stroke()}
+  g.fillStyle=i==sel||i==hov?'#fff':'rgba(223,230,245,.8)';g.font=(i==sel?'bold ':'')+'12px Tahoma';
+  g.fillText(p.troca&&p.troca.ligada?p.resposta+' → '+p.troca.nova:(p.resposta||'?'),x+r+5,y+4)}
+ requestAnimationFrame(desenha)}
+function acha(mx,my){let m=null,md=14;P.forEach((p,i)=>{const [x,y]=pos(p),d=Math.hypot(x-mx,y-my);if(d<md){md=d;m=i}});return m}
+let arr=null;
+cv.onmousedown=e=>{arr=[e.clientX,e.clientY,OX,OY,false];cv.style.cursor='grabbing'};
+window.onmouseup=e=>{if(arr&&!arr[4]){const r=cv.getBoundingClientRect(),i=acha(e.clientX-r.left,e.clientY-r.top);if(i!=null||e.target==cv){sel=i;lado()}}arr=null;cv.style.cursor='grab'};
+cv.onmousemove=e=>{const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+ if(arr){if(Math.hypot(e.clientX-arr[0],e.clientY-arr[1])>3)arr[4]=true;OX=arr[2]+e.clientX-arr[0];OY=arr[3]+e.clientY-arr[1];return}
+ hov=acha(mx,my);const d=$('dica');if(hov!=null){const p=P[hov];d.style.display='block';d.style.left=Math.min(mx+14,cv._w-290)+'px';d.style.top=(my+14)+'px';
+  d.innerHTML=(p.grupo?'<span class="rot">'+esc(p.grupo)+'</span><br>':'')+esc(p.pergunta)+'<br><b>'+esc(p.resposta)+'</b>'+(p.troca?' <span class="rot">→ '+esc(p.troca.nova)+(p.troca.ligada?' (on)':' (off)')+'</span>':'')}else d.style.display='none'};
+cv.onmouseleave=()=>{hov=null;$('dica').style.display='none'};
+cv.onwheel=e=>{e.preventDefault();const f=e.deltaY<0?1.15:1/1.15,r=cv.getBoundingClientRect(),mx=e.clientX-r.left-cv._w/2,my=e.clientY-r.top-cv._h/2;
+ OX=mx-(mx-OX)*f;OY=my-(my-OY)*f;Z*=f};
+function lado(){const L=$('lado');if(sel==null||!P[sel]){L.innerHTML='<h3>Point</h3><div class="rot">Click a point on the map to see the question and its neighbours, and to swap the answer.</div>';return}
+ const p=P[sel],t=p.troca,oc=job.rodando?'disabled':'';
+ let h='<h3>Point</h3><div class="q">'+esc(p.pergunta)+'</div><div><span class="rot">Original answer:</span> <b>'+esc(p.resposta)+'</b></div>';
+ if(t)h+='<div class="cx"><span class="rot">Swap:</span> <b>'+esc(t.nova)+'</b> <span class="'+(t.ligada?'ok':'rot')+'">'+(t.ligada?'on':'off')+'</span><br><span class="rot">Answers now:</span> '+esc(t.agora)+
+  '<br><button '+oc+' style="margin-top:6px" onclick="ligar(\''+t.id+'\','+(t.ligada?0:1)+')">'+(t.ligada?'Turn off':'Turn on')+'</button> <button '+oc+' onclick="apagar(\''+t.id+'\')">Delete swap</button></div>';
+ else h+='<div class="cx"><span class="rot">Swap the answer to this question for:</span><input type="text" id="nr" placeholder="new word" onkeydown="if(event.key==\'Enter\')trocar()"><button '+oc+' onclick="trocar()">Swap answer</button></div>';
+ h+='<div class="cx"><span class="rot">Most similar neighbours</span>'+p.viz.map(([j,c])=>P[j]?'<a class="viz" onclick="sel='+j+';lado()">'+c.toFixed(2).replace('.',',')+' · '+esc(P[j].resposta)+' <span class="rot">'+esc(P[j].pergunta.slice(0,34))+'</span></a>':'').join('')+'</div>';
+ h+='<div id="erro" class="ruim"></div>';L.innerHTML=h}
+function erro(e){const x=$('erro');if(x)x.textContent=e&&e.message?e.message:e;else $('passo').textContent=e&&e.message?e.message:e}
+async function trocar(){const p=P[sel],r=$('nr').value.trim();if(!r)return erro('Write the new word.');
+ if(!confirm('Swap the answer to "'+p.pergunta+'" for "'+r+'"?\nWhile any swap is on, the other programs lose access to the model.'))return;
+ try{await api('troca_criar',{pergunta:p.pergunta,nova:r});ver()}catch(e){erro(e)}}
+async function ligar(id,v){try{await api('troca_ligar',{id:id,ligada:v});ver()}catch(e){erro(e)}}
+async function apagar(id){if(!confirm('Delete this swap?'))return;try{await api('troca_apagar',{id:id});ver()}catch(e){erro(e)}}
+async function mapear(){const t=$('np').value.trim();if(!t)return;try{await api('mapa_medir',{pergunta:t});$('np').value='';ver()}catch(e){$('passo').textContent=e.message}}
+// pushes apart the points that would fall on top of each other, without taking any of them out of its region
+function espalha(p){const n=p.length,x=p.map(q=>q.xy[0]),y=p.map(q=>q.xy[1]),D=Math.min(.16,1.5/Math.sqrt(n||1));
+ for(let k=0;k<300;k++)for(let i=0;i<n;i++){let fx=(p[i].xy[0]-x[i])*.03,fy=(p[i].xy[1]-y[i])*.03;
+  for(let j=0;j<n;j++){if(i==j)continue;let dx=x[i]-x[j],dy=(y[i]-y[j])*1.8,d=Math.hypot(dx,dy);if(d<1e-4){dx=Math.cos(i*2.4)*.01;dy=Math.sin(i*2.4)*.01;d=.01}
+   if(d<D){const f=(D-d)/d*.25;fx+=dx*f;fy+=dy*f/1.8}}
+  x[i]+=fx;y[i]+=fy}
+ const m=Math.max(...x.map(Math.abs),...y.map(Math.abs),1e-6);p.forEach((q,i)=>{q.xy=[x[i]/m,y[i]/m]});return p}
+async function ver(){let s;try{s=await api('mapa_estado')}catch(e){return}
+ const selId=sel!=null&&P[sel]?P[sel].id:null,selPerg=sel!=null&&P[sel]?P[sel].pergunta:null;
+ if(vistos)for(const p of s.pontos)if(!vistos.has(p.id)){novo[p.id]=1;setTimeout(()=>delete novo[p.id],15000)}
+ vistos=new Set(s.pontos.map(p=>p.id));const mudou=JSON.stringify(s.pontos)!=cru||s.job.rodando!=job.rodando;cru=JSON.stringify(s.pontos);P=espalha(s.pontos);job=s.job;
+ if(selId){let i=P.findIndex(p=>p.id==selId);if(i<0)i=P.findIndex(p=>p.pergunta==selPerg);sel=i<0?null:i}
+ $('n').textContent=P.length;P.forEach(p=>p.grupo&&corGrupo(p.grupo));$('legG').innerHTML=Object.keys(GR).map(g=>'<span class="bola" style="background:'+GR[g]+'"></span>'+esc(g)+' &nbsp; ').join('')+(Object.keys(GR).length?'<br>':'');const tr=P.filter(p=>p.troca),lg=tr.filter(p=>p.troca.ligada).length;
+ $('sub').textContent=tr.length+' swap(s), '+lg+' on · average similarity '+String(s.media).replace('.',',');
+ $('passo').textContent=job.rodando?(job.passo||'working')+'…':(job.erro||'');$('barra').style.width=(job.rodando?job.pct:0)+'%';$('bMap').disabled=job.rodando;
+ if(mudou)lado()}
+window.onresize=tam;tam();desenha();ver();setInterval(ver,2000);
+</script></body></html>
