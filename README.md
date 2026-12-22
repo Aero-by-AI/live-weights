@@ -12,10 +12,23 @@
 
 On top of the editor there is a harness that lets the model study and edit its own weights, with a judge written in plain code deciding whether anything improved.
 
-> **Status: experimental.** The tooling works and the measurements are careful. So far **no edit has produced an improvement that survived the sealed confirmation test.** What it has produced is a way to look inside a running model and test ideas in seconds instead of training runs.
-
 <p align="center"><img src="docs/editor.jpg" alt="The weight editor: tensor list, weight image, expert activation map and a test question" width="100%"></p>
 <p align="center"><sub>The weight editor. Left: the tensors of the loaded model. Centre: one tensor as an image, and the map of which of the 512 experts each layer used for the last question. Right: ask the model, compare before and after.</sub></p>
+
+## Why it is useful
+
+**The loop is seconds, not a rebuild.** Normally, trying one idea on a model's weights means editing the checkpoint, converting it, quantizing it again and reloading it. Here the model stays loaded: you change the numbers where they already are and ask the next question straight away.
+
+- **Zero a whole tensor of one layer in about 12 seconds, put it back in under 4.** A search that switched 240 pieces off and on, re-testing the model after each one, ran in about an hour on one desktop GPU.
+- **See quantization as it happens.** Every write lands in the tensor's own format (Q4_K, Q5_1, Q8_0...) and the editor shows how far the stored result is from what you asked for, tensor by tensor.
+- **Before and after, same question, same session.** No second copy of the model, no second process, no waiting for a reload to compare.
+- **Undo is always there.** The file on disk is never written, so any tensor, or all of them, can be restored from it with one click.
+- **Other people's edits become one click.** A published direction or recipe can be applied, measured against a random edit of the same size, and removed, without producing a new model file.
+- **Ablation without tooling.** "What breaks if this piece is gone?" is a click and a question, for any tensor loaded on the GPU.
+- **Edits survive a reload when you want them to.** Injection re-applies the ones you ticked the next time the model loads.
+- **No training, no gradients, no dataset.** It runs next to the model you already use, on the GPU it is already on.
+
+> **Status: experimental.** The tooling works and the measurements are careful. So far **no edit has produced an improvement that survived the sealed confirmation test.** What it has produced is a way to look inside a running model and test ideas in seconds instead of training runs.
 
 ## What you can do with it
 
