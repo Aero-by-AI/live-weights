@@ -43,6 +43,25 @@ On top of the editor there is a harness that lets the model study and edit its o
 | **Keep edits across reloads** | Edits live in memory and vanish when the model reloads. Injection re-applies the ones you chose, off by default. |
 | **Let the model do it** | The model runs as an agent inside a cage with no network and no files, with tools to read and edit only its own weights. It must forecast before each edit; code scores the forecast. |
 
+## Where else it helps
+
+The live loop pays off most when the next edit depends on the result of the last one.
+
+**Works today**
+
+- **Check whether an expert matters for an answer.** Find questions that route to it, turn its weights down in steps and compare the change in logprob against control questions and control experts. This separates "it lit up" from "changing it changed the answer".
+- **Test your health checks.** Inject a known degradation into the loaded model and see whether the service's own tests raise the alarm, then restore.
+- **Teach quantization hands-on.** Apply growing deltas and show when re-quantization erases them, when they survive and when they start to change an answer.
+
+**Within reach** (the pieces exist, the workflow is not built yet)
+
+- **Locate a fine-tune or merge regression.** Put the base weights back group by group until the broken case passes again. Needs base-minus-variant deltas and an automated search.
+- **Decide which tensors deserve more bits in a mixed quantization.** Simulate the precision loss one tensor at a time and measure where real tasks suffer. A triage only: the chosen profile still has to be built and tested as a real GGUF.
+- **Find where two runtimes diverge.** Apply the same small perturbation in both and compare logits layer by layer. Needs a comparator.
+- **Pick an adapter's strength before merging.** Sweep the coefficient of the delta and watch the trade-off between the target task and control tasks.
+
+What it does not do: predict the exact quality of another GGUF format, or name "the expert responsible for a skill". An effect measured on specific questions is a fact about those questions.
+
 ## How it works
 
 <p align="center"><img src="docs/how-it-works.svg" alt="Diagram: the running model, the live-weights server, the panel, the GGUF file, the cage and the judge" width="100%"></p>
