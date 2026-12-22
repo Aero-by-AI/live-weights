@@ -291,6 +291,6 @@
 <rect x="1150" y="254" width="15" height="15" rx="3" fill="#16244a"/>
 <text x="60" y="128" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="64" font-weight="700" fill="url(#t)">live-weights</text>
 <text x="62" y="176" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="25" fill="#e8eefc">Edit the weights of an LLM while it is running.</text>
-<text x="62" y="212" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="19" fill="#8fa3cf">Like Cheat Engine, but the target is the tensors in GPU memory.</text>
+<text x="62" y="212" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="19" fill="#8fa3cf">Attach to the process, find the tensors in GPU memory, change them.</text>
 <text x="62" y="240" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="19" fill="#8fa3cf">No training. No gradients. One click to undo.</text>
 </svg>
