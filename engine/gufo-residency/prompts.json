@@ -1,0 +1,480 @@
+[
+ {
+  "label": "short-pt",
+  "prompt": "Acende a luz da sala e deixa em trinta por cento.",
+  "max_tokens": 80,
+  "system": "Você é um assistente doméstico. Responda em português, em uma ou duas frases curtas, sem listas e sem formatação. Se o pedido for uma ação, confirme o que faria. Se faltar informação, faça uma única pergunta.",
+  "thinking": false
+ },
+ {
+  "label": "short-pt",
+  "prompt": "Que horas são em Tóquio quando aqui são oito da noite?",
+  "max_tokens": 80,
+  "system": "Você é um assistente doméstico. Responda em português, em uma ou duas frases curtas, sem listas e sem formatação. Se o pedido for uma ação, confirme o que faria. Se faltar informação, faça uma única pergunta.",
+  "thinking": false
+ },
+ {
+  "label": "short-pt",
+  "prompt": "Toca uma música calma para eu estudar.",
+  "max_tokens": 80,
+  "system": "Você é um assistente doméstico. Responda em português, em uma ou duas frases curtas, sem listas e sem formatação. Se o pedido for uma ação, confirme o que faria. Se faltar informação, faça uma única pergunta.",
+  "thinking": false
+ },
+ {
+  "label": "short-pt",
+  "prompt": "Me lembra de tirar o bolo do forno daqui a quarenta minutos.",
+  "max_tokens": 80,
+  "system": "Você é um assistente doméstico. Responda em português, em uma ou duas frases curtas, sem listas e sem formatação. Se o pedido for uma ação, confirme o que faria. Se faltar informação, faça uma única pergunta.",
+  "thinking": false
+ },
+ {
+  "label": "short-pt",
+  "prompt": "Quanto tempo falta para o feriado da Páscoa?",
+  "max_tokens": 80,
+  "system": "Você é um assistente doméstico. Responda em português, em uma ou duas frases curtas, sem listas e sem formatação. Se o pedido for uma ação, confirme o que faria. Se faltar informação, faça uma única pergunta.",
+  "thinking": false
+ },
+ {
+  "label": "short-pt",
+  "prompt": "Aumenta o volume e pula essa música.",
+  "max_tokens": 80,
+  "system": "Você é um assistente doméstico. Responda em português, em uma ou duas frases curtas, sem listas e sem formatação. Se o pedido for uma ação, confirme o que faria. Se faltar informação, faça uma única pergunta.",
+  "thinking": false
+ },
+ {
+  "label": "short-pt",
+  "prompt": "Vai chover amanhã de manhã? Preciso levar guarda-chuva?",
+  "max_tokens": 80,
+  "system": "Você é um assistente doméstico. Responda em português, em uma ou duas frases curtas, sem listas e sem formatação. Se o pedido for uma ação, confirme o que faria. Se faltar informação, faça uma única pergunta.",
+  "thinking": false
+ },
+ {
+  "label": "short-pt",
+  "prompt": "Apaga tudo e liga o alarme, vou dormir.",
+  "max_tokens": 80,
+  "system": "Você é um assistente doméstico. Responda em português, em uma ou duas frases curtas, sem listas e sem formatação. Se o pedido for uma ação, confirme o que faria. Se faltar informação, faça uma única pergunta.",
+  "thinking": false
+ },
+ {
+  "label": "chat-pt",
+  "prompt": "Estou pensando em trocar de carreira depois dos quarenta, da contabilidade para a marcenaria. O que eu deveria pesar antes de decidir?",
+  "max_tokens": 400
+ },
+ {
+  "label": "chat-pt",
+  "prompt": "Explique por que o céu fica vermelho no fim da tarde, como se conversasse com um amigo curioso.",
+  "max_tokens": 400
+ },
+ {
+  "label": "chat-pt",
+  "prompt": "Meu vizinho faz barulho até tarde e eu não quero brigar. Como você começaria essa conversa?",
+  "max_tokens": 400
+ },
+ {
+  "label": "chat-pt",
+  "prompt": "Monte um roteiro de três dias em Salvador para um casal que gosta de comida e história, sem correria.",
+  "max_tokens": 400
+ },
+ {
+  "label": "code",
+  "prompt": "Escreva em Python uma função que recebe intervalos (início, fim) e devolve a união deles, ordenada. Inclua testes curtos e explique a complexidade.",
+  "max_tokens": 500
+ },
+ {
+  "label": "code",
+  "prompt": "Write a C++20 thread-safe bounded queue with blocking push and pop, a close() method, and no busy waiting. Then explain why each notify is where it is.",
+  "max_tokens": 500
+ },
+ {
+  "label": "code",
+  "prompt": "This Python function is slow for long lists. Explain why and rewrite it.\n\n```python\ndef pairs(xs, target):\n    out = []\n    for i in range(len(xs)):\n        for j in range(len(xs)):\n            if i < j and xs[i] + xs[j] == target and (xs[i], xs[j]) not in out:\n                out.append((xs[i], xs[j]))\n    return out\n```",
+  "max_tokens": 450
+ },
+ {
+  "label": "code",
+  "prompt": "Find the bug in this C++ code and fix it.\n\n```cpp\nstruct Node { int value; std::unique_ptr<Node> next; };\nvoid RemoveAll(std::unique_ptr<Node>& head, int value) {\n  auto* at = &head;\n  while (*at) {\n    if ((*at)->value == value)\n      *at = std::move((*at)->next);\n    at = &(*at)->next;\n  }\n}\n```",
+  "max_tokens": 450
+ },
+ {
+  "label": "assembly",
+  "prompt": "Explain what this x86-64 function computes and write equivalent C.\n\n```asm\nf:\n  xor   eax, eax\n  test  rsi, rsi\n  je    .done\n.loop:\n  movzx ecx, byte ptr [rdi]\n  rol   eax, 5\n  xor   eax, ecx\n  inc   rdi\n  dec   rsi\n  jne   .loop\n.done:\n  ret\n```",
+  "max_tokens": 400
+ },
+ {
+  "label": "assembly",
+  "prompt": "Recover the C struct from these accesses and name the fields by their likely use.\n\n```asm\n  mov   eax, dword ptr [rcx+0x08]\n  cmp   eax, dword ptr [rcx+0x0C]\n  jge   .full\n  mov   rdx, qword ptr [rcx]\n  movsxd r8, eax\n  imul  r8, r8, 0x18\n  mov   qword ptr [rdx+r8], r9\n  mov   dword ptr [rdx+r8+0x10], r10d\n  inc   dword ptr [rcx+0x08]\n```",
+  "max_tokens": 400
+ },
+ {
+  "label": "assembly",
+  "prompt": "A 32-bit x86 function starts with `push ebp; mov ebp, esp; sub esp, 0x44; push ebx; push esi; push edi; mov eax, [ebp+8]; mov ecx, [eax]; mov edx, [ecx+0x1C]; push eax; call edx`. Which calling convention and language feature is this, and how would you label it in a disassembler?",
+  "max_tokens": 400
+ },
+ {
+  "label": "assembly",
+  "prompt": "Explique em português a diferença entre `lea rax, [rip+0x2f10]` e `mov rax, [rip+0x2f10]`, por que compiladores usam cada um, e como calcular o endereço final a partir dos bytes `48 8D 05 10 2F 00 00` em 0x401000.",
+  "max_tokens": 400
+ },
+ {
+  "label": "math",
+  "prompt": "Three boxes hold only apples, only oranges and a mix; every label is wrong. You may draw one fruit from one box. How do you label all three? Prove it.",
+  "max_tokens": 400
+ },
+ {
+  "label": "math",
+  "prompt": "Prove that the sum of the first n odd numbers is n squared, by induction and with a picture described in words.",
+  "max_tokens": 400
+ },
+ {
+  "label": "math",
+  "prompt": "Um tanque enche em 6 horas com a torneira A, em 4 horas com a B, e esvazia em 12 horas pelo ralo. Com tudo aberto, em quanto tempo enche? Mostre as contas e confira o resultado.",
+  "max_tokens": 400
+ },
+ {
+  "label": "math",
+  "prompt": "How many integers from 1 to 1000 are divisible by 6 or 15 but not by 10? Show the inclusion-exclusion steps.",
+  "max_tokens": 400
+ },
+ {
+  "label": "english",
+  "prompt": "Write the opening of a short story in which a lighthouse keeper notices that the ships have stopped answering.",
+  "max_tokens": 400
+ },
+ {
+  "label": "english",
+  "prompt": "Summarize the main causes of the decline of the Hanseatic League for a general reader.",
+  "max_tokens": 400
+ },
+ {
+  "label": "english",
+  "prompt": "Compare sourdough and commercial yeast bread: flavour, timing, and what can go wrong.",
+  "max_tokens": 400
+ },
+ {
+  "label": "english",
+  "prompt": "Draft a polite email asking a supplier to replace a damaged shipment, and a firmer follow-up for a week later.",
+  "max_tokens": 400
+ },
+ {
+  "label": "long-document",
+  "prompt": "Using only the documents above, list the five settings that matter most for memory use, what each one trades away, and where each is described.",
+  "max_tokens": 300,
+  "files": [
+   "docs/server.md",
+   "docs/cache.md",
+   "docs/cli.md"
+  ],
+  "max_chars": 30000
+ },
+ {
+  "label": "long-document",
+  "prompt": "Usando apenas os documentos acima, explique em português o que uma extensão precisa declarar, em que ordem, e quais erros são mais prováveis.",
+  "max_tokens": 300,
+  "files": [
+   "docs/writing-extensions.md",
+   "docs/extension-api.md",
+   "docs/extensions.md"
+  ],
+  "max_chars": 30000
+ },
+ {
+  "label": "tools",
+  "prompt": "Set the bedroom blinds to half and turn the heater there off.",
+  "max_tokens": 120,
+  "tools": [
+   {
+    "type": "function",
+    "function": {
+     "name": "set_device",
+     "description": "Turn a device on or off or set its level",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "room": {
+        "type": "string"
+       },
+       "device": {
+        "type": "string",
+        "enum": [
+         "light",
+         "fan",
+         "heater",
+         "blinds"
+        ]
+       },
+       "level": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100
+       }
+      },
+      "required": [
+       "room",
+       "device",
+       "level"
+      ]
+     }
+    }
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "create_event",
+     "description": "Add an event to the calendar",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string"
+       },
+       "start": {
+        "type": "string",
+        "description": "ISO 8601"
+       },
+       "minutes": {
+        "type": "integer"
+       },
+       "guests": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      },
+      "required": [
+       "title",
+       "start"
+      ]
+     }
+    }
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "search_files",
+     "description": "Search text files with a regular expression",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "pattern": {
+        "type": "string"
+       },
+       "folder": {
+        "type": "string"
+       },
+       "max_results": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "pattern"
+      ]
+     }
+    }
+   }
+  ],
+  "thinking": false
+ },
+ {
+  "label": "tools",
+  "prompt": "Marca uma reunião de uma hora com a Ana e o Pedro na quinta, 14 de janeiro de 2027, às três da tarde, sobre o orçamento.",
+  "max_tokens": 120,
+  "tools": [
+   {
+    "type": "function",
+    "function": {
+     "name": "set_device",
+     "description": "Turn a device on or off or set its level",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "room": {
+        "type": "string"
+       },
+       "device": {
+        "type": "string",
+        "enum": [
+         "light",
+         "fan",
+         "heater",
+         "blinds"
+        ]
+       },
+       "level": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100
+       }
+      },
+      "required": [
+       "room",
+       "device",
+       "level"
+      ]
+     }
+    }
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "create_event",
+     "description": "Add an event to the calendar",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string"
+       },
+       "start": {
+        "type": "string",
+        "description": "ISO 8601"
+       },
+       "minutes": {
+        "type": "integer"
+       },
+       "guests": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      },
+      "required": [
+       "title",
+       "start"
+      ]
+     }
+    }
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "search_files",
+     "description": "Search text files with a regular expression",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "pattern": {
+        "type": "string"
+       },
+       "folder": {
+        "type": "string"
+       },
+       "max_results": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "pattern"
+      ]
+     }
+    }
+   }
+  ],
+  "thinking": false
+ },
+ {
+  "label": "tools",
+  "prompt": "Find every TODO or FIXME comment in the src folder, at most 50.",
+  "max_tokens": 120,
+  "tools": [
+   {
+    "type": "function",
+    "function": {
+     "name": "set_device",
+     "description": "Turn a device on or off or set its level",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "room": {
+        "type": "string"
+       },
+       "device": {
+        "type": "string",
+        "enum": [
+         "light",
+         "fan",
+         "heater",
+         "blinds"
+        ]
+       },
+       "level": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100
+       }
+      },
+      "required": [
+       "room",
+       "device",
+       "level"
+      ]
+     }
+    }
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "create_event",
+     "description": "Add an event to the calendar",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string"
+       },
+       "start": {
+        "type": "string",
+        "description": "ISO 8601"
+       },
+       "minutes": {
+        "type": "integer"
+       },
+       "guests": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      },
+      "required": [
+       "title",
+       "start"
+      ]
+     }
+    }
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "search_files",
+     "description": "Search text files with a regular expression",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "pattern": {
+        "type": "string"
+       },
+       "folder": {
+        "type": "string"
+       },
+       "max_results": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "pattern"
+      ]
+     }
+    }
+   }
+  ],
+  "thinking": false
+ },
+ {
+  "label": "tools",
+  "prompt": "Return only JSON with the keys name, city and items (a list of {product, quantity}) for: 'Maria, from Recife, wants two lamps and a dozen screws.'",
+  "max_tokens": 150,
+  "thinking": false
+ }
+]

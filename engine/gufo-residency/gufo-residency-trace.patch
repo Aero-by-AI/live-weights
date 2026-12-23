@@ -1,0 +1,1146 @@
+diff --git a/src/models/qwen38_flash_next/config.cpp b/src/models/qwen38_flash_next/config.cpp
+index 180d28c..6d0a703 100644
+--- a/src/models/qwen38_flash_next/config.cpp
++++ b/src/models/qwen38_flash_next/config.cpp
+@@ -2,6 +2,7 @@
+ 
+ #include <algorithm>
+ #include <cmath>
++#include <cstdlib>
+ #include <limits>
+ #include <string_view>
+ #include <utility>
+@@ -295,7 +296,15 @@ std::optional<Config> Config::Validated(Config c, bool require_trunk,
+   // These dimensions select specialized attention, indexer, DeltaNet and
+   // expert kernels. Reject other profiles before allocating or launching;
+   // satisfying divisibility alone does not make a shape executable.
+-  if (c.num_layers != 48 || c.nextn_layers > 1 || c.hidden_size != 2560 ||
++  // GUFO_FLASH_NEXT_REDUCED admits a cut-down test model: fewer whole
++  // intervals and fewer experts, which no kernel specializes on.
++  const bool reduced = std::getenv("GUFO_FLASH_NEXT_REDUCED") != nullptr;
++  const bool depth =
++      reduced ? c.num_layers != 0 && c.num_layers <= 48 && c.num_layers % 4 == 0
++              : c.num_layers == 48;
++  const bool experts = reduced ? c.num_experts >= 16 && c.num_experts <= 512
++                               : c.num_experts == 512;
++  if (!depth || !experts || c.nextn_layers > 1 || c.hidden_size != 2560 ||
+       c.hc_count != 4 || c.hc_low_rank != 320 ||
+       c.full_attention_interval != 4 || c.num_heads != 24 ||
+       c.num_kv_heads != 2 || c.head_dim != 256 || c.rotary_dim != 64 ||
+@@ -304,7 +313,7 @@ std::optional<Config> Config::Validated(Config c, bool require_trunk,
+       c.indexer_top_k != 2048 || c.compress_ratio != 4 ||
+       c.ssm_conv_kernel != 4 || c.ssm_head_dim != 128 ||
+       c.ssm_num_k_heads != 16 || c.ssm_num_v_heads != 48 ||
+-      c.num_experts != 512 || c.num_experts_used != 10 || c.expert_ff != 640 ||
++      c.num_experts_used != 10 || c.expert_ff != 640 ||
+       c.shared_expert_ff != 640 ||
+       (c.ple_layer >= 0 &&
+        (c.ple_ngram_size != 3 || c.ple_heads_per_ngram != 8 ||
+diff --git a/src/models/qwen38_flash_next/kernels/rocm/batch.cpp b/src/models/qwen38_flash_next/kernels/rocm/batch.cpp
+index 319d754..c67fd6a 100644
+--- a/src/models/qwen38_flash_next/kernels/rocm/batch.cpp
++++ b/src/models/qwen38_flash_next/kernels/rocm/batch.cpp
+@@ -870,6 +870,8 @@ bool Executor::MoeBatch(const DeviceLayer& l, const float* x, float* out,
+     return false;
+   RouterTopK(base.router, c.num_experts + 1, base.ids, base.weights, rows,
+              c.num_experts, c.num_experts_used, stream_);
++  if (!TraceRoutes(l, rows, error))
++    return false;
+   if (!GatedDenseBatch(l.shexp_up, l.shexp_gate, x, base.shexp_up, rows,
+                        error) ||
+       !DenseBatch(l.shexp_down, base.shexp_up, base.shexp_out, rows, error))
+@@ -928,6 +930,7 @@ bool Executor::ForwardWide(Session& session,
+ 
+ bool Executor::ForwardBatchImpl(std::span<const BatchItem> items, bool wide,
+                                 std::string* error) const {
++  const auto trunk = model_->UseTrunk();
+   selected_logits_ = nullptr;
+   wide_rows_ = 0;
+   DropReadyQ8();
+@@ -1411,6 +1414,14 @@ bool Executor::ForwardBatchImpl(std::span<const BatchItem> items, bool wide,
+   for (std::size_t i = 0; i < items.size(); ++i) {
+     if (items[i].session->Cancelled())
+       continue;
++    if (Tracing()) {
++      expert_trace_->Commit(
++          items[i].session,
++          items[i].speculative ? ExpertTrace::Kind::kVerify
++                               : ExpertTrace::Kind::kDecode,
++          items[i].session->position_, offsets[i],
++          static_cast<std::uint32_t>(items[i].tokens.size()));
++    }
+     items[i].session->position_ += items[i].tokens.size();
+     if (sparse[i]) {
+       items[i].session->blocks_ = complete[i];
+diff --git a/src/models/qwen38_flash_next/kernels/rocm/device_model.cpp b/src/models/qwen38_flash_next/kernels/rocm/device_model.cpp
+index 0e6994e..acda13e 100644
+--- a/src/models/qwen38_flash_next/kernels/rocm/device_model.cpp
++++ b/src/models/qwen38_flash_next/kernels/rocm/device_model.cpp
+@@ -69,6 +69,11 @@ struct Uploader {
+   /// Bytes the measuring walk requested: the whole upload.
+   std::uint64_t measured{0};
+ 
++  /// Places the movable trunk layers; null while measuring.
++  WeightResidency* residency{nullptr};
++  /// The trunk layer being uploaded, or -1 outside the trunk.
++  int layer_index{-1};
++
+   [[nodiscard]] bool Measuring() const noexcept { return weights == nullptr; }
+ 
+   /// What a weight source's Upload sees of this walk.
+@@ -182,6 +187,10 @@ struct Uploader {
+     if (Measuring()) {
+       return hipSuccess;
+     }
++    if (residency != nullptr && residency->Manages(layer_index)) {
++      return residency->Allocate(pointer, size,
++                                 static_cast<unsigned>(layer_index));
++    }
+     return weights->Allocate(pointer, size);
+   }
+ 
+@@ -530,7 +539,18 @@ struct Uploader {
+     u.hc_head = Mixer(w.hc_head);
+     u.layers.reserve(w.layers.size());
+     for (const auto& l : w.layers) {
++      layer_index = static_cast<int>(u.layers.size());
+       u.layers.push_back(Layer(l));
++      if (ok && !Measuring() && residency->Manages(layer_index)) {
++        if (!stager.Finish(error)) {
++          ok = false;
++        } else if (residency->Settle(static_cast<unsigned>(layer_index)) !=
++                   hipSuccess) {
++          Fail("placing trunk layer " + std::to_string(layer_index) +
++               " failed: not enough free VRAM or RAM");
++        }
++      }
++      layer_index = -1;
+       if (!ok) {
+         return u;
+       }
+@@ -546,6 +566,7 @@ struct Uploader {
+ }  // namespace
+ 
+ DeviceModel::~DeviceModel() {
++  residency_.Stop();
+   for (void* p : allocations_) {
+     (void)hipFree(p);
+   }
+@@ -708,6 +729,9 @@ std::unique_ptr<DeviceModel> DeviceModel::UploadShards(
+   std::vector<Conversion> conversions;
+   Uploader up{*stager,   &weights,          conversions,     m->allocations_,
+               m->bytes_, m->max_half_cols_, m->max_q8_cols_, error_msg};
++  if (!m->residency_.Init(static_cast<unsigned>(w.layers.size()), error_msg))
++    return nullptr;
++  up.residency = &m->residency_;
+   up.measured = measured;
+   up.source = source;
+   Uploaded uploaded = up.Model(w, mtp, shard_count);
+@@ -749,10 +773,12 @@ std::unique_ptr<DeviceModel> DeviceModel::UploadShards(
+     return nullptr;
+   }
+   for (const auto& c : conversions) {
++    m->residency_.Forget(c.source);
+     std::erase(m->allocations_, c.source);
+     (void)hipFree(c.source);
+     m->bytes_ -= c.source_bytes + kTailMargin;
+   }
++  m->residency_.Start();
+   return m;
+ }
+ 
+diff --git a/src/models/qwen38_flash_next/kernels/rocm/device_model.hpp b/src/models/qwen38_flash_next/kernels/rocm/device_model.hpp
+index 64a842c..d455136 100644
+--- a/src/models/qwen38_flash_next/kernels/rocm/device_model.hpp
++++ b/src/models/qwen38_flash_next/kernels/rocm/device_model.hpp
+@@ -9,6 +9,7 @@
+ #include <string>
+ #include <vector>
+ 
++#include "src/models/qwen38_flash_next/kernels/rocm/weight_residency.hpp"
+ #include "src/models/qwen38_flash_next/primitives.hpp"
+ #include "src/models/qwen38_flash_next/weights.hpp"
+ 
+@@ -112,6 +113,13 @@ public:
+   DeviceModel(const DeviceModel&) = delete;
+   DeviceModel& operator=(const DeviceModel&) = delete;
+ 
++  /// Hold for a pass over the trunk: no layer changes memory meanwhile.
++  [[nodiscard]] WeightResidency::Pass UseTrunk() const {
++    return residency_.Use();
++  }
++  /// The control directory for layer placement and the expert trace.
++  [[nodiscard]] WeightResidency& residency() const { return residency_; }
++
+   /// Streams tensors from the same open files used to bind their metadata.
+   [[nodiscard]] static std::unique_ptr<DeviceModel> Upload(
+       const ModelWeights& weights, const core::GgufReader& reader,
+@@ -184,6 +192,7 @@ private:
+       std::vector<core::GgufMappedRegion> shards, std::uint32_t trunk_shards,
+       ext::qwen::flash_next::WeightSource* source, std::string* error_msg);
+ 
++  mutable WeightResidency residency_;
+   Config config_;
+   DeviceTensor token_embd_;
+   DeviceTensor output_;
+diff --git a/src/models/qwen38_flash_next/kernels/rocm/executor.cpp b/src/models/qwen38_flash_next/kernels/rocm/executor.cpp
+index 3768018..7feb61d 100644
+--- a/src/models/qwen38_flash_next/kernels/rocm/executor.cpp
++++ b/src/models/qwen38_flash_next/kernels/rocm/executor.cpp
+@@ -964,6 +964,8 @@ void Session::Reset(bool reuse_mtp) {
+ }
+ 
+ Executor::~Executor() {
++  if (expert_trace_ != nullptr)
++    model_->residency().Attach(nullptr);
+   // Readers write pinned staging memory; drain them before freeing it,
+   // including when a forward failed before reaching PLE.
+   if (ple_pending_ || prefetch_.pending) {
+@@ -1311,6 +1313,22 @@ std::unique_ptr<Executor> Executor::Create(const DeviceModel& model,
+   }
+   if (!e->CalibrateDecodeOverlap(error_msg))
+     return nullptr;
++  if (model.residency().Enabled()) {
++    ExpertTrace::Layout layout{
++        c.num_experts, c.num_experts_used, e->options_.max_batch, {}};
++    for (const auto& l : model.layers()) {
++      auto& pieces = layout.pieces.emplace_back();
++      for (const auto* t :
++           {&l.ffn_gate_exps, &l.ffn_up_exps, &l.ffn_down_exps}) {
++        TensorRef ref;
++        ref.type = t->type;
++        ref.cols = t->cols;
++        pieces.push_back(ref.RowBytes() * t->rows);
++      }
++    }
++    e->expert_trace_ = std::make_unique<ExpertTrace>(std::move(layout));
++    model.residency().Attach(e->expert_trace_.get());
++  }
+   return e;
+ }
+ 
+@@ -3486,6 +3504,31 @@ bool Executor::DefaultAttention(
+   return !project_output || Dense(l.attn_out, s_.ctx, out, n_tokens, error_msg);
+ }
+ 
++bool Executor::TraceRoutes(const DeviceLayer& l, std::uint32_t n_tokens,
++                           std::string* error_msg) const {
++  if (!Tracing())
++    return true;
++  const auto layer = LayerHandle(l).index();
++  if (layer == ext::qwen::flash_next::Layer::kMtp)
++    return true;
++  // A pass may route a window of its rows: find the row in its scratch set.
++  const auto used = config().num_experts_used;
++  const auto row_in = [&](const Scratch& base, std::uint32_t rows) {
++    const auto offset = reinterpret_cast<std::uintptr_t>(s_.ids) -
++                        reinterpret_cast<std::uintptr_t>(base.ids);
++    const auto row = offset / (sizeof(std::int32_t) * used);
++    return base.ids != nullptr && row < rows ? std::optional(row)
++                                             : std::nullopt;
++  };
++  auto first = row_in(narrow_s_, narrow_batch_);
++  if (!first)
++    first = row_in(wide_s_, options_.max_batch);
++  return Check(first ? expert_trace_->Copy(s_.ids, layer, *first, n_tokens,
++                                           prefill_phase, stream_)
++                     : hipErrorInvalidValue,
++               "expert trace copy", error_msg);
++}
++
+ bool Executor::Moe(const DeviceLayer& l, const float* x, float* out,
+                    std::uint32_t n_tokens, std::string* error_msg,
+                    bool last_only) const {
+@@ -3497,6 +3540,8 @@ bool Executor::Moe(const DeviceLayer& l, const float* x, float* out,
+   }
+   RouterTopK(s_.router, c.num_experts + 1, s_.ids, s_.weights, n_tokens,
+              c.num_experts, used, stream_);
++  if (!TraceRoutes(l, n_tokens, error_msg))
++    return false;
+   if (ExpertMatrixRows(n_tokens)) {
+     ExpertCounts(s_.ids, s_.expert_counts, n_tokens, c.num_experts, used,
+                  stream_);
+@@ -3993,6 +4038,7 @@ bool Executor::Forward(Session& session, std::span<const std::int32_t> tokens,
+                        std::string* error_msg,
+                        std::span<PrefillCheckpoint* const> checkpoints,
+                        std::span<const std::int32_t> next) const {
++  const auto trunk = model_->UseTrunk();
+   // Only this call's PLE layer, or its first layer hook, may start the
+   // prefetch of `next`.
+   struct NextHint {
+@@ -4004,6 +4050,8 @@ bool Executor::Forward(Session& session, std::span<const std::int32_t> tokens,
+     }
+   } next_hint{prefetch_next_, prefetch_deferred_};
+   if (mode == ForwardMode::kPrefill) {
++    if (Tracing())
++      expert_trace_->BeginPrompt();
+     prefetch_next_ = next;
+   }
+   const bool speculative = mode == ForwardMode::kVerify;
+@@ -4144,7 +4192,8 @@ bool Executor::Forward(Session& session, std::span<const std::int32_t> tokens,
+                             (static_cast<std::uint64_t>(n_logits) << 16) |
+                             (static_cast<std::uint64_t>(speculative) << 32) |
+                             (static_cast<std::uint64_t>(sparse) << 33) |
+-                            (std::uint64_t{logits != nullptr} << 34);
++                            (std::uint64_t{logits != nullptr} << 34) |
++                            (std::uint64_t{Tracing()} << 36);
+   // PLE first consumes the disk rows at its injection layer. Queue the
+   // preceding layers before waiting, including on captured graph replay.
+   // Both pieces use the same stream and arithmetic as the unsplit graph.
+@@ -4174,6 +4223,13 @@ bool Executor::Forward(Session& session, std::span<const std::int32_t> tokens,
+   if (!Run(session, key, graph, body, error_msg)) {
+     return false;
+   }
++  if (Tracing()) {
++    expert_trace_->Commit(&session,
++                          prefill_phase ? ExpertTrace::Kind::kPrompt
++                          : speculative ? ExpertTrace::Kind::kVerify
++                                        : ExpertTrace::Kind::kDecode,
++                          start_pos, 0, n);
++  }
+   if (n_logits > 0 && logits != nullptr) {
+     std::copy_n(logits_host_, static_cast<std::size_t>(n_logits) * c.vocab_size,
+                 logits);
+@@ -4576,6 +4632,8 @@ bool Executor::Rollback(Session& session, std::uint32_t keep,
+     AssignError(error_msg, "rollback outside the pending speculative batch");
+     return false;
+   }
++  if (expert_trace_ != nullptr)
++    expert_trace_->Keep(&session, keep);
+   if (session.continuation_hooks_ && keep < n) {
+     const auto end = session.spec_base_ + keep;
+     session.continuation_hooks_->BeforeWrite(
+diff --git a/src/models/qwen38_flash_next/kernels/rocm/executor.hpp b/src/models/qwen38_flash_next/kernels/rocm/executor.hpp
+index 3055270..795cbba 100644
+--- a/src/models/qwen38_flash_next/kernels/rocm/executor.hpp
++++ b/src/models/qwen38_flash_next/kernels/rocm/executor.hpp
+@@ -27,6 +27,7 @@
+ #include "src/models/qwen38_flash_next/continuation_hooks.hpp"
+ #include "src/models/qwen38_flash_next/kernels/rocm/blaslt.hpp"
+ #include "src/models/qwen38_flash_next/kernels/rocm/device_model.hpp"
++#include "src/models/qwen38_flash_next/kernels/rocm/expert_trace.hpp"
+ #include "src/models/qwen38_flash_next/kernels/rocm/kernels.hpp"
+ #include "src/models/qwen38_flash_next/mtp_sampling.hpp"
+ #include "src/models/qwen38_flash_next/ngram.hpp"
+@@ -785,6 +786,12 @@ private:
+                         PassCheckpoints checkpoints) const;
+   /// Orders the main stream after the work queued on side_stream_.
+   bool JoinSide(std::string* error_msg) const;
++  [[nodiscard]] bool Tracing() const noexcept {
++    return expert_trace_ != nullptr && expert_trace_->active();
++  }
++  /// Queues a copy of s_.ids for the expert trace, if one is written.
++  [[nodiscard]] bool TraceRoutes(const DeviceLayer& l, std::uint32_t n_tokens,
++                                 std::string* error_msg) const;
+   /// Routing, then the MoeFfn stage (stages_).
+   bool Moe(const DeviceLayer& l, const float* x, float* out,
+            std::uint32_t n_tokens, std::string* error_msg,
+@@ -1150,6 +1157,8 @@ private:
+   Session::Control* control_host_{nullptr};
+   std::int32_t* tokens_host_{nullptr};
+   std::uint32_t* counts_host_{nullptr};
++  /// Null without a control directory.
++  std::unique_ptr<ExpertTrace> expert_trace_;
+   /// Token rows the last expert-count download covers.
+   mutable std::uint32_t counts_tokens_{0};
+   std::int32_t* tiles_host_{nullptr};           ///< routed tile map staging
+diff --git a/src/models/qwen38_flash_next/kernels/rocm/expert_trace.hpp b/src/models/qwen38_flash_next/kernels/rocm/expert_trace.hpp
+new file mode 100644
+index 0000000..49288fb
+--- /dev/null
++++ b/src/models/qwen38_flash_next/kernels/rocm/expert_trace.hpp
+@@ -0,0 +1,385 @@
++#pragma once
++
++#include <hip/hip_runtime_api.h>
++
++#include <algorithm>
++#include <atomic>
++#include <chrono>
++#include <cstddef>
++#include <cstdint>
++#include <cstdlib>
++#include <cstring>
++#include <filesystem>
++#include <fstream>
++#include <map>
++#include <mutex>
++#include <ostream>
++#include <set>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace gufo::models::qwen38_flash_next::rocm {
++
++/// Records which experts every trunk layer routed each token to, while the
++/// model runs. Writing `1` to `trace` in the control directory
++/// (WeightResidency) starts a new `trace.bin`; `0` closes it.
++///
++/// `trace.bin` is a GUFOXTRC version 2 trace (tools/expert_stream/README.md)
++/// of a store that caches nothing: one prepare per pass and layer, with no
++/// hits, reads or predictions. `trace.bin.passes` is text, one line per
++/// event, for what that format cannot hold:
++///
++///   p PASS SESSION KIND START ROWS NEW   a pass, in trace order; KIND is
++///                                        prompt, decode or verify, NEW is 1
++///                                        for a request's first traced pass
++///   k PASS KEEP                          a verify pass kept its first KEEP
++///                                        rows; the others were bad drafts
++///
++/// The MTP block's own routes are not recorded. Rows a prompt pass left out
++/// of its last layer have expert -1.
++class ExpertTrace {
++public:
++  enum class Kind { kPrompt, kDecode, kVerify };
++
++  struct Layout {
++    std::uint32_t experts;
++    std::uint32_t used;         ///< experts per token
++    std::uint32_t prompt_rows;  ///< rows of the widest prompt pass
++    /// Per trunk layer, one expert's gate, up and down bytes.
++    std::vector<std::vector<std::uint64_t>> pieces;
++  };
++
++  explicit ExpertTrace(Layout layout) : layout_(std::move(layout)) {
++    rows_[0] = layout_.prompt_rows;
++    rows_[1] = kDecodeRows;
++    covered_.resize(layout_.pieces.size());
++    if (const char* text = std::getenv("GUFO_TRACE_MAX_BYTES")) {
++      char* end = nullptr;
++      const auto value = std::strtoull(text, &end, 10);
++      if (end != text && *end == '\0' && value > 0)
++        max_bytes_ = value;
++    }
++  }
++  ~ExpertTrace() {
++    for (auto* p : device_)
++      (void)hipFree(p);
++    (void)hipHostFree(host_);
++  }
++  ExpertTrace(const ExpertTrace&) = delete;
++  ExpertTrace& operator=(const ExpertTrace&) = delete;
++
++  /// Constant from a pass's start to its Commit().
++  [[nodiscard]] bool active() const noexcept { return active_; }
++
++  /// Follows the `trace` file in `dir`. Call between passes. True when the
++  /// trace started, stopped or failed to start.
++  bool Poll(const std::filesystem::path& dir) {
++    const std::lock_guard lock(mutex_);
++    std::error_code ec;
++    const auto written = std::filesystem::last_write_time(dir / "trace", ec);
++    int wanted = 0;
++    if (!ec) {
++      std::ifstream file(dir / "trace");
++      std::string word;
++      if (!(file >> word))
++        return false;  // a writer has truncated it
++      wanted = word == "1" ? 1 : 0;
++    }
++    if (wanted == 0) {
++      refused_ = {};
++      if (!active_)
++        return false;
++      // The last verification's Keep() may still be on its way.
++      const auto now = std::chrono::steady_clock::now();
++      if (!awaiting_.empty()) {
++        if (stop_by_ == std::chrono::steady_clock::time_point{})
++          stop_by_ = now + std::chrono::seconds(1);
++        if (now < stop_by_)
++          return false;
++      }
++      Close();
++      return true;
++    }
++    // After a failure or a full trace, wait for `1` to be written again.
++    const bool again = written == refused_;
++    refused_ = written;
++    if (active_ || again)
++      return false;
++    if (!Open(dir)) {
++      Close();
++      error_ = "cannot start the expert trace";
++    }
++    return true;
++  }
++
++  void Describe(std::ostream& out) const {
++    const std::lock_guard lock(mutex_);
++    out << "trace " << (active_ ? "on" : "off") << "\ntrace_records "
++        << records_ << "\ntrace_bytes " << bytes_ << '\n';
++  }
++
++  [[nodiscard]] std::string error() const {
++    const std::lock_guard lock(mutex_);
++    return error_;
++  }
++
++  /// Clears what a failed prompt pass left behind.
++  void BeginPrompt() {
++    for (auto& rows : covered_)
++      rows.clear();
++  }
++
++  /// Queues a copy of one layer's routes. Safe in a graph capture: the
++  /// addresses depend only on the layer and row. Prompt passes have their
++  /// own buffer because a decode may run between a prompt's layers.
++  [[nodiscard]] hipError_t Copy(const std::int32_t* ids, std::size_t layer,
++                                std::size_t first, std::size_t rows,
++                                bool prompt, hipStream_t stream) {
++    const int set = prompt ? 0 : 1;
++    if (first + rows > rows_[set])
++      return hipErrorInvalidValue;
++    if (prompt)
++      covered_[layer].emplace_back(first, first + rows);
++    return hipMemcpyAsync(At(set, layer, first), ids,
++                          rows * layout_.used * sizeof(std::int32_t),
++                          hipMemcpyDeviceToDevice, stream);
++  }
++
++  /// Writes a completed pass: `rows` rows from `first` of the last copies.
++  void Commit(const void* session, Kind kind, std::uint32_t start,
++              std::size_t first, std::uint32_t rows) {
++    const std::lock_guard lock(mutex_);
++    if (!active_)
++      return;
++    const int set = kind == Kind::kPrompt ? 0 : 1;
++    const std::size_t used = layout_.used;
++    const std::size_t routes = rows * used;
++    const std::size_t width = routes * sizeof(std::int32_t);
++    const std::size_t record = 1 + 6 * 8 + 2 * 4 + width + routes;
++    if (bytes_ + layers() * record > max_bytes_) {
++      Close();
++      error_ = "expert trace stopped at GUFO_TRACE_MAX_BYTES";
++      return;
++    }
++    if (hipMemcpy2D(host_, width, At(set, 0, first),
++                    rows_[set] * used * sizeof(std::int32_t), width, layers(),
++                    hipMemcpyDeviceToHost) != hipSuccess) {
++      Close();
++      error_ = "expert trace readback failed";
++      return;
++    }
++    out_.clear();
++    out_.reserve(layers() * record);
++    const auto now = static_cast<std::uint64_t>(
++        std::chrono::steady_clock::now().time_since_epoch().count());
++    for (std::uint32_t il = 0; il < layers(); ++il) {
++      auto* ids = host_ + il * routes;
++      if (kind == Kind::kPrompt)
++        DropUncovered(ids, il, first, rows);
++      out_.push_back('P');
++      for (int i = 0; i < 3; ++i)
++        Put(now);
++      Put(il);
++      Put(rows);
++      out_.append(3 * sizeof(std::uint64_t), '\0');
++      out_.append(reinterpret_cast<const char*>(ids), width);
++      out_.append(routes, '\0');
++    }
++    if (kind == Kind::kPrompt)
++      BeginPrompt();
++    auto [it, added] = sessions_.try_emplace(session);
++    State& s = it->second;
++    if (added)
++      s.id = sessions_.size() - 1;
++    const bool fresh =
++        added || start != s.end || (kind == Kind::kPrompt && !s.prompt);
++    constexpr const char* kNames[] = {"prompt", "decode", "verify"};
++    passes_ << "p " << pass_ << ' ' << s.id << ' '
++            << kNames[static_cast<int>(kind)] << ' ' << start << ' ' << rows
++            << ' ' << fresh << '\n';
++    s.prompt = kind == Kind::kPrompt;
++    s.start = start;
++    s.end = start + rows;
++    s.pass = pass_++;
++    if (kind == Kind::kVerify)
++      awaiting_.insert(session);
++    else
++      awaiting_.erase(session);
++    if (!WriteOut() || !passes_) {
++      Close();
++      error_ = "expert trace write failed";
++      return;
++    }
++    records_ += layers();
++  }
++
++  /// The session's last verify pass kept its first `keep` rows.
++  void Keep(const void* session, std::uint32_t keep) {
++    if (!active_)
++      return;
++    const std::lock_guard lock(mutex_);
++    if (awaiting_.erase(session) != 0) {
++      State& s = sessions_[session];
++      s.end = s.start + keep;
++      passes_ << "k " << s.pass << ' ' << keep << '\n';
++    }
++  }
++
++private:
++  struct State {
++    std::size_t id{0};
++    bool prompt{false};
++    std::uint32_t start{0};
++    std::uint32_t end{0};  ///< position the next pass continues from
++    std::uint64_t pass{0};
++  };
++
++  /// More rows than any decode batch or verification.
++  static constexpr std::uint32_t kDecodeRows = 256;
++
++  [[nodiscard]] std::uint32_t layers() const noexcept {
++    return static_cast<std::uint32_t>(layout_.pieces.size());
++  }
++  [[nodiscard]] std::int32_t* At(int set, std::size_t layer,
++                                 std::size_t row) const noexcept {
++    return device_[set] + (layer * rows_[set] + row) * layout_.used;
++  }
++
++  template<typename T>
++  void Put(T value) {
++    out_.append(reinterpret_cast<const char*>(&value), sizeof(value));
++  }
++
++  bool WriteOut() {
++    trace_.write(out_.data(), static_cast<std::streamsize>(out_.size()));
++    bytes_ += out_.size();
++    return trace_.good();
++  }
++
++  /// The buffers stay allocated once used: captured graphs hold their
++  /// addresses.
++  bool Allocate() {
++    if (host_ != nullptr)
++      return true;
++    std::size_t most = 0;
++    for (int set = 0; set < 2; ++set) {
++      const std::size_t bytes = std::size_t{layers()} * rows_[set] *
++                                layout_.used * sizeof(std::int32_t);
++      most = std::max(most, bytes);
++      if (device_[set] == nullptr &&
++          hipMalloc(reinterpret_cast<void**>(&device_[set]), bytes) !=
++              hipSuccess)
++        return false;
++    }
++    return hipHostMalloc(reinterpret_cast<void**>(&host_), most, 0) ==
++           hipSuccess;
++  }
++
++  bool Open(const std::filesystem::path& dir) {
++    error_.clear();
++    sessions_.clear();
++    awaiting_.clear();
++    BeginPrompt();
++    pass_ = records_ = bytes_ = 0;
++    stop_by_ = {};
++    if (!Allocate())
++      return false;
++    trace_.open(dir / "trace.bin", std::ios::binary | std::ios::trunc);
++    passes_.open(dir / "trace.bin.passes", std::ios::trunc);
++    if (!trace_ || !passes_)
++      return false;
++    // Labels name the previous trace's requests.
++    std::error_code ec;
++    std::filesystem::remove(dir / "labels.json", ec);
++    PutHeader();
++    active_ = WriteOut();
++    return active_;
++  }
++
++  void Close() {
++    active_ = false;
++    trace_.close();
++    passes_.close();
++    trace_.clear();
++    passes_.clear();
++    awaiting_.clear();
++  }
++
++  void DropUncovered(std::int32_t* ids, std::uint32_t layer, std::size_t first,
++                     std::size_t rows) const {
++    const auto& covered = covered_[layer];
++    for (std::size_t r = 0; r < rows; ++r) {
++      const auto row = first + r;
++      if (std::ranges::none_of(covered, [&](const auto& c) {
++            return row >= c.first && row < c.second;
++          }))
++        std::fill_n(ids + r * layout_.used, layout_.used, -1);
++    }
++  }
++
++  void PutHeader() {
++    out_.assign("GUFOXTRC");
++    Put(std::uint32_t{2});
++    out_.push_back('S');
++    for (const std::uint32_t v : {layers(), layout_.experts, layout_.used, 3U})
++      Put(v);
++    // Read margin, tick, limit, cached and available bytes: a cache that
++    // holds nothing.
++    out_.append(5 * sizeof(std::uint64_t), '\0');
++    Put(std::uint64_t{128} << 20);
++    // expert_stream::Policy's defaults.
++    Put(2048.0);
++    Put(std::uint32_t{4});
++    Put(7.0);
++    Put(std::uint32_t{16});
++    Put(0.5);
++    Put(std::uint32_t{16});
++    Put(std::uint32_t{1024});
++    std::vector<std::uint64_t> totals;
++    for (const auto& layer : layout_.pieces) {
++      std::uint64_t total = 0;
++      for (const auto bytes : layer)
++        total += bytes;
++      totals.push_back(total);
++    }
++    const std::set<std::uint64_t> classes(totals.begin(), totals.end());
++    Put(static_cast<std::uint32_t>(classes.size()));
++    for (const auto bytes : classes)
++      Put(bytes);
++    for (std::size_t il = 0; il < totals.size(); ++il) {
++      Put(static_cast<std::uint32_t>(
++          std::distance(classes.begin(), classes.find(totals[il]))));
++      Put(std::uint64_t{0});
++      for (const auto bytes : layout_.pieces[il])
++        Put(bytes);
++    }
++    Put(std::uint32_t{0});
++    out_.append(std::size_t{layers()} * layout_.experts * 16, '\0');
++  }
++
++  Layout layout_;
++  std::uint64_t max_bytes_{std::uint64_t{2} << 30};
++  std::uint32_t rows_[2]{};
++  std::int32_t* device_[2]{};
++  std::int32_t* host_{nullptr};
++  /// Rows each layer of the current prompt pass routed.
++  std::vector<std::vector<std::pair<std::size_t, std::size_t>>> covered_;
++  std::atomic<bool> active_{false};
++  mutable std::mutex mutex_;
++  std::string out_;
++  std::string error_;
++  std::map<const void*, State> sessions_;
++  /// Sessions whose last verify pass has no Keep() yet.
++  std::set<const void*> awaiting_;
++  std::uint64_t pass_{0};
++  std::uint64_t records_{0};
++  std::uint64_t bytes_{0};
++  std::chrono::steady_clock::time_point stop_by_{};
++  /// When the `1` that must not start another trace was written.
++  std::filesystem::file_time_type refused_{};
++  std::ofstream trace_;
++  std::ofstream passes_;
++};
++
++}  // namespace gufo::models::qwen38_flash_next::rocm
+diff --git a/src/models/qwen38_flash_next/kernels/rocm/weight_residency.hpp b/src/models/qwen38_flash_next/kernels/rocm/weight_residency.hpp
+new file mode 100644
+index 0000000..4c443a3
+--- /dev/null
++++ b/src/models/qwen38_flash_next/kernels/rocm/weight_residency.hpp
+@@ -0,0 +1,403 @@
++#pragma once
++
++#include <hip/hip_runtime_api.h>
++
++#include <algorithm>
++#include <chrono>
++#include <condition_variable>
++#include <cstddef>
++#include <cstdint>
++#include <cstdlib>
++#include <filesystem>
++#include <fstream>
++#include <mutex>
++#include <optional>
++#include <stop_token>
++#include <string>
++#include <thread>
++#include <utility>
++#include <vector>
++
++#include "src/core/hip/heap_placement.hpp"
++#include "src/core/hip/managed_alloc.hpp"
++#include "src/models/qwen38_flash_next/kernels/rocm/expert_trace.hpp"
++
++namespace gufo::models::qwen38_flash_next::rocm {
++
++/// Moves the weights of the last trunk layers between VRAM and system memory
++/// while the model runs. `$GUFO_RESIDENCY_DIR/layers` holds how many layers
++/// stay in VRAM, counted from layer 0; `status` in the same directory reports
++/// what was applied. HIP keeps the virtual addresses across a migration,
++/// including those already captured in decode graphs.
++///
++/// The same directory controls the expert trace, once one is attached.
++///
++/// Only the last GUFO_RESIDENCY_MOVABLE layers (default 8, 0 for none) are
++/// managed memory. Without XNACK the kernel driver charges every managed byte
++/// to its system-memory limit even while the pages sit in VRAM, so a model
++/// larger than system RAM cannot be managed as a whole.
++class WeightResidency {
++public:
++  WeightResidency() = default;
++  WeightResidency(const WeightResidency&) = delete;
++  WeightResidency& operator=(const WeightResidency&) = delete;
++  ~WeightResidency() { Stop(); }
++
++  bool Init(unsigned layers, std::string* error) {
++    const char* dir = std::getenv("GUFO_RESIDENCY_DIR");
++    if (dir == nullptr || *dir == '\0')
++      return true;
++    unsigned movable = 8;
++    if (const char* text = std::getenv("GUFO_RESIDENCY_MOVABLE")) {
++      char* end = nullptr;
++      const long value = std::strtol(text, &end, 10);
++      if (end == text || *end != '\0' || value < 0) {
++        if (error != nullptr)
++          *error = "GUFO_RESIDENCY_MOVABLE must be a layer count";
++        return false;
++      }
++      movable = static_cast<unsigned>(std::min<long>(value, layers));
++    }
++    layers_ = layers;
++    first_movable_ = layers - std::min(movable, layers);
++    if (hipGetDevice(&device_) != hipSuccess)
++      return false;
++    dir_ = dir;
++    target_ = layers;
++    std::error_code ec;
++    if (std::filesystem::exists(dir_ / "layers", ec)) {
++      const auto target = ReadTarget();
++      if (!target || !Valid(*target)) {
++        if (error != nullptr)
++          *error = RangeError();
++        return false;
++      }
++      target_ = static_cast<unsigned>(*target);
++    }
++    return true;
++  }
++
++  /// True when this layer's weights come from Allocate().
++  [[nodiscard]] bool Manages(int layer) const noexcept {
++    return !dir_.empty() && layer >= static_cast<int>(first_movable_);
++  }
++
++  /// The upload writes managed memory through the host, which pulls any page
++  /// already in VRAM back out: a layer starts in system memory and Settle()
++  /// places it once its bytes have landed.
++  [[nodiscard]] hipError_t Allocate(void** pointer, std::size_t size,
++                                    unsigned layer) {
++    if (!Fits(false, size))
++      return hipErrorOutOfMemory;
++    const auto status = hip::AllocateManaged(pointer, size);
++    if (status == hipSuccess)
++      ranges_.push_back({*pointer, size, layer, false});
++    return status;
++  }
++
++  /// Moves an uploaded layer to where the initial target wants it.
++  [[nodiscard]] hipError_t Settle(unsigned layer) {
++    const bool gpu = layer < target_;
++    for (auto& r : ranges_) {
++      if (r.layer != layer)
++        continue;
++      if (gpu && !Fits(true, r.bytes))
++        return hipErrorOutOfMemory;
++      const auto status = Place(r.data, r.bytes, gpu);
++      if (status != hipSuccess)
++        return status;
++      r.gpu = gpu;
++    }
++    return hipSuccess;
++  }
++
++  /// Drops an allocation the caller is about to free.
++  void Forget(void* pointer) {
++    std::erase_if(ranges_, [&](const Range& r) { return r.data == pointer; });
++  }
++
++  /// The upload is complete: later target changes apply even while idle.
++  void Start() {
++    if (dir_.empty())
++      return;
++    WriteStatus();
++    worker_ = std::jthread([this](std::stop_token stop) { Watch(stop); });
++  }
++
++  /// Must run before the owner frees the weights.
++  void Stop() {
++    if (worker_.joinable()) {
++      worker_.request_stop();
++      worker_.join();
++    }
++  }
++
++  /// Follows the directory's `trace` file from now on; null detaches.
++  void Attach(ExpertTrace* trace) {
++    const std::lock_guard lock(mutex_);
++    trace_ = trace;
++    if (trace_ != nullptr && !dir_.empty()) {
++      (void)trace_->Poll(dir_);
++      WriteStatus();
++    }
++  }
++
++  [[nodiscard]] bool Enabled() const noexcept { return !dir_.empty(); }
++
++  /// A pass in flight: nothing changes while one is held.
++  class Pass {
++  public:
++    Pass() = default;
++    explicit Pass(WeightResidency* owner) : owner_(owner) {}
++    Pass(Pass&& other) noexcept : owner_(std::exchange(other.owner_, {})) {}
++    Pass& operator=(Pass&&) = delete;
++    ~Pass() {
++      if (owner_ != nullptr) {
++        --owner_->passes_;
++        owner_->mutex_.unlock();
++      }
++    }
++
++  private:
++    WeightResidency* owner_{nullptr};
++  };
++
++  /// Held for one forward pass. Applies at most one layer of a pending
++  /// change first, so the pass itself never overlaps a migration. A decode
++  /// that runs between a prompt's layers holds a second one and changes
++  /// nothing.
++  [[nodiscard]] Pass Use() {
++    if (dir_.empty())
++      return {};
++    mutex_.lock();
++    Pass pass(this);
++    if (passes_++ == 0) {
++      const auto now = std::chrono::steady_clock::now();
++      if (now >= next_poll_) {
++        next_poll_ = now + kPollInterval;
++        Poll();
++      }
++    }
++    return pass;
++  }
++
++private:
++  struct Range {
++    void* data;
++    std::size_t bytes;
++    unsigned layer;
++    bool gpu;
++  };
++
++  static constexpr std::chrono::milliseconds kPollInterval{100};
++  static constexpr std::chrono::seconds kRetryInterval{2};
++  /// The host runs without swap; leave room for the rest of the system.
++  static constexpr std::size_t kHostReserve = std::size_t{3} << 30;
++
++  [[nodiscard]] bool Valid(long target) const noexcept {
++    return target >= static_cast<long>(first_movable_) &&
++           target <= static_cast<long>(layers_);
++  }
++
++  [[nodiscard]] std::string RangeError() const {
++    return "layers must be " + std::to_string(first_movable_) + ".." +
++           std::to_string(layers_);
++  }
++
++  /// Empty while a writer has truncated the file; -1 for anything else that
++  /// is not one number.
++  [[nodiscard]] std::optional<long> ReadTarget() const {
++    std::ifstream file(dir_ / "layers");
++    std::string word;
++    if (!(file >> word))
++      return std::nullopt;
++    char* end = nullptr;
++    const long value = std::strtol(word.c_str(), &end, 10);
++    std::string extra;
++    return *end != '\0' || file >> extra ? -1 : value;
++  }
++
++  static std::size_t HostAvailable() {
++    std::ifstream file("/proc/meminfo");
++    std::string key;
++    std::string rest;
++    while (file >> key) {
++      if (key == "MemAvailable:") {
++        std::size_t kib = 0;
++        file >> kib;
++        return kib * 1024;
++      }
++      std::getline(file, rest);
++    }
++    return 0;
++  }
++
++  static bool Fits(bool gpu, std::size_t bytes) {
++    if (!gpu) {
++      const std::size_t free = HostAvailable();
++      return free > kHostReserve && bytes <= free - kHostReserve;
++    }
++    std::size_t free = 0;
++    std::size_t total = 0;
++    return hipMemGetInfo(&free, &total) == hipSuccess &&
++           hip::HeapFitsAboveReserve(free, bytes);
++  }
++
++  [[nodiscard]] hipError_t Place(void* data, std::size_t bytes,
++                                 bool gpu) const {
++    const int where = gpu ? device_ : hipCpuDeviceId;
++    auto status =
++        hipMemAdvise(data, bytes, hipMemAdviseSetPreferredLocation, where);
++    // Without XNACK the GPU cannot fault on these pages: keep them mapped.
++    if (status == hipSuccess)
++      status = hipMemAdvise(data, bytes, hipMemAdviseSetAccessedBy, device_);
++    if (status == hipSuccess)
++      status = hipMemPrefetchAsync(data, bytes, where, nullptr);
++    if (status == hipSuccess)
++      status = hipStreamSynchronize(nullptr);
++    return status;
++  }
++
++  void Fail(std::string message) {
++    retry_at_ = std::chrono::steady_clock::now() + kRetryInterval;
++    if (error_ != message) {
++      error_ = std::move(message);
++      WriteStatus();
++    }
++  }
++
++  void Poll() {
++    (void)Step();
++    if (trace_ == nullptr)
++      return;
++    const bool changed = trace_->Poll(dir_);
++    const auto now = std::chrono::steady_clock::now();
++    if (changed || trace_->active() != trace_shown_ ||
++        (trace_shown_ && now >= next_status_)) {
++      next_status_ = now + std::chrono::seconds(1);
++      WriteStatus();
++    }
++  }
++
++  /// Moves one layer toward the requested target. True when one moved.
++  bool Step() {
++    const auto read = ReadTarget();
++    if (!read)
++      return false;
++    if (!Valid(*read)) {
++      if (error_ != RangeError())
++        Fail(RangeError());
++      return false;
++    }
++    if (static_cast<unsigned>(*read) != target_ || error_ == RangeError()) {
++      target_ = static_cast<unsigned>(*read);
++      retry_at_ = {};
++      error_.clear();
++      WriteStatus();
++    }
++    if (std::chrono::steady_clock::now() < retry_at_)
++      return false;
++    // Leave VRAM from the last layer down and return from the first one up,
++    // so the layers in VRAM are always a prefix.
++    std::optional<unsigned> layer;
++    std::size_t bytes = 0;
++    for (const auto& r : ranges_) {
++      const bool gpu = r.layer < target_;
++      if (r.gpu == gpu)
++        continue;
++      if (!layer || (gpu ? r.layer < *layer : r.layer > *layer)) {
++        layer = r.layer;
++        bytes = 0;
++      }
++      if (r.layer == *layer)
++        bytes += r.bytes;
++    }
++    if (!layer)
++      return false;
++    const bool gpu = *layer < target_;
++    if (!Fits(gpu, bytes)) {
++      Fail(gpu ? "not enough free VRAM for the next layer"
++               : "not enough free RAM for the next layer");
++      return false;
++    }
++    auto status = hipDeviceSynchronize();
++    for (auto& r : ranges_) {
++      if (status != hipSuccess)
++        break;
++      if (r.layer != *layer || r.gpu == gpu)
++        continue;
++      status = Place(r.data, r.bytes, gpu);
++      if (status == hipSuccess)
++        r.gpu = gpu;
++    }
++    if (status != hipSuccess) {
++      Fail(hipGetErrorString(status));
++      return false;
++    }
++    error_.clear();
++    WriteStatus();
++    return true;
++  }
++
++  void Watch(const std::stop_token& stop) {
++    (void)hipSetDevice(device_);
++    std::mutex sleep_mutex;
++    std::condition_variable_any sleep;
++    while (!stop.stop_requested()) {
++      {
++        // A running pass applies the change itself at its next start.
++        const std::unique_lock lock(mutex_, std::try_to_lock);
++        if (lock.owns_lock())
++          Poll();
++      }
++      std::unique_lock lock(sleep_mutex);
++      sleep.wait_for(lock, stop, kPollInterval, [] { return false; });
++    }
++  }
++
++  void WriteStatus() {
++    std::vector<std::size_t> gpu(layers_);
++    std::vector<std::size_t> host(layers_);
++    unsigned applied = layers_;
++    for (const auto& r : ranges_) {
++      (r.gpu ? gpu : host)[r.layer] += r.bytes;
++      if (!r.gpu)
++        applied = std::min(applied, r.layer);
++    }
++    std::ofstream file(dir_ / "status.tmp");
++    file << "target " << target_ << "\napplied " << applied << "\nmin "
++         << first_movable_ << "\nmax " << layers_ << "\nerror "
++         << (error_.empty() && trace_ != nullptr ? trace_->error() : error_)
++         << '\n';
++    if (trace_ != nullptr) {
++      trace_shown_ = trace_->active();
++      trace_->Describe(file);
++    } else {
++      file << "trace off\ntrace_records 0\ntrace_bytes 0\n";
++    }
++    for (unsigned i = first_movable_; i < layers_; ++i)
++      file << "layer " << i << " vram " << gpu[i] << " ram " << host[i] << '\n';
++    file.close();
++    std::error_code ec;
++    if (file)
++      std::filesystem::rename(dir_ / "status.tmp", dir_ / "status", ec);
++  }
++
++  std::vector<Range> ranges_;
++  std::filesystem::path dir_;
++  unsigned layers_{0};
++  unsigned first_movable_{0};
++  unsigned target_{0};
++  int device_{0};
++  std::string error_;
++  std::chrono::steady_clock::time_point next_poll_{};
++  std::chrono::steady_clock::time_point retry_at_{};
++  std::recursive_mutex mutex_;
++  int passes_{0};  ///< nested passes in flight, under mutex_
++  ExpertTrace* trace_{nullptr};
++  bool trace_shown_{false};
++  std::chrono::steady_clock::time_point next_status_{};
++  std::jthread worker_;
++};
++
++}  // namespace gufo::models::qwen38_flash_next::rocm
