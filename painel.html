@@ -20,7 +20,7 @@ iframe.on{display:block}
 </style></head><body>
 <div id="topo"><div id="marca"><i></i>Live weights</div><span></span><div id="porta">model available</div></div>
 <script>
-const ABAS=[['triagem','Triage','/triagem'],['mapa','Map','/mapa'],['editor','Weight editor','/editor'],['troca','Answer swap','/troca'],['areas','Areas','/areas'],['prova','Approval','/prova'],['poda','Neural pruning','/poda'],['receitas','Recipes','/receitas'],['injecao','Injection','/injecao'],['nomes','Tensor names','/nomes'],['entorno','Environment','/entorno']];
+const ABAS=[['triagem','Triage','/triagem'],['mapa','Map','/mapa'],['editor','Weight editor','/editor'],['troca','Answer swap','/troca'],['areas','Areas','/areas'],['prova','Approval','/prova'],['poda','Neural pruning','/poda'],['receitas','Recipes','/receitas'],['injecao','Injection','/injecao'],['carga','Partial load','/carga'],['nomes','Tensor names','/nomes'],['entorno','Environment','/entorno']];
 const barra=document.getElementById('topo'),fim=barra.querySelector('span');
 for(const [id,nome,url] of ABAS){
  const b=document.createElement('button');b.id='b_'+id;b.textContent=nome;b.onclick=()=>{location.hash=id};barra.insertBefore(b,fim);
@@ -29,6 +29,9 @@ function abre(){let id=location.hash.slice(1);if(!ABAS.some(a=>a[0]==id))id=loca
  localStorage.setItem('aba',id);
  for(const [a] of ABAS){const f=document.getElementById('f_'+a),on=a==id;document.getElementById('b_'+a).className=on?'on':'';f.className=on?'on':'';if(on&&!f.src)f.src=f.dataset.url}}
 window.onhashchange=abre;abre();
+// one tool asks to open another on the same tensor: {tipo:'abrir', aba, tensor or fam}
+window.addEventListener('message',e=>{const d=e.data;if(!d||d.tipo!='abrir'||!ABAS.some(a=>a[0]==d.aba))return;
+ const f=document.getElementById('f_'+d.aba);localStorage.setItem('pedido_'+d.aba,JSON.stringify(d));location.hash=d.aba;if(f.src)f.contentWindow.postMessage(d,'*')});
 async function porta(){try{const j=await (await fetch('/api/gaiola_estado')).json(),p=document.getElementById('porta');
  p.className=j.janela.fechada?'fechada':'';p.textContent=j.janela.fechada?'model closed to the other programs':'model available'}catch(e){}}
 porta();setInterval(porta,3000);

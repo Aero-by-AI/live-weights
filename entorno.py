@@ -18,13 +18,15 @@ import unicodedata
 
 import numpy as np
 
+import correcao
 import pesos_vivo as pv
+import trabalho
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 PASTA = os.path.join(AQUI, 'entorno')
 SRV = None                       # server module (TRAVA, sessao, _pedir, _diario, ENSAIO)
 JOB = {'nome': None}
-TRAVA_JOB = threading.Lock()
+TRAVA_JOB = trabalho.Fila('Entorno')      # alias for the panel's single reservation (trabalho.py)
 NIVEIS = range(1, 7)
 SUFIXOS = {'direto': '\n\nNão explique nem mostre contas. Responda apenas com uma linha neste formato exato:\nRESPOSTA: <valor>',
            'raciocinio': '\n\nTermine com uma linha neste formato exato:\nRESPOSTA: <valor>'}
@@ -220,18 +222,15 @@ def extrair(resposta):
 
 
 def confere(resposta, gabarito, tipo):
-    """0 or 1, by equality after normalizing. Never by 'contains'."""
-    v = extrair(resposta)
-    if v is None:
-        return 0
-    if tipo == 'int':
-        m = re.search(r'-?\d[\d.\s,]*', v)
-        return int(bool(m) and re.sub(r'[.\s,]', '', m.group()) == gabarito)
-    if tipo == 'data':
-        m = re.search(r'(\d{1,2})/(\d{1,2})/(\d{4})', v)
-        return int(bool(m) and '%02d/%02d/%s' % (int(m.group(1)), int(m.group(2)), m.group(3)) == gabarito)
-    limpo = re.sub(r'[^a-z0-9]', '', _plano(v))
-    return int(limpo in [re.sub(r'[^a-z0-9]', '', _plano(g)) for g in gabarito.split('|')])
+    """0 or 1, from the panel's single grader (correcao.py)."""
+    return correcao.corrigir(resposta or '', gabarito, tipo)['acerto']
+
+
+def acerto(resposta, it):
+    """confere in the benchmark's mode: with reasoning the answer has working before it, so only the last RESPOSTA line goes to the grader."""
+    if modo() == 'raciocinio':
+        resposta = 'RESPOSTA: ' + (extrair(resposta) or '')
+    return confere(resposta, it['g'], it['t'])
 
 
 def confere_critica(resposta, regra):
@@ -287,7 +286,7 @@ def _responder(lista):
     saida = []
     for it in lista:
         r = _perguntar(it['p'])
-        saida.append((r, confere(r, it['g'], it['t'])))
+        saida.append((r, acerto(r, it)))
         _passo()
     return saida
 
@@ -299,7 +298,7 @@ def j_calibrar(q):
     _exige_original()
     n = int(q.get('n', 24))
     JOB['total'] = len(GERADORES) * len(NIVEIS) * n
-    r = {'niveis': {}, 'congelada': False, 'modo': q.get('modo') if q.get('modo') in SUFIXOS else modo()}
+    r = {'niveis': {}, 'congelada': False, 'modo': q.get('modo') if q.get('modo') in SUFIXOS else modo(), 'corretor': correcao.VERSAO}
     _grava('regua.json', r)
     for d in GERADORES:
         curva = {}
@@ -451,14 +450,12 @@ def ao_iniciar():
     """If the server went down with a candidate applied, goes back to the champion before anything else."""
     if not os.path.exists(_arq('andamento.json')):
         return
-    for _ in range(60):
-        try:
+    def volta():
+        if os.path.exists(_arq('andamento.json')):
             nomes = (_le('andamento.json') or {}).get('tensores', [])
             voltar_ao_campeao(nomes)
             SRV._diario(evento='entorno: restored after restart', tensores=len(nomes))
-            return
-        except BaseException:
-            time.sleep(10)
+    trabalho.insistir('Entorno', 'restore after restart', volta)
 
 
 # ---------------------------------------------------------------- measurement and triage
@@ -474,11 +471,17 @@ def _medir(lote):
 def _base(dominios, n):
     """Champion answers on the visible part. Stored: generation is deterministic."""
     b = _le('base.json') or {}
+    velhos = [d for d in b if b[d].get('corretor') != correcao.VERSAO]
+    for d in velhos:                                         # scores from the old grader are never compared with the new one's: regraded from the stored answers
+        b[d]['acertos'] = [acerto(r, it) for r, it in zip(b[d]['respostas'], itens(d, b[d]['nivel'], 'vis', 1, len(b[d]['respostas'])))]
+        b[d]['corretor'] = correcao.VERSAO
+    if velhos:
+        _grava('base.json', b)
     falta = [d for d in dominios if len(b.get(d, {}).get('acertos', [])) < n or b[d].get('nivel') != nivel(d)]
     JOB['total'] = JOB.get('total', 0) + len(falta) * n
     for d in falta:
         r = _responder(itens(d, nivel(d), 'vis', 1, n))
-        b[d] = {'nivel': nivel(d), 'respostas': [x for x, _ in r], 'acertos': [a for _, a in r], 'quando': time.strftime('%d/%m/%Y %H:%M')}
+        b[d] = {'nivel': nivel(d), 'respostas': [x for x, _ in r], 'acertos': [a for _, a in r], 'corretor': correcao.VERSAO, 'quando': time.strftime('%d/%m/%Y %H:%M')}
         _grava('base.json', b)
     return b
 
@@ -497,13 +500,6 @@ def j_medir(q):
         _passo()
     _grava('critica.json', {'itens': crit, 'passou': all(c['ok'] for c in crit), 'quando': time.strftime('%d/%m/%Y %H:%M')})
     return {'acerto': {d: round(float(np.mean(b[d]['acertos'][:n])), 3) for d in doms}, 'critica_passou': all(c['ok'] for c in crit)}
-
-
-def mcnemar(ganhos, perdas):
-    """Exact one-sided p: chance of at least `ganhos` wins out of ganhos+perdas discordant pairs, if it were 50/50."""
-    from math import comb
-    n = ganhos + perdas
-    return 1.0 if n == 0 else sum(comb(n, k) for k in range(ganhos, n + 1)) / 2 ** n
 
 
 def j_triagem(q):
@@ -534,7 +530,7 @@ def j_triagem(q):
             g = [i for i in range(n) if not antes[i] and depois[i]]
             p = [i for i in range(n) if antes[i] and not depois[i]]
             por_dom[d] = {'campeao': sum(antes), 'candidato': sum(depois), 'de': n, 'ganhos': len(g), 'perdas': len(p),
-                          'saldo': len(g) - len(p), 'p_mcnemar': round(mcnemar(len(g), len(p)), 4)}
+                          'saldo': len(g) - len(p), 'p_mcnemar': round(correcao.mcnemar(len(p), len(g), unilateral=True), 4)}
             for chave, idx in (('corrigiu', g), ('quebrou', p)):
                 for i in idx[:2]:
                     exemplos[chave].append({'dominio': d, 'pergunta': lista[i]['p'][:300], 'certo': lista[i]['g'],
@@ -551,12 +547,12 @@ def j_triagem(q):
         import juiz
         g, pe = sum(x['ganhos'] for x in por_dom.values()), sum(x['perdas'] for x in por_dom.values())
         c = {'de': len(doms) * n, 'original': sum(x['campeao'] for x in por_dom.values()), 'editado': sum(x['candidato'] for x in por_dom.values()),
-             'ganhou': g, 'perdeu': pe, 'p': round(mcnemar(g, pe), 4)}
+             'ganhou': g, 'perdeu': pe, 'p': round(correcao.mcnemar(pe, g, unilateral=True), 4)}
         relato['previsao'] = juiz.ensaio('triagem', {'descricao': str(q.get('hipotese') or '')[:100], 'tensores': tocados[:8]}, c, q, c['de'],
                                          relato['segundos'], ident)[1]
     hist = _le('triagens.json') or []
     hist.append({'quando': time.strftime('%d/%m/%Y %H:%M'), 'hipotese': q.get('hipotese', ''), 'edicoes': edicoes[:6],
-                 'n_edicoes': len(edicoes), 'edicao': ident, 'relato': relato})
+                 'n_edicoes': len(edicoes), 'edicao': ident, 'relato': relato, 'corretor': correcao.VERSAO})
     _grava('triagens.json', hist[-200:])
     return relato
 
@@ -595,7 +591,7 @@ def j_spsa(q):
         menos = _nota([t - c * d for t, d in zip(est['theta'], delta)], familia, lote)
         sinal = (mais > menos) - (mais < menos)
         est['theta'] = [round(t + passo * sinal * d, 4) for t, d in zip(est['theta'], delta)]
-        est['passos'].append({'k': k, 'mais': round(mais, 4), 'menos': round(menos, 4), 'andou': sinal,
+        est['passos'].append({'k': k, 'mais': round(mais, 4), 'menos': round(menos, 4), 'andou': sinal, 'corretor': correcao.VERSAO,
                               'quando': time.strftime('%d/%m %H:%M')})
         _grava('spsa.json', est)
     SRV._diario(evento='entorno: blind search', familia=familia, passos=len(est['passos']))
@@ -607,7 +603,7 @@ def j_spsa(q):
 TAREFAS = {'calibrar': j_calibrar, 'medir': j_medir, 'triagem': j_triagem, 'spsa': j_spsa}
 
 
-def _rodar(nome, q):
+def _rodar(nome, q, ficha):
     try:
         JOB['resultado'] = TAREFAS[nome](q)
     except SystemExit as e:
@@ -620,20 +616,22 @@ def _rodar(nome, q):
                 voltar_ao_campeao()
         finally:
             JOB['fim'] = time.time()
-            JOB['rodando'] = False
+            trabalho.soltar(ficha, JOB)
 
 
 def a_iniciar(_, q):
     nome = q.get('tarefa')
     if nome not in TAREFAS:
         pv.fim('tarefa must be one of: ' + ', '.join(TAREFAS))
-    with TRAVA_JOB:
-        if JOB.get('rodando'):
-            pv.fim(f'An environment job is already running ({JOB["nome"]}).')
+    prazo = time.time() + float(q.get('limite_seg', 6 * 3600))
+    ficha = trabalho.pegar('Entorno', nome)
+    try:
         JOB.clear()
-        JOB.update(nome=nome, rodando=True, feito=0, total=0, inicio=time.time(),
-                   prazo=time.time() + float(q.get('limite_seg', 6 * 3600)))
-    threading.Thread(target=_rodar, args=(nome, q), daemon=True).start()
+        JOB.update(nome=nome, rodando=True, feito=0, total=0, inicio=time.time(), prazo=prazo)
+        threading.Thread(target=_rodar, args=(nome, q, ficha), daemon=True).start()
+    except BaseException:
+        trabalho.soltar(ficha, JOB)
+        raise
     if q.get('esperar'):
         while JOB.get('rodando'):
             time.sleep(0.5)

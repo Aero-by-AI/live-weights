@@ -19,13 +19,17 @@ tr.sem td{background:#fafafa}
 .ev{background:#f7f9fd;font-size:11.5px}.ev td{border-color:#dde3ee}
 .dif{background:#fdeeee}
 a{color:#00c;cursor:pointer;text-decoration:underline}
+
+.selo{display:inline-block;border-radius:4px;padding:1px 6px;background:#16213f;border:1px solid var(--b);color:var(--m)}
+.selo.colapso,.selo.menos{color:var(--er);border-color:var(--er)}.selo.mais{color:var(--ok);border-color:var(--ok)}
+.selo.colapso{font-weight:bold}
 </style>
 <link rel="stylesheet" href="/tema.css?5">
 </head><body>
-<fieldset><legend>Names given by the model itself</legend>
-<div class="linha"><button id="bTodos" onclick="rodar()">Let the model name the missing ones</button><button id="bRef" onclick="rodar(null,1)">Redo all</button>
+<fieldset><legend>Tensor and layer names</legend>
+<div class="linha"><button id="bRegra" onclick="medirRegras()">Measure and name by the rules</button><button hidden id="bTodos" onclick="rodar()">Let the model name the missing ones</button><button hidden id="bRef" onclick="rodar(null,1)">Redo all</button>
 <span id="resumo"></span><span class="barra"><div id="pct" style="width:0"></div></span></div>
-<div id="passo" class="cinza">For each tensor type: zeroes it in 1, 4 and 12 layers, asks 5 questions, compares with normal, gives the tensor back and asks the model for a name. Takes about 10 minutes; during that time the other programs lose access to the model.</div>
+<div id="medidas"></div><div id="passo" class="cinza">Triage measures 56 questions and 8 sentinels. Confirmation uses 120 new questions. The button resumes the last measurement of this model.</div>
 </fieldset>
 <table><thead><tr><th style="width:23%">Name</th><th>What it does</th><th style="width:19%">Technical name</th><th style="width:15%">Where</th><th style="width:7%">Certainty</th><th style="width:16%"></th></tr></thead><tbody id="corpo"></tbody></table>
 <script>
@@ -34,21 +38,45 @@ const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').rep
 async function api(r,c){const o=c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{};
  const x=await fetch('/api/'+r,o);const j=await x.json();if(!x.ok)throw new Error(j.erro||'error');return j}
 const DICA=$('passo').innerHTML;let S=null,aberto={},edit=null,ult='';
+function selo(efeito){
+ const cores={'Colapso':'colapso','Menos':'menos','Mais':'mais','Variação':'pequena','Inconclusivo':'inconclusivo','Só':'triagem'};
+ return efeito?'<span class="selo '+(cores[efeito.split(' ')[0]]||'')+'">'+esc(efeito)+'</span> ':'';
+}
+function detalhes(teste){
+ let linhas='';
+ for(const [fase,r] of Object.entries(teste||{})){
+  if(!['A','B'].includes(fase)||!r)continue;
+  for(const [a,v] of Object.entries(r.assuntos||{})){
+   linhas+='<tr>'+[fase,a==='humano'?'General knowledge (sentinel)':a,v.n,v.original,v.atual,v.perdas,v.ganhos].map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>';
+  }
+  if(r.erro) linhas+='<tr><td colspan="7">'+esc(r.erro)+'</td></tr>';
+ }
+ return linhas?'<details><summary>Measurements by subject · exploratory</summary><table><tr><th>Batch</th><th>Subject</th><th>Items</th><th>Original</th><th>Zeroed</th><th>Lost</th><th>Won</th></tr>'+linhas+'</table></details>':'';
+}
+async function medirRegras(){
+ try{await api('nomes_regras',{});ver()}catch(e){alert(e.message)}
+}
 function desenha(){const s=S,oc=s.job.rodando?'disabled':'';let h='';
  for(const l of s.linhas){const k=esc(l.chave);
   if(edit==l.chave){h+='<tr><td><input type="text" id="eN" value="'+esc(l.nome)+'" placeholder="name"></td><td><input type="text" id="eF" value="'+esc(l.faz)+'" placeholder="what it does"></td><td class="tec">'+k+'</td><td>'+esc(l.onde)+'</td><td></td><td><button onclick="gravar(\''+k+'\')">Save</button><button onclick="edit=null;desenha()">Cancel</button></td></tr>';continue}
-  h+='<tr class="'+(l.nome?'':'sem')+'"><td>'+(l.nome?'<span class="nome">'+esc(l.nome)+'</span><br><span class="cinza">'+(l.por=='humano'?'name given by you':'name given by the model')+' · '+esc(l.quando)+'</span>':'<span class="cinza">no name yet</span>')+'</td>'+
-   '<td>'+esc(l.faz)+(l.teste?'<br><a onclick="aberto[\''+k+'\']=!aberto[\''+k+'\'];desenha()">'+(aberto[l.chave]?'hide the test':'see the test')+'</a>':(l.nome&&l.por=='ia'?'<br><span class="cinza">no test: not editable in memory</span>':''))+'</td>'+
+  h+='<tr class="'+(l.nome?'':'sem')+'"><td>'+(l.nome?'<span class="nome">'+esc(l.nome)+'</span><br><span class="cinza">'+(l.por=='humano'?'name given by you':l.por=='regra'?'by rule':'name given by the model')+' · '+esc(l.quando)+'</span>':'<span class="cinza">no name yet</span>')+'</td>'+
+   '<td>'+(l.nome!==l.papel?esc(l.papel)+'<br>':'')+selo(l.efeito)+esc(l.faz)+(l.medida?'<br>'+esc(l.medida):'')+detalhes(l.teste)+(l.teste?.doses?'<br><a onclick="aberto[\''+k+'\']=!aberto[\''+k+'\'];desenha()">'+(aberto[l.chave]?'hide the test':'see the test')+'</a>':(l.nome&&l.por=='ia'?'<br><span class="cinza">no test: not editable in memory</span>':''))+'</td>'+
    '<td class="tec">'+k+'<br>'+l.dims.join(' × ')+' · '+l.tipo+'</td><td>'+esc(l.onde)+'</td><td class="'+(l.certeza=='alta'?'ok':l.certeza=='baixa'?'ruim':'')+'">'+esc(l.certeza)+'</td>'+
-   '<td><button '+oc+' onclick="rodar(\''+k+'\')">Name again</button><button onclick="edit=\''+k+'\';desenha()">Edit</button></td></tr>';
-  if(aberto[l.chave]&&l.teste){h+='<tr class="ev"><td colspan="6"><table><tr><th>Question</th><th>Normal answer</th>'+l.teste.doses.map(d=>'<th>Zeroed: '+esc(d.onde)+'<br><b>'+d.mudaram+' of 5 changed</b></th>').join('')+'</tr>'+
+   '<td><button hidden '+oc+' onclick="rodar(\''+k+'\')">Name again</button><button onclick="edit=\''+k+'\';desenha()">Edit</button></td></tr>';
+  if(aberto[l.chave]&&l.teste?.doses){h+='<tr class="ev"><td colspan="6"><table><tr><th>Question</th><th>Normal answer</th>'+l.teste.doses.map(d=>'<th>Zeroed: '+esc(d.onde)+'<br><b>'+d.mudaram+' of 5 changed</b></th>').join('')+'</tr>'+
    s.perguntas.map((p,i)=>'<tr><td>'+esc(p)+'</td><td>'+esc(s.base[i][0])+' <span class="cinza">'+s.base[i][1]+'%</span></td>'+l.teste.doses.map(d=>'<td class="'+(s.base[i][0]!=d.respostas[i][0]?'dif':'')+'">'+esc(d.respostas[i][0])+' <span class="cinza">'+d.respostas[i][1]+'%</span></td>').join('')+'</tr>').join('')+'</table></td></tr>'}}
+ for(const [k,l] of Object.entries(s.linhas_camadas)){
+  h+='<tr><td>'+esc(l.papel||('Layer '+k))+'</td><td>'+selo(l.efeito)+esc(l.faz)+(l.medida?'<br>'+esc(l.medida):'')+detalhes(l.teste)+'</td><td colspan="4">'+esc(l.nome)+'</td></tr>';
+ }
  $('corpo').innerHTML=h}
 async function ver(){let s;try{s=await api('nomes_estado')}catch(e){return}
  const com=s.linhas.filter(l=>l.nome).length;$('resumo').innerHTML='<b>'+com+' of '+s.linhas.length+'</b> types named';
+ $('bRegra').disabled=s.job.rodando;
+ const r=s.regras;
+ $('medidas').textContent=r.ruido!=null?'Technical noise: '+r.ruido.toFixed(1)+' points · '+r.confirmadas+' confirmed effects. '+Object.entries(r.base).map(([f,b])=>'Original '+f+': '+Object.entries(b).map(([a,v])=>a+' '+v.join('/')+(r.calibracao[a]?.apto?'':' (outside the useful range)')).join(', ')).join(' · '):'';
  $('bTodos').disabled=s.job.rodando||com==s.linhas.length;$('bRef').disabled=s.job.rodando;$('pct').style.width=(s.job.rodando?s.job.pct:0)+'%';
  if(s.job.rodando)$('passo').innerHTML=esc(s.job.passo||'working')+'…';else if(s.job.erro)$('passo').innerHTML='<span class="ruim">'+esc(s.job.erro)+'</span>';else $('passo').innerHTML=DICA;
- const j=JSON.stringify([s.linhas,s.job.rodando]);S=s;if(j!=ult&&edit==null){ult=j;desenha()}}
+ const j=JSON.stringify([s.linhas,s.linhas_camadas,s.job.rodando]);S=s;if(j!=ult&&edit==null){ult=j;desenha()}}
 async function rodar(k,tudo){if(!confirm(k?'The model will test and name "'+k+'" again (less than 1 minute).':'The model will test and name every type that has no name (about 10 minutes).\nDuring that time the other programs lose access to the model.'))return;
  try{await api('nomes_rodar',k?{chave:k}:(tudo?{tudo:1}:{}));ver()}catch(e){$('passo').innerHTML='<span class="ruim">'+esc(e.message)+'</span>'}}
 async function gravar(k){try{await api('nomes_editar',{chave:k,nome:$('eN').value,faz:$('eF').value});edit=null;ult='';ver()}catch(e){alert(e.message)}}

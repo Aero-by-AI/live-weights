@@ -345,15 +345,15 @@ def r_estado(_, q):
 def r_base(_, q):
     linhas = [l.strip() for l in (q.get('perguntas') or []) if l.strip()]
     limite = max(200, min(20000, int(q.get('limite') or 4000)))
-    return areas._job(lambda: _base(linhas, limite))
+    return areas._job(lambda: _base(linhas, limite), 'baseline', quem='Triagem')
 
 
 def r_varrer(_, q):
-    return areas._job(_varrer)
+    return areas._job(_varrer, 'scan', quem='Triagem')
 
 
 def r_testar(_, q):
-    return areas._job(lambda: _testar(q['nome']))
+    return areas._job(lambda: _testar(q['nome']), 'direction test', quem='Triagem')
 
 
 def r_nome(_, q):

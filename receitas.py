@@ -14,6 +14,8 @@ import numpy as np
 import areas
 import medida
 import pesos_vivo as pv
+import posse
+import trabalho
 import troca
 
 SRV = None
@@ -67,15 +69,17 @@ def _poe(rid, on, acaso=None):
     r, info = RECEITAS[rid], {}
     with SRV.TRAVA:
         s = SRV.sessao()
+        for nome in r['alvos'] if on else []:
+            posse.exigir(s, 'Receitas', nome)
         for nome in r['alvos']:
-            if nome in s.est['editados']:
-                pv.restaurar(s, nome)
+            posse.devolver(s, 'Receitas', nome)
         if not on:
             return info
         d = _direcao(s, rid, acaso)
         for nome in r['alvos']:
             W = _matriz(s, nome)
             novo = (W - np.outer(d, d @ W)).astype(np.float32).ravel()
+            posse.tomar(s, 'Receitas', nome)
             pv.percorrer(s, nome, None, None, lambda x, novo=novo: novo.copy())
             s.marcar(nome, NOTA + rid + (' (controle ao acaso)' if acaso is not None else ''))
             t, _ = s.tensor(nome)
@@ -154,15 +158,13 @@ def r_estado(_, q):
 
 
 def r_ligar(_, q):
-    if troca.JOB['rodando']:
-        pv.fim('A job is running; wait for it to finish.')
     rid, on = q['id'], bool(q.get('ligada'))
-    with troca.FILA:
+    with trabalho.reserva('Receitas', 'turning a recipe on or off'):
         info = _poe(rid, on)
-    if on:
-        d = _carrega()
-        d.setdefault(rid, {})['edicao'] = info
-        _salva(d)
+        if on:
+            d = _carrega()
+            d.setdefault(rid, {})['edicao'] = info
+            _salva(d)
     SRV._diario(evento='recipe on' if on else 'recipe off', receita=rid, edicao=info)
     return {'ok': True, 'edicao': info}
 
@@ -170,7 +172,7 @@ def r_ligar(_, q):
 def r_medir(_, q):
     linhas = [l.strip() for l in (q.get('perguntas') or []) if l.strip()]
     limite = max(200, min(20000, int(q.get('limite') or 2500)))
-    return areas._job(lambda: _medir(q['id'], linhas, limite))
+    return areas._job(lambda: _medir(q['id'], linhas, limite), 'measuring the recipe', quem='Receitas')
 
 
 def rotas():

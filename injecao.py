@@ -11,6 +11,7 @@ import areas
 import pesos_vivo as pv
 import poda
 import receitas
+import trabalho
 import troca
 
 SRV = None
@@ -106,21 +107,8 @@ def _injetar(motivo, remapa):
     SRV._diario(evento='injection', motivo=motivo, itens=res, mapa=mapa)
 
 
-def _job(fn):
-    def roda():
-        with troca.FILA:
-            troca.JOB.update(rodando=True, erro='', pct=0, fim='')
-            try:
-                fn()
-                troca.JOB['fim'] = time.strftime('%H:%M:%S')
-            except SystemExit as e:
-                troca.JOB['erro'] = getattr(e, 'msg', None) or str(e) or 'error'
-            except Exception as e:
-                troca.JOB['erro'] = f'{type(e).__name__}: {e}'
-            finally:
-                troca.JOB['rodando'] = False
-    troca.JOB.update(rodando=True, erro='', pct=0, passo='starting')
-    threading.Thread(target=roda, daemon=True).start()
+def _job(fn, oque, antes=None):
+    return trabalho.iniciar(troca.JOB, fn, 'Injeção', oque, antes, passo='starting')
 
 
 def _pronto():
@@ -145,14 +133,15 @@ def _olha():
     if not _pronto():
         VIVO['estado'] = 'model loading'
         return
-    if troca.JOB['rodando']:
+    if trabalho.ocupado():                                   # try again on the next pass; the load only counts as seen once the injection gets in
         return
     primeira = d['carga'] is None
     d['carga'], d['carga_quando'] = chave, time.strftime('%d/%m %H:%M:%S')
-    _salva(d)
-    VIVO['estado'] = 'model loaded'
     if not primeira and d['ligada'] and any(d['itens'].values()):
-        _job(lambda: _injetar('the model reloaded', True))
+        _job(lambda: _injetar('the model reloaded', True), 'the model reloaded', lambda: _salva(d))
+    else:
+        _salva(d)
+    VIVO['estado'] = 'model loaded'
 
 
 def _vigia():
@@ -161,8 +150,8 @@ def _vigia():
         try:
             _olha()
             VIVO['erro'] = ''
-        except Exception as e:
-            VIVO['erro'] = f'{type(e).__name__}: {e}'
+        except (Exception, SystemExit) as e:
+            VIVO['erro'] = getattr(e, 'msg', None) or f'{type(e).__name__}: {e}'
 
 
 def r_estado(_, q):
@@ -192,12 +181,9 @@ def r_config(_, q):
 
 
 def r_agora(_, q):
-    if troca.JOB['rodando']:
-        pv.fim('A job is already running; wait for it to finish.')
     if not any(_carrega()['itens'].values()):
         pv.fim('Nothing chosen to inject.')
-    _job(lambda: _injetar('requested from the UI', False))
-    return {'ok': True}
+    return _job(lambda: _injetar('requested from the UI', False), 'requested from the UI')
 
 
 def rotas():

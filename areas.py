@@ -7,13 +7,13 @@ Tested: 8 measured pairs, 30 of 30 new pairs changed inside, 0 of 30 outside."""
 import glob
 import json
 import os
-import threading
 import time
 
 import numpy as np
 
 import medida
 import pesos_vivo as pv
+import trabalho
 import troca
 
 SRV = None
@@ -74,21 +74,20 @@ def _ver(prompt, alvo_txt):
 # ---------------------------------------------------------------- apply what is on
 
 def _aplica(d):
-    """Sets the rows of the target words to exactly disk + sum of the areas that are on."""
-    soma, toks = {}, set()
+    """Sets the rows of the target words to exactly disk + sum of the areas that are on; the other rows that belonged to this tab go back to disk."""
+    soma = {}
     for a in d['areas']:
         if not a.get('pronta'):
             continue
-        toks.add(a['tok'])
         if a.get('ligada'):
             soma[a['tok']] = soma.get(a['tok'], 0) + a['beta'] * _vetor(a)
-    tr = troca._carrega()
-    if not soma and not any(t.get('ligada') for t in tr['trocas']):
+    if soma:
+        # posse.py matches the 'areas ligadas' prefix to find the owner of an edit: keep it as is
+        troca._grava([(t, troca._linha(t, disco=True) + v) for t, v in soma.items()],
+                     'areas ligadas: ' + ', '.join(a['nome'] for a in d['areas'] if a.get('ligada')), 'Áreas')
+    troca._volta('Áreas', menos=soma)
+    if not any(t.get('ligada') for t in troca._carrega()['trocas']):
         troca._restaura_tudo()
-        return
-    itens = [(t, troca._linha(t, disco=True) + soma.get(t, 0)) for t in toks]
-    if itens:
-        troca._grava(itens, 'areas on: ' + ', '.join(a['nome'] for a in d['areas'] if a.get('ligada')) if soma else None)
 
 
 def _ligada_de_verdade(a):
@@ -98,28 +97,15 @@ def _ligada_de_verdade(a):
     return float(dif @ v) / float(v @ v) > 0.5
 
 
-def _job(fn):
-    def roda():
-        with troca.FILA:
-            troca.JOB.update(rodando=True, erro='', pct=0, fim='')
-            try:
-                fn()
-                troca.JOB['fim'] = time.strftime('%H:%M:%S')
-            except SystemExit as e:
-                troca.JOB['erro'] = getattr(e, 'msg', None) or str(e) or 'error'
-            except Exception as e:
-                troca.JOB['erro'] = f'{type(e).__name__}: {e}'
-            finally:
-                try:
-                    _aplica(_carrega())
-                except Exception as e:
-                    troca.JOB['erro'] = (troca.JOB['erro'] + ' | ' if troca.JOB['erro'] else '') + f'while reapplying: {e}'
-                troca.JOB['rodando'] = False
-                troca._passo('')
-    if troca.JOB['rodando']:
-        pv.fim('A job is already running; wait for it to finish.')
-    threading.Thread(target=roda, daemon=True).start()
-    return {'ok': True}
+def _reaplica():
+    try:
+        _aplica(_carrega())
+    finally:
+        troca._passo('')
+
+
+def _job(fn, oque, antes=None, quem='Áreas'):
+    return trabalho.iniciar(troca.JOB, fn, quem, oque, antes, _reaplica)
 
 
 def _limpo():
@@ -171,7 +157,7 @@ def _criar(a):
             resp, mg = _ver(prompt, a['alvo'])
             if lado:
                 margens.append(mg)
-            h, ref, ref_txt, erro = troca.medir(prompt, 0, lambda f, k=k: troca._passo(troca.JOB['passo'], 100 * (k + f) / total))
+            h, ref, ref_txt, erro = troca.medir(prompt, 0, lambda f, k=k: troca._passo(troca.JOB['passo'], 100 * (k + f) / total), 'Áreas')
             eid = f'a_{a["id"]}_{i}_{"d" if lado else "f"}'
             troca._guarda_estado(eid, h, {'pergunta': prompt, 'pos': 0, 'ref_txt': ref_txt, 'resposta': resp, 'grupo': a['nome'] + (': inside' if lado else ': outside')})
             H.append(h)
@@ -247,39 +233,38 @@ def r_criar(_, q):
         pv.fim('Fill in the name, the instruction that puts a question inside the area and the word to push.')
     if len(perguntas) < 4:
         pv.fim('Write at least 4 questions (8 works well). Each question takes 3 minutes to measure.')
-    d = _carrega()
-    d['seq'] += 1
-    _salva(d)
-    a = {'id': f'ar{d["seq"]}', 'nome': nome, 'dentro': dentro, 'fora': fora, 'alvo': alvo, 'perguntas': perguntas, 'ligada': False, 'criado': time.strftime('%d/%m %H:%M')}
-    return _job(lambda: _criar(a))
+    a = {'id': '', 'nome': nome, 'dentro': dentro, 'fora': fora, 'alvo': alvo, 'perguntas': perguntas, 'ligada': False, 'criado': time.strftime('%d/%m %H:%M')}
+
+    def grava():
+        d = _carrega()
+        d['seq'] += 1
+        _salva(d)
+        a['id'] = f'ar{d["seq"]}'
+    return _job(lambda: _criar(a), f'new area {nome}', grava)
 
 
 def r_ligar(_, q):
-    if troca.JOB['rodando']:
-        pv.fim('A job is running; wait for it to finish.')
-    d = _carrega()
-    liga = bool(q.get('ligada'))
-    if liga and any(t.get('ligada') for t in troca._carrega()['trocas']):
-        pv.fim('An answer swap is on. For now swaps and areas cannot be on together: turn the swaps off first.')
-    for a in d['areas']:
-        if a['id'] == q['id']:
-            a['ligada'] = liga
-    with troca.FILA:
+    with trabalho.reserva('Áreas', 'turning an area on or off'):
+        d = _carrega()
+        liga = bool(q.get('ligada'))
+        if liga and any(t.get('ligada') for t in troca._carrega()['trocas']):
+            pv.fim('An answer swap is on. For now swaps and areas cannot be on together: turn the swaps off first.')
+        for a in d['areas']:
+            if a['id'] == q['id']:
+                a['ligada'] = liga
         _aplica(d)
-    _salva(d)
+        _salva(d)
     return {'ok': True}
 
 
 def r_apagar(_, q):
-    if troca.JOB['rodando']:
-        pv.fim('A job is running; wait for it to finish.')
-    d = _carrega()
-    d['areas'] = [a for a in d['areas'] if a['id'] != q['id']]
-    with troca.FILA:
+    with trabalho.reserva('Áreas', 'deleting an area'):
+        d = _carrega()
+        d['areas'] = [a for a in d['areas'] if a['id'] != q['id']]
         _aplica(d)
-    _salva(d)
-    for f in glob.glob(os.path.join(troca.PASTA, 'estados', f'a_{q["id"]}_*')) + glob.glob(os.path.join(PASTA, q['id'] + '_a.npy')):
-        os.remove(f)
+        _salva(d)
+        for f in glob.glob(os.path.join(troca.PASTA, 'estados', f'a_{q["id"]}_*')) + glob.glob(os.path.join(PASTA, q['id'] + '_a.npy')):
+            os.remove(f)
     return {'ok': True}
 
 
@@ -289,7 +274,7 @@ def r_testar(_, q):
         pv.fim('Write the test questions, one per line.')
     if any(t.get('ligada') for t in troca._carrega()['trocas']):
         pv.fim('An answer swap is on: turn it off before testing the area.')
-    return _job(lambda: _testar(q['id'], perguntas))
+    return _job(lambda: _testar(q['id'], perguntas), 'area test')
 
 
 def rotas():

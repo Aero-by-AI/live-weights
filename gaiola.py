@@ -21,6 +21,7 @@ import time
 from http.server import BaseHTTPRequestHandler
 
 import pesos_vivo as pv
+import trabalho
 
 SRV = None
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -256,7 +257,7 @@ class Portao(BaseHTTPRequestHandler):
             usados[nome] = usados.get(nome, 0) + 1
             if usados[nome] > EDITA[nome]:
                 _reg(recusa='budget', rota=nome)
-                return self._json(429, {'erro': f"This session's budget for {nome} is exhausted ({EDITA[nome]})."})
+                return self._json(429, {'erro': f'The budget for {nome} in this session is exhausted ({EDITA[nome]}).'})
         t0 = time.time()
         try:
             if nome in SRV.SEM_TRAVA:
@@ -497,12 +498,10 @@ def _retomar():
     """The server crashed with a trial switched on: the timer died with it. Restores before reopening the port."""
     if not os.path.exists(SRV.ENSAIO_ARQ):
         return
-    for _ in range(60):
-        try:
+    def volta():
+        if os.path.exists(SRV.ENSAIO_ARQ):
             info = json.load(open(SRV.ENSAIO_ARQ))
             SRV._forca(info['nome'], 'conceito', 1)
             os.remove(SRV.ENSAIO_ARQ)
             SRV._diario(evento='trial restored after server crash', nome=info['nome'])
-            return
-        except BaseException:
-            time.sleep(10)
+    trabalho.insistir('Editor', 'trial restore after a crash', volta)

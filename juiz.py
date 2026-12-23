@@ -20,6 +20,7 @@ import numpy as np
 
 import caminho as ca
 import conhecer as co
+import correcao
 import entorno as en
 import medida as me
 import pesos_vivo as pv
@@ -61,7 +62,7 @@ def g_cifra(r, nv):
 def g_relogio(r, nv):
     h, m, n = r.randrange(24), r.randrange(60), r.randrange(10 * 3 ** (nv - 1), 40 * 3 ** (nv - 1))
     t = (h * 60 + m + n) % 1440
-    return f'Agora sao {h:02d}:{m:02d}. Que horas serao daqui a {n} minutos? Responda no formato hh:mm.', f'{t // 60:02d}:{t % 60:02d}', 'texto'
+    return f'Agora sao {h:02d}:{m:02d}. Que horas serao daqui a {n} minutos? Responda no formato hh:mm.', f'{t // 60:02d}:{t % 60:02d}', 'hora'
 
 
 def g_pilha(r, nv):
@@ -103,8 +104,7 @@ def a_preparar(_, q):
     """Finds, on the ORIGINAL, the level of each sealed family where accuracy is closest to 50%. Owner only."""
     if _regua().get('congelada') and not q.get('refazer'):
         pv.fim('The sealed set is already prepared. Redoing it invalidates the confirmations already made (use refazer=1 if that is what you want).')
-    en._exige_original()
-    co._reserva(q)
+    co._reserva('preparing the sealed set', 'Juiz', original=True)
     try:
         n, r = max(8, min(32, int(q.get('n', 16)))), {'niveis': {}}
         for fam in LACRADAS:
@@ -115,7 +115,7 @@ def a_preparar(_, q):
                     break
             melhor = min(curva, key=lambda k: abs(curva[k] - 0.5))
             r['niveis'][fam] = {'nivel': melhor, 'acerto': curva[melhor], 'na_faixa': 0.25 <= curva[melhor] <= 0.75}
-        r.update(congelada=True, quando=time.strftime('%d/%m/%Y %H:%M'), n_por_nivel=n)
+        r.update(congelada=True, quando=time.strftime('%d/%m/%Y %H:%M'), n_por_nivel=n, corretor=correcao.VERSAO)
         en._grava('juiz_regua.json', r)
     finally:
         co.OCUPADO.release()
@@ -154,7 +154,7 @@ def ensaio(tipo, alvo, c, q, respostas, segundos, edicao, ok=None):
     lista.append({'id': ident, 'quando': time.strftime('%d/%m/%Y %H:%M'), 'tipo': tipo, 'alvo': alvo, 'de': c['de'], 'original': c['original'],
                   'editado': c['editado'], 'ganhou': c['ganhou'], 'perdeu': c['perdeu'], 'p': c['p'], 'nota_dif': c.get('nota_dif'), 'z': c.get('z'),
                   'sucesso': ok, 'chance': ch, 'respostas': respostas, 'segundos': round(segundos), 'edicao': edicao,
-                  'hipotese': str(q.get('hipotese') or '')[:200]})
+                  'hipotese': str(q.get('hipotese') or '')[:200], 'corretor': correcao.VERSAO})
     en._grava('ensaios.json', lista)
     if ch is None:
         return ident, f'[{ident}] No numeric forecast in this attempt (chance = 0 to 100).'
@@ -175,11 +175,11 @@ def _semear():
             nomes = [t['tensor'] for t in d['tensores']] if d.get('tensores') else [d.get('tensor')]
             linhas = [('posto', {'tensores': nomes, 'manter': d.get('manter')}, d)]
         for tipo, alvo, r in linhas:
-            p = round(en.mcnemar(r['ganhou'], r['perdeu']), 4)
+            p = round(correcao.mcnemar(r['perdeu'], r['ganhou'], unilateral=True), 4)
             lista.append({'id': 't%04d' % (len(lista) + 1), 'quando': m['quando'], 'tipo': tipo, 'alvo': alvo, 'de': r['de'], 'original': r['original'],
                           'editado': r['editado'], 'ganhou': r['ganhou'], 'perdeu': r['perdeu'], 'p': p, 'nota_dif': None, 'z': None,
                           'sucesso': bool(r['ganhou'] > r['perdeu'] and p <= P_SUCESSO), 'chance': None, 'respostas': r['de'], 'segundos': None,
-                          'edicao': d.get('edicao'), 'hipotese': str(d.get('hipotese') or '')[:200], 'medida': m['id']})
+                          'edicao': d.get('edicao'), 'hipotese': str(d.get('hipotese') or '')[:200], 'medida': m['id'], 'corretor': m.get('corretor', 1)})
     en._grava('ensaios.json', lista)
 
 
@@ -308,8 +308,7 @@ def a_confirmar(_, q):
     nomes = _tensores_da(ed)
     n = max(16, min(128, int(q.get('n', 64))))
     cat = en._le('catraca.json') or en.CATRACA
-    en._exige_original()
-    co._reserva(q)
+    co._reserva('sealed confirmation', 'Juiz', original=True)
     resto, t0, c, crit = [], time.time(), None, []
     try:
         k = co._semente('confirmacao')
@@ -332,7 +331,7 @@ def a_confirmar(_, q):
     ident_c = 'c%03d' % (len(conf) + 1)
     conf.append({'id': ident_c, 'quando': time.strftime('%d/%m/%Y %H:%M'), 'edicao': ed['id'], 'origem': ed['origem'], 'semente': k, 'n': n, 'aprovada': aprovada,
                  'total': f'{t["editado"]}/{t["de"]} vs {t["original"]}/{t["de"]}', 'novas': c['novas'], 'conhecidas': c['conhecidas'], 'geral': t,
-                 'critica': f'{sum(crit)} of {len(crit)}', 'restaurado': not resto})
+                 'critica': f'{sum(crit)} of {len(crit)}', 'restaurado': not resto, 'corretor': correcao.VERSAO})
     en._grava('confirmacoes.json', conf)
     ident, prev = ensaio('confirmar', {'descricao': f'edit {ed["id"]} ({ed["origem"]})', 'tensores': nomes[:8]}, t, q, 2 * t['de'], time.time() - t0, ed['id'], aprovada)
     co.registrar('confirmar', f'sealed confirmation of edit {ed["id"]} ({ed["origem"]}): {t["editado"]}/{t["de"]} vs {t["original"]}/{t["de"]}, '
@@ -356,8 +355,7 @@ def a_confirmar(_, q):
 def a_controles(_, q):
     nome = q.get('tensor') or 'blk.8.ssm_out.weight'
     n = max(4, min(32, int(q.get('n', 16))))
-    en._exige_original()
-    co._reserva(q)
+    co._reserva('controls', 'Juiz', original=True)
     resto, t0 = [], time.time()
     try:
         lote = [it for d in en.GERADORES for it in en.itens(d, en.nivel(d), 'vis', 1, n)]
@@ -376,7 +374,7 @@ def a_controles(_, q):
              f'{f["mudados"]} numbers changed, {reg["editado"]}/{reg["de"]} vs {reg["original"]}/{reg["de"]} (won {reg["ganhou"]}, lost {reg["perdeu"]}); '
              f'bytes different from disk after restoring: {dif}')
     en._grava('controles.json', {'quando': time.strftime('%d/%m/%Y %H:%M'), 'tensor': nome, 'n': n, 'repeticao': rep, 'identidade_mudados': int(mud_id),
-                                 'regravacao': dict(reg, mudados=f['mudados']), 'bytes_diferentes': dif, 'frase': frase})
+                                 'regravacao': dict(reg, mudados=f['mudados']), 'bytes_diferentes': dif, 'frase': frase, 'corretor': correcao.VERSAO})
     co.registrar('controles', 'judge controls: ' + frase, {'repeticao': rep, 'regravacao': reg, 'mudados': f['mudados'], 'bytes_diferentes': dif})
     linhas = [f'Judge controls ({len(lote)} visible tasks, a single pass).',
               f'1. The same original twice: {rep["iguais"]:.0%} of the answers identical, {rep["ganhou"]} more correct and {rep["perdeu"]} fewer, '

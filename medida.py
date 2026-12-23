@@ -11,6 +11,7 @@ import math
 import re
 import urllib.request
 
+import correcao
 import entorno as en
 
 SRV = None
@@ -93,7 +94,7 @@ def pareado(orig, novo):
     media = sum(d) / max(1, n)
     dp = math.sqrt(sum((x - media) ** 2 for x in d) / max(1, n - 1)) if n > 1 else 0.0
     return {'original': sum(a[1] for a in orig), 'editado': sum(b[1] for b in novo), 'de': n, 'ganhou': g, 'perdeu': p,
-            'p': round(en.mcnemar(g, p), 4),
+            'p': round(correcao.mcnemar(p, g, unilateral=True), 4),
             'iguais': round(sum(en.extrair(a[0]) == en.extrair(b[0]) for a, b in zip(orig, novo)) / max(1, n), 3),
             'nota_original': round(sum(a[2] for a in orig) / max(1, n), 3), 'nota_editado': round(sum(b[2] for b in novo) / max(1, n), 3),
             'nota_dif': round(media, 3), 'z': round(media / (dp / math.sqrt(n)), 2) if dp > 0 else 0.0}

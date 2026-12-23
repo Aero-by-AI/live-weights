@@ -289,11 +289,28 @@ def info_motor(pid):
     args = _args(pid)
     motor = 'gufo' if any('gufo' in a for a in args[:4]) else 'llama'
     porta = 8091 if motor == 'gufo' else 8080
-    if motor == 'llama':
-        for i, a in enumerate(args):
-            if a == '--port' and i + 1 < len(args):
-                porta = int(args[i + 1])
+    for i, a in enumerate(args):
+        if a == '--port' and i + 1 < len(args) and args[i + 1].isdigit():
+            porta = int(args[i + 1])
     return motor, porta
+
+
+def motor_pronto(pid, porta, inicio):
+    """Has the engine finished loading? It answers on its port; or the process is more than 15 min old (port out of reach)."""
+    import urllib.error
+    import urllib.request
+    try:
+        urllib.request.urlopen(f'http://127.0.0.1:{porta}/v1/models', timeout=2).close()
+        return True
+    except urllib.error.HTTPError:
+        return True
+    except Exception:
+        pass
+    try:
+        idade = float(open('/proc/uptime').read().split()[0]) - int(inicio) / os.sysconf('SC_CLK_TCK')
+    except (OSError, ValueError):
+        return True
+    return idade > 900
 
 
 def listar_processos():
@@ -378,14 +395,29 @@ class Sessao:
         est = {}
         if os.path.exists(self.arq_estado):
             est = json.load(open(self.arq_estado))
-        if est.get('inicio') != self.inicio or est.get('modelo') != self.modelo:
-            # fresh model load: addresses changed and nothing is edited
+        nova = est.get('inicio') != self.inicio or est.get('modelo') != self.modelo
+        if nova or est.get('carregando'):
+            pronto = motor_pronto(self.pid, self.porta, self.inicio)   # before mapping
             ende = localizar(self.pid, self.mem, self.tensores)
             if self.motor == 'llama':
                 ende.update(localizar_dentro(self.pid, self.mem, self.tensores, ende))
                 for n, e in localizar_arquivo(self.pid, self.tensores).items():
                     ende.setdefault(n, e)
-            est = {'inicio': self.inicio, 'modelo': self.modelo, 'editados': {}, 'ende': ende}
+            if nova:
+                # fresh model load: addresses changed and nothing is edited
+                est = {'inicio': self.inicio, 'modelo': self.modelo, 'editados': {}, 'ende': ende}
+            else:
+                # map taken while the model was still loading: add what showed up later (addresses already found do not change)
+                for n, e in ende.items():
+                    est['ende'].setdefault(n, e)
+            # the engine answers on its port before it finishes loading: the map only counts after two equal looks in a row
+            visto = [len(est['ende']), sum(1 for l in open(f'/proc/{self.pid}/maps') if '/dev/dri/' in l)]
+            ant = est.get('carregando') or {}
+            iguais = ant.get('iguais', 0) + 1 if pronto and ant.get('visto') == visto else 0
+            if iguais >= 2:
+                est.pop('carregando', None)
+            else:
+                est['carregando'] = {'visto': visto, 'iguais': iguais}
             self.salvar(est)
         self.est = est
         self.ende = est['ende']

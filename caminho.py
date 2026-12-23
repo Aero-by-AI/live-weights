@@ -75,9 +75,11 @@ def _fim(nomes):
         with SRV.TRAVA:
             resto = [n for n in nomes if n in SRV.sessao().est['editados']]
     finally:
-        if not resto and os.path.exists(en._arq('andamento.json')):
-            os.remove(en._arq('andamento.json'))
-        co.OCUPADO.release()
+        try:
+            if not resto and os.path.exists(en._arq('andamento.json')):
+                os.remove(en._arq('andamento.json'))
+        finally:
+            co.OCUPADO.release()
     return resto
 
 
@@ -179,14 +181,13 @@ def a_pular(_, q):
         pv.fim('Measurement too large for one call (more than 400 answers). Reduce camadas, dominios or n.')
     por_grupo = [[x for L in g for x in _escritas(L, parte)] for g in grupos]
     todos = [x for g in por_grupo for x in g]
-    en._exige_original()
-    co._reserva(q)
-    ident_e = en.guardar_edicao('pular', {'hipotese': q.get('hipotese', ''), 'previsao': q.get('previsao', ''), 'desisto_se': q.get('desisto_se', ''),
-                                          'camadas': cam, 'parte': parte, 'juntas': juntas, 'dominios': doms, 'n': n,
-                                          'niveis': {d: en.nivel(d) for d in doms},
-                                          'expandida': [{'tensor': x, 'op': 'fixar', 'valor': 0.0} for x in todos]})
+    co._reserva('skipping layers', 'Caminho', original=True)
     res, t0 = [], time.time()
     try:
+        ident_e = en.guardar_edicao('pular', {'hipotese': q.get('hipotese', ''), 'previsao': q.get('previsao', ''), 'desisto_se': q.get('desisto_se', ''),
+                                              'camadas': cam, 'parte': parte, 'juntas': juntas, 'dominios': doms, 'n': n,
+                                              'niveis': {d: en.nivel(d) for d in doms},
+                                              'expandida': [{'tensor': x, 'op': 'fixar', 'valor': 0.0} for x in todos]})
         orig = _original(doms, n)
         en._grava('andamento.json', {'tensores': todos, 'quando': time.strftime('%d/%m/%Y %H:%M:%S')})
         for g, nomes in zip(grupos, por_grupo):
@@ -245,8 +246,7 @@ def a_posto(_, q):
                 pv.fim(f'{nome} ({t["tipo"]}, shape {d}) does not accept rank reduction here: only 2-dimensional matrices of the types '
                        + ', '.join(pv.EDITAVEIS) + '. See mapa_de_camadas.')
             formas[nome] = d
-    en._exige_original()
-    co._reserva(q)
+    co._reserva('rank reduction', 'Caminho', original=True)
     resto, t0, feitos = [], time.time(), []
     try:
         orig = _original(doms, n)

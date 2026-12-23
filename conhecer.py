@@ -21,11 +21,13 @@ import urllib.request
 
 import numpy as np
 
+import correcao
 import entorno as en
 import pesos_vivo as pv
+import trabalho
 
 SRV = None
-OCUPADO = threading.Lock()
+OCUPADO = trabalho.Fila('Conhecer')       # alias for the panel's single reservation (trabalho.py); also used by caminho and juiz
 ATLAS = {'rodando': False, 'feito': 0, 'total': 0, 'erro': None}
 
 # Concept texts sent to the model to build the routing atlas: kept in Portuguese on purpose (the atlas was calibrated on them).
@@ -84,7 +86,7 @@ def registrar(ferramenta, frase, dados):
     pesos, modelo = _versao()
     ident = 'm%04d' % (len(cad) + 1)
     cad.append({'id': ident, 'quando': time.strftime('%d/%m/%Y %H:%M'), 'pesos': pesos, 'modelo': modelo,
-                'ferramenta': ferramenta, 'frase': frase, 'dados': dados})
+                'ferramenta': ferramenta, 'frase': frase, 'dados': dados, 'corretor': correcao.VERSAO})
     en._grava('caderno.json', cad)
     return ident
 
@@ -103,11 +105,16 @@ def a_caderno(_, q):
 
 # ---------------------------------------------------------------- measurement basics
 
-def _reserva(q):
-    if en.JOB.get('rodando'):
-        pv.fim(f'The environment is running a task ({en.JOB["nome"]}); wait for it to finish.')
-    if not OCUPADO.acquire(blocking=False):
-        pv.fim('Another measurement is in progress; wait for it to finish.')
+def _reserva(oque, quem='Conhecer', original=False):
+    """original: a job that will edit requires the weights to match the disk, checked once the reservation is held.
+    Measuring only is allowed during a concept trial (that is what the trial is for)."""
+    OCUPADO.pegar(quem, oque, visita=not original)
+    if original:
+        try:
+            en._exige_original()
+        except BaseException:
+            OCUPADO.release()
+            raise
 
 
 def _semente(nome):
@@ -155,13 +162,13 @@ def a_perfil(_, q):
         return {'texto': '\n'.join(linhas)}
     d, nv = _dominio(q)
     n = max(1, min(16, int(q.get('n', 8))))
-    _reserva(q)
+    _reserva('capability profile')
     try:
         lista = en.itens(d, nv, 'exp', _semente('exp'), n)
         resp = [en._perguntar(it['p']) for it in lista]
     finally:
         OCUPADO.release()
-    ac = [en.confere(r, it['g'], it['t']) for r, it in zip(resp, lista)]
+    ac = [en.acerto(r, it) for r, it in zip(resp, lista)]
     erros = [f'    question: {_curto(it["p"])} | correct: {it["g"]} | answered: {en.extrair(r) or "(no RESPOSTA line)"}'
              for r, it, a in zip(resp, lista, ac) if not a][:3]
     frase = f'{d} level {nv}: {sum(ac)} of {n} correct on new items.'
@@ -176,13 +183,13 @@ def a_perfil(_, q):
 def a_variantes(_, q):
     d, nv = _dominio(q)
     n = max(2, min(6, int(q.get('n', 4))))
-    _reserva(q)
+    _reserva('wording variants')
     try:
         lista = en.itens(d, nv, 'var', _semente('var'), n)
-        base = [en.confere(en._perguntar(it['p']), it['g'], it['t']) for it in lista]
+        base = [en.acerto(en._perguntar(it['p']), it) for it in lista]
         tab = {}
         for nome, forma in FORMAS.items():
-            ac = [en.confere(en._perguntar(forma(it['p']), sufixo=False), it['g'], it['t']) for it in lista]
+            ac = [en.acerto(en._perguntar(forma(it['p']), sufixo=False), it) for it in lista]
             tab[nome] = {'acertos': sum(ac), 'perdeu': sum(1 for a, b in zip(base, ac) if a and not b),
                          'ganhou': sum(1 for a, b in zip(base, ac) if not a and b)}
     finally:
@@ -244,7 +251,7 @@ def a_atlas(_, q):
         a, b = q.get('texto_a'), q.get('texto_b')
         if not a or not b:
             pv.fim('send texto_a and texto_b')
-        _reserva(q)
+        _reserva('comparison of two texts')
         try:
             ua, ub = SRV._uso(a), SRV._uso(b)
         finally:
@@ -262,9 +269,15 @@ def a_atlas(_, q):
             return {'texto': f'Atlas being built: {ATLAS["feito"]} of {ATLAS["total"]} texts. Call again in a few minutes.'}
         if _atlas() is not None and not q.get('refazer'):
             return {'texto': 'The atlas already exists. Query it with modo=assunto or modo=especialista.'}
-        _reserva(q)
-        ATLAS['rodando'], ATLAS['max'] = True, int(q.get('max_textos') or 0)
-        threading.Thread(target=_construir, daemon=True).start()
+        maximo = int(q.get('max_textos') or 0)
+        _reserva('atlas build')
+        try:
+            ATLAS['rodando'], ATLAS['max'] = True, maximo
+            threading.Thread(target=_construir, daemon=True).start()
+        except BaseException:
+            ATLAS['rodando'] = False
+            OCUPADO.release()
+            raise
         return {'texto': 'Atlas build started: 300 short texts, prompt reading only (a few minutes). Call modo=estado to follow it.'}
     at = _atlas()
     if modo == 'estado' or at is None:
@@ -332,7 +345,7 @@ def _escore(texto, toks):
 
 
 def a_sinal(_, q):
-    _reserva(q)
+    _reserva('error signal')
     try:
         if q.get('pergunta'):
             texto, toks = _pedir_lp(q['pergunta'], int(q.get('max_tokens', 160)))
@@ -353,7 +366,7 @@ def a_sinal(_, q):
         faixas = {'abaixo de 0,5': [0, 0], '0,5 a 0,9': [0, 0], '0,9 ou mais': [0, 0], 'sem valor final': [0, 0]}
         for it in lista:
             texto, toks = _pedir_lp(it['p'] + en.sufixo())
-            e, a = _escore(texto, toks), en.confere(texto, it['g'], it['t'])
+            e, a = _escore(texto, toks), en.acerto(texto, it)
             k = 'sem valor final' if e is None else 'abaixo de 0,5' if e < 0.5 else '0,5 a 0,9' if e < 0.9 else '0,9 ou mais'
             faixas[k][0] += a
             faixas[k][1] += 1
@@ -405,13 +418,12 @@ def a_desligar(_, q):
         x = rnd.choice(cand)
         usados.add((L, x))
         ctrl.append([L, x])
-    en._exige_original()
-    _reserva(q)
-    ident_e = en.guardar_edicao('desligar', {'hipotese': q.get('hipotese', ''), 'previsao': q.get('previsao', ''), 'desisto_se': q.get('desisto_se', ''),
-                                              'alvos': alvos, 'controle': ctrl, 'fator': fator, 'semente': semente, 'perguntas': [p for p, _ in pergs],
-                                              'expandida': [{'tensor': f'blk.{L}.ffn_down_exps.weight', 'bloco': e, 'op': 'mul', 'valor': fator} for L, e in alvos]})
+    _reserva('switch off and see', original=True)
     resp, nomes = {}, sorted({f'blk.{L}.ffn_down_exps.weight' for L, _ in alvos + ctrl})
     try:
+        ident_e = en.guardar_edicao('desligar', {'hipotese': q.get('hipotese', ''), 'previsao': q.get('previsao', ''), 'desisto_se': q.get('desisto_se', ''),
+                                                  'alvos': alvos, 'controle': ctrl, 'fator': fator, 'semente': semente, 'perguntas': [p for p, _ in pergs],
+                                                  'expandida': [{'tensor': f'blk.{L}.ffn_down_exps.weight', 'bloco': e, 'op': 'mul', 'valor': fator} for L, e in alvos]})
         en._grava('andamento.json', {'tensores': nomes, 'quando': time.strftime('%d/%m/%Y %H:%M:%S')})
         resp['original'] = [SRV._pedir(p, 120)['choices'][0]['message'].get('content') or '' for p, _ in pergs]
         for nome, grupo in (('desligado', alvos), ('controle', ctrl)):
@@ -423,12 +435,14 @@ def a_desligar(_, q):
                 with SRV.TRAVA:
                     SRV._contribuicao(SRV.sessao(), grupo, 1, 'conhecer: desligar_e_ver')
     finally:
-        with SRV.TRAVA:
-            sobrou = [n for n in nomes if n in SRV.sessao().est['editados']]
-        resto = en.voltar_ao_campeao(sobrou) if sobrou else []
-        if not sobrou and os.path.exists(en._arq('andamento.json')):
-            os.remove(en._arq('andamento.json'))
-        OCUPADO.release()
+        try:
+            with SRV.TRAVA:
+                sobrou = [n for n in nomes if n in SRV.sessao().est['editados']]
+            resto = en.voltar_ao_campeao(sobrou) if sobrou else []
+            if not sobrou and os.path.exists(en._arq('andamento.json')):
+                os.remove(en._arq('andamento.json'))
+        finally:
+            OCUPADO.release()
     sim = lambda a, b: difflib.SequenceMatcher(None, a, b).ratio()
     linhas = [f'{len(alvos)} experts with their output at {fator:g} x the original; control: {len(ctrl)} others in the same layers'
               + (' with a similar choice rate' if geral is not None else ' (no atlas: simple random draw)') + f', seed {semente}.']

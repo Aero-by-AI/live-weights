@@ -86,21 +86,21 @@ textarea { width:100%; resize:vertical; flex:none; }
   <fieldset id="visor">
     <legend>Weights <span id="vTit">– pick a tensor from the list</span></legend>
     <div class="barra">
-      <button class="aba on" id="abaI" onclick="aba('img')">Image</button><button class="aba" id="abaN" onclick="aba('num')">Numbers</button>
+      <button class="aba" id="abaI" onclick="aba('img')" style="display:none">Image</button><button class="aba on" id="abaN" onclick="aba('num')" style="display:none">Numbers</button>
       <label>block</label><button onclick="anda('vBlo',-1)">◀</button><input class="c" id="vBlo" type="number" value="0" min="0" onchange="mostrar()"><button onclick="anda('vBlo',1)">▶</button>
-      <span id="navNum" style="display:none"><label>row</label> <button onclick="anda('vLin',-1)">◀</button><input class="c" id="vLin" type="number" value="0" min="0" onchange="ler()"><button onclick="anda('vLin',1)">▶</button>
+      <span id="navNum"><label>row</label> <button onclick="anda('vLin',-1)">◀</button><input class="c" id="vLin" type="number" value="0" min="0" onchange="ler()"><button onclick="anda('vLin',1)">▶</button>
         <label>column</label> <button onclick="anda('vCol',-128)">◀</button><input class="c" id="vCol" type="number" value="0" min="0" step="128" onchange="ler()"><button onclick="anda('vCol',128)">▶</button></span>
-      <span id="navImg"><label>show</label><select id="iModo" onchange="imagem()"><option value="forca">weight strength</option><option value="valor">sign (positive / negative)</option><option value="diff">what changed from disk</option></select>
+      <span id="navImg" style="display:none"><label>show</label><select id="iModo" onchange="imagem()"><option value="forca">weight strength</option><option value="valor">sign (positive / negative)</option><option value="diff">what changed from disk</option></select>
         <button onclick="zoomSel()" id="bZoom" disabled>Zoom to selection</button><button onclick="vr=null;sel=null;imagem()">Show all</button></span>
     </div>
     <div id="vAt" class="barra" style="display:none;padding-top:0"></div>
-    <div id="imgCx"><canvas id="iCv" width="2" height="2"></canvas><div id="iSel"></div></div>
-    <div class="corpo" id="numCx" style="display:none;margin:0 6px;border:1px solid var(--b)"><table id="grade"></table></div>
+    <div id="imgCx" style="display:none"><canvas id="iCv" width="2" height="2"></canvas><div id="iSel"></div></div>
+    <div class="corpo" id="numCx" style="margin:0 6px;border:1px solid var(--b)"><table id="grade"></table></div>
     <div class="est" id="vEst">–</div>
     <div class="barra" style="padding-top:0">
       <select id="oOp"><option value="escala">multiply by</option><option value="fixar">set to</option><option value="somar">add</option><option value="ruido">noise of size</option></select>
       <input id="oVal" type="number" value="0" step="any">
-      <label>on</label><select id="oAlc"><option value="regiao">image selection</option><option value="linha">current row</option><option value="bloco">this block</option><option value="tensor">whole tensor</option><option value="achados">search hits</option></select>
+      <label>on</label><select id="oAlc"><option value="linha">current row</option><option value="bloco">this block</option><option value="tensor">whole tensor</option><option value="achados">search hits</option></select>
       <button onclick="operar()"><b>Apply</b></button>
       <span id="oEsp" style="display:none"><button onclick="desligar()">Turn off this expert</button><button onclick="copiarBloco()">Copy another one here…</button></span>
       <span style="flex:1"></span><button onclick="restaurar(atual)">Restore this tensor</button>
@@ -150,7 +150,7 @@ textarea { width:100%; resize:vertical; flex:none; }
 <footer id="rod">ready</footer>
 <script>
 (function(){const m=document.querySelector('main'),l=document.createElement('div');l.id='lado';m.appendChild(l);l.appendChild(document.getElementById('teste'));l.appendChild(document.getElementById('tabela'));
- const q=document.createElement('fieldset');q.id='ativq';q.innerHTML='<legend>Activation <span>– which experts the last question used</span></legend>';for(const i of ['aTit','aCv','aInfo'])q.appendChild(document.getElementById(i));m.appendChild(q);
+ const q=document.createElement('fieldset');q.id='ativq';q.innerHTML='<legend>Activation <span>– which experts the last question used</span></legend>';for(const i of ['aTit','aCv','aInfo'])q.appendChild(document.getElementById(i));m.appendChild(q);q.style.display='none';document.getElementById('visor').style.gridRow='1 / span 2';
  const d=document.createElement('details');d.id='avanc';d.innerHTML='<summary>Search by value (advanced)</summary>';d.appendChild(document.getElementById('dir'));l.appendChild(d);})();
 </script>
 
@@ -183,7 +183,7 @@ textarea { width:100%; resize:vertical; flex:none; }
   </div>
 </div></div>
 <script>
-let tens = [], atual = null, alvo = null, vis = null, ativ = null, modo = 'img', img = null, vr = null, sel = null, estAt = '', dimsAt = [1, 1, 1];
+let tens = [], atual = null, alvo = null, vis = null, ativ = null, modo = 'num', img = null, vr = null, sel = null, estAt = '', dimsAt = [1, 1, 1];
 let avisoProc = '', concs = [], forcas = {}, edicoesL = [], dirs = [], estadoAt = {editados: [], historico: []}, noMapa = null, valConc = {};
 const reExp = /^blk\.(\d+)\.ffn_(down|up|gate)_exps\.weight$/;
 const $ = id => document.getElementById(id);
@@ -417,7 +417,7 @@ function ir(l, b, c) { $('vLin').value = l; $('vBlo').value = b; $('vCol').value
 
 // ---------- saved edits, direction ----------
 async function salvar() { const n = $('sNome').value.trim(); if (!n) return rod('give the edit a name', 'er'); rod('saving…'); const r = await api('salvar', {nome:n}); edicoesL = (await api('edicoes')).edicoes; desenhaTabela(); rod(`edit "${r.nome}" saved: ${r.tensores} tensor(s), ${r.mb} MB`, 'ok'); }
-async function carregar(n) { rod('loading…'); const r = await api('carregar', {nome:n}); await depois(`edit "${n}" applied on the GPU: ${r.tensores} tensor(s)`); }
+async function carregar(n) { rod('loading…'); const r = await api('carregar', {nome:n}); await depois(`edit "${n}" applied on the GPU: ${r.tensores} tensor(s)` + (r.puladas ? `; ${r.puladas} skipped because they are empty in this skeleton (pull them in the Partial load tab)` : '')); }
 async function apagarEd(n) { if (!confirm(`Delete the saved edit "${n}"?`)) return; await api('apagar_edicao', {nome:n}); edicoesL = (await api('edicoes')).edicoes; desenhaTabela(); }
 async function direcao(arq) {
   const f = +document.getElementById('dF_' + arq).value;
@@ -517,7 +517,9 @@ function celAtiv(e) {
 $('aCv').onmousemove = e => { const p = celAtiv(e), u = ativ ? ativ.mapa[p[0]][p[1]] : 0; $('aInfo').innerHTML = `layer <b>${p[0]}</b> · expert <b>${p[1]}</b>` + (ativ ? ` · use <b>${u.toFixed(3)}</b>` + (u > 0 ? ' <span class="at">active</span>' : ' not used') : '') + ' · click to open the weights'; };
 $('aCv').onclick = async e => { const p = celAtiv(e); await escolher(`blk.${p[0]}.ffn_down_exps.weight`); $('vBlo').value = p[1]; await mostrar(); };
 window.addEventListener('resize', () => { clearTimeout(window._rz); window._rz = setTimeout(() => { if (atual && modo === 'img') imagem(); }, 300); });
-tudo().catch(() => {});
+function pedido(d) { if (d && d.tensor) escolher(d.tensor).catch(e => rod(e.message, 'er')); }
+window.addEventListener('message', e => { const d = e.data; if (d && d.tipo === 'abrir' && d.aba === 'editor') { localStorage.removeItem('pedido_editor'); pedido(d); } });
+tudo().catch(() => {}).then(() => { const p = localStorage.getItem('pedido_editor'); if (p) { localStorage.removeItem('pedido_editor'); pedido(JSON.parse(p)); } });
 </script>
 </body>
 </html>

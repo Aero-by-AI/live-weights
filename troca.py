@@ -11,7 +11,6 @@ The edit is "clean": it raises the new word in the state of the question and sta
 import glob
 import json
 import os
-import threading
 import time
 import urllib.request
 
@@ -19,6 +18,8 @@ import numpy as np
 
 import medida
 import pesos_vivo as pv
+import posse
+import trabalho
 
 SRV = None
 T = 'output.weight'
@@ -26,7 +27,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 PASTA = os.path.join(AQUI, 'troca')
 ARQ = os.path.join(PASTA, 'trocas.json')
 JOB = {'rodando': False, 'passo': '', 'pct': 0, 'erro': '', 'fim': ''}
-FILA = threading.Lock()                      # one job at a time touches the rows
+FILA = trabalho.Fila('Troca')                # alias for the panel's single reservation (trabalho.py)
 MARGEM = 6.0
 PASSO = 0.25
 
@@ -55,10 +56,11 @@ def _linha(tok, disco=False):
         return np.array(x, np.float64)
 
 
-def _grava(itens, nota=None):
-    """itens: [(token, vetor)] writes the whole row."""
+def _grava(itens, nota=None, aba='Troca'):
+    """itens: [(token, vector)] writes the whole row, which then belongs to the tab (refused if it belongs to another one)."""
     with SRV.TRAVA:
         s = SRV.sessao()
+        posse.tomar(s, aba, T, posse.trechos(int(tok) for tok, _ in itens))
         for tok, v in itens:
             v = np.asarray(v, np.float32)
             pv.percorrer(s, T, int(tok), 0, lambda x, v=v: v.copy())
@@ -66,11 +68,20 @@ def _grava(itens, nota=None):
             s.marcar(T, nota)
 
 
-def _restaura_tudo():
+def _exige(toks, aba='Troca'):
     with SRV.TRAVA:
-        s = SRV.sessao()
-        if T in s.est['editados']:
-            pv.restaurar(s, T)
+        posse.exigir(SRV.sessao(), aba, T, posse.trechos(toks))
+
+
+def _volta(aba, so=None, menos=(), solta=True):
+    """Puts the tab's rows back to what is on disk (see posse.devolver)."""
+    with SRV.TRAVA:
+        posse.devolver(SRV.sessao(), aba, T, None if so is None else posse.trechos(so), posse.trechos(menos), solta)
+
+
+def _restaura_tudo(aba='Troca'):
+    """Everything that belongs to the tab goes back to disk; what belongs to another one stays."""
+    _volta(aba)
 
 
 def _tok(texto):
@@ -102,7 +113,7 @@ def _sondas():
 
 # ---------------------------------------------------------------- reading the state
 
-def medir(prompt, pos, prog=None):
+def medir(prompt, pos, prog=None, aba='Troca'):
     """(h, top token, its text) at position pos of the answer to prompt, with the weights as they are now."""
     txt, toks = medida.pedir(prompt, pos + 1)
     if len(toks) < pos + 1:
@@ -115,12 +126,13 @@ def medir(prompt, pos, prog=None):
     for _, s in sd:
         if s in top:
             pv.fim(f'the probe {s!r} already appears among the answers to this question')
-    orig = {i: _linha(i) for i, _ in sd}
+    _exige([i for i, _ in sd], aba)
+    minhas = [(i, v) for i, v in ((i, _linha(i)) for i, _ in sd) if not np.array_equal(v, _linha(i, disco=True))]     # probe that the tab itself had edited
     wref = _linha(ref_id)
     (ci, cs), xs = sd[0], sd[1:]
     eqs, ms = [], []
     try:
-        _grava([(ci, wref)], 'sonda de estado (linhas emprestadas)')
+        _grava([(ci, wref)], 'sonda de estado (linhas emprestadas)', aba)
         wc = _linha(ci)
         fila = [(j, PASSO) for j in range(len(wref))]
         total = len(fila)
@@ -131,7 +143,7 @@ def medir(prompt, pos, prog=None):
                 v = wref.copy()
                 v[j] += d
                 itens.append((xi, v))
-            _grava(itens)
+            _grava(itens, aba=aba)
             t2 = dict(medida.pedir(prompt, pos + 1)[1][pos][2])
             if cs not in t2:
                 pv.fim('the reference probe dropped out of the 20 most likely tokens')
@@ -144,7 +156,9 @@ def medir(prompt, pos, prog=None):
             if prog:
                 prog(len(ms) / total)
     finally:
-        _grava([(i, orig[i]) for i, _ in sd])
+        _volta(aba, so=[i for i, _ in sd], solta=False)
+        if minhas:
+            _grava(minhas, aba=aba)
     h = np.linalg.lstsq(np.array(eqs), np.array(ms), rcond=None)[0]
     # check: differences between the real top tokens, which were not part of the fit
     erro = 0.0
@@ -179,9 +193,7 @@ def _aplicar(d, so=None, margem=None):
     """Recomputes from scratch all the swaps that are on (or only those whose id is in `so`) and writes the rows. Returns the touched tokens."""
     ligadas = [t for t in d['trocas'] if (t['id'] in so if so is not None else t.get('ligada'))]
     outras = [t for t in d['trocas'] if t not in ligadas]
-    mex = set()
-    for t in d['trocas']:
-        mex.update(e['alvo'] for e in t['estados'])
+    mex = {e['alvo'] for t in ligadas for e in t['estados']}
     alvo_h, alvo_tok, alvo_ref = [], [], []
     for t in ligadas:
         for e in t['estados']:
@@ -206,8 +218,7 @@ def _aplicar(d, so=None, margem=None):
             novo[tk] += V[:, i] * max(sobe, 0.5)
     if novo:
         _grava(list(novo.items()), f'troca de respostas: {len(ligadas)} ligada(s)')
-    if not alvo_h and so is None:
-        _restaura_tudo()                                    # nothing is really on: go back to disk and reopen the port
+    _volta('Troca', menos=novo, solta=so is None)           # the ones that are off go back to disk; in the middle of a job (so) the port stays closed
     return mex
 
 
@@ -223,29 +234,15 @@ def _passo(txt, pct=None):
         JOB['pct'] = int(pct)
 
 
-def _job(fn):
-    def roda():
-        with FILA:
-            JOB.update(rodando=True, erro='', pct=0, fim='')
-            try:
-                fn()
-                JOB['fim'] = time.strftime('%H:%M:%S')
-            except SystemExit as e:
-                JOB['erro'] = getattr(e, 'msg', None) or str(e) or 'error'
-            except Exception as e:
-                JOB['erro'] = f'{type(e).__name__}: {e}'
-            finally:
-                try:
-                    d = _carrega()
-                    _aplicar(d)                              # never leave a row half done
-                except Exception as e:
-                    JOB['erro'] = (JOB['erro'] + ' | ' if JOB['erro'] else '') + f'while reapplying: {e}'
-                JOB['rodando'] = False
-                _passo('')
-    if JOB['rodando']:
-        pv.fim('A job is already running; wait for it to finish.')
-    threading.Thread(target=roda, daemon=True).start()
-    return {'ok': True}
+def _reaplica():
+    try:
+        _aplicar(_carrega())                                 # never leave a row half done
+    finally:
+        _passo('')
+
+
+def _job(fn, oque, antes=None, quem='Troca'):
+    return trabalho.iniciar(JOB, fn, quem, oque, antes, _reaplica)
 
 
 def _base_se_falta(d):
@@ -273,6 +270,7 @@ def _criar(pergunta, nova):
     d['base']['T:' + tr['id']] = original
     fim_id = _tok('<|im_end|>')
     passos = alvo + (fim_id if len(fim_id) == 1 else [])
+    _exige(passos)
     for p, tk in enumerate(passos):
         ultimo = p == len(alvo)
         txt, toks = medida.pedir(pergunta, p + 1)
@@ -325,8 +323,8 @@ def r_estado(_, q):
     d = _carrega()
     with SRV.TRAVA:
         s = SRV.sessao()
-        editado = T in s.est['editados']
-    if not editado and not JOB['rodando'] and any(t.get('ligada') for t in d['trocas']):
+        editado, minha = T in s.est['editados'], posse.de(s, 'Troca', T)
+    if not minha and not JOB['rodando'] and any(t.get('ligada') for t in d['trocas']):
         for t in d['trocas']:                                # someone restored the weights from outside
             t['ligada'] = False
         _salva(d)
@@ -344,23 +342,29 @@ def r_criar(_, q):
     pergunta, nova = (q.get('pergunta') or '').strip(), (q.get('nova') or '').strip()
     if not pergunta or not nova:
         pv.fim('Write the question and the new answer.')
-    return _job(lambda: _criar(pergunta, nova))
+    return _job(lambda: _criar(pergunta, nova), 'new answer swap')
 
 
 def r_ligar(_, q):
-    d = _carrega()
-    for t in d['trocas']:
-        if t['id'] == q['id'] or q['id'] == 'todas':
-            t['ligada'] = str(q.get('ligada')).lower() in ('1', 'true', 'sim')
-    _salva(d)
-    return _job(_reaplicar)
+    def grava():
+        _exige(())                                          # ownership record up to date BEFORE the file changes: in an old state it is rebuilt from what is on
+        d = _carrega()
+        for t in d['trocas']:
+            if t['id'] == q['id'] or q['id'] == 'todas':
+                t['ligada'] = str(q.get('ligada')).lower() in ('1', 'true', 'sim')
+                if t['ligada']:
+                    _exige(e['alvo'] for e in t['estados'])
+        _salva(d)
+    return _job(_reaplicar, 'turning swaps on or off', grava)
 
 
 def r_apagar(_, q):
-    d = _carrega()
-    d['trocas'] = [t for t in d['trocas'] if t['id'] != q['id']]
-    _salva(d)
-    return _job(_reaplicar)
+    def grava():
+        _exige(())
+        d = _carrega()
+        d['trocas'] = [t for t in d['trocas'] if t['id'] != q['id']]
+        _salva(d)
+    return _job(_reaplicar, 'deleting a swap', grava)
 
 
 def r_perguntar(_, q):
@@ -368,9 +372,7 @@ def r_perguntar(_, q):
     texto = (q.get('texto') or '').strip()
     if not texto:
         pv.fim('Write the question.')
-    if not FILA.acquire(blocking=False):
-        pv.fim('A job is running; wait for it to finish.')
-    try:
+    with trabalho.reserva('Troca', 'question with and without the swaps'):
         d = _carrega()
         com = _resp(texto, 40)
         if any(t.get('ligada') for t in d['trocas']):
@@ -382,19 +384,19 @@ def r_perguntar(_, q):
         else:
             sem = com
         return {'com': com, 'sem': sem, 'mudou': com != sem}
-    finally:
-        FILA.release()
 
 
 def r_bateria(_, q):
-    d = _carrega()
     texto = (q.get('texto') or '').strip()
-    if q.get('tirar'):
-        d['bateria'] = [p for p in d['bateria'] if p != q['tirar']]
-    elif texto and texto not in d['bateria']:
-        d['bateria'].append(texto)
-    _salva(d)
-    return _job(_reaplicar)
+
+    def grava():
+        d = _carrega()
+        if q.get('tirar'):
+            d['bateria'] = [p for p in d['bateria'] if p != q['tirar']]
+        elif texto and texto not in d['bateria']:
+            d['bateria'].append(texto)
+        _salva(d)
+    return _job(_reaplicar, 'measuring the control set', grava)
 
 
 def rotas():

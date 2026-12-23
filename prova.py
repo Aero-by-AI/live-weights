@@ -236,7 +236,7 @@ def _julgar(chave):
                 for k in toks:
                     r = rng.standard_normal(len(disco[k]))
                     itens.append((k, disco[k] + r * tam[k] / np.linalg.norm(r)))
-                troca._grava(itens, 'fake edit from the judge')
+                troca._grava(itens, 'fake edit from the judge', 'Áreas' if chave.startswith('area:') else 'Troca')
                 roda('treino', f'falsa{i}', f'fake edit {i + 1} of {FALSAS}', so='alvo')
                 c = _conta([l for l in linhas['treino'] if l['grupo'] == 'alvo'], ed['esperado'], 'antes', f'falsa{i}')['alvo']
                 v['falsas'].append({'ok': c['ok'], 'n': c['n'], 'pct': c['pct']})
@@ -347,13 +347,11 @@ def r_salvar(_, q):
 
 
 def r_julgar(_, q):
-    _guarda(q)
-    return areas._job(lambda: _julgar(q['chave']))
+    return areas._job(lambda: _julgar(q['chave']), 'judgment', lambda: _guarda(q), 'Prova')
 
 
 def r_preencher(_, q):
-    _guarda(q)
-    return areas._job(lambda: _preencher(q['chave']))
+    return areas._job(lambda: _preencher(q['chave']), 'the AI is writing questions', lambda: _guarda(q), 'Prova')
 
 
 def rotas():

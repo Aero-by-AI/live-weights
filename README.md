@@ -38,6 +38,7 @@ On top of the editor there is a harness that lets the model study and edit its o
 |---|---|
 | **Edit weights live** | Pick any tensor, see it as an image or as numbers, multiply, add, zero, add noise, copy a block, undo. Quantized tensors (Q4_K, Q5_1, Q8_0...) are re-quantized on write, and the editor reports how far the result is from what you asked for. |
 | **See what a question uses** | Ask something and see which of the experts each layer routed to. |
+| **Load part of the model** | Start the engine from a nearly empty copy of the model and pull in only the weights you want, by layer or by type. With a patched engine, also choose how many layers stay in VRAM and record which experts your own use really needs. |
 | **Swap an answer** | Make the model answer "House" where it said "Egg", by editing one row, and measure how many other answers moved. |
 | **Prune like a tree** | Switch off whole pieces one at a time and keep the cut only while the sums stay exact. Save the result as a profile and toggle it with one click. |
 | **Map behaviour** | Every measured question becomes a point; similar internal states land close together, and the map fills in as you test. |
@@ -144,7 +145,7 @@ These steps describe the setup it was developed on. Nobody has run it from a fre
    sudo venv/bin/python -u pesos_servidor.py
    ```
    On first start it creates the owner key in `/etc/pesos-vivo/pesos-dono.chave` (root only). `deploy/pesos-vivo.service` is an example systemd unit.
-4. Open `http://127.0.0.1:8198/` for the panel. Every tool is a tab: Triage, Map, Weight editor, Answer swap, Areas, Approval, Neural pruning, Recipes, Injection, Tensor names, Environment. In the Weight editor tab: pick a tensor, read its values, change them, compare with disk, restore.
+4. Open `http://127.0.0.1:8198/` for the panel. Every tool is a tab: Triage, Map, Weight editor, Answer swap, Areas, Approval, Neural pruning, Recipes, Injection, Partial load, Tensor names, Environment. In the Weight editor tab: pick a tensor, read its values, change them, compare with disk, restore.
 5. Open the Environment tab for the measuring side: calibrate the tasks, prepare the sealed set, run the controls, and start a session of the model inside the cage.
 6. Without the UI, the same core works from the command line:
    ```
@@ -154,6 +155,47 @@ These steps describe the setup it was developed on. Nobody has run it from a fre
    sudo venv/bin/python pesos_vivo.py restaurar <tensor>
    ```
 7. To give the tools to an agent outside the cage, register `pesos_mcp.py` as a stdio MCP server. Outside the cage it can only read and measure; edits are refused.
+
+### Running the Partial load tab
+
+The tab has three blocks. The first two need a patched engine for their main functions; Skeleton does not.
+
+What has been run on a real engine, on one machine: the VRAM and RAM block (eight layers moved out freed 12.8 GiB of VRAM, with the same text in every measurement), recording and analysing expert use (two conversations at once included), and creating a skeleton, which came out identical to the one from an earlier standalone run where pulling every layer gave the full model's answers. Pulling and emptying through the tab have so far run only in the tests, against a fake engine.
+
+**VRAM and RAM.** Set **Layers in VRAM** and click **Apply**: the last layers move to RAM, or back, while the model stays loaded. **Measure** generates 200 tokens with a fixed question and adds a row to a table with VRAM, free RAM, speed, and whether the text is the same as in the first row for that model. Measure works with any engine the panel can reach; moving layers needs Gufo built with the patch in [`engine/gufo-residency`](engine/gufo-residency) and started with `GUFO_RESIDENCY_DIR`. The tab finds that folder from the running process, so there is nothing to configure. `GUFO_RESIDENCY_MOVABLE` sets how many of the last layers can move. The panel does not see the weights of movable layers: the tab says how many, and the other tabs cannot read or edit them while the control is on.
+
+If you want a **Turn on** / **Turn off** button for the memory control, create `carga/motor.json` with your own commands to restart the engine with and without it:
+
+```json
+{
+  "ligar": ["systemctl", "restart", "my-engine-residency"],
+  "desligar": ["systemctl", "restart", "my-engine"],
+  "aviso": "The model reloads and stops answering for a while."
+}
+```
+
+`ligar` is on, `desligar` is off and `aviso` is the text shown before you confirm. Each command is a list of arguments, runs as root without a shell, and must return once the restart is under way. The file is optional.
+
+**Expert use.** This shows whether a few experts do most of the work in what you ask the model. Recording needs the same patched engine.
+
+1. Click **Record**, use the model as you normally do, then **Stop**. To record only, start the engine with `GUFO_RESIDENCY_MOVABLE=0`.
+2. Give the recording a name and click **Save**. It goes to `carga/rastros/` and is analyzed right away. **Analyze** runs it again with other cache sizes, and works without the patched engine.
+3. Read the numbers by their tag:
+   - **measured**: how much of the work the most used experts of each layer do, how many different experts each layer used, and the same by request. "Chosen beforehand" picks the experts on the first half of the requests and checks them on the second.
+   - **estimated**: a simulation that keeps only N experts per layer in memory and reads the rest from disk. It gives misses per token, VRAM freed and read time per token. Nothing is actually moved. For the read time, fill in **Disk read per expert** or click **Measure the disk**.
+
+**Skeleton.** A skeleton is a copy of the GGUF with the large quantized tensors left empty. It is a sparse file: same apparent size, very little disk. The engine loads it quickly, and every empty tensor counts as zero until you pull its weights in.
+
+1. With the whole model running, open **Create a skeleton** and click **Find the ones the engine converts**. Some engines convert certain tensors while loading, so the raw bytes are never on the GPU and filling them in later would have no effect. Those go into the **Stay real** list and are copied in full.
+2. Fill in **Real model** and **Destination folder** and click **Create skeleton**. This only reads and writes disk. Quantized tensors from 1 MB up are left empty; you can change the limit. Keep the real model where it is: pulling and restoring read from it.
+3. Start your engine with its normal command, pointing at the skeleton file instead of the model. The panel does not do this for you. If more than one engine is running, pick this one in the process selector of the **Weight editor**.
+4. Click **Pull everything**, or choose layers and a tensor type and click **Pull**. **Empty** does the reverse. The grid shows which parts are full. Pulling or emptying a part you had edited discards the edit, and the tab asks first.
+
+Limits:
+
+- Emptying a part turns off what it does. It does not free VRAM: the engine reserves the whole space when it loads.
+- A tensor the engine reads from the file on demand is filled in the skeleton file itself, so it takes disk space and stays filled after a reload. Everything pulled to the GPU is empty again when the engine reloads.
+- If you recreate a skeleton while an engine is using it, restart that engine before pulling.
 
 ## What is in here
 
@@ -173,13 +215,20 @@ These steps describe the setup it was developed on. Nobody has run it from a fre
 | `painel.html`, `tema.css` | The single panel: one tab per tool, shared theme |
 | `triagem.py`, `triagem.html` | Triage: baseline on a graded question set, how much reasoning happens after the answer is already known, a scan of every 2D matrix for outliers, and edit tests against same-size random controls |
 | `mapa.py`, `mapa.html` | Map: where each measured question lands, built up as tests are run |
+| `trabalho.py` | A single reservation of the weights for the whole panel: one job at a time, and a refusal says who is using them and since when |
+| `posse.py` | Records which tab edited which tensor and which rows, so one tab does not overwrite or undo another's edit |
+| `correcao.py` | The answer checker and the statistics (McNemar, Holm, intervals) shared by the whole panel |
+| `regras.py`, `teste_regras.py` | Tensor names by rule: zeroes each type of tensor, compares the answers with the original on paired questions, confirms on new ones, and derives the description from the result; with its tests |
+| `carga.py`, `carga.html`, `expert_usage.py` | Partial load: layers between VRAM and RAM, expert use recordings and their analysis, and skeletons |
+| `teste_unificacao.py`, `teste_carga.py` | Tests of the shared parts and of Partial load. They need Linux, but no model, GPU or root: `venv/bin/python teste_unificacao.py`, `venv/bin/python teste_carga.py`, and the same for `teste_regras.py` |
+| `engine/gufo-residency/` | The Gufo patch for moving layers and recording expert use, with its own README, a sample workload and the analysis as a command |
 | `troca.py`, `troca.html` | Answer swap as a tool: create, switch, and measure swaps |
 | `areas.py`, `areas.html` | Areas: a direction found from examples, turned into an on/off switch |
 | `prova.py`, `prova.html` | Approval: the judge applied to an edit, with the result shown |
 | `receitas.py`, `receitas.html` | Recipes: ready-made edits from other people's work, one click each, measured against a random control |
 | `poda.py`, `poda.html`, `exp_area/corte2.py` | Neural pruning: the search for pieces arithmetic does not use, and saved profiles that switch on and off |
 | `injecao.py`, `injecao.html` | Injection: edits live in the loaded model's memory, so this re-applies the chosen ones when the model reloads (off by default) |
-| `nomes.py`, `nomes.html` | Tensor names: the model proposes a plain name for each tensor; names without a test behind them are guesses |
+| `nomes.py`, `nomes.html` | Tensor names: each type of tensor gets its name from a measurement (see `regras.py`), not from a guess |
 | `examples/answer-swap/` | Worked example: read the final hidden state of a question and swap its answer |
 
 ## What it depends on
@@ -189,6 +238,7 @@ These steps describe the setup it was developed on. Nobody has run it from a fre
 - Re-quantizing K-quant tensors needs `libggml-base.so` from llama.cpp, in `lib/` or pointed to by `PESOS_GGML`.
 - The cage uses `systemd-run`, `iptables` and an agent CLI (`PESOS_AGENTE`, defaults to `claude` on the PATH) talking to the local model.
 - Python 3 with `numpy` and `gguf`.
+- The patch in `engine/gufo-residency/` is optional. Only moving layers between VRAM and RAM and recording expert use in the Partial load tab need it.
 
 ## Configuration
 
@@ -203,7 +253,7 @@ The owner key is read from `/etc/pesos-vivo/pesos-dono.chave` (created on first 
 
 ## Language
 
-Code comments, tool messages and the UI are in Portuguese. Translations are welcome.
+Comments, messages and the UI are in English. Identifiers, file names and the questions sent to the model are in Portuguese.
 
 ## License
 

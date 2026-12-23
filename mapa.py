@@ -68,7 +68,10 @@ def r_estado(_, q):
 def _mapear(pergunta, grupo):
     troca._passo('reading the state of the question', 2)
     resp = troca._resp(pergunta)
-    h, ref, ref_txt, erro = troca.medir(pergunta, 0, lambda f: troca._passo(troca.JOB['passo'], 2 + 96 * f))
+    try:
+        h, ref, ref_txt, erro = troca.medir(pergunta, 0, lambda f: troca._passo(troca.JOB['passo'], 2 + 96 * f), 'Mapa')
+    finally:
+        troca._restaura_tudo('Mapa')
     n = len(glob.glob(os.path.join(troca.PASTA, 'estados', 'b_*.npy')))
     eid = f'b_{n:03d}'
     while os.path.exists(troca._estado_arq(eid)):
@@ -84,7 +87,7 @@ def r_medir(_, q):
     for p in _pontos()[0]:
         if p['pergunta'] == pergunta:
             pv.fim('This question is already on the map.')
-    return troca._job(lambda: _mapear(pergunta, (q.get('grupo') or '').strip()))
+    return troca._job(lambda: _mapear(pergunta, (q.get('grupo') or '').strip()), 'reading one state', quem='Mapa')
 
 
 def rotas():
