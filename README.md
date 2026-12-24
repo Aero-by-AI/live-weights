@@ -48,7 +48,7 @@ The two views in these videos are not in this repository yet.
 
 | | |
 |---|---|
-| **Edit weights live** | Pick any tensor, see it as an image or as numbers, multiply, add, zero, add noise, copy a block, undo. Quantized tensors (Q4_K, Q5_1, Q8_0...) are re-quantized on write, and the editor reports how far the result is from what you asked for. |
+| **Edit weights live** | Pick any tensor, see its numbers and change them: multiply, add, zero, add noise, copy a block, undo. Quantized tensors (Q4_K, Q5_1, Q8_0...) are re-quantized on write, and the editor reports how far the result is from what you asked for. |
 | **See what a question uses** | Ask something and see which of the experts each layer routed to. |
 | **Load part of the model** | Start the engine from a nearly empty copy of the model and pull in only the weights you want, by layer or by type. With a patched engine, also choose how many layers stay in VRAM and record which experts your own use really needs. |
 | **Swap an answer** | Make the model answer "House" where it said "Egg", by editing one row, and measure how many other answers moved. |
@@ -214,7 +214,7 @@ Limits:
 | File | What it does |
 |---|---|
 | `pesos_vivo.py` | Finds the model process, maps each tensor of the GGUF file to its block in GPU-mapped memory, reads, writes, re-quantizes and restores |
-| `pesos_servidor.py`, `pesos_tela.html` | Web UI on port 8198: tensor list, value table, scans, saved edits, directions, activation colouring of routed experts |
+| `pesos_servidor.py`, `pesos_tela.html` | Web UI on port 8198: tensor list, value table, scans, saved edits, directions, the experts the last question used |
 | `conhecer.py` | Tools for the model to inspect itself: summaries, spectra, router, concept search |
 | `caminho.py` | Path experiments: skip a layer, reduce the rank of a matrix, measured against the original on the same questions |
 | `entorno.py`, `entorno.html` | The measuring environment: generated tasks with known answers, calibration, triage, a log written only by code |
