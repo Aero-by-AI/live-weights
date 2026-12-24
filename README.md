@@ -171,6 +171,12 @@ What each file does: [`docs/files.md`](docs/files.md).
 - [weight-edits](https://github.com/Aero-by-AI/weight-edits): the editing methods as a small numpy library.
 - [moe-scanner](https://github.com/Aero-by-AI/moe-scanner): look inside every expert of a GGUF model without loading it.
 
+## Support this project
+
+Help me improve my lab, my experiments and these tools. Every donation goes to equipment, RAM and the electricity bill.
+
+[![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-0070ba?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/donate?hosted_button_id=W2V4UD4SEXW6J)
+
 ## License
 
 Not chosen yet.
