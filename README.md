@@ -14,8 +14,8 @@ On top of the editor there is a harness that lets the model study and edit its o
 
 <p align="center"><img src="docs/surgeon.jpg" alt="Illustration: a surgeon lifting one glowing cube out of a brain made of cubes" width="100%"></p>
 
-<p align="center"><img src="docs/editor.jpg" alt="The weight editor: tensor list, weight image, expert activation map and a test question" width="100%"></p>
-<p align="center"><sub>The weight editor. Left: the tensors of the loaded model. Centre: one tensor as an image, and the map of which of the 512 experts each layer used for the last question. Right: ask the model, compare before and after.</sub></p>
+<p align="center"><img src="docs/editor.jpg" alt="The weight editor: tensor list, the numbers of one tensor, active experts and a test question" width="100%"></p>
+<p align="center"><sub>The weight editor. Left: the tensors of the loaded model. Centre: the numbers of one tensor, ready to edit, and the experts of that layer the last question used. Right: ask the model, compare before and after.</sub></p>
 
 ## Watch a word cross the model
 
