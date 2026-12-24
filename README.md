@@ -6,6 +6,7 @@
 <img alt="format: GGUF" src="https://img.shields.io/badge/format-GGUF-5fd0ff">
 <img alt="no training" src="https://img.shields.io/badge/training-none-5fe08a">
 <img alt="python 3" src="https://img.shields.io/badge/python-3-8fa3cf">
+<a href="https://www.paypal.com/donate?hosted_button_id=W2V4UD4SEXW6J"><img alt="donate with PayPal" src="https://img.shields.io/badge/donate-PayPal-0070ba?logo=paypal&logoColor=white"></a>
 </p>
 
 **live-weights** lets you change the weights of a local LLM while it is running. Ask a question, change a number, ask again, undo. No reload, no training, and the model file on disk is never touched.
