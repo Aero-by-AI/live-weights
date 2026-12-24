@@ -17,6 +17,18 @@ On top of the editor there is a harness that lets the model study and edit its o
 <p align="center"><img src="docs/editor.jpg" alt="The weight editor: tensor list, weight image, expert activation map and a test question" width="100%"></p>
 <p align="center"><sub>The weight editor. Left: the tensors of the loaded model. Centre: one tensor as an image, and the map of which of the 512 experts each layer used for the last question. Right: ask the model, compare before and after.</sub></p>
 
+## Watch a word cross the model
+
+A question asked live. Each word is a line crossing the layers from input to output, blue for the question and orange for the answer. The panel on the right shows what the model would say if it stopped at that layer.
+
+https://github.com/user-attachments/assets/0799de86-6397-42c7-9b30-a9b12965ed1c
+
+The same question drawn over the weights. Each cloud is the same tensor in one of the 48 layers, and the yellow points are the rows the word lights up most.
+
+https://github.com/user-attachments/assets/80ef3900-feac-4701-8b8f-252557e79a7f
+
+The two views in these videos are not in this repository yet.
+
 ## Why it is useful
 
 **The loop is seconds, not a rebuild.** Normally, trying one idea on a model's weights means editing the checkpoint, converting it, quantizing it again and reloading it. Here the model stays loaded: you change the numbers where they already are and ask the next question straight away.
