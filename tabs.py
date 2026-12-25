@@ -2187,7 +2187,7 @@ expert_pruning_SRV = None
 
 expert_pruning_PASTA = os.path.join(AQUI, 'expert_pruning')
 expert_pruning_ARQ = os.path.join(expert_pruning_PASTA, 'perfis.json')
-ORIGEM = os.path.join(AQUI, 'exp_area', 'corte2.json')
+ORIGEM = os.path.join(AQUI, 'experiments', 'corte2.json')
 expert_pruning_NOTA = 'poda: '
 FAMILIAS = [('attn_output', 'Attention'), ('ssm_out', 'State block'), ('ffn_down_shexp', 'Shared expert'),
             ('hc_ffn_up', 'Memory adapter'), ('hc_attn_up', 'Attention adapter'), ('ffn_down_exps', 'Experts (512 per layer)')]
