@@ -1238,7 +1238,7 @@ async function perguntar() {
   $('tBt').disabled = false;
 }
 function desenhaAtiv(aviso) {
-  const cv = $('aCv'), c = cv.getContext('2d'), L = 48, E = 512, lw = cv.width / E, lh = cv.height / L;
+  const cv = $('aCv'), c = cv.getContext('2d'), L = ativ ? ativ.mapa.length : 48, E = ativ ? ativ.mapa[0].length : 512, lw = cv.width / E, lh = cv.height / L;
   c.fillStyle = '#060a14'; c.fillRect(0, 0, cv.width, cv.height);
   c.fillStyle = 'rgba(143,163,207,.07)'; for (let y = 0; y < L; y += 2) c.fillRect(0, y * lh, cv.width, lh);
   let t = '<b>Activation of the last question:</b> ' + (aviso || 'ask a question in "Test on the model"');
@@ -1255,14 +1255,15 @@ function desenhaAtiv(aviso) {
   if (noMapa) {
     c.fillStyle = '#00e5ff';
     let pegou = 0;
-    for (const a of noMapa.alvo) { c.fillRect(a[1] * lw - 1, a[0] * lh, lw + 2, lh); if (ativ && ativ.mapa[a[0]][a[1]] > 0) pegou++; }
+    for (const a of noMapa.alvo) { c.fillRect(a[1] * lw - 1, a[0] * lh, lw + 2, lh); if (ativ && ativ.mapa[a[0]] && ativ.mapa[a[0]][a[1]] > 0) pegou++; }
     t += ` · <span style="color:#5fd0ff"><b>light blue = concept "${esc(noMapa.nome)}"</b> (${noMapa.alvo.length} experts${ativ ? `, ${pegou} used in this question` : ''})</span>`;
   }
   $('aTit').innerHTML = t;
 }
 function celAtiv(e) {
   const r = $('aCv').getBoundingClientRect();
-  return [Math.min(47, Math.max(0, Math.floor((e.clientY - r.top) / r.height * 48))), Math.min(511, Math.max(0, Math.floor((e.clientX - r.left) / r.width * 512)))];
+  const L = ativ ? ativ.mapa.length : 48, E = ativ ? ativ.mapa[0].length : 512;
+  return [Math.min(L - 1, Math.max(0, Math.floor((e.clientY - r.top) / r.height * L))), Math.min(E - 1, Math.max(0, Math.floor((e.clientX - r.left) / r.width * E)))];
 }
 $('aCv').onmousemove = e => { const p = celAtiv(e), u = ativ ? ativ.mapa[p[0]][p[1]] : 0; $('aInfo').innerHTML = `layer <b>${p[0]}</b> · expert <b>${p[1]}</b>` + (ativ ? ` · use <b>${u.toFixed(3)}</b>` + (u > 0 ? ' <span class="at">active</span>' : ' not used') : '') + ' · click to open the weights'; };
 $('aCv').onclick = async e => { const p = celAtiv(e); await escolher(`blk.${p[0]}.ffn_down_exps.weight`); $('vBlo').value = p[1]; await mostrar(); };

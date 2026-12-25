@@ -2,6 +2,7 @@
 """UI server for the live weight editor. Runs as root on the model's machine, port 8198.
 Uses live_weights.py to read and write the GPU memory of the loaded model."""
 import base64
+import mmap
 import copy
 import difflib
 import random
@@ -619,7 +620,7 @@ def a_direcao(s, q):
 GDB_ROTA = """set pagination off
 set confirm off
 set auto-solib-add off
-break gufo::models::qwen38_flash_next::rocm::RouterTopK
+break gufo::models::FAMILIA::rocm::RouterTopK
 commands
 silent
 printf "TOPK idx=%p w=%p exp=%u k=%u\\n", $rdx, $rcx, $r9d, *(unsigned int*)($rsp+8)
@@ -644,13 +645,23 @@ def _pedir(texto, max_tokens):
     return json.load(r)
 
 
+def _familia(pid):
+    """The model family name inside the engine changes between Gufo versions: read it from the binary itself."""
+    with open(f'/proc/{pid}/exe', 'rb') as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
+        i = m.find(b'4rocm10RouterTopKE')
+        a = re.search(rb'_ZN4gufo6models(\d+)(\w+)$', m[max(0, i - 80):i]) if i >= 0 else None
+    if not a or len(a.group(2)) != int(a.group(1)):
+        pv.fim('Could not find the expert router in this engine/model.')
+    return a.group(2).decode()
+
+
 def achar_rota(s):
     """Once per model load: briefly stops the engine (gdb) in the function that picks the experts
     and reads from its arguments where the chosen indices and weights live. After that, reading is memory-only."""
     if s.est.get('rota'):
         return s.est['rota']
     arq = os.path.join(pv.ESTADO, 'rota.gdb')
-    open(arq, 'w').write(GDB_ROTA)
+    open(arq, 'w').write(GDB_ROTA.replace('FAMILIA', _familia(s.pid)))
     g = subprocess.Popen(['gdb', '-q', '-batch', '-p', str(s.pid), '-x', arq], stdout=subprocess.PIPE,
                          stderr=subprocess.STDOUT, text=True)
     achado, pronto = {}, threading.Event()
