@@ -21,7 +21,6 @@ import time
 from http.server import BaseHTTPRequestHandler
 
 import pesos_vivo as pv
-import trabalho
 
 SRV = None
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -105,8 +104,8 @@ def _vigia():
 
 def _limpo():
     s = SRV.SES.get('s')
-    import entorno
-    return (s is not None and not s.est['editados'] and not SRV.ENSAIO['info'] and not os.path.exists(entorno._arq('andamento.json')))
+    import medidas
+    return (s is not None and not s.est['editados'] and not SRV.ENSAIO['info'] and not os.path.exists(medidas._arq('andamento.json')))
 
 
 def estado_janela():
@@ -504,4 +503,4 @@ def _retomar():
             SRV._forca(info['nome'], 'conceito', 1)
             os.remove(SRV.ENSAIO_ARQ)
             SRV._diario(evento='trial restored after server crash', nome=info['nome'])
-    trabalho.insistir('Editor', 'trial restore after a crash', volta)
+    pv.insistir('Editor', 'trial restore after a crash', volta)

@@ -24,8 +24,6 @@ from urllib.parse import parse_qs, urlparse
 import numpy as np
 
 import pesos_vivo as pv
-import posse
-import trabalho
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 PORTA = 8198
@@ -80,16 +78,16 @@ class Operacao:
         self.s, self.desc, self.peca = s, _descreve(nome, q), q.get('destino') or q.get('t')
 
     def __enter__(self):
-        OP['atual'] = {'desc': self.desc, 'partes': [], 'bytes': 0, 'estourou': False, 'hora': time.strftime('%H:%M:%S'), 'posse': copy.deepcopy(posse.livro(self.s))}
+        OP['atual'] = {'desc': self.desc, 'partes': [], 'bytes': 0, 'estourou': False, 'hora': time.strftime('%H:%M:%S'), 'posse': copy.deepcopy(pv.livro(self.s))}
 
     def __exit__(self, tipo, *_):
         op, OP['atual'] = OP['atual'], None
-        if tipo is not None and posse.de(self.s, 'Editor', self.peca):
-            posse.aparar(self.s, 'Editor', self.peca)            # refused halfway: a row that never got to change does not stay taken
+        if tipo is not None and pv.de(self.s, 'Editor', self.peca):
+            pv.aparar(self.s, 'Editor', self.peca)            # refused halfway: a row that never got to change does not stay taken
         if tipo is None and (op['partes'] or op['estourou']):
             # row that belonged to another tab and still does: the operation did not touch it, it only came along in the copy; undo does not bring it back
-            depois = posse.livro(self.s)
-            op['alheio'] = {n: {a: copy.deepcopy(posse._comum(tr, depois.get(n, {}).get(a, []))) for a, tr in d.items() if a != 'Editor'} for n, d in op['posse'].items()}
+            depois = pv.livro(self.s)
+            op['alheio'] = {n: {a: copy.deepcopy(pv._comum(tr, depois.get(n, {}).get(a, []))) for a, tr in d.items() if a != 'Editor'} for n, d in op['posse'].items()}
             HIST.append(op)
             while len(HIST) > 40 or sum(o['bytes'] for o in HIST) > MAX_HIST:
                 HIST.pop(0)
@@ -110,7 +108,7 @@ def _fora_dos_outros(s, nome, ini, n, donos, livre=None):
     livre = [[ini, ini + n]] if livre is None else livre
     for aba, tr in donos.items():
         if aba != 'Editor':
-            livre = posse._menos(livre, posse.em_bytes(s, nome, tr))
+            livre = pv._menos(livre, pv.em_bytes(s, nome, tr))
     return livre
 
 
@@ -125,7 +123,7 @@ def a_desfazer(s, q):
     op = HIST.pop()
     if op['estourou']:
         pv.fim(f'"{op["desc"]}" touched more than 256 MB and keeps no undo. Use Restore.')
-    nomes, donos = set(), posse.livro(s)
+    nomes, donos = set(), pv.livro(s)
     for end, velho in reversed(op['partes']):
         n = _tensor_do_endereco(s, end)
         if not n:
@@ -141,8 +139,8 @@ def a_desfazer(s, q):
         else:
             s.est['editados'].setdefault(n, []).append(time.strftime('%d/%m %H:%M:%S ') + 'undone: ' + op['desc'])
             alheio = op['alheio'].get(n, {})
-            posse.repor(s, n, {a: tr for a, tr in ((a, posse._menos(tr, alheio.get(a, []))) for a, tr in op['posse'].get(n, {}).items()) if tr})
-    posse.livro(s)
+            pv.repor(s, n, {a: tr for a, tr in ((a, pv._menos(tr, alheio.get(a, []))) for a, tr in op['posse'].get(n, {}).items()) if tr})
+    pv.livro(s)
     s.salvar()
     return {'desfeito': op['desc'], 'tensores': len(nomes)}
 
@@ -225,7 +223,7 @@ def a_estat(s, q):
 
 def a_copiar(s, q):
     destino = q.get('destino') or q['t']
-    posse.tomar(s, 'Editor', destino, _trecho(s.tensor(destino)[0], None, int(q['bloco_d'])))
+    pv.tomar(s, 'Editor', destino, _trecho(s.tensor(destino)[0], None, int(q['bloco_d'])))
     tam = pv.copiar_bloco(s, q['t'], int(q['bloco_o']), destino, int(q['bloco_d']))
     s.marcar(destino, f'block {q["bloco_d"]} received block {q["bloco_o"]} of {q["t"]}')
     return {'bytes': tam}
@@ -298,26 +296,26 @@ def a_carregar(s, q):
         man = json.loads(z.read('manifesto.json'))
         if man['modelo'] != os.path.basename(s.modelo):
             pv.fim(f'This edit belongs to model {man["modelo"]}, not to the loaded one.')
-        vazias = carga.vazias(s)         # skeleton engine: the edit is the difference from the weights, and these parts have no weights
+        vazias = abas.vazias(s)         # skeleton engine: the edit is the difference from the weights, and these parts have no weights
         puladas = sum(e['nome'] in vazias for e in man['tensores'])
         man['tensores'] = [e for e in man['tensores'] if e['nome'] not in vazias]
         for e in man['tensores']:
             t, end = s.tensor(e['nome'])
             if t['bytes'] != e['bytes']:
                 pv.fim(f'{e["nome"]} changed size; edit does not fit')
-            lb = posse._linha(s, e['nome'])
-            e['linhas'] = posse.trechos(np.concatenate([np.zeros(0, np.int64), *(posse.nao_zero(x, p, lb) for p, x in _xor_guardado(z, e))])) if lb else None
-            posse.exigir(s, 'Editor', e['nome'], e['linhas'])                  # only the rows the edit really changes
+            lb = pv._linha(s, e['nome'])
+            e['linhas'] = pv.trechos(np.concatenate([np.zeros(0, np.int64), *(pv.nao_zero(x, p, lb) for p, x in _xor_guardado(z, e))])) if lb else None
+            pv.exigir(s, 'Editor', e['nome'], e['linhas'])                  # only the rows the edit really changes
         for e in man['tensores']:
             t, end = s.tensor(e['nome'])
-            posse.tomar(s, 'Editor', e['nome'], e['linhas'])
-            donos = dict(posse.livro(s).get(e['nome'], {}))
+            pv.tomar(s, 'Editor', e['nome'], e['linhas'])
+            donos = dict(pv.livro(s).get(e['nome'], {}))
             for p0, x in _xor_guardado(z, e):
                 novo = (x ^ np.frombuffer(pv.amostra_disco(t, p0, len(x)), 'u1')).tobytes()
                 for a, b in _fora_dos_outros(s, e['nome'], p0, len(novo), donos):         # the rest of the tensor goes back to disk, except what belongs to another tab
                     s.mem.gravar(end + a, novo[a - p0:b - p0])
             s.marcar(e['nome'], f'edit loaded: {q["nome"]}')
-            posse.aparar(s, 'Editor', e['nome'])
+            pv.aparar(s, 'Editor', e['nome'])
     return dict({'tensores': len(man['tensores'])}, **({'puladas': puladas} if puladas else {}))
 
 
@@ -344,7 +342,7 @@ def sessao():
         SES['mapa'] = time.time()
         s = pv.Sessao(pid, escrever=True)
         s.mem.ao_gravar = _gancho
-        carga.ajustar(s)             # skeleton engine: the original of the parts already pulled is the real GGUF
+        abas.ajustar(s)             # skeleton engine: the original of the parts already pulled is the real GGUF
         SES['s'] = s
         BUSCA.clear()
         HIST.clear()
@@ -421,13 +419,13 @@ def a_por(s, q):
     i = ini + int(q['coluna'])
     antes = float(pv.ler_faixa(s, nome, i, 1)[0])
     v = float(q['valor'])
-    posse.tomar(s, 'Editor', nome, posse.trechos([i // cnt]))
+    pv.tomar(s, 'Editor', nome, pv.trechos([i // cnt]))
     m = pv.editar_indices(s, nome, [i], lambda x: np.full_like(x, v))
     depois = float(pv.ler_faixa(s, nome, i, 1)[0])
     if m:
         s.marcar(nome, f'cell [{q["coluna"]},{q["linha"]},{q.get("bloco", 0)}] {antes:.6g} -> {depois:.6g}')
     else:
-        posse.aparar(s, 'Editor', nome)
+        pv.aparar(s, 'Editor', nome)
     return {'antes': antes, 'depois': depois, 'mudados': m}
 
 
@@ -489,7 +487,7 @@ def a_op(s, q):
     if alcance == 'achados':
         if BUSCA.get('t') != nome or BUSCA.get('idx') is None:
             pv.fim('No search has been run on this tensor.')
-        posse.tomar(s, 'Editor', nome, posse.trechos(BUSCA['idx'] // s.tensor(nome)[0]['dims'][0]))
+        pv.tomar(s, 'Editor', nome, pv.trechos(BUSCA['idx'] // s.tensor(nome)[0]['dims'][0]))
         rel = _relato_antes(s, nome, idx=BUSCA['idx'])
         m = pv.editar_indices(s, nome, BUSCA['idx'], _funcao_(op, v))
         onde = f'{len(BUSCA["idx"])} search hits'
@@ -499,21 +497,21 @@ def a_op(s, q):
         if (c1 - c0) * (l1 - l0) > (8 << 20):
             pv.fim('Region has more than 8 million values; use "this block" or "whole tensor".')
         idx = (d[0] * d[1] * bloco + np.arange(l0, l1, dtype=np.int64)[:, None] * d[0] + np.arange(c0, c1, dtype=np.int64)[None, :]).ravel()
-        posse.tomar(s, 'Editor', nome, [[d[1] * bloco + l0, d[1] * bloco + l1]])
+        pv.tomar(s, 'Editor', nome, [[d[1] * bloco + l0, d[1] * bloco + l1]])
         rel = _relato_antes(s, nome, idx=idx)
         m = pv.editar_indices(s, nome, idx, _funcao_(op, v))
         onde = f'region rows {l0}-{l1 - 1} columns {c0}-{c1 - 1} block {bloco}'
     else:
         linha = int(q['linha']) if alcance == 'linha' else None
         bloco = int(q.get('bloco', 0)) if alcance in ('linha', 'bloco') else None
-        posse.tomar(s, 'Editor', nome, _trecho(s.tensor(nome)[0], linha, bloco))
+        pv.tomar(s, 'Editor', nome, _trecho(s.tensor(nome)[0], linha, bloco))
         rel = _relato_antes(s, nome, None, *pv.faixa(s.tensor(nome)[0], linha, bloco))
         _, _, m = pv.percorrer(s, nome, linha, bloco, _funcao_(op, v))
         onde = {'linha': f'row {linha} block {bloco}', 'bloco': f'block {bloco}', 'tensor': 'whole tensor'}[alcance]
     if m:
         s.marcar(nome, f'{op} {v:g} on {onde}')
     else:
-        posse.aparar(s, 'Editor', nome)
+        pv.aparar(s, 'Editor', nome)
     try:
         rel = _relato_depois(s, nome, rel, None if op == 'ruido' else _funcao(op, v))
     except Exception:
@@ -581,7 +579,7 @@ def a_restaurar(s, q):
         s.est.pop('conceitos', None)
     nomes = list(s.est['editados']) if q['t'] == 'tudo' else [q['t']]
     for n in nomes:
-        posse.restaurar(s, n)
+        pv.posse_restaurar(s, n)
     return {'restaurados': len(nomes)}
 
 
@@ -605,15 +603,15 @@ def a_direcao(s, q):
     pecas = [n for n in s.ende if any(n.endswith(a + '.weight') for a in alvos) and s.tensores[n]['tipo'] in pv.EDITAVEIS
              and len(s.tensores[n]['dims']) == 2 and s.tensores[n]['dims'][1] == len(r)]          # the same ones aplicar_direcao writes
     for nome in pecas:
-        posse.exigir(s, 'Editor', nome)
+        pv.exigir(s, 'Editor', nome)
     n, sobra = pv.aplicar_direcao(s, r, forca, alvos, quieto=True)
     for nome in pecas:
-        posse.tomar(s, 'Editor', nome)
+        pv.tomar(s, 'Editor', nome)
     if forca == 0:  # strength 0 = original bytes: drop from the edited list
         for nome in list(s.est['editados']):
             if any(nome.endswith(a + '.weight') for a in alvos) and pv.difere(s, nome) == 0:
                 s.est['editados'].pop(nome)
-        posse.livro(s)
+        pv.livro(s)
         s.salvar()
     return {'tensores': n, 'sobra': float(np.mean(sobra)) if sobra else None, 'seg': round(time.time() - t0, 2)}
 
@@ -858,8 +856,8 @@ def _exige_blocos(s, lista):
         nome = f'blk.{L}.ffn_down_exps.weight'
         pecas.setdefault(nome, []).extend(_trecho(s.tensor(nome)[0], None, e))
     for nome in pecas:
-        pecas[nome] = posse._junta(pecas[nome], [])
-        posse.exigir(s, 'Editor', nome, pecas[nome])
+        pecas[nome] = pv._junta(pecas[nome], [])
+        pv.exigir(s, 'Editor', nome, pecas[nome])
     return pecas
 
 
@@ -871,7 +869,7 @@ def _contribuicao(s, lista, f, nota):
         nome = f'blk.{L}.ffn_down_exps.weight'
         t, end = s.tensor(nome)
         if nome in falta:
-            posse.tomar(s, 'Editor', nome, falta.pop(nome))
+            pv.tomar(s, 'Editor', nome, falta.pop(nome))
         ne, nb = pv.LEITURA[t['tipo']]
         tam = t['dims'][0] * t['dims'][1] // ne * nb
         bruto = pv.amostra_disco(t, e * tam, tam)
@@ -892,8 +890,8 @@ def _contribuicao(s, lista, f, nota):
         if not notas or not notas[-1].endswith(nota):
             notas.append(time.strftime('%d/%m %H:%M:%S ') + nota)
     for nome in pecas if f == 1 else ():
-        posse.aparar(s, 'Editor', nome)
-    posse.livro(s)
+        pv.aparar(s, 'Editor', nome)
+    pv.livro(s)
     s.salvar()
 
 
@@ -905,7 +903,7 @@ def _forca(nome, grupo, f, hist=True, pela_tela=False):
     c = _ler_conceito(nome)
     with TRAVA:
         if pela_tela:                                # trial and bench get here already holding the reservation
-            trabalho.exigir_livre()
+            pv.exigir_livre()
         s = sessao()
         if hist:
             with Operacao(s, 'conceito', {'nome': c['nome'], 'grupo': grupo, 'forca': f}):
@@ -972,7 +970,7 @@ def _fim_ensaio(ficha=None):
             if os.path.exists(ENSAIO_ARQ):
                 os.remove(ENSAIO_ARQ)
         finally:
-            trabalho.soltar(ficha)
+            pv.soltar(ficha)
 
 
 def a_conceito_ensaio(_, q):
@@ -982,7 +980,7 @@ def a_conceito_ensaio(_, q):
     if not 0 <= f <= 2 or not 10 <= seg <= 600:
         pv.fim('contribution between 0 and 2, time limit between 10 and 600 seconds')
     # with the concept on, the owner keeps editing and Conhecer keeps measuring; the other tabs wait
-    ficha = trabalho.pegar('Editor', f'trial of concept {c["nome"]}', passa=('Editor', 'Conhecer'))
+    ficha = pv.pegar('Editor', f'trial of concept {c["nome"]}', passa=('Editor', 'Conhecer'))
     ENSAIO['ficha'], timer, armado = ficha, None, False
     try:
         with TRAVA:
@@ -990,7 +988,7 @@ def a_conceito_ensaio(_, q):
                 pv.fim('The model differs from disk. Restore everything before a trial.')
         info = _diario(evento='trial armed', nome=c['nome'], forca=f, segundos=seg, previsao=q.get('previsao', ''),
                                  desisto_se=q.get('desisto_se', ''), especialistas=len(c['alvo']),
-                                 edicao=entorno.guardar_edicao('ensaio', {'conceito': c['nome'], 'forca': f, 'segundos': seg, 'previsao': q.get('previsao', ''),
+                                 edicao=medidas.guardar_edicao('ensaio', {'conceito': c['nome'], 'forca': f, 'segundos': seg, 'previsao': q.get('previsao', ''),
                                                                           'desisto_se': q.get('desisto_se', ''), 'alvo': [x[:2] for x in c['alvo']],
                                                                           'expandida': [{'tensor': f'blk.{x[0]}.ffn_down_exps.weight', 'bloco': x[1], 'op': 'mul', 'valor': f} for x in c['alvo']]}))
         ENSAIO['info'], armado = info, True
@@ -1005,7 +1003,7 @@ def a_conceito_ensaio(_, q):
         if armado:
             _fim_ensaio(ficha)
         else:
-            trabalho.soltar(ficha)
+            pv.soltar(ficha)
         raise
     return {'ligado': c['nome'], 'forca': f, 'restaura_sozinho_em_segundos': seg}
 
@@ -1031,7 +1029,7 @@ def a_conceito_bancada(_, q):
     esperado = [x[1] for x in ga + gb]
     if not pa or not pb:
         pv.fim('Give at least 1 topic question and 1 off-topic question (not among the sentences used to find the experts).')
-    with trabalho.reserva('Editor', f'bench of concept {c["nome"]}'):
+    with pv.reserva('Editor', f'bench of concept {c["nome"]}'):
         return _bancada(q, c, pa, pb, esperado)
 
 
@@ -1040,7 +1038,7 @@ def _bancada(q, c, pa, pb, esperado):
         for g in ('conceito', 'acaso0', 'acaso1'):
             _exige_blocos(sessao(), _grupo(c, g))
     f, mt = float(q.get('forca', 0)), int(q.get('max_tokens', 90))
-    ident_e = entorno.guardar_edicao('bancada', {'conceito': c['nome'], 'forca': f, 'objetivo': q.get('objetivo', ''), 'previsao': q.get('previsao', ''),
+    ident_e = medidas.guardar_edicao('bancada', {'conceito': c['nome'], 'forca': f, 'objetivo': q.get('objetivo', ''), 'previsao': q.get('previsao', ''),
                                                   'desisto_se': q.get('desisto_se', ''), 'alvo': [x[:2] for x in c['alvo']], 'acaso': c['acaso'][:2],
                                                   'expandida': [{'tensor': f'blk.{x[0]}.ffn_down_exps.weight', 'bloco': x[1], 'op': 'mul', 'valor': f} for x in c['alvo']]})
     with TRAVA:
@@ -1086,7 +1084,7 @@ def a_linha_vetor(s, q):
     nome = q['t']
     itens = q.get('itens') or [{'linha': q['linha'], 'vetor': q['vetor'], 'modo': q.get('modo', 'somar')}]
     tot, t = 0, s.tensor(nome)[0]
-    posse.tomar(s, 'Editor', nome, posse._junta([], [x for it in itens for x in _trecho(t, int(it['linha']), int(it.get('bloco', 0)))]))
+    pv.tomar(s, 'Editor', nome, pv._junta([], [x for it in itens for x in _trecho(t, int(it['linha']), int(it.get('bloco', 0)))]))
     for it in itens:
         v = np.asarray(it['vetor'], np.float32)
         fixar = it.get('modo', 'somar') == 'fixar'
@@ -1099,7 +1097,7 @@ def a_linha_vetor(s, q):
     if tot:
         s.marcar(nome, q.get('nota') or f'vector on {len(itens)} row(s)')
     else:
-        posse.aparar(s, 'Editor', nome)
+        pv.aparar(s, 'Editor', nome)
     if q.get('nota'):
         _diario(evento='manual: linha_vetor', tensor=nome, linhas=[int(it['linha']) for it in itens], nota=q['nota'], mudados=tot)
     return {'mudados': tot}
@@ -1110,9 +1108,9 @@ def a_reserva(_, q):
     go through. Valid while process pid exists: if the script dies, the reservation is released on its own."""
     pid = int(q['pid'])
     if q.get('soltar'):
-        trabalho.soltar_pid(pid)
+        pv.soltar_pid(pid)
     else:
-        trabalho.pegar(q.get('quem') or 'script', q.get('oque') or '', passa=('Editor',), pid=pid)
+        pv.pegar(q.get('quem') or 'script', q.get('oque') or '', passa=('Editor',), pid=pid)
     return {'ok': True}
 
 
@@ -1134,38 +1132,25 @@ ULTIMA_BUSCA = {}
 SEM_TRAVA = {'perguntar', 'conceito_achar', 'conceito_forca', 'conceito_bancada', 'conceito_ensaio', 'reserva'}
 
 
-import entorno
-import conhecer
+import medidas
 import gaiola
-import caminho
-import medida
-import juiz
-import troca
-import mapa
-import nomes
-import areas
-ROTAS.update(juiz.rotas())
-ROTAS.update(entorno.rotas())
-ROTAS.update(conhecer.rotas())
+import abas
+ROTAS.update(medidas.juiz_rotas())
+ROTAS.update(medidas.entorno_rotas())
+ROTAS.update(medidas.conhecer_rotas())
 ROTAS.update(gaiola.rotas())
-ROTAS.update(caminho.rotas())
-ROTAS.update(troca.rotas())
-ROTAS.update(mapa.rotas())
-ROTAS.update(nomes.rotas())
-ROTAS.update(areas.rotas())
-import prova
-ROTAS.update(prova.rotas())
-import receitas
-ROTAS.update(receitas.rotas())
-import triagem
-ROTAS.update(triagem.rotas())
-import poda
-ROTAS.update(poda.rotas())
-import injecao
-ROTAS.update(injecao.rotas())
-import carga
-ROTAS.update(carga.rotas())
-SEM_TRAVA |= set(entorno.rotas()) | set(conhecer.rotas()) | set(gaiola.rotas()) | set(caminho.rotas()) | set(juiz.rotas())
+ROTAS.update(medidas.caminho_rotas())
+ROTAS.update(abas.troca_rotas())
+ROTAS.update(abas.mapa_rotas())
+ROTAS.update(abas.nomes_rotas())
+ROTAS.update(abas.areas_rotas())
+ROTAS.update(abas.prova_rotas())
+ROTAS.update(abas.receitas_rotas())
+ROTAS.update(abas.triagem_rotas())
+ROTAS.update(abas.poda_rotas())
+ROTAS.update(abas.injecao_rotas())
+ROTAS.update(abas.carga_rotas())
+SEM_TRAVA |= set(medidas.entorno_rotas()) | set(medidas.conhecer_rotas()) | set(gaiola.rotas()) | set(medidas.caminho_rotas()) | set(medidas.juiz_rotas())
 
 
 def executa(nome, q):
@@ -1173,12 +1158,26 @@ def executa(nome, q):
         return ROTAS[nome](None, q)
     with TRAVA:
         if nome in ESCREVE:
-            trabalho.exigir_livre()
+            pv.exigir_livre()
         ses = sessao()
         if nome in COM_HIST:
             with Operacao(ses, nome, q):
                 return ROTAS[nome](ses, q)
         return ROTAS[nome](ses, q)
+
+
+_PAGINAS = {'marca': None, 'partes': {}}
+
+
+def _pagina(nome):
+    """The part of painel.html that used to be the file `nome`, byte for byte. Read again when the file changes: page edits need no restart."""
+    arq = os.path.join(AQUI, 'painel.html')
+    st = os.stat(arq)
+    marca = (st.st_mtime_ns, st.st_size, st.st_ino)
+    if _PAGINAS['marca'] != marca:
+        p = re.split(rb'(?m)^<!-- ===== \w+ \w+ \(\w+ (\w+\.html)\) ===== -->\n', open(arq, 'rb').read())
+        _PAGINAS.update(partes={n.decode(): t[:-1] for n, t in zip(p[1::2], p[2::2])}, marca=marca)
+    return _PAGINAS['partes'][nome]
 
 
 class Pedido(BaseHTTPRequestHandler):
@@ -1199,27 +1198,27 @@ class Pedido(BaseHTTPRequestHandler):
             return self._envia(403, {'erro': 'local network only'})
         u = urlparse(self.path)
         if u.path in ('/', '/index.html'):
-            return self._envia(200, open(os.path.join(AQUI, 'painel.html'), 'rb').read(), 'text/html')
+            return self._envia(200, _pagina('painel.html'), 'text/html')
         if u.path == '/tema.css':
             return self._envia(200, open(os.path.join(AQUI, 'tema.css'), 'rb').read(), 'text/css')
         if u.path in ('/editor', '/mapa', '/nomes', '/areas'):
-            return self._envia(200, open(os.path.join(AQUI, {'/editor': 'pesos_tela.html', '/mapa': 'mapa.html', '/nomes': 'nomes.html', '/areas': 'areas.html'}[u.path]), 'rb').read(), 'text/html')
+            return self._envia(200, _pagina({'/editor': 'pesos_tela.html', '/mapa': 'mapa.html', '/nomes': 'nomes.html', '/areas': 'areas.html'}[u.path]), 'text/html')
         if u.path == '/injecao':
-            return self._envia(200, open(os.path.join(AQUI, 'injecao.html'), 'rb').read(), 'text/html')
+            return self._envia(200, _pagina('injecao.html'), 'text/html')
         if u.path == '/carga':
-            return self._envia(200, open(os.path.join(AQUI, 'carga.html'), 'rb').read(), 'text/html')
+            return self._envia(200, _pagina('carga.html'), 'text/html')
         if u.path == '/poda':
-            return self._envia(200, open(os.path.join(AQUI, 'poda.html'), 'rb').read(), 'text/html')
+            return self._envia(200, _pagina('poda.html'), 'text/html')
         if u.path == '/triagem':
-            return self._envia(200, open(os.path.join(AQUI, 'triagem.html'), 'rb').read(), 'text/html')
+            return self._envia(200, _pagina('triagem.html'), 'text/html')
         if u.path == '/receitas':
-            return self._envia(200, open(os.path.join(AQUI, 'receitas.html'), 'rb').read(), 'text/html')
+            return self._envia(200, _pagina('receitas.html'), 'text/html')
         if u.path == '/prova':
-            return self._envia(200, open(os.path.join(AQUI, 'prova.html'), 'rb').read(), 'text/html')
+            return self._envia(200, _pagina('prova.html'), 'text/html')
         if u.path == '/troca':
-            return self._envia(200, open(os.path.join(AQUI, 'troca.html'), 'rb').read(), 'text/html')
+            return self._envia(200, _pagina('troca.html'), 'text/html')
         if u.path == '/entorno':
-            return self._envia(200, open(os.path.join(AQUI, 'entorno.html'), 'rb').read(), 'text/html')
+            return self._envia(200, _pagina('entorno.html'), 'text/html')
         nome = u.path.replace('/api/', '', 1)
         if not u.path.startswith('/api/') or nome not in ROTAS:
             return self._envia(404, {'erro': 'not found'})
@@ -1251,20 +1250,20 @@ class Pedido(BaseHTTPRequestHandler):
 
 
 if __name__ == '__main__':
-    entorno.ligar(sys.modules[__name__])
-    conhecer.ligar(sys.modules[__name__])
-    caminho.ligar(sys.modules[__name__])
-    medida.ligar(sys.modules[__name__])
-    juiz.ligar(sys.modules[__name__])
+    medidas.entorno_ligar(sys.modules[__name__])
+    medidas.conhecer_ligar(sys.modules[__name__])
+    medidas.caminho_ligar(sys.modules[__name__])
+    medidas.medida_ligar(sys.modules[__name__])
+    medidas.juiz_ligar(sys.modules[__name__])
     gaiola.ligar(sys.modules[__name__])
-    troca.ligar(sys.modules[__name__])
-    mapa.ligar(sys.modules[__name__])
-    nomes.ligar(sys.modules[__name__])
-    areas.ligar(sys.modules[__name__])
-    prova.ligar(sys.modules[__name__])
-    receitas.ligar(sys.modules[__name__])
-    triagem.ligar(sys.modules[__name__])
-    poda.ligar(sys.modules[__name__])
-    injecao.ligar(sys.modules[__name__])
-    carga.ligar(sys.modules[__name__])
+    abas.troca_ligar(sys.modules[__name__])
+    abas.mapa_ligar(sys.modules[__name__])
+    abas.nomes_ligar(sys.modules[__name__])
+    abas.areas_ligar(sys.modules[__name__])
+    abas.prova_ligar(sys.modules[__name__])
+    abas.receitas_ligar(sys.modules[__name__])
+    abas.triagem_ligar(sys.modules[__name__])
+    abas.poda_ligar(sys.modules[__name__])
+    abas.injecao_ligar(sys.modules[__name__])
+    abas.carga_ligar(sys.modules[__name__])
     ThreadingHTTPServer(('0.0.0.0', PORTA), Pedido).serve_forever()

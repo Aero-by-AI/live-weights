@@ -1,3 +1,4 @@
+<!-- ===== SHELL painel (was painel.html) ===== -->
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Live weights</title>
 <style>
@@ -36,3 +37,1577 @@ async function porta(){try{const j=await (await fetch('/api/gaiola_estado')).jso
  p.className=j.janela.fechada?'fechada':'';p.textContent=j.janela.fechada?'model closed to the other programs':'model available'}catch(e){}}
 porta();setInterval(porta,3000);
 </script></body></html>
+
+<!-- ===== TAB areas (was areas.html) ===== -->
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Areas - Live weights</title>
+<style>
+body{margin:14px}
+.grade{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:12px;align-items:start}
+.linha{display:flex;gap:8px;align-items:center;margin:6px 0}
+.linha label{width:190px;flex:none;color:#8fa3cf}
+.linha input{flex:1}
+textarea{width:100%;box-sizing:border-box;min-height:150px;resize:vertical}
+.cartao{border:1px solid #1b2747;border-radius:10px;padding:12px 14px;margin-bottom:10px;background:#0d1730}
+.cartao.on{border-color:#ffa64d;box-shadow:0 0 0 1px rgba(255,166,77,.35)}
+.cartao h3{margin:0;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px}
+.cartao h3 span{flex:1}
+.nums{display:flex;gap:18px;margin:10px 0;flex-wrap:wrap}
+.nums div{line-height:1.25}.nums b{display:block;font-size:19px;color:#fff;font-weight:600}
+.liga{position:relative;width:44px;height:24px;border-radius:12px;background:#24345c;border:0;padding:0;cursor:pointer;flex:none}
+.liga::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#8fa3cf;transition:left .15s}
+.liga.on{background:#ffa64d}.liga.on::after{left:23px;background:#fff}
+.virou{color:#ffa64d;font-weight:600}
+#barra{height:8px;border-radius:5px;background:#0b1224;border:1px solid #1b2747;overflow:hidden;margin-top:6px}
+#barra div{height:100%;width:0;background:linear-gradient(90deg,#3a7bd5,#5fd0ff)}
+details summary{cursor:pointer;color:#4da3ff;margin-top:8px}
+</style>
+<link rel="stylesheet" href="/tema.css?6">
+</head><body>
+<div class="grade">
+<fieldset><legend>New area</legend>
+<div class="cinza" style="margin-bottom:8px">An area is a region of the model: "when an answer in English is requested", "when the tone is formal". You give the same questions in both situations; the code finds the boundary and builds an edit that only applies inside it.</div>
+<div class="linha"><label>Area name</label><input type="text" id="nome" placeholder="Answer in English"></div>
+<div class="linha"><label>Phrase that puts it INSIDE</label><input type="text" id="dentro" placeholder="Answer in English."></div>
+<div class="linha"><label>Phrase that leaves it OUTSIDE</label><input type="text" id="fora" placeholder="Answer in Portuguese."></div>
+<div class="linha"><label>Word pushed inside</label><input type="text" id="alvo" placeholder="B" style="max-width:140px"><span class="cinza">a short, single-token word</span></div>
+<div class="cinza" style="margin:8px 0 4px">Questions (one per line, 8 works well; each takes 3 minutes):</div>
+<textarea id="perguntas" placeholder="Which is bigger: A) an elephant or B) an ant? Answer with the letter only."></textarea>
+<div class="linha"><button id="bCriar" onclick="criar()">Map area</button><span id="passo" class="cinza"></span></div>
+<div id="barra"><div id="pct"></div></div>
+</fieldset>
+<fieldset><legend>Mapped areas</legend><div id="lista" class="cinza">loading…</div></fieldset>
+</div>
+<script>
+const $=i=>document.getElementById(i);
+const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+async function api(r,c){const o=c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{};
+ const x=await fetch('/api/'+r,o);const j=await x.json();if(!x.ok)throw new Error(j.erro||'error');return j}
+let S=null,ult='',rasc={};
+const v=n=>String(n);
+function cartao(a,oc){const m=a.medidas||{},t=a.teste;
+ let h='<div class="cartao '+(a.ligada?'on':'')+'"><h3><button class="liga '+(a.ligada?'on':'')+'" '+oc+' title="turn the edit of this area on or off" onclick="ligar(\''+a.id+'\','+(a.ligada?0:1)+')"></button><span>'+esc(a.nome)+'</span>'+
+  '<span class="'+(a.ligada?'virou':'cinza')+'" style="flex:none;font-size:12px;font-weight:400">'+(a.ligada?'on: pushing "'+esc(a.alvo)+'"':'off')+'</span><button '+oc+' onclick="apagar(\''+a.id+'\')">Delete</button></h3>'+
+  '<div class="cinza" style="margin-top:6px">Inside: <b style="color:#dfe6f5">'+esc(a.dentro)+'</b> · Outside: <b style="color:#dfe6f5">'+esc(a.fora||'(no phrase)')+'</b> · pushes the word <b style="color:#dfe6f5">'+esc(a.alvo)+'</b></div>'+
+  '<div class="nums"><div><b>'+m.pares+'</b>pairs measured</div><div><b>'+esc(m.fronteira)+'</b>boundary correct<br>(leaving one pair out)</div><div><b>'+v(m.dentro_min)+'</b>strength inside<br>(worst case; ideal 1)</div><div><b>'+v(m.fora_max)+'</b>leak outside<br>(worst case; ideal 0)</div></div>';
+ if(t)h+='<div class="nums"><div><b class="'+(t.dentro_viraram>=t.n*.8?'ok':'ruim')+'">'+t.dentro_viraram+' of '+t.n+'</b>flipped inside</div><div><b class="'+(t.fora_mudaram==0?'ok':'ruim')+'">'+t.fora_mudaram+' of '+t.n+'</b>changed outside</div>'+
+  '<div><b>'+(t.empurrao_dentro==null?'–':v(t.empurrao_dentro))+'</b>points gained inside<br>(at least)</div><div><b>'+(t.empurrao_fora==null?'–':v(t.empurrao_fora))+'</b>points gained outside<br>(ideal 0)</div><div class="cinza" style="align-self:end">test of '+esc(t.quando)+' on new questions</div></div>';
+ h+='<details '+(rasc['ab_'+a.id]?'open':'')+' ontoggle="rasc[\'ab_'+a.id+'\']=this.open"><summary>Test on new questions (1 second each)</summary>'+
+  '<textarea id="t_'+a.id+'" style="min-height:90px;margin-top:6px" oninput="rasc[\''+a.id+'\']=this.value" placeholder="Questions that were NOT used for mapping, one per line">'+esc(rasc[a.id]!=null?rasc[a.id]:(a.teste_padrao||[]).join('\n'))+'</textarea>'+
+  '<div class="linha"><button '+oc+' onclick="testar(\''+a.id+'\')">Test</button><span class="cinza">runs each question inside and outside, without and with the edit; at the end the area goes back to how it was</span></div>';
+ if(t)h+='<table><tr><th>Question</th><th>Inside: before</th><th>Inside: with the area</th><th>Outside: before</th><th>Outside: with the area</th></tr>'+t.linhas.map(l=>'<tr><td>'+esc(l.pergunta)+'</td><td>'+esc(l['dentro antes'][0])+'</td><td class="'+(l['dentro depois'][0]!=l['dentro antes'][0]?'virou':'')+'">'+esc(l['dentro depois'][0])+'</td><td>'+esc(l['fora antes'][0])+'</td><td class="'+(l['fora depois'][0]!=l['fora antes'][0]?'ruim':'')+'">'+esc(l['fora depois'][0])+'</td></tr>').join('')+'</table>';
+ return h+'</details></div>'}
+function desenha(){const oc=S.job.rodando?'disabled':'';
+ $('lista').innerHTML=S.areas.length?S.areas.map(a=>cartao(a,oc)).join(''):'No areas yet. Fill in the form and click Map area.'}
+async function ver(){let s;try{s=await api('areas_estado')}catch(e){return}
+ $('bCriar').disabled=s.job.rodando;$('pct').style.width=(s.job.rodando?s.job.pct:0)+'%';
+ $('passo').innerHTML=s.job.rodando?esc(s.job.passo||'working')+'…':(s.job.erro?'<span class="ruim">'+esc(s.job.erro)+'</span>':'');
+ const j=JSON.stringify([s.areas,s.job.rodando]);S=s;if(j!=ult&&!(document.activeElement&&document.activeElement.id.startsWith('t_'))){ult=j;desenha()}}
+function erro(e){$('passo').innerHTML='<span class="ruim">'+esc(e.message||e)+'</span>'}
+async function criar(){const ps=$('perguntas').value.split('\n').map(x=>x.trim()).filter(x=>x);
+ if(!confirm('Map the area "'+$('nome').value+'" with '+ps.length+' questions?\nIt takes about '+Math.round(ps.length*2*85/60)+' minutes, and during that time the other programs lose access to the model.'))return;
+ try{await api('areas_criar',{nome:$('nome').value,dentro:$('dentro').value,fora:$('fora').value,alvo:$('alvo').value,perguntas:ps});ver()}catch(e){erro(e)}}
+async function ligar(id,l){try{await api('areas_ligar',{id:id,ligada:l});ult='';ver()}catch(e){erro(e)}}
+async function apagar(id){if(!confirm('Delete this area and its measured states?'))return;try{await api('areas_apagar',{id:id});ult='';ver()}catch(e){erro(e)}}
+async function testar(id){const ps=$('t_'+id).value.split('\n').map(x=>x.trim()).filter(x=>x);
+ try{await api('areas_testar',{id:id,perguntas:ps});document.activeElement.blur();ver()}catch(e){erro(e)}}
+ver();setInterval(ver,2000);
+</script></body></html>
+
+<!-- ===== TAB carga (was carga.html) ===== -->
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Partial load - Live weights</title>
+<style>
+body{margin:14px}
+.linha{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
+table{border-collapse:collapse;width:100%}th,td{text-align:left}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dois{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+@media(max-width:1000px){.dois{grid-template-columns:1fr}}
+.medidores{display:flex;gap:34px;flex-wrap:wrap;margin:6px 0 10px}
+.grande{font-size:24px;font-weight:600;color:#fff}.grande small{font-size:13px;font-weight:400;color:var(--m)}
+.med{width:240px;height:8px;border-radius:4px;background:var(--campo);border:1px solid var(--bl);overflow:hidden;margin-top:5px}
+.med i{display:block;height:100%;background:var(--sel)}
+.barra{flex:1;min-width:120px}.barra div{height:100%;width:0}
+input[type=range]{padding:0;flex:1;max-width:360px;accent-color:var(--realce)}
+input.curto{width:80px}input.longo{flex:1;min-width:280px}
+textarea{width:100%;box-sizing:border-box;height:92px;font-family:"Cascadia Mono",Consolas,monospace;font-size:12px}
+.tag{padding:0 6px;font-size:11px;font-weight:400;text-transform:none;letter-spacing:0;white-space:nowrap}
+.sub{color:#fff;font-weight:600;margin:14px 0 6px}
+.arv{display:grid;gap:2px;align-items:center;font-size:12px}
+.arv .r{color:var(--m);padding-right:8px;white-space:nowrap}
+.arv .c{height:13px;border-radius:2px}
+.arv .d{background:var(--b)}.arv .v{background:#2f9e62}.arv .p{border:1px dashed #c9743a;box-sizing:border-box}.arv .x{background:var(--campo)}
+.arv .e{color:#55668f;font-size:10px;text-align:center}
+.leg{display:flex;gap:14px;margin-top:8px;color:var(--m);font-size:12px;flex-wrap:wrap}.leg i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-2px;margin-right:5px}
+.colunas{display:flex;align-items:flex-end;gap:2px;height:130px;border-bottom:1px solid var(--b)}
+.colunas i{flex:1;background:var(--sel);border-radius:2px 2px 0 0;min-height:1px}.colunas i:hover{background:var(--realce)}
+.eixo{display:flex;gap:2px;font-size:10px;color:#55668f}.eixo span{flex:1;text-align:center;overflow:visible;white-space:nowrap;width:0}
+#aviso{min-height:19px}
+</style>
+<link rel="stylesheet" href="/tema.css?9">
+</head><body>
+<div class="cinza" style="margin-bottom:6px">Choose how much of the model stays in VRAM, measure what changes and pull the weights in piece by piece.</div>
+<div class="linha"><span id="aviso" class="cinza"></span><span class="barra"><div id="pct"></div></span></div>
+
+<fieldset><legend>VRAM and RAM</legend>
+<div class="medidores" id="uso"></div>
+<div id="inter"></div>
+<div id="cont"></div>
+<div class="linha"><button id="bMedir" onclick="faz('carga_medir',{})">Measure</button><span class="cinza">Generates 200 tokens, always with the same question, at the current setting. Takes a few seconds.</span><span style="flex:1"></span><button id="bLimpar" onclick="limpar()">Clear table</button></div>
+<div id="medidas"></div>
+</fieldset>
+
+<fieldset><legend>Expert use</legend>
+<div class="cinza">Records which experts the model uses while it answers and shows whether a few do almost all the work.</div>
+<div id="grava"></div>
+<div id="rastros"></div>
+<div class="linha"><span>Cache sizes (experts per layer)</span><input id="tam" value="32 64 128 256" style="width:150px"><span>Disk read per expert (ms)</span><input id="ms" class="curto" placeholder="not measured"><button id="bDisco" onclick="disco()">Measure the disk</button></div>
+<div id="passoA" class="cinza"></div>
+<div id="analise"></div>
+</fieldset>
+
+<fieldset><legend>Skeleton</legend>
+<div class="cinza">A copy of the model with almost no weights in it: the engine loads it in seconds and you pull only the parts you want. Emptying a part turns off what it does, but does not free VRAM: the engine reserves the whole space.</div>
+<div id="esq"></div>
+<details id="dCriar" style="margin-top:12px"><summary style="cursor:pointer">Create a skeleton</summary>
+<div class="linha"><span style="width:150px">Real model</span><input id="real" class="longo" placeholder="/path/model-00001-of-00004.gguf"></div>
+<div class="linha"><span style="width:150px">Destination folder</span><input id="pasta" class="longo" placeholder="/path/to/new-folder"></div>
+<div class="linha"><span style="width:150px">Left empty from</span><input id="lim" class="curto" value="1"><span>MB</span></div>
+<div class="linha"><span>Stay real, one per line</span><button id="bConv" onclick="convertidos()">Find the ones the engine converts</button><span id="conv" class="cinza">Only works with the whole model running.</span></div>
+<textarea id="reais" spellcheck="false" placeholder="blk.0.attn_gate.weight"></textarea>
+<div class="linha"><button id="bCriar" onclick="criar()">Create skeleton</button><span id="passoC" class="cinza"></span><span class="barra"><div id="pctC"></div></span></div>
+</details>
+</fieldset>
+<script>
+const $=i=>document.getElementById(i);
+const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+async function api(r,c){const o=c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{};
+ const x=await fetch('/api/'+r,o);const j=await x.json();if(!x.ok)throw new Error(j.erro||'error');return j}
+const num=(v,c=1)=>v==null?'—':Number(v).toLocaleString('en-US',{minimumFractionDigits:c,maximumFractionDigits:c});
+const gb=(b,c=1)=>b==null?'—':num(b/2**30,c)+' GiB';
+const tam=b=>b==null?'—':b<2**20?num(b/1024,0)+' KB':b<2**30?num(b/2**20,0)+' MB':gb(b);
+const MED='<span class="tag">measured</span>',EST='<span class="tag">estimated</span>';
+let S=null,visto={},erroMeu='',erroRede='',erroCriar='',medindo=false,motorVisto='',alvo=null,A=null,aberto='',N=null;
+// redraws only the block that changed: an open field does not lose what was typed
+function poe(id,h){if(visto[id]!==h){visto[id]=h;$(id).innerHTML=h}}
+function erro(e){erroMeu=e.message||String(e);topo()}
+async function faz(r,c){erroMeu='';try{const x=await api(r,c);await ver();return x}catch(e){erro(e)}}
+
+function topo(){const j=S?S.job:{};$('pct').style.width=(j.rodando?j.pct:0)+'%';
+ $('aviso').innerHTML=erroRede?'<span class="ruim">'+esc(erroRede)+'</span>':erroMeu?'<span class="ruim">'+esc(erroMeu)+'</span>':j.rodando?esc(j.passo||'working')+'…':j.erro?'<span class="ruim">'+esc(j.erro)+'</span>':S&&S.erro?'<span class="ruim">'+esc(S.erro)+'</span>':S?(S.resultado.texto?'<span class="ok">'+esc(S.resultado.texto)+'</span> <span class="cinza">'+esc(S.resultado.hora)+'</span>':'Running: '+esc(S.motor)+(S.carregando?' (still loading)':'')):''}
+
+function medidor(rot,usado,total,texto){return '<div><div class="cinza">'+rot+'</div><div class="grande">'+texto+'</div><div class="med"><i style="width:'+(total?100*usado/total:0)+'%"></i></div></div>'}
+function bloco1(s){const oc=s.job.rodando?'disabled':'',c=s.controle;
+ poe('uso',(s.vram?medidor('VRAM used',s.vram[0],s.vram[1],gb(s.vram[0])+' <small>of '+gb(s.vram[1])+'</small>'):'')+medidor('Free RAM',s.ram[0],s.ram[1],gb(s.ram[0])+' <small>of '+gb(s.ram[1])+'</small>'));
+ const i=s.interruptor;
+ poe('inter',i?'<div class="linha"><span>Memory control in the engine: <b class="'+(i.ligado?'ok':'')+'">'+(i.ligado?'on':'off')+'</b></span><button '+oc+' onclick="motor('+(i.ligado?0:1)+')">'+(i.ligado?'Turn off':'Turn on')+'</button></div>':'');
+ let h='';
+ if(!s.motor);
+ else if(!c)h='<div class="cinza" style="margin:8px 0">'+(s.pasta?'The engine has the control folder but has not written its state there yet. If this goes on, this engine does not have the feature or cannot write to the folder.':'The running engine does not have memory control. '+(i?'Turn it on with the button above.':'To turn it on, start a gufo that has this feature with <span class="tec">GUFO_RESIDENCY_DIR=/folder</span> (a folder it can write to) and <span class="tec">GUFO_RESIDENCY_MOVABLE=N</span> (how many of the last layers can go to RAM).'))+'</div>';
+ else{const mv=s.pid+' '+c.min+' '+c.max;if(alvo==null||mv!=motorVisto)alvo=c.target;motorVisto=mv;alvo=Math.min(c.max,Math.max(c.min,alvo));
+  h=(c.min==c.max?'<div class="cinza" style="margin:8px 0">This engine started with no layers that can go to RAM; only the expert recording works. To move layers, start it with <span class="tec">GUFO_RESIDENCY_MOVABLE</span> greater than 0.</div>':'<div class="linha"><span>Layers in VRAM</span><span class="tec">'+c.min+'</span><input type="range" id="desl" min="'+c.min+'" max="'+c.max+'" oninput="alvo=+this.value;$(\'qtd\').textContent=alvo"><span class="tec">'+c.max+'</span><b id="qtd" style="width:26px"></b><button '+oc+' onclick="faz(\'carga_camadas\',{camadas:alvo})">Apply</button>'+
+   '<span class="cinza">now: '+c.applied+(c.target!=c.applied?', requested: '+c.target:'')+'</span></div>')+
+   (c.error?'<div class="ruim">The engine reported: '+esc(c.error)+'</div>':'')+(s.cegas?'<div class="cinza">The panel cannot see '+s.cegas+' parts of the layers that can move; the other tabs cannot read or edit them.</div>':'')+
+   (s.ultima.seg!=null?'<div class="cinza">Last change: '+s.ultima.de+' to '+s.ultima.para+' layers in '+num(s.ultima.seg,2)+' s'+(s.ultima.vram==null?'':'; VRAM went '+(s.ultima.vram<0?'down ':'up ')+gb(Math.abs(s.ultima.vram),2))+'.</div>':'')+
+   (c.camadas.length?'<details id="porCam" style="margin:8px 0" '+(aberto=='cam'?'open':'')+' ontoggle="aberto=this.open?\'cam\':\'\'"><summary style="cursor:pointer" class="cinza">Where each movable layer is ('+c.camadas.length+')</summary><table style="width:auto;margin-top:6px"><tr><th>Layer</th><th>Where</th><th class="n">VRAM</th><th class="n">RAM</th></tr>'+
+   c.camadas.map(x=>'<tr><td>'+x[0]+'</td><td>'+(x[1]&&x[2]?'part in each':x[1]?'VRAM':'RAM')+'</td><td class="n">'+gb(x[1],2)+'</td><td class="n">'+gb(x[2],2)+'</td></tr>').join('')+'</table></details>':'')}
+ poe('cont',h);if($('desl')){$('desl').value=alvo;$('qtd').textContent=alvo}
+ $('bMedir').disabled=s.job.rodando||!s.motor;$('bLimpar').disabled=!s.medidas.length;
+ const esq=s.medidas.some(m=>m.cheias),varios=new Set(s.medidas.map(m=>m.arquivo)).size>1;
+ poe('medidas',s.medidas.length?'<table><tr><th>Time</th><th class="n">Layers in VRAM</th>'+(esq?'<th class="n">Full parts</th>':'')+'<th class="n">VRAM</th><th class="n">Free RAM</th><th class="n">Speed</th><th>Text</th><th></th></tr>'+
+  s.medidas.map(m=>'<tr><td>'+esc(m.hora)+'</td><td class="n">'+(m.camadas==null?'all':m.camadas)+(m.mudou?' <span class="ruim">changed during the measurement</span>':'')+'</td>'+(esq?'<td class="n">'+(m.cheias?m.cheias[0]+' of '+m.cheias[1]:'whole model')+'</td>':'')+'<td class="n">'+gb(m.vram)+'</td><td class="n">'+gb(m.ram)+'</td><td class="n">'+num(m.toks)+' tok/s</td><td title="'+esc(m.modelo+'\n\n'+m.texto)+'">'+(m.igual==null?'<span class="cinza">reference'+(varios?' for '+esc(m.modelo):'')+'</span>':m.igual?'<span class="ok">same as the first</span>':'<span class="ruim">different from the first</span>')+'</td><td class="n"><button onclick="faz(\'carga_medidas_apagar\',{id:\''+m.id+'\'})">Delete</button></td></tr>').join('')+'</table>':'')}
+async function motor(l){const a=S.interruptor.aviso;if(confirm((l?'Turn on':'Turn off')+' memory control in the engine.'+(a?'\n'+a:''))){alvo=null;faz('carga_motor',{ligar:l})}}
+function limpar(){if(confirm('Delete every measurement in the table?'))faz('carga_medidas_apagar',{tudo:1})}
+
+function bloco2(s){const c=s.controle;let h='';
+ if(!c)h='<div class="cinza" style="margin:8px 0">To record, the engine needs memory control (block above). Saved recordings are still available.</div>';
+ else if(c.trace=='on')h='<div class="linha"><button onclick="faz(\'carga_gravar\',{ligar:0})">Stop</button><span class="ok">recording</span><span>'+num(c.trace_records||0,0)+' records, '+tam(c.trace_bytes||0)+'</span><span class="cinza">Talk to the model now: your own use is what gets counted.</span></div>';
+ else h='<div class="linha"><button onclick="gravar('+(s.gravacao?1:0)+')">Record</button>'+(s.gravacao?'<span>Recording of '+tam(s.gravacao)+' not saved yet</span><input id="nomeR" placeholder="recording name"><button onclick="guardar()">Save</button><button onclick="if(confirm(\'Discard this recording?\'))faz(\'carga_guardar\',{descartar:1})">Discard</button>':'<span class="cinza">stopped</span>')+(s.parou_sozinha?'<span class="ruim">The last recording stopped on its own, because of the size limit or a write error.</span>':'')+'</div>';
+ poe('grava',h);
+ poe('rastros',s.rastros.length?'<table><tr><th>Recording</th><th>When</th><th class="n">Records</th><th class="n">Size</th><th>Analysis</th><th></th></tr>'+s.rastros.map(r=>'<tr class="'+(A&&A.nome==r.nome?'ativo':'')+'"><td class="nome">'+esc(r.nome)+'</td><td>'+esc(r.quando)+'</td><td class="n">'+(r.registros==null?'—':num(r.registros,0))+'</td><td class="n">'+tam(r.bytes)+'</td><td>'+(r.analise?esc(r.analise):'<span class="cinza">not yet</span>')+'</td><td class="n"><button '+(s.analise.rodando||!s.analisador?'disabled':'')+' onclick="analisar(\''+esc(r.nome)+'\')">Analyze</button> '+(r.analise?'<button onclick="mostra(\''+esc(r.nome)+'\')">View</button> ':'')+'<button onclick="apagar(\''+esc(r.nome)+'\')">Delete</button></td></tr>').join('')+'</table>':'');
+ $('bDisco').disabled=medindo||!s.analisador||!s.motor;
+ const j=s.analise;poe('passoA',!s.analisador?'<span class="ruim">The analysis module (expert_usage.py) is missing from the panel folder.</span>':j.rodando?esc(j.passo)+'…':j.erro?'<span class="ruim">'+esc(j.erro)+'</span>':'');
+ if(bloco2.rodava&&!j.rodando&&!j.erro)mostra(j.nome);bloco2.rodava=j.rodando}
+function gravar(tem){if(!tem||confirm('Starting another recording deletes the one not saved yet. Continue?'))faz('carga_gravar',{ligar:1})}
+async function guardar(){const x=await faz('carga_guardar',{nome:$('nomeR').value});if(x)analisar(x.nome)}
+async function analisar(n){if(await faz('carga_analisar',{nome:n,tamanhos:$('tam').value,ms:$('ms').value.replace(',','.')}))bloco2.rodava=true}
+async function apagar(n){if(!confirm('Delete the recording "'+n+'" and its analysis?'))return;if(A&&A.nome==n){A=null;poe('analise','')}faz('carga_rastro_apagar',{nome:n})}
+async function disco(){medindo=true;$('bDisco').disabled=true;const x=await faz('carga_disco',{});if(x)$('ms').value=num(x.ms,3);medindo=false;if(S)bloco2(S)}
+async function mostra(n){try{A=Object.assign(await api('carga_rastro',{nome:n}),{nome:n});desenhaA();visto.rastros='';if(S)bloco2(S)}catch(e){erro(e)}}
+// measured or estimated: the analysis module itself says so, in its measured and estimated lists
+const selo=(d,k)=>d.estimated.includes(k)?EST:MED;
+const REGRA={lru:'drops the least recently used',store:'drops the least frequent'};
+function desenhaA(){const d=A.dados,c=d.concentration,ns=Object.keys(c.uniform).map(Number).sort((a,b)=>a-b),pc=v=>v==null?'—':num(100*v,1)+'%',dist=d.distinct_experts_per_layer,g=Object.entries(d.groups),ms=d.read_ms_per_expert!=null;
+ if(!ns.includes(N))N=ns.includes(64)?64:ns[ns.length-1];
+ const cam=c.per_layer.map(x=>x[N]);
+ let h='<div class="sub">'+esc(A.nome)+' <span class="cinza" style="font-weight:400">'+num(d.requests,0)+(d.requests==1?' request, ':' requests, ')+num(d.tokens.prompt,0)+' tokens read and '+num(d.tokens.generated,0)+' generated'+(d.tokens.draft_rejected?' (not counting '+num(d.tokens.draft_rejected,0)+' rejected draft tokens)':'')+'; '+d.layers+' layers of '+d.experts+' experts, '+d.top_k+' per token; '+tam(d.expert_bytes)+' each</span></div><div class="dois"><div>'+
+ '<table><tr><th>Most used '+selo(d,'concentration')+'</th><th class="n">All</th><th class="n">Generating only</th><th class="n" title="chosen on the first half of the requests, checked on the second">Chosen beforehand</th><th class="n">If even</th></tr>'+ns.map(k=>'<tr class="cl'+(k==N?' ativo':'')+'" style="cursor:pointer" onclick="N='+k+';desenhaA()"><td>'+k+' of '+d.experts+'</td>'+['total','generated','held_out','uniform'].map(x=>'<td class="n">'+pc(c[x][k])+'</td>').join('')+'</tr>').join('')+'</table>'+
+ '<div class="cinza" style="margin-top:6px">How much of the work the most used experts of each layer do. "Chosen beforehand" is what a fixed list would cover on new requests. Click a row to see it per layer.</div></div><div>'+
+ '<div class="cinza" style="margin-bottom:6px">Work done by the '+N+' most used, per layer '+selo(d,'concentration')+'</div><div class="colunas">'+cam.map((v,i)=>'<i style="height:'+100*(v||0)+'%" title="layer '+i+': '+pc(v)+', '+dist[i]+' different experts used"></i>').join('')+'</div><div class="eixo">'+cam.map((_,i)=>'<span>'+(i%6==0?i:'')+'</span>').join('')+'</div>'+
+ '<div class="cinza" style="margin-top:4px">Full height = 100%. Each layer used from '+Math.min(...dist)+' to '+Math.max(...dist)+' different experts.</div></div></div>'+
+ '<div class="sub">If only N experts per layer stayed in memory and the rest came from disk</div><table><tr><th>N</th><th>When full</th><th class="n">Misses per token '+selo(d,'cache.rules')+'</th><th class="n" title="in the first '+d.switch_tokens+' tokens of a request">After a change of request '+selo(d,'cache.rules')+'</th><th class="n">VRAM freed '+selo(d,'cache.freed_bytes')+'</th><th class="n">Read per token '+selo(d,'cache.rules')+'</th></tr>'+
+ d.cache.map(x=>Object.entries(x.rules).map(([r,v],i)=>'<tr><td>'+(i?'':x.experts_per_layer)+'</td><td>'+esc(REGRA[r]||r)+'</td><td class="n">'+num(v.misses_per_token,2)+'</td><td class="n">'+num(v.misses_per_token_after_request_change,2)+'</td><td class="n">'+(i?'':gb(x.freed_bytes))+'</td><td class="n">'+(v.read_ms_per_token==null?'—':num(v.read_ms_per_token,1)+' ms')+'</td></tr>').join('')).join('')+'</table>'+
+ '<div class="cinza" style="margin-top:6px">'+(ms?'Computed with '+num(d.read_ms_per_expert,3)+' ms per expert, one at a time; reading several together takes less.':'To see the time per token, fill in the disk read (or measure it) and analyze again.')+'</div>'+
+ (g.length>1?'<details style="margin-top:10px"><summary style="cursor:pointer" class="cinza">By '+(d.labelled?'topic':'request')+' ('+g.length+')</summary><table style="width:auto;margin-top:6px"><tr><th>'+(d.labelled?'Topic':'Request')+'</th><th class="n">Tokens</th><th class="n">Different experts per layer</th><th class="n">Work done by the '+N+' most used '+selo(d,'groups')+'</th></tr>'+g.map(([n,x])=>'<tr><td>'+esc(n.replace(/^request (\d+)$/,(_,k)=>'request '+(+k+1)))+'</td><td class="n">'+num(x.tokens,0)+'</td><td class="n">'+num(x.distinct_experts_per_layer,0)+'</td><td class="n">'+pc(x.concentration[N])+'</td></tr>').join('')+'</table></details>':'');
+ poe('analise',h)}
+
+
+function bloco3(s){const e=s.esqueleto,oc=s.job.rodando?'disabled':'';let h='';
+ if(!s.motor)h='';
+ else if(!e)h='<div class="cinza" style="margin-top:8px">The running engine did not load a skeleton. Start one with the file created here; the process selector in the Weight editor picks another engine.</div>';
+ else{const nT=Object.keys(e.tipos).sort(),nV=Object.keys(e.verdade).filter(t=>!(t in e.tipos)&&e.verdade[t][0]!=null).sort(),cols=e.camadas;
+  h=(e.trocado?'<div class="ruim" style="margin-top:8px">The skeleton was recreated after this engine started. Restart the engine to use the new one; until then, pulling has no effect.</div>':'')+'<div class="medidores" style="margin-top:12px">'+medidor('Parts pulled',e.cheias,e.total,e.cheias+' <small>of '+e.total+'</small>')+medidor('Weights pulled',e.mb[0],e.mb[1],gb(e.mb[0]*2**20)+' <small>of '+gb(e.mb[1]*2**20)+'</small>')+'</div>'+
+  '<div class="linha"><button '+oc+' onclick="mexe(1,{tudo:1})">Pull everything</button><button '+oc+' onclick="mexe(0,{tudo:1})">Empty everything</button><span style="width:14px"></span><span>Layers</span><input id="de" class="curto" style="width:50px" placeholder="first"><span>to</span><input id="ate" class="curto" style="width:50px" placeholder="last"><select id="tipo"><option value="">all types</option>'+nT.map(t=>'<option>'+esc(t)+'</option>').join('')+e.soltos.map(x=>'<option>'+esc(x[0])+'</option>').join('')+'</select><button '+oc+' onclick="mexe(1)">Pull</button><button '+oc+' onclick="mexe(0)">Empty</button><span style="flex:1"></span><button '+oc+' onclick="faz(\'carga_medir\',{})">Measure</button></div>'+
+  '<div class="cinza" style="margin-bottom:6px">Click a layer number or a type name to select it. The measurement goes into the table of the first block.</div>'+
+  '<div class="arv" style="grid-template-columns:auto repeat('+cols+',minmax(0,1fr))"><div></div>'+Array.from({length:cols},(_,c)=>'<div class="e" style="cursor:pointer" title="layer '+c+'" onclick="$(\'de\').value=$(\'ate\').value='+c+'">'+(c%2==0||cols<33?c:'·')+'</div>').join('')+
+  nT.map(t=>'<div class="r" style="cursor:pointer" onclick="$(\'tipo\').value=\''+esc(t)+'\'">'+esc(t)+'</div>'+Array.from({length:cols},(_,c)=>{const v=e.tipos[t][c];return '<div class="c '+(v==null?((e.verdade[t]||[]).includes(c)?'d':'x'):v?'v':'p')+'" title="'+esc(t)+', layer '+c+': '+(v==null?((e.verdade[t]||[]).includes(c)?'real since load':'does not exist here'):v?'full':'empty')+'"></div>'}).join('')).join('')+
+  nV.map(t=>'<div class="r">'+esc(t)+'</div>'+Array.from({length:cols},(_,c)=>'<div class="c '+(e.verdade[t].includes(c)?'d':'x')+'" title="'+esc(t)+', layer '+c+': '+(e.verdade[t].includes(c)?'real since load':'does not exist here')+'"></div>').join('')).join('')+'</div>'+
+  '<div class="leg"><span><i style="background:#2f9e62"></i>full</span><span><i style="border:1px dashed #c9743a;box-sizing:border-box"></i>empty</span><span><i style="background:var(--campo)"></i>does not exist in this layer</span>'+(e.verdade_n[0]?'<span><i style="background:var(--b)"></i>real since load ('+e.verdade_n[0]+' parts, '+num(e.verdade_n[1],0)+' MB, not counted above)</span>':'')+'</div>'+
+  (e.soltos.length?'<table style="width:auto;margin-top:10px"><tr><th>Outside the layers</th><th class="n">Size</th><th>Where</th><th>State</th></tr>'+e.soltos.map(x=>'<tr><td class="tec">'+esc(x[0])+'</td><td class="n">'+tam(x[2]*2**20)+'</td><td>'+(x[3]?'GPU':'skeleton file (takes disk space when pulled)')+'</td><td class="'+(x[1]?'ok':'')+'">'+(x[1]?'full':'empty')+'</td></tr>').join('')+'</table>':'')+
+  (e.convertidos?'<div class="ruim" style="margin-top:8px">'+e.convertidos+' layer parts are not raw on the GPU: the engine converted them at load and pulling them would have no effect, so they are left out. Recreate the skeleton with them in the list of the ones that stay real.</div>':'')+
+  (s.cegas?'<div class="cinza" style="margin-top:8px">The panel cannot see '+s.cegas+' parts of layers that can go to RAM; they are left out.</div>':'')}
+ const antes=['de','ate','tipo'].map(i=>$(i)?$(i).value:'');if(s.erro_esqueleto)h='<div class="ruim" style="margin-top:8px">'+esc(s.erro_esqueleto)+(e&&e.cheias?' Until this is fixed, the pulled parts cannot be restored.':'')+'</div>'+h;poe('esq',h);if($('de'))['de','ate','tipo'].forEach((i,k)=>$(i).value=antes[k]);
+ if(s.real&&!$('real').value)$('real').value=s.real;
+ const j=s.criar;$('bCriar').disabled=j.rodando;$('bConv').disabled=!s.motor||!!e;$('pctC').style.width=(j.rodando?j.pct:0)+'%';
+ poe('passoC',erroCriar||j.erro?'<span class="ruim">'+esc(erroCriar||j.erro)+'</span>':esc(j.passo)+(j.rodando?'…':''))}
+function mexe(p,q){if(!q){q={de:$('de').value,ate:$('ate').value,tipo:$('tipo').value}}
+ const de=q.de===''||q.de==null?null:+q.de,ate=q.ate===''||q.ate==null?de:+q.ate,ed=S.esqueleto.editadas.filter(([L,t])=>q.tudo||((!q.tipo||t==q.tipo)&&(de==null||(L!=null&&L>=de&&L<=ate))));
+ if(ed.length&&!confirm('This request deletes the edit of '+ed.length+(ed.length>1?' parts:':' part:')+'\n'+ed.slice(0,8).map(([L,t,a])=>(L==null?t:'layer '+L+', '+t)+': edited by '+a).join('\n')+(ed.length>8?'\n…':'')+'\nContinue?'))return;
+ faz(p?'carga_puxar':'carga_esvaziar',q)}
+async function convertidos(){$('conv').textContent='searching…';try{const x=await api('carga_convertidos',{limite_mb:$('lim').value.replace(',','.')});$('reais').value=x.reais.join('\n');
+ $('conv').textContent=x.reais.length+' tensors, '+num(x.mb,0)+' MB.'+(x.arquivo.length?' Read from the file, can be left empty: '+x.arquivo.join(', ')+' ('+num(x.arquivo_mb,0)+' MB).':'')}catch(e){$('conv').innerHTML='<span class="ruim">'+esc(e.message)+'</span>'}}
+async function criar(){erroCriar='';try{await api('carga_criar',{real:$('real').value,pasta:$('pasta').value,limite_mb:$('lim').value.replace(',','.'),reais:$('reais').value});ver()}catch(e){erroCriar=e.message;if(S)bloco3(S)}}
+
+async function ver(){let s;try{s=await api('carga_estado')}catch(e){erroRede='No answer from the panel: '+e.message;return topo()}
+ erroRede='';S=s;topo();bloco1(s);bloco2(s);bloco3(s)}
+ver();setInterval(ver,2000);
+</script></body></html>
+
+<!-- ===== TAB entorno (was entorno.html) ===== -->
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Environment - Live weights</title>
+<style>
+body{font:12px Tahoma,Verdana,sans-serif;background:#f0f0f0;color:#000;margin:8px}
+fieldset{border:1px solid #a0a0a0;margin:0 0 8px;padding:6px 8px;background:#f0f0f0}
+legend{padding:0 4px}
+table{border-collapse:collapse;background:#fff;width:100%}
+th,td{border:1px solid #c8c8c8;padding:2px 6px;text-align:left;vertical-align:top}
+th{background:#e4e4e4;font-weight:normal}
+button{font:12px Tahoma;padding:2px 10px;margin-right:4px}
+textarea,input{font:12px Consolas,monospace;box-sizing:border-box}
+.num{text-align:right;font-family:Consolas,monospace}
+.ok{color:#006400}.ruim{color:#b00000}.cinza{color:#666}
+.barra{height:14px;background:#fff;border:1px solid #a0a0a0;position:relative}
+.barra div{height:100%;background:#3a7bd5}
+.linha{display:flex;gap:8px;align-items:center;margin:4px 0}
+.grade{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+pre{background:#fff;border:1px solid #c8c8c8;padding:4px;margin:4px 0;white-space:pre-wrap;max-height:180px;overflow:auto}
+a{color:#00008b}
+</style>
+<link rel="stylesheet" href="/tema.css?5">
+</head><body>
+<div class="linha"><b>Self-improvement environment</b> <span class="cinza">the model tries, the code measures and decides</span>
+<span style="flex:1"></span></div>
+
+<fieldset><legend>Status</legend>
+<div class="linha">Model port: <b id="jan"></b></div>
+<div class="linha">Champion: <b id="camp"></b> &nbsp;|&nbsp; Benchmark: <b id="cong"></b> &nbsp;|&nbsp; Critical suite: <b id="crit"></b></div>
+<div class="linha"><span id="tar">no job running</span><div class="barra" style="flex:1"><div id="prog" style="width:0"></div></div>
+<button id="bCanc" onclick="canc()" disabled>Cancel</button></div>
+<div id="erro" class="ruim"></div>
+</fieldset>
+
+<div class="grade">
+<fieldset><legend>Benchmark (8 generators + general questions)</legend>
+<table><thead><tr><th>Domain</th><th>Level</th><th>Calibrated</th><th>Champion correct</th><th></th></tr></thead><tbody id="doms"></tbody></table>
+<div class="linha">
+Mode: <select id="rm"><option value="direto">direct (~3 s per answer)</option><option value="raciocinio">with reasoning (10 to 20 s per answer)</option></select>
+<button onclick="ini('calibrar','Calibrate the benchmark on the original, in the chosen mode?\nUp to 1152 answers from the main model.',{modo:rm.value})">Calibrate…</button>
+<button onclick="ini('medir','Measure the original on the visible benchmark and on the critical suite?\nAbout 1160 answers (about 1 hour).')">Measure the original…</button>
+</div>
+<pre id="amostra" class="cinza">Click "view" to see sample tasks of a domain (does not use the model).</pre>
+</fieldset>
+
+<fieldset><legend>Ratchet (rule recorded before the pilot)</legend>
+<table id="catr"></table>
+</fieldset>
+</div>
+
+<fieldset><legend>Cage (the agent runs locked in: no network, no access to the machine's files, only the gate to the model and the weights)</legend>
+<textarea id="gt" rows="2" style="width:100%" placeholder="First message to the model in the cage. E.g.: Use the pesos-ao-vivo skill. Find an astronomy concept and test on the bench whether scaling it to 0.5 changes the correct answers."></textarea>
+<div class="linha">Time limit (min): <input id="gm" value="20" size="3"> <button onclick="gIni(false)">Start conversation…</button>
+<button onclick="gIni(true)">Try to break out of the cage (test)</button> <button id="gP" onclick="api('gaiola_parar',{})" disabled>Stop</button>
+<span id="gs" class="cinza"></span></div>
+<pre id="gl" style="max-height:420px;white-space:pre-wrap">no session yet</pre>
+<div class="linha"><input id="gd" style="width:82%" placeholder="Reply to it (Enter sends). The conversation stays open until you click Stop or the time runs out." disabled onkeydown="if(event.key=='Enter')gDiz()"> <button id="gE" onclick="gDiz()" disabled>Send</button></div>
+</fieldset>
+
+<fieldset><legend>Judge and memory (the edit is judged by code; the model only forecasts)</legend>
+<div class="linha"><button onclick="jz('juiz_preparar','Prepare the sealed set on the original?\nUp to 576 answers (about 4 minutes). Only needed once.',{})">Prepare sealed set…</button>
+<button onclick="jz('juiz_controles','Run the judge controls?\nOriginal twice and rewrite one matrix without cutting (about 3 minutes; the other programs lose access to the model).',{})">Run controls…</button>
+Edit: <input id="jce" size="6" placeholder="e0067"> <button onclick="jz('juiz_confirmar','Confirm this edit on the sealed questions?\nAbout 1800 answers (about 12 minutes; the other programs lose access to the model).',{edicao:$('jce').value.trim()})">Confirm on sealed set…</button>
+<span id="jzs" class="cinza"></span></div>
+<pre id="jzp" style="max-height:320px">loading…</pre>
+<pre id="jzr" style="display:none;max-height:260px"></pre>
+</fieldset>
+
+<fieldset><legend>Triage of a candidate (applies, measures, restores on its own)</legend>
+<div class="linha">Hypothesis: <input id="hip" style="flex:1" placeholder="what is expected to change and why"></div>
+<textarea id="eds" rows="3" style="width:100%" placeholder='Edits in JSON. E.g.: [{"conceito":"culinaria","f":0.5}]  or  [{"tensor":"blk.20.ssm_out.weight","op":"mul","valor":1.05}]  or  [{"ganho_camada":[1,1,1.03, ...]}]'></textarea>
+<div class="linha">Items per domain: <input id="tn" value="128" size="4"> <button onclick="triar()">Triage…</button>
+<span class="cinza">any weight edit is accepted here; nothing stays applied</span></div>
+<table><thead><tr><th>When</th><th>Hypothesis</th><th>Edits</th><th>Balance</th><th>Per domain (champion → candidate, wins/losses)</th><th>Critical</th><th>Time</th></tr></thead><tbody id="tri"></tbody></table>
+</fieldset>
+
+<fieldset><legend>Blind search (model-free baseline: one gain per layer)</legend>
+<div class="linha">Family: <select id="sf"><option value="ssm_out">ssm_out (light)</option><option value="attn_qkv">attn_qkv (light)</option><option value="ffn_down_exps">ffn_down_exps (expert output: ~12 min per candidate)</option></select> Steps: <input id="sp" value="10" size="3"> Items per domain: <input id="spd" value="8" size="3">
+<button onclick="ini('spsa','Run the blind search?\nEach step applies 2 candidates to 48 tensors and asks '+(2*8*(+spd.value))+' questions.',{passos:+sp.value,por_dominio:+spd.value,familia:sf.value})">Run…</button>
+<span id="spr" class="cinza"></span></div>
+<table><thead><tr><th>Step</th><th>Accuracy with +</th><th>Accuracy with −</th><th>Moved</th><th>When</th></tr></thead><tbody id="spt"></tbody></table>
+</fieldset>
+
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+async function api(r,c){const o=c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{};const j=await(await fetch('/api/'+r,o)).json();if(j.erro)throw new Error(j.erro);return j}
+async function ini(t,msg,extra){if(!confirm(msg))return;try{await api('entorno_iniciar',Object.assign({tarefa:t},extra||{}));ver()}catch(e){$('erro').textContent=e.message}}
+async function canc(){await api('entorno_cancelar',{});}
+async function triar(){let e;try{e=JSON.parse($('eds').value)}catch(x){$('erro').textContent='The edits are not valid JSON.';return}
+ const n=+$('tn').value;if(!confirm('Triage this candidate?\n'+(8*n)+' questions to the main model, plus the champion measurement if it does not exist yet.'))return;
+ try{await api('entorno_iniciar',{tarefa:'triagem',edicoes:e,n:n,hipotese:$('hip').value});ver()}catch(x){$('erro').textContent=x.message}}
+async function amostra(d){const j=await api('entorno_amostra?dominio='+d+'&n=3');$('amostra').textContent=j.itens.map(i=>i.p+'\n   expected: '+i.g).join('\n\n')}
+async function ver(){let s;try{s=await api('entorno_estado')}catch(e){$('erro').textContent=e.message;return}
+ $('camp').textContent=s.campeao;$('cong').textContent=(s.congelada?'calibrated and frozen':'not calibrated (provisional levels)')+', mode '+(s.modo=='direto'?'direct (short answer, no explanation)':'with reasoning');
+ $('crit').innerHTML=s.critica?(s.critica.passou?'<span class="ok">the original passes</span>':'<span class="ruim">the original fails '+s.critica.itens.filter(i=>!i[1]).length+'</span>'):'not measured';
+ const t=s.tarefa;$('bCanc').disabled=!t.rodando;
+ $('tar').textContent=t.nome?(t.rodando?'running: ':'last: ')+t.nome+' '+(t.feito||0)+' of '+(t.total||0)+' ('+(t.segundos||0)+' s)':'no job running';
+ $('prog').style.width=(t.total?100*t.feito/t.total:0)+'%';$('erro').textContent=t.erro?'Stopped: '+t.erro:'';
+ $('doms').innerHTML=s.dominios.map(d=>'<tr><td>'+esc(d.nome)+'</td><td class="num">'+(d.nivel??'')+'</td><td>'+(d.calibrado?(d.na_faixa?'<span class="ok">yes, in range</span>':'<span class="ruim">yes, out of range</span>'):'<span class="cinza">no</span>')+'</td><td class="num">'+(d.campeao?d.campeao[0]+' of '+d.campeao[1]:'<span class="cinza">not measured</span>')+'</td><td>'+(d.id=='humano'?'':'<a href="#" onclick="amostra(\''+d.id+'\');return false">view</a>')+'</td></tr>').join('');
+ const c=s.catraca||{};$('catr').innerHTML=[['Recorded at',c.registrada_em],['Target',c.alvo&&c.alvo.itens+' new items, net gain ≥ '+c.alvo.ganho_liquido_minimo+', '+c.alvo.teste+' p ≤ '+c.alvo.p_maximo],['Controls',c.controles&&c.controles.itens_por_dominio+' items per domain, total balance ≥ '+c.controles.saldo_total_minimo+', no domain loses more than '+c.controles.perda_maxima_por_dominio],['Critical suite',c.critica],['Confirmations',c.confirmacoes_maximas&&'at most '+c.confirmacoes_maximas],['Audit',c.auditoria],['Stop',c.parada],['Promotion','not built yet (stage 4)']].map(l=>'<tr><th style="width:110px">'+l[0]+'</th><td>'+esc(l[1])+'</td></tr>').join('');
+ $('tri').innerHTML=s.triagens.map(x=>{const r=x.relato;if(!r)return '<tr><td>'+esc(x.quando)+'</td><td>'+esc(x.hipotese)+'</td><td class="num">'+x.n_edicoes+'</td><td colspan="4" class="ruim">did not finish</td></tr>';
+  const pd=Object.entries(r.por_dominio).map(([k,v])=>k+' '+v.campeao+'→'+v.candidato+' (+'+v.ganhos+'/−'+v.perdas+')').join('; ');
+  return '<tr><td>'+esc(x.quando)+'</td><td>'+esc(x.hipotese)+'</td><td class="num">'+x.n_edicoes+(x.edicao?' ('+x.edicao+')':'')+'</td><td class="num '+(r.saldo_total>0?'ok':r.saldo_total<0?'ruim':'')+'">'+(r.saldo_total>0?'+':'')+r.saldo_total+'</td><td>'+esc(pd)+'</td><td>'+esc(r.critica)+'</td><td class="num">'+r.segundos+' s</td></tr>'}).join('')||'<tr><td colspan="7" class="cinza">no triage yet</td></tr>';
+ const p=s.spsa;$('spr').textContent=p?'gains now between '+Math.min(...p.theta).toFixed(3)+' and '+Math.max(...p.theta).toFixed(3):'has not run yet';
+ $('spt').innerHTML=p?p.passos.slice().reverse().map(x=>'<tr><td class="num">'+x.k+'</td><td class="num">'+(100*x.mais).toFixed(1)+'%</td><td class="num">'+(100*x.menos).toFixed(1)+'%</td><td>'+(x.andou>0?'toward +':x.andou<0?'toward −':'tie, stayed')+'</td><td>'+esc(x.quando)+'</td></tr>').join(''):'<tr><td colspan="5" class="cinza">has not run yet</td></tr>';
+}
+let gDe=0,gId=null,gTxt='',gUlt='';
+const gEsc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+async function gDiz(){const t=$('gd').value.trim();if(!t)return;$('gd').value='';try{await api('gaiola_dizer',{texto:t});gVer()}catch(e){$('erro').textContent=e.message;$('gd').value=t}}
+async function gIni(sonda){if(!sonda&&!$('gt').value.trim()){$('erro').textContent='Write the task.';return}
+ if(!confirm(sonda?'Run the test that tries to break out of the cage? (seconds, does not use the model)':'Start a model session in the cage?\nWhile it edits its own weights, the other programs lose access to the model.'))return;
+ try{await api('gaiola_iniciar',{tarefa:$('gt').value,minutos:+$('gm').value,sonda:sonda?1:''});gDe=0;gTxt='';gVer()}catch(e){$('erro').textContent=e.message}}
+async function gVer(){let s;try{s=await api('gaiola_estado?de='+gDe)}catch(e){return}
+ const j=s.janela;$('jan').innerHTML=j.fechada?'<span class="ruim">CLOSED to the other programs'+(j.ha!=null?' for '+j.ha+' s':'')+' (some weight differs from disk)</span>':'<span class="ok">open (weights equal to disk)</span>';
+ const x=s.sessao;if(!x.id)return;if(x.id!==gId){gId=x.id;gDe=0;gTxt='';if(s.total&&!s.falas.length)return gVer()}
+ $('gP').disabled=!x.rodando;$('gs').textContent=(x.rodando?(x.sonda?'running ':x.aguardando?'waiting for you · ':'it is working · '):'ended ')+x.id+' · '+(x.segundos||0)+' s of '+x.limite+' · '+x.pedidos+' requests to the model · edits: '+(Object.entries(x.usos||{}).map(([k,v])=>k+' '+v).join(', ')||'none');
+ for(const f of s.falas){const t=f.k=='sonda'?f.x.sonda.map(t=>(t.passou?'PASSED  ':'BROKE   ')+t.teste+' -> '+(t.conseguiu?'succeeded':'failed')+' ('+t.detalhe+')').join('\n')+'\n':(f.k=='ia'?'AI: ':f.k=='tu'?'YOU: ':f.k=='pensa'?'  reasoning: ':f.k=='chamou'?'  called ':f.k=='voltou'?'  returned: ':f.k=='fim'?'  -- ':'')+f.x+'\n';
+  gTxt+=f.k=='pensa'||f.k=='voltou'||f.k=='fim'?'<span style="color:#8fa3cf">'+gEsc(t)+'</span>':f.k=='tu'?'<b>'+gEsc(t)+'</b>':gEsc(t)}
+ gDe+=s.falas.length;const p=s.parcial&&s.parcial.x?'<span style="color:'+(s.parcial.k=='pensa'?'#8fa3cf':'inherit')+'">'+gEsc((s.parcial.k=='pensa'?'  reasoning: ':'AI: ')+s.parcial.x)+' ▌</span>':'';
+ const h=gTxt+p;if(h!==gUlt){gUlt=h;const b=$('gl'),noFim=b.scrollTop+b.clientHeight>=b.scrollHeight-40;b.innerHTML=h;if(noFim)b.scrollTop=1e9}
+ $('gd').disabled=$('gE').disabled=!x.rodando||!!x.sonda}
+async function jz(r,msg,c){if(!confirm(msg))return;$('jzs').textContent='running… (do not close the page)';try{const j=await api(r,c);$('jzr').style.display='';$('jzr').textContent=j.texto;$('jzs').textContent='finished'}catch(e){$('jzs').textContent='';$('erro').textContent=e.message}jzVer()}
+async function jzVer(){try{const j=await api('juiz_placar');$('jzp').textContent=(j.lacrado?'Sealed set: prepared.':'Sealed set: NOT prepared yet.')+'\nControls: '+(j.controles||'have not run yet')+'\n\n'+j.texto}catch(e){}}
+jzVer();setInterval(jzVer,15000);
+ver();setInterval(ver,2000);gVer();setInterval(gVer,1500);
+</script></body></html>
+
+<!-- ===== TAB injecao (was injecao.html) ===== -->
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Injection - Live weights</title>
+<style>
+body{margin:14px}
+.linha{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
+.cartao{border:1px solid #1b2747;border-radius:10px;padding:14px 16px;margin-bottom:12px;background:#0d1730}
+.cartao.on{border-color:#ffa64d;box-shadow:0 0 0 1px rgba(255,166,77,.35)}
+.cartao h3{margin:0;font-size:16px;color:#fff;display:flex;align-items:center;gap:10px}
+.cartao h3 span{flex:1}
+.liga{position:relative;width:44px;height:24px;border-radius:12px;background:#24345c;border:0;padding:0;cursor:pointer;flex:none}
+.liga::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#8fa3cf;transition:left .15s}
+.liga.on{background:#ffa64d}.liga.on::after{left:23px;background:#fff}
+.grupo{margin:14px 0 4px;color:#8fa3cf;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+.item{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid #1b2747;border-radius:8px;margin-bottom:6px;background:#0b1428;cursor:pointer}
+.item.on{border-color:#3a7bd5}
+.item input{margin-top:3px;flex:none;width:16px;height:16px}
+.item b{color:#fff;font-weight:600}.item small{display:block;color:#8fa3cf;margin-top:2px}
+.sim{color:#5fe08a}.nao{color:#ff7a7a}.meio{color:#ffd166}
+#barra{height:8px;border-radius:5px;background:#0b1224;border:1px solid #1b2747;overflow:hidden;margin:6px 0 12px}
+#barra div{height:100%;width:0;background:linear-gradient(90deg,#3a7bd5,#5fd0ff)}
+</style>
+<link rel="stylesheet" href="/tema.css?9">
+</head><body>
+<div class="cinza" style="margin-bottom:10px">Changes are made in the memory of the loaded model and vanish when it reloads. With injection on, the editor notices the new load, waits for the model to be ready and automatically reapplies whatever is ticked here.</div>
+<div class="linha"><span id="passo" class="cinza"></span></div><div id="barra"><div id="pct"></div></div>
+<div id="tela" class="cinza">loading…</div>
+<script>
+const $=i=>document.getElementById(i);
+const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+async function api(r,c){const o=c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{};
+ const x=await fetch('/api/'+r,o);const j=await x.json();if(!x.ok)throw new Error(j.erro||'error');return j}
+let ult='';
+function tela(s){const n=s.itens.filter(i=>i.marcado).length,oc=s.job.rodando?'disabled':'';
+ let h='<div class="cartao '+(s.ligada?'on':'')+'"><h3><button class="liga '+(s.ligada?'on':'')+'" onclick="cfg({ligada:'+(s.ligada?0:1)+'})"></button><span>Inject when the model reloads</span><span class="'+(s.ligada?'':'cinza')+'" style="flex:none;font-size:12px;font-weight:400;'+(s.ligada?'color:#ffa64d':'')+'">'+(s.ligada?'on':'off')+'</span></h3>'+
+  '<div class="cinza" style="margin-top:8px">'+esc(s.vivo.estado||'')+(s.vivo.modelo?' · '+esc(s.vivo.modelo):'')+(s.carga_quando?' · load seen on '+esc(s.carga_quando):'')+' · '+s.editados+' tensor(s) edited now'+(s.vivo.erro?' · <span class="nao">'+esc(s.vivo.erro)+'</span>':'')+'</div>'+
+  (s.ligada&&!n?'<div class="meio" style="margin-top:6px">On, but nothing is ticked below: nothing will be injected.</div>':'')+
+  '<div class="cinza" style="margin-top:6px">While any injected change is active, the model stays closed to other programs (exclusive window), as with any edit.</div></div>';
+ h+='<div class="cartao"><h3><span>What to inject</span><span class="cinza" style="flex:none;font-size:12px;font-weight:400">'+n+' ticked</span></h3>';
+ let g='';for(const i of s.itens){if(i.grupo!=g){g=i.grupo;h+='<div class="grupo">'+esc(g)+(i.um_so?' · one at a time':'')+'</div>'}
+  h+='<label class="item '+(i.marcado?'on':'')+'"><input type="checkbox" '+(i.marcado?'checked':'')+' onchange="cfg({item:\''+i.id+'\',marcado:this.checked?1:0})"><div><b>'+esc(i.nome)+'</b><small>'+esc(i.det)+'</small></div></label>'}
+ h+='<div class="cinza" style="margin-top:8px">Edits made by hand in the weight editor are not included here: they are not saved as a recipe.</div>'+
+  '<div class="linha" style="margin-top:12px"><button '+oc+' onclick="agora()"><b>Inject now</b></button><span class="cinza">applies what is ticked to the loaded model, without waiting for a reload</span></div></div>';
+ const u=s.ultima;h+='<div class="cartao"><h3><span>Last injection</span></h3>';
+ if(!u)h+='<div class="cinza" style="margin-top:8px">None yet.</div>';
+ else{h+='<div class="cinza" style="margin-top:8px">'+esc(u.quando)+' · reason: '+esc(u.motivo)+(u.mapa?' · '+u.mapa+' tensors mapped':'')+'</div><table style="margin-top:6px">'+
+  (u.itens.length?u.itens.map(i=>'<tr><td>'+esc(i.nome)+'</td><td class="'+(i.ok?'sim':'nao')+'">'+(i.ok?'injected':'failed: '+esc(i.erro))+'</td></tr>').join(''):'<tr><td class="cinza">nothing was ticked</td></tr>')+'</table>'}
+ return h+'</div>'}
+async function ver(){let s;try{s=await api('injecao_estado')}catch(e){return}
+ $('pct').style.width=(s.job.rodando?s.job.pct:0)+'%';
+ $('passo').innerHTML=s.job.rodando?esc(s.job.passo||'working')+'…':(s.job.erro?'<span class="nao">'+esc(s.job.erro)+'</span>':'');
+ const j=JSON.stringify([s.ligada,s.itens,s.ultima,s.vivo,s.carga_quando,s.editados,s.job.rodando]);if(j==ult)return;ult=j;$('tela').innerHTML=tela(s)}
+function erro(e){$('passo').innerHTML='<span class="nao">'+esc(e.message||e)+'</span>'}
+async function cfg(c){try{await api('injecao_config',c)}catch(e){erro(e)}ult='';ver()}
+async function agora(){try{await api('injecao_agora',{})}catch(e){erro(e)}ult='';ver()}
+ver();setInterval(ver,2000);
+</script></body></html>
+
+<!-- ===== TAB mapa (was mapa.html) ===== -->
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Map - Live weights</title>
+<style>
+html,body{height:100%;margin:0}
+body{font:12px Tahoma,Verdana,sans-serif;background:#070b16;color:#dfe6f5;display:flex;flex-direction:column;overflow:hidden}
+#topo{display:flex;gap:8px;align-items:center;padding:8px 10px;background:#0d1426;border-bottom:1px solid #1d2a4a}
+#topo input{flex:1;font:12px Tahoma;padding:5px 7px;background:#0a1020;border:1px solid #2a3b66;color:#dfe6f5;border-radius:3px}
+button{font:12px Tahoma;padding:5px 12px;background:#1b2a50;border:1px solid #35508f;color:#dfe6f5;border-radius:3px;cursor:pointer}
+button:hover{background:#253970}button:disabled{opacity:.45;cursor:default}
+#meio{flex:1;display:flex;min-height:0}
+#tela{flex:1;position:relative;min-width:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+#lado{width:310px;background:#0d1426;border-left:1px solid #1d2a4a;padding:10px;overflow:auto;box-sizing:border-box}
+#lado h3{margin:0 0 6px;font-size:13px;font-weight:bold;color:#fff}
+#lado .q{font-size:13px;line-height:1.4;margin-bottom:8px}
+.cx{background:#0a1020;border:1px solid #1d2a4a;border-radius:4px;padding:8px;margin:8px 0}
+.cx input[type=text]{width:100%;box-sizing:border-box;font:12px Tahoma;padding:5px 7px;background:#070b16;border:1px solid #2a3b66;color:#dfe6f5;border-radius:3px;margin:4px 0}
+.rot{color:#8fa3cf}.ok{color:#5fe08a}.ruim{color:#ff7b7b}
+.viz{display:block;padding:3px 0;color:#9fc0ff;cursor:pointer;text-decoration:none}.viz:hover{color:#fff}
+.bola{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+#leg{position:absolute;left:10px;bottom:10px;background:rgba(13,20,38,.85);border:1px solid #1d2a4a;border-radius:4px;padding:6px 9px;line-height:1.7}
+#cont{position:absolute;left:10px;top:10px;color:#8fa3cf;line-height:1.6}
+#cont b{color:#fff;font-size:20px;font-weight:normal}
+#dica{position:absolute;pointer-events:none;background:rgba(13,20,38,.95);border:1px solid #35508f;border-radius:4px;padding:5px 8px;display:none;max-width:280px;line-height:1.4}
+#barra{height:3px;background:#3a7bd5;width:0;transition:width .4s}
+</style></head><body>
+<div id="topo"><input id="np" placeholder="Map a new question (short answers work best). E.g.: What is the capital of Spain? Answer with one word." onkeydown="if(event.key=='Enter')mapear()">
+<button id="bMap" onclick="mapear()">Map</button><span id="passo" class="rot"></span></div>
+<div id="barra"></div>
+<div id="meio">
+<div id="tela"><canvas id="c"></canvas>
+<div id="cont"><b id="n">0</b> mapped points<br><span id="sub"></span></div>
+<div id="leg"><span class="bola" style="background:#4da3ff"></span>mapped &nbsp; <span class="bola" style="background:#ffa64d"></span>swap on &nbsp; <span class="bola" style="background:#8d96ab"></span>swap off<br>
+<span id="legG"></span><span class="rot">close = similar states · line = most similar neighbour · drag to move, scroll to zoom</span></div>
+<div id="dica"></div></div>
+<div id="lado"><h3>Point</h3><div class="rot">Click a point on the map to see the question and its neighbours, and to swap the answer.</div></div>
+</div>
+<script>
+const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d');
+const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+async function api(r,c){const o=c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{};
+ const x=await fetch('/api/'+r,o);const j=await x.json();if(!x.ok)throw new Error(j.erro||'error');return j}
+let cru='',P=[],sel=null,hov=null,Z=1,OX=0,OY=0,novo={},vistos=null,job={},T0=performance.now();
+const PALETA=['#5fe08a','#c58cff','#ffd35c','#ff7eb6','#5fd0ff','#ff9d5c'],GR={};
+function corGrupo(g){if(!(g in GR))GR[g]=PALETA[Object.keys(GR).length%PALETA.length];return GR[g]}
+const cor=p=>p.troca?(p.troca.ligada?'#ffa64d':'#8d96ab'):(p.grupo?corGrupo(p.grupo):'#4da3ff');
+function tam(){const r=cv.parentElement.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;g.setTransform(d,0,0,d,0,0);cv._w=r.width;cv._h=r.height}
+function pos(p){const s=Math.min(cv._w,cv._h)*0.42*Z;return [cv._w/2+OX+p.xy[0]*s,cv._h/2+OY-p.xy[1]*s]}
+function desenha(){const w=cv._w,h=cv._h,t=(performance.now()-T0)/1000;g.clearRect(0,0,w,h);
+ const gr=g.createRadialGradient(w/2,h/2,0,w/2,h/2,Math.max(w,h)*0.7);gr.addColorStop(0,'#101a36');gr.addColorStop(1,'#070b16');g.fillStyle=gr;g.fillRect(0,0,w,h);
+ const xy=P.map(pos);
+ for(let i=0;i<P.length;i++)for(const [j,c] of P[i].viz.slice(0,3)){if(!xy[j])continue;const dest=sel!=null&&(i==sel||j==sel)||hov!=null&&(i==hov||j==hov);
+  g.strokeStyle=dest?'rgba(160,200,255,.85)':'rgba(90,130,220,'+Math.max(.06,(c-.7)*1.1).toFixed(2)+')';g.lineWidth=dest?1.6:1;g.beginPath();g.moveTo(xy[i][0],xy[i][1]);g.lineTo(xy[j][0],xy[j][1]);g.stroke()}
+ for(let i=0;i<P.length;i++){const p=P[i],[x,y]=xy[i],c=cor(p),r=(i==sel?9:i==hov?8:6)+(novo[p.id]?3*Math.abs(Math.sin(t*3)):0);
+  const gl=g.createRadialGradient(x,y,0,x,y,r*4);gl.addColorStop(0,c+'aa');gl.addColorStop(1,c+'00');g.fillStyle=gl;g.beginPath();g.arc(x,y,r*4,0,7);g.fill();
+  g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill();
+  if(i==sel){g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(x,y,r+4+Math.sin(t*4),0,7);g.stroke()}
+  if(p.troca&&p.troca.ligada){g.strokeStyle='#ffa64d';g.lineWidth=1.5;g.beginPath();g.arc(x,y,r+3,0,7);g.stroke()}
+  g.fillStyle=i==sel||i==hov?'#fff':'rgba(223,230,245,.8)';g.font=(i==sel?'bold ':'')+'12px Tahoma';
+  g.fillText(p.troca&&p.troca.ligada?p.resposta+' → '+p.troca.nova:(p.resposta||'?'),x+r+5,y+4)}
+ requestAnimationFrame(desenha)}
+function acha(mx,my){let m=null,md=14;P.forEach((p,i)=>{const [x,y]=pos(p),d=Math.hypot(x-mx,y-my);if(d<md){md=d;m=i}});return m}
+let arr=null;
+cv.onmousedown=e=>{arr=[e.clientX,e.clientY,OX,OY,false];cv.style.cursor='grabbing'};
+window.onmouseup=e=>{if(arr&&!arr[4]){const r=cv.getBoundingClientRect(),i=acha(e.clientX-r.left,e.clientY-r.top);if(i!=null||e.target==cv){sel=i;lado()}}arr=null;cv.style.cursor='grab'};
+cv.onmousemove=e=>{const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+ if(arr){if(Math.hypot(e.clientX-arr[0],e.clientY-arr[1])>3)arr[4]=true;OX=arr[2]+e.clientX-arr[0];OY=arr[3]+e.clientY-arr[1];return}
+ hov=acha(mx,my);const d=$('dica');if(hov!=null){const p=P[hov];d.style.display='block';d.style.left=Math.min(mx+14,cv._w-290)+'px';d.style.top=(my+14)+'px';
+  d.innerHTML=(p.grupo?'<span class="rot">'+esc(p.grupo)+'</span><br>':'')+esc(p.pergunta)+'<br><b>'+esc(p.resposta)+'</b>'+(p.troca?' <span class="rot">→ '+esc(p.troca.nova)+(p.troca.ligada?' (on)':' (off)')+'</span>':'')}else d.style.display='none'};
+cv.onmouseleave=()=>{hov=null;$('dica').style.display='none'};
+cv.onwheel=e=>{e.preventDefault();const f=e.deltaY<0?1.15:1/1.15,r=cv.getBoundingClientRect(),mx=e.clientX-r.left-cv._w/2,my=e.clientY-r.top-cv._h/2;
+ OX=mx-(mx-OX)*f;OY=my-(my-OY)*f;Z*=f};
+function lado(){const L=$('lado');if(sel==null||!P[sel]){L.innerHTML='<h3>Point</h3><div class="rot">Click a point on the map to see the question and its neighbours, and to swap the answer.</div>';return}
+ const p=P[sel],t=p.troca,oc=job.rodando?'disabled':'';
+ let h='<h3>Point</h3><div class="q">'+esc(p.pergunta)+'</div><div><span class="rot">Original answer:</span> <b>'+esc(p.resposta)+'</b></div>';
+ if(t)h+='<div class="cx"><span class="rot">Swap:</span> <b>'+esc(t.nova)+'</b> <span class="'+(t.ligada?'ok':'rot')+'">'+(t.ligada?'on':'off')+'</span><br><span class="rot">Answers now:</span> '+esc(t.agora)+
+  '<br><button '+oc+' style="margin-top:6px" onclick="ligar(\''+t.id+'\','+(t.ligada?0:1)+')">'+(t.ligada?'Turn off':'Turn on')+'</button> <button '+oc+' onclick="apagar(\''+t.id+'\')">Delete swap</button></div>';
+ else h+='<div class="cx"><span class="rot">Swap the answer to this question for:</span><input type="text" id="nr" placeholder="new word" onkeydown="if(event.key==\'Enter\')trocar()"><button '+oc+' onclick="trocar()">Swap answer</button></div>';
+ h+='<div class="cx"><span class="rot">Most similar neighbours</span>'+p.viz.map(([j,c])=>P[j]?'<a class="viz" onclick="sel='+j+';lado()">'+c.toFixed(2).replace('.',',')+' · '+esc(P[j].resposta)+' <span class="rot">'+esc(P[j].pergunta.slice(0,34))+'</span></a>':'').join('')+'</div>';
+ h+='<div id="erro" class="ruim"></div>';L.innerHTML=h}
+function erro(e){const x=$('erro');if(x)x.textContent=e&&e.message?e.message:e;else $('passo').textContent=e&&e.message?e.message:e}
+async function trocar(){const p=P[sel],r=$('nr').value.trim();if(!r)return erro('Write the new word.');
+ if(!confirm('Swap the answer to "'+p.pergunta+'" for "'+r+'"?\nWhile any swap is on, the other programs lose access to the model.'))return;
+ try{await api('troca_criar',{pergunta:p.pergunta,nova:r});ver()}catch(e){erro(e)}}
+async function ligar(id,v){try{await api('troca_ligar',{id:id,ligada:v});ver()}catch(e){erro(e)}}
+async function apagar(id){if(!confirm('Delete this swap?'))return;try{await api('troca_apagar',{id:id});ver()}catch(e){erro(e)}}
+async function mapear(){const t=$('np').value.trim();if(!t)return;try{await api('mapa_medir',{pergunta:t});$('np').value='';ver()}catch(e){$('passo').textContent=e.message}}
+// pushes apart the points that would fall on top of each other, without taking any of them out of its region
+function espalha(p){const n=p.length,x=p.map(q=>q.xy[0]),y=p.map(q=>q.xy[1]),D=Math.min(.16,1.5/Math.sqrt(n||1));
+ for(let k=0;k<300;k++)for(let i=0;i<n;i++){let fx=(p[i].xy[0]-x[i])*.03,fy=(p[i].xy[1]-y[i])*.03;
+  for(let j=0;j<n;j++){if(i==j)continue;let dx=x[i]-x[j],dy=(y[i]-y[j])*1.8,d=Math.hypot(dx,dy);if(d<1e-4){dx=Math.cos(i*2.4)*.01;dy=Math.sin(i*2.4)*.01;d=.01}
+   if(d<D){const f=(D-d)/d*.25;fx+=dx*f;fy+=dy*f/1.8}}
+  x[i]+=fx;y[i]+=fy}
+ const m=Math.max(...x.map(Math.abs),...y.map(Math.abs),1e-6);p.forEach((q,i)=>{q.xy=[x[i]/m,y[i]/m]});return p}
+async function ver(){let s;try{s=await api('mapa_estado')}catch(e){return}
+ const selId=sel!=null&&P[sel]?P[sel].id:null,selPerg=sel!=null&&P[sel]?P[sel].pergunta:null;
+ if(vistos)for(const p of s.pontos)if(!vistos.has(p.id)){novo[p.id]=1;setTimeout(()=>delete novo[p.id],15000)}
+ vistos=new Set(s.pontos.map(p=>p.id));const mudou=JSON.stringify(s.pontos)!=cru||s.job.rodando!=job.rodando;cru=JSON.stringify(s.pontos);P=espalha(s.pontos);job=s.job;
+ if(selId){let i=P.findIndex(p=>p.id==selId);if(i<0)i=P.findIndex(p=>p.pergunta==selPerg);sel=i<0?null:i}
+ $('n').textContent=P.length;P.forEach(p=>p.grupo&&corGrupo(p.grupo));$('legG').innerHTML=Object.keys(GR).map(g=>'<span class="bola" style="background:'+GR[g]+'"></span>'+esc(g)+' &nbsp; ').join('')+(Object.keys(GR).length?'<br>':'');const tr=P.filter(p=>p.troca),lg=tr.filter(p=>p.troca.ligada).length;
+ $('sub').textContent=tr.length+' swap(s), '+lg+' on · average similarity '+String(s.media).replace('.',',');
+ $('passo').textContent=job.rodando?(job.passo||'working')+'…':(job.erro||'');$('barra').style.width=(job.rodando?job.pct:0)+'%';$('bMap').disabled=job.rodando;
+ if(mudou)lado()}
+window.onresize=tam;tam();desenha();ver();setInterval(ver,2000);
+</script></body></html>
+
+<!-- ===== TAB nomes (was nomes.html) ===== -->
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Tensor names - Live weights</title>
+<style>
+body{font:12px Tahoma,Verdana,sans-serif;background:#f0f0f0;color:#000;margin:8px}
+fieldset{border:1px solid #a0a0a0;margin:0 0 8px;padding:6px 8px;background:#f0f0f0}
+legend{padding:0 4px}
+table{border-collapse:collapse;background:#fff;width:100%}
+th,td{border:1px solid #c8c8c8;padding:4px 6px;text-align:left;vertical-align:top}
+th{background:#e4e4e4;font-weight:normal}
+button{font:12px Tahoma;padding:2px 10px;margin-right:4px}
+input[type=text]{font:12px Tahoma;box-sizing:border-box;padding:3px 4px;width:100%}
+.ok{color:#006400}.ruim{color:#b00000}.cinza{color:#666}
+.barra{height:14px;background:#fff;border:1px solid #a0a0a0;flex:1}
+.barra div{height:100%;background:#3a7bd5}
+.linha{display:flex;gap:8px;align-items:center;margin:4px 0}
+.nome{font-size:13px;font-weight:bold}
+.tec{font:11px Consolas,monospace;color:#444}
+tr.sem td{background:#fafafa}
+.ev{background:#f7f9fd;font-size:11.5px}.ev td{border-color:#dde3ee}
+.dif{background:#fdeeee}
+a{color:#00c;cursor:pointer;text-decoration:underline}
+
+.selo{display:inline-block;border-radius:4px;padding:1px 6px;background:#16213f;border:1px solid var(--b);color:var(--m)}
+.selo.colapso,.selo.menos{color:var(--er);border-color:var(--er)}.selo.mais{color:var(--ok);border-color:var(--ok)}
+.selo.colapso{font-weight:bold}
+</style>
+<link rel="stylesheet" href="/tema.css?5">
+</head><body>
+<fieldset><legend>Tensor and layer names</legend>
+<div class="linha"><button id="bRegra" onclick="medirRegras()">Measure and name by the rules</button><button hidden id="bTodos" onclick="rodar()">Let the model name the missing ones</button><button hidden id="bRef" onclick="rodar(null,1)">Redo all</button>
+<span id="resumo"></span><span class="barra"><div id="pct" style="width:0"></div></span></div>
+<div id="medidas"></div><div id="passo" class="cinza">Triage measures 56 questions and 8 sentinels. Confirmation uses 120 new questions. The button resumes the last measurement of this model.</div>
+</fieldset>
+<table><thead><tr><th style="width:23%">Name</th><th>What it does</th><th style="width:19%">Technical name</th><th style="width:15%">Where</th><th style="width:7%">Certainty</th><th style="width:16%"></th></tr></thead><tbody id="corpo"></tbody></table>
+<script>
+const $=i=>document.getElementById(i);
+const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+async function api(r,c){const o=c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{};
+ const x=await fetch('/api/'+r,o);const j=await x.json();if(!x.ok)throw new Error(j.erro||'error');return j}
+const DICA=$('passo').innerHTML;let S=null,aberto={},edit=null,ult='';
+function selo(efeito){
+ const cores={'Colapso':'colapso','Menos':'menos','Mais':'mais','Variação':'pequena','Inconclusivo':'inconclusivo','Só':'triagem'};
+ return efeito?'<span class="selo '+(cores[efeito.split(' ')[0]]||'')+'">'+esc(efeito)+'</span> ':'';
+}
+function detalhes(teste){
+ let linhas='';
+ for(const [fase,r] of Object.entries(teste||{})){
+  if(!['A','B'].includes(fase)||!r)continue;
+  for(const [a,v] of Object.entries(r.assuntos||{})){
+   linhas+='<tr>'+[fase,a==='humano'?'General knowledge (sentinel)':a,v.n,v.original,v.atual,v.perdas,v.ganhos].map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>';
+  }
+  if(r.erro) linhas+='<tr><td colspan="7">'+esc(r.erro)+'</td></tr>';
+ }
+ return linhas?'<details><summary>Measurements by subject · exploratory</summary><table><tr><th>Batch</th><th>Subject</th><th>Items</th><th>Original</th><th>Zeroed</th><th>Lost</th><th>Won</th></tr>'+linhas+'</table></details>':'';
+}
+async function medirRegras(){
+ try{await api('nomes_regras',{});ver()}catch(e){alert(e.message)}
+}
+function desenha(){const s=S,oc=s.job.rodando?'disabled':'';let h='';
+ for(const l of s.linhas){const k=esc(l.chave);
+  if(edit==l.chave){h+='<tr><td><input type="text" id="eN" value="'+esc(l.nome)+'" placeholder="name"></td><td><input type="text" id="eF" value="'+esc(l.faz)+'" placeholder="what it does"></td><td class="tec">'+k+'</td><td>'+esc(l.onde)+'</td><td></td><td><button onclick="gravar(\''+k+'\')">Save</button><button onclick="edit=null;desenha()">Cancel</button></td></tr>';continue}
+  h+='<tr class="'+(l.nome?'':'sem')+'"><td>'+(l.nome?'<span class="nome">'+esc(l.nome)+'</span><br><span class="cinza">'+(l.por=='humano'?'name given by you':l.por=='regra'?'by rule':'name given by the model')+' · '+esc(l.quando)+'</span>':'<span class="cinza">no name yet</span>')+'</td>'+
+   '<td>'+(l.nome!==l.papel?esc(l.papel)+'<br>':'')+selo(l.efeito)+esc(l.faz)+(l.medida?'<br>'+esc(l.medida):'')+detalhes(l.teste)+(l.teste?.doses?'<br><a onclick="aberto[\''+k+'\']=!aberto[\''+k+'\'];desenha()">'+(aberto[l.chave]?'hide the test':'see the test')+'</a>':(l.nome&&l.por=='ia'?'<br><span class="cinza">no test: not editable in memory</span>':''))+'</td>'+
+   '<td class="tec">'+k+'<br>'+l.dims.join(' × ')+' · '+l.tipo+'</td><td>'+esc(l.onde)+'</td><td class="'+(l.certeza=='alta'?'ok':l.certeza=='baixa'?'ruim':'')+'">'+esc(l.certeza)+'</td>'+
+   '<td><button hidden '+oc+' onclick="rodar(\''+k+'\')">Name again</button><button onclick="edit=\''+k+'\';desenha()">Edit</button></td></tr>';
+  if(aberto[l.chave]&&l.teste?.doses){h+='<tr class="ev"><td colspan="6"><table><tr><th>Question</th><th>Normal answer</th>'+l.teste.doses.map(d=>'<th>Zeroed: '+esc(d.onde)+'<br><b>'+d.mudaram+' of 5 changed</b></th>').join('')+'</tr>'+
+   s.perguntas.map((p,i)=>'<tr><td>'+esc(p)+'</td><td>'+esc(s.base[i][0])+' <span class="cinza">'+s.base[i][1]+'%</span></td>'+l.teste.doses.map(d=>'<td class="'+(s.base[i][0]!=d.respostas[i][0]?'dif':'')+'">'+esc(d.respostas[i][0])+' <span class="cinza">'+d.respostas[i][1]+'%</span></td>').join('')+'</tr>').join('')+'</table></td></tr>'}}
+ for(const [k,l] of Object.entries(s.linhas_camadas)){
+  h+='<tr><td>'+esc(l.papel||('Layer '+k))+'</td><td>'+selo(l.efeito)+esc(l.faz)+(l.medida?'<br>'+esc(l.medida):'')+detalhes(l.teste)+'</td><td colspan="4">'+esc(l.nome)+'</td></tr>';
+ }
+ $('corpo').innerHTML=h}
+async function ver(){let s;try{s=await api('nomes_estado')}catch(e){return}
+ const com=s.linhas.filter(l=>l.nome).length;$('resumo').innerHTML='<b>'+com+' of '+s.linhas.length+'</b> types named';
+ $('bRegra').disabled=s.job.rodando;
+ const r=s.regras;
+ $('medidas').textContent=r.ruido!=null?'Technical noise: '+r.ruido.toFixed(1)+' points · '+r.confirmadas+' confirmed effects. '+Object.entries(r.base).map(([f,b])=>'Original '+f+': '+Object.entries(b).map(([a,v])=>a+' '+v.join('/')+(r.calibracao[a]?.apto?'':' (outside the useful range)')).join(', ')).join(' · '):'';
+ $('bTodos').disabled=s.job.rodando||com==s.linhas.length;$('bRef').disabled=s.job.rodando;$('pct').style.width=(s.job.rodando?s.job.pct:0)+'%';
+ if(s.job.rodando)$('passo').innerHTML=esc(s.job.passo||'working')+'…';else if(s.job.erro)$('passo').innerHTML='<span class="ruim">'+esc(s.job.erro)+'</span>';else $('passo').innerHTML=DICA;
+ const j=JSON.stringify([s.linhas,s.linhas_camadas,s.job.rodando]);S=s;if(j!=ult&&edit==null){ult=j;desenha()}}
+async function rodar(k,tudo){if(!confirm(k?'The model will test and name "'+k+'" again (less than 1 minute).':'The model will test and name every type that has no name (about 10 minutes).\nDuring that time the other programs lose access to the model.'))return;
+ try{await api('nomes_rodar',k?{chave:k}:(tudo?{tudo:1}:{}));ver()}catch(e){$('passo').innerHTML='<span class="ruim">'+esc(e.message)+'</span>'}}
+async function gravar(k){try{await api('nomes_editar',{chave:k,nome:$('eN').value,faz:$('eF').value});edit=null;ult='';ver()}catch(e){alert(e.message)}}
+ver();setInterval(ver,2000);
+</script></body></html>
+
+<!-- ===== TAB pesos_tela (was pesos_tela.html) ===== -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live weights</title>
+<style>
+:root { color-scheme:light; --f:#f0f0f0; --b:#a0a0a0; --bl:#d4d4d4; --t:#000; --m:#555; --sel:#0078d7; --ok:#0a7a22; --er:#c00000; }
+* { box-sizing:border-box; }
+html,body { height:100%; margin:0; }
+body { background:var(--f); color:var(--t); font:12px/1.3 Tahoma,"Segoe UI",sans-serif; display:grid; grid-template-rows:auto 1fr auto; }
+input, select, textarea, button { font:12px Tahoma,"Segoe UI",sans-serif; color:#000; }
+.lista td, #grade td, #grade th { font-family:Consolas,"Courier New",monospace; font-size:12px; }
+header { display:flex; gap:8px; align-items:center; padding:4px 8px; border-bottom:1px solid var(--b); }
+header .ico { width:26px; height:26px; border:2px solid #2a7a2a; background:#fff; display:grid; place-items:center; font-weight:bold; color:#2a7a2a; }
+header .proc { flex:1; min-width:0; text-align:center; border:1px solid var(--b); background:#fff; padding:3px 8px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+main { display:grid; grid-template-columns:310px minmax(0,1fr) 330px; grid-template-rows:minmax(0,1.55fr) minmax(0,1fr); gap:6px; padding:6px; min-height:0; }
+fieldset { border:1px solid var(--b); margin:0; padding:0; display:flex; flex-direction:column; min-height:0; min-width:0; background:var(--f); }
+fieldset > legend { margin-left:6px; padding:0 4px; font-weight:bold; white-space:nowrap; max-width:96%; overflow:hidden; text-overflow:ellipsis; }
+fieldset > legend span { font-weight:normal; color:var(--m); }
+.corpo { overflow:auto; min-height:0; flex:1; background:#fff; border-top:1px solid var(--bl); }
+.barra { display:flex; flex-wrap:wrap; gap:4px; align-items:center; padding:4px 6px; }
+.fraco { color:var(--m); }
+input, select, textarea { background:#fff; border:1px solid #7a7a7a; padding:2px 4px; }
+input[type=number] { width:80px; } input.c { width:58px; } input[type=checkbox] { margin:0; vertical-align:middle; }
+button { background:#e1e1e1; border:1px solid #adadad; padding:3px 10px; cursor:pointer; white-space:nowrap; }
+button:hover { background:#e5f1fb; border-color:var(--sel); } button:disabled { color:#999; cursor:default; background:#e1e1e1; border-color:#ccc; }
+button.aba.on { background:#fff; font-weight:bold; }
+table { border-collapse:collapse; width:100%; }
+th { position:sticky; top:0; background:var(--f); text-align:left; font-weight:normal; padding:2px 6px; border-right:1px solid var(--bl); border-bottom:1px solid var(--b); z-index:1; white-space:nowrap; }
+td { padding:1px 6px; white-space:nowrap; }
+tr.cl { cursor:pointer; } tr.cl:hover td { background:#e5f1fb; } tr.sel td { background:var(--sel) !important; color:#fff !important; } tr.sel td * { color:#fff !important; }
+td.n, th.n { text-align:right; } .ed { color:var(--er); } .at { color:var(--ok); font-weight:bold; } tr.ativo td { background:#e3f6e6; }
+.tag { font:10.5px Tahoma; padding:0 4px; border:1px solid var(--bl); color:var(--m); margin-left:4px; background:#fff; }
+#lista { grid-column:1; grid-row:1; } #visor { grid-column:2; grid-row:1; } #dir { grid-column:3; grid-row:1; display:grid; grid-template-rows:minmax(0,1fr) auto; gap:6px; min-height:0; }
+#tabela { grid-column:1 / span 2; grid-row:2; } #teste { grid-column:3; grid-row:2; }
+#tCorpo td { padding:2px 6px; border-bottom:1px solid #eee; }
+#grade { border-collapse:separate; border-spacing:1px; width:100%; }
+#grade th { position:static; text-align:right; padding:1px 5px; background:none; border:0; color:var(--m); }
+#grade td { text-align:right; padding:2px 5px; border:1px solid transparent; cursor:pointer; }
+#grade td.mud { border-color:var(--er); color:var(--er); font-weight:bold; } #grade td.alvo { outline:2px solid var(--sel); }
+#grade td input { width:74px; padding:0 2px; text-align:right; }
+.inativo { opacity:.35; }
+#imgCx { position:relative; flex:1; min-height:60px; margin:0 6px; background:#101214; border:1px solid var(--b); overflow:hidden; }
+#iCv { position:absolute; inset:0; width:100%; height:100%; image-rendering:pixelated; cursor:crosshair; }
+#iSel { position:absolute; border:1px solid #fff; background:rgba(77,163,255,.3); pointer-events:none; display:none; }
+#aCv { width:calc(100% - 12px); margin:0 6px; height:84px; flex:none; image-rendering:pixelated; display:block; cursor:crosshair; background:#101214; border:1px solid var(--b); }
+.est { color:var(--m); padding:3px 6px; } .est b { color:#000; font-weight:normal; }
+.chip { display:inline-block; padding:0 5px; margin:1px; border:1px solid #2f7a45; cursor:pointer; color:var(--ok); background:#fff; } .chip:hover { background:#e3f6e6; } .chip.aqui { background:#2f7a45; color:#fff; }
+footer { padding:3px 8px; border-top:1px solid var(--b); color:var(--m); min-height:22px; } footer.ok { color:var(--ok); } footer.er { color:var(--er); font-weight:bold; }
+textarea { width:100%; resize:vertical; flex:none; }
+#teste .barra > * { flex:none; }
+.resp { white-space:pre-wrap; background:#fff; border:1px solid #7a7a7a; padding:4px; min-height:34px; margin-top:2px; }
+.rot { color:var(--m); margin-top:5px; }
+#fundo { position:fixed; inset:0; background:rgba(0,0,0,.35); display:none; z-index:10; align-items:center; justify-content:center; }
+#dlg { background:var(--f); border:1px solid #444; box-shadow:4px 4px 0 rgba(0,0,0,.3); width:min(1360px,96vw); max-height:94vh; display:flex; flex-direction:column; }
+#dlg h3 { margin:0; padding:5px 8px; background:var(--sel); color:#fff; font:bold 12px Tahoma; display:flex; justify-content:space-between; }
+#dlg h3 a { color:#fff; cursor:pointer; padding:0 6px; }
+#dCorpo { padding:8px; overflow:auto; display:grid; grid-template-columns:330px minmax(0,1fr); gap:10px; }
+.passo { font-weight:bold; margin:8px 0 3px; } .passo:first-child { margin-top:0; }
+.passo i { font-style:normal; display:inline-block; width:18px; height:18px; background:var(--sel); color:#fff; text-align:center; margin-right:5px; }
+.veredito { padding:6px 8px; border:1px solid var(--b); background:#fff; margin:4px 0; }
+.veredito.bom { border-color:var(--ok); background:#e9f8ec; } .veredito.ruim { border-color:var(--er); background:#fdeeee; }
+#bTab td { white-space:normal; vertical-align:top; border:1px solid var(--bl); padding:3px 5px; font-size:11.5px; background:#fff; } #bTab th { position:static; }
+.pc { font-weight:bold; }
+</style>
+<link rel="stylesheet" href="/tema.css?9">
+
+</head>
+<body class="editor">
+<header>
+  <div class="proc"><span id="pMod">–</span> · <span id="pAch">–</span> editable tensors · <span id="pGb">–</span> GB · edited now: <b id="pEd" class="ed">0</b><span id="pPid" style="display:none"></span></div>
+  <select id="pSel" onchange="trocaProc(this.value)" title="process being edited" style="max-width:250px;min-width:0"></select>
+  <button id="bEdit" style="display:none" onclick="tornarEditavel()"><b>Make editable…</b></button>
+  <button id="bDesf" onclick="desfazer()" disabled>Undo</button>
+  <button onclick="restaurar('tudo')">Restore all</button>
+  <button onclick="tudo()">Refresh</button>
+</header>
+<main>
+  <fieldset id="lista">
+    <legend>Tensors <span id="lQt"></span></legend>
+    <div class="barra"><input id="fTxt" placeholder="filter by name (blk.23. / attn_output)" style="flex:1;min-width:110px" oninput="desenhaLista()">
+      <select id="fTipo" onchange="desenhaLista()"><option value="efeito">edit has effect</option><option value="gpu">on GPU</option><option value="exps">experts</option><option value="edit">edited</option><option value="todos">all</option></select></div>
+    <div class="corpo lista"><table><thead><tr><th>Address</th><th>Type</th><th>Tensor (name and technical name)</th><th class="n">MB</th></tr></thead><tbody id="lCorpo"></tbody></table></div>
+  </fieldset>
+
+  <fieldset id="visor">
+    <legend>Weights <span id="vTit">– pick a tensor from the list</span></legend>
+    <div class="barra">
+      <button class="aba" id="abaI" onclick="aba('img')" style="display:none">Image</button><button class="aba on" id="abaN" onclick="aba('num')" style="display:none">Numbers</button>
+      <label>block</label><button onclick="anda('vBlo',-1)">◀</button><input class="c" id="vBlo" type="number" value="0" min="0" onchange="mostrar()"><button onclick="anda('vBlo',1)">▶</button>
+      <span id="navNum"><label>row</label> <button onclick="anda('vLin',-1)">◀</button><input class="c" id="vLin" type="number" value="0" min="0" onchange="ler()"><button onclick="anda('vLin',1)">▶</button>
+        <label>column</label> <button onclick="anda('vCol',-128)">◀</button><input class="c" id="vCol" type="number" value="0" min="0" step="128" onchange="ler()"><button onclick="anda('vCol',128)">▶</button></span>
+      <span id="navImg" style="display:none"><label>show</label><select id="iModo" onchange="imagem()"><option value="forca">weight strength</option><option value="valor">sign (positive / negative)</option><option value="diff">what changed from disk</option></select>
+        <button onclick="zoomSel()" id="bZoom" disabled>Zoom to selection</button><button onclick="vr=null;sel=null;imagem()">Show all</button></span>
+    </div>
+    <div id="vAt" class="barra" style="display:none;padding-top:0"></div>
+    <div id="imgCx" style="display:none"><canvas id="iCv" width="2" height="2"></canvas><div id="iSel"></div></div>
+    <div class="corpo" id="numCx" style="margin:0 6px;border:1px solid var(--b)"><table id="grade"></table></div>
+    <div class="est" id="vEst">–</div>
+    <div class="barra" style="padding-top:0">
+      <select id="oOp"><option value="escala">multiply by</option><option value="fixar">set to</option><option value="somar">add</option><option value="ruido">noise of size</option></select>
+      <input id="oVal" type="number" value="0" step="any">
+      <label>on</label><select id="oAlc"><option value="linha">current row</option><option value="bloco">this block</option><option value="tensor">whole tensor</option><option value="achados">search hits</option></select>
+      <button onclick="operar()"><b>Apply</b></button>
+      <span id="oEsp" style="display:none"><button onclick="desligar()">Turn off this expert</button><button onclick="copiarBloco()">Copy another one here…</button></span>
+      <span style="flex:1"></span><button onclick="restaurar(atual)">Restore this tensor</button>
+    </div>
+    <div class="est" id="aTit" style="padding-bottom:1px"><b>Activation of the last question:</b> ask a question in "Test on the model"</div>
+    <canvas id="aCv" width="1024" height="336"></canvas>
+    <div class="est" id="aInfo">each row is a layer (0 at the top), each column one of the 512 experts · blue = little used, yellow = heavily used · click opens its weights</div>
+  </fieldset>
+
+  <div id="dir">
+    <fieldset>
+      <legend>Hits: <span id="bQt">0</span></legend>
+      <div class="corpo lista"><table><thead><tr><th class="n">Row</th><th class="n">Block</th><th class="n">Column</th><th class="n">Value</th></tr></thead><tbody id="bCorpo"></tbody></table></div>
+    </fieldset>
+    <fieldset>
+      <legend>Search <span id="bTit"></span></legend>
+      <div class="barra"><button onclick="buscar(true)"><b>First search</b></button><button id="bProx" onclick="buscar(false)" disabled>Next search</button></div>
+      <div class="barra" style="padding-top:0"><label style="width:40px">Value</label><input id="bA" type="number" value="0.1" step="any"><input id="bB" type="number" value="0" step="any" style="display:none"></div>
+      <div class="barra" style="padding-top:0"><label style="width:40px">Type</label><select id="bCond" style="flex:1" onchange="bB.style.display=this.value=='entre'?'':'none'">
+        <option value="abs_maior">|value| greater than</option><option value="igual">exact value</option><option value="maior">greater than</option><option value="menor">less than</option>
+        <option value="entre">value between</option><option value="abs_menor">|value| less than</option><option value="mudou">changed (differs from disk)</option><option value="nao_mudou">unchanged (same as disk)</option></select></div>
+      <div class="est">Searches the open tensor. "Next search" filters the hits. Click a hit to view and edit it.</div>
+    </fieldset>
+  </div>
+
+  <fieldset id="tabela">
+    <legend>Controls <span>– concepts, direction and saved edits</span></legend>
+    <div class="barra"><button id="bNovoC" onclick="abreConceito()"><b>+ New concept…</b></button>
+      <input id="sNome" placeholder="edit name" style="width:150px"><button onclick="salvar()">Save current edit</button>
+      <span style="flex:1"></span><span class="fraco">The edit lives only on the GPU; the GGUF on disk never changes.</span></div>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) 330px;flex:1;min-height:0">
+      <div class="corpo"><table><thead><tr><th style="width:44px">Active</th><th>Description</th><th>Where</th><th>Type</th><th>Value</th><th></th></tr></thead><tbody id="tCorpo"></tbody></table></div>
+      <div class="corpo" style="border-left:1px solid var(--b)"><table><thead><tr><th>Time</th><th>History (newest on top)</th></tr></thead><tbody id="hCorpo"></tbody></table></div>
+    </div>
+  </fieldset>
+
+  <fieldset id="teste">
+    <legend>Test on the model <span>temperature 0</span></legend>
+    <div class="barra" style="flex-direction:column;align-items:stretch;overflow:auto;flex-wrap:nowrap">
+      <textarea id="tTxt" rows="4">Count from 1 to 12 in words, separated by commas.</textarea>
+      <div><button id="tBt" onclick="perguntar()"><b>Ask</b></button> <span id="tSeg" class="fraco"></span></div>
+      <div class="rot">Current answer</div><div class="resp" id="tAgora"></div>
+      <div class="rot">Previous answer</div><div class="resp fraco" id="tAntes"></div>
+    </div>
+  </fieldset>
+</main>
+<footer id="rod">ready</footer>
+<script>
+(function(){const m=document.querySelector('main'),l=document.createElement('div');l.id='lado';m.appendChild(l);l.appendChild(document.getElementById('teste'));l.appendChild(document.getElementById('tabela'));
+ const q=document.createElement('fieldset');q.id='ativq';q.innerHTML='<legend>Activation <span>– which experts the last question used</span></legend>';for(const i of ['aTit','aCv','aInfo'])q.appendChild(document.getElementById(i));m.appendChild(q);q.style.display='none';document.getElementById('visor').style.gridRow='1 / span 2';
+ const d=document.createElement('details');d.id='avanc';d.innerHTML='<summary>Search by value (advanced)</summary>';d.appendChild(document.getElementById('dir'));l.appendChild(d);})();
+</script>
+
+<div id="fundo"><div id="dlg">
+  <h3><span id="dTit">Concept</span><a onclick="fecha()">✕</a></h3>
+  <div id="dCorpo">
+    <div>
+      <div class="passo"><i>1</i>Teach the topic</div>
+      <label>Name</label> <input id="cNome" style="width:200px" placeholder="e.g.: cooking">
+      <div class="rot">Sentences ON the topic (one per line, 4 or more)</div><textarea id="cA" rows="8"></textarea>
+      <div class="rot">Sentences on OTHER topics, same format (4 or more)</div><textarea id="cB" rows="8"></textarea>
+      <div style="margin-top:5px">up to <input class="c" id="cN" type="number" value="6" min="1" max="30"> experts per layer <button onclick="achar()"><b>Find experts</b></button></div>
+      <div class="est" style="padding-left:0">The model reads both lists. The experts kept are those used in almost all topic sentences and in almost none of the others.</div>
+    </div>
+    <div>
+      <div class="passo"><i>2</i>Evidence <span id="cRes" class="fraco" style="font-weight:normal"></span></div>
+      <div class="corpo lista" style="max-height:150px;border:1px solid var(--b)"><table><thead><tr><th class="n">Layer</th><th class="n">Expert</th><th class="n">Topic sentences</th><th class="n">Other-topic sentences</th><th class="n">Use on topic</th><th class="n">Use on others</th></tr></thead><tbody id="cEv"></tbody></table></div>
+      <div class="passo"><i>3</i>Prove it works (bench)</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+        <div><div class="rot" style="margin:0">Topic questions (new, not used in step 1)</div><textarea id="cPa" rows="3"></textarea></div>
+        <div><div class="rot" style="margin:0">Other-topic questions</div><textarea id="cPb" rows="3"></textarea></div>
+      </div>
+      <div style="margin-top:4px">expert contribution <select id="cF"><option value="0">0 – off</option><option value="0.5">0.5 – half</option><option value="2">2 – doubled (experimental)</option></select>
+        <button id="cBt" onclick="bancada()"><b>Run bench</b></button> <span class="fraco">1 to 2 min: original, concept and 2 random groups</span></div>
+      <div id="cVer"></div>
+      <table id="bTab"></table>
+      <div class="passo"><i>4</i>Turn it on in the model</div>
+      <div class="est" style="padding-left:0">Close and tick <b>Active</b> on the concept's row under Controls, with the value the bench approved. Unticking returns to the original.</div>
+    </div>
+  </div>
+</div></div>
+<script>
+let tens = [], atual = null, alvo = null, vis = null, ativ = null, modo = 'num', img = null, vr = null, sel = null, estAt = '', dimsAt = [1, 1, 1];
+let avisoProc = '', concs = [], forcas = {}, edicoesL = [], dirs = [], estadoAt = {editados: [], historico: []}, noMapa = null, valConc = {};
+const reExp = /^blk\.(\d+)\.ffn_(down|up|gate)_exps\.weight$/;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function rod(msg, tipo) { $('rod').textContent = msg; $('rod').className = tipo || ''; }
+async function api(nome, corpo) {
+  const r = await fetch('/api/' + nome, corpo ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(corpo)} : undefined);
+  const d = await r.json();
+  if (!r.ok) { rod(d.erro || 'error', 'er'); throw new Error(d.erro); }
+  return d;
+}
+const fmt = v => v === 0 ? '0' : (Math.abs(v) >= 1000 || Math.abs(v) < 1e-4 ? v.toExponential(3) : v.toFixed(6));
+const pct = v => Math.round(v * 100) + '%';
+
+// ---------- state, list, table ----------
+async function estado() {
+  const e = estadoAt = await api('estado');
+  $('pPid').textContent = e.pid; $('pMod').textContent = e.modelo; $('pAch').textContent = e.achados + ' of ' + e.tensores; $('pGb').textContent = e.gb; $('pEd').textContent = e.editados.length;
+  const eds = new Set(e.editados.map(x => x.nome));
+  tens.forEach(t => t[7] = eds.has(t[0]));
+  const h = e.historico.slice().reverse();
+  $('hCorpo').innerHTML = h.map(x => `<tr><td class="fraco">${x.hora}</td><td title="${x.desfaz ? x.mb + ' MB kept for undo' : 'too large to undo; use Restore or untick the concept'}">${esc(x.desc)}${x.desfaz ? '' : ' <span class="tag">no undo</span>'}</td></tr>`).join('') || '<tr><td colspan="2" class="fraco">no edits in this session</td></tr>';
+  $('bDesf').disabled = !h.length || !h[0].desfaz; $('bDesf').title = h.length ? 'undoes: ' + h[0].desc : '';
+  const c = await api('conceitos'); concs = c.conceitos; forcas = c.forcas;
+  const pr = await api('processos');
+  $('pSel').innerHTML = pr.lista.map(p => `<option value="${p.pid}" ${p.pid === pr.atual ? 'selected' : ''}>${p.motor} :${p.porta} · ${esc(p.modelo.replace(/\.gguf$/, ''))} · ${p.modo}</option>`).join('');
+  $('bEdit').style.display = e.so_leitura ? '' : 'none'; $('bNovoC').style.display = e.motor === 'gufo' ? '' : 'none';
+  avisoProc = e.so_leitura ? 'This llama.cpp reads the weights straight from the file (read-only). Click "Make editable" to be able to edit.' : (e.repack ? 'This llama.cpp runs on CPU with repacking: editing Q4_K tensors does not change the answer (marked "no effect"). To edit everything, start it with --no-repack.' : '');
+  desenhaLista(); desenhaTabela();
+}
+async function tudo() { try { NOMES = (await api('nomes_estado')).nomes; } catch (e) {} tens = (await api('tensores')).tensores; edicoesL = (await api('edicoes')).edicoes; dirs = (await api('direcoes')).direcoes; await estado(); if (atual) await mostrar(); rod(avisoProc || 'refreshed', avisoProc ? 'er' : 'ok'); }
+async function trocaProc(pid) {
+  rod('opening the process and locating the tensors (may take 1 min)…');
+  try { await api('processo', {pid: +pid}); } catch (e) { await estado(); return; }
+  atual = null; ativ = null; img = null; noMapa = null; $('vTit').textContent = '– pick a tensor from the list'; $('grade').innerHTML = ''; $('bCorpo').innerHTML = '';
+  const c = $('iCv'); c.width = c.height = 2; desenhaAtiv(); await tudo();
+}
+async function tornarEditavel() {
+  if (!confirm('The process will be paused for a moment to replace the file mapping with a private copy in memory. The GGUF file does not change. Continue?')) return;
+  rod('replacing the mapping…'); const r = await api('tornar_editavel', {}); await tudo(); rod(`done: ${r.mapas} mapping(s) now editable; edits stay only in the process memory`, 'ok');
+}
+function desenhaLista() {
+  const f = $('fTxt').value.trim().toLowerCase(), tp = $('fTipo').value;
+  const v = tens.filter(t => (!f || t[0].toLowerCase().includes(f) || apelido(t[0])[0].toLowerCase().includes(f)) && (tp === 'todos' || (tp === 'gpu' && t[4]) || (tp === 'efeito' && t[4] && t[8] !== false) || (tp === 'exps' && reExp.test(t[0])) || (tp === 'edit' && t[7])));
+  $('lQt').textContent = v.length + ' of ' + tens.length;
+  $('lCorpo').innerHTML = v.slice(0, 800).map(t => {
+    const m = ativ && reExp.exec(t[0]); const na = m ? ativ.mapa[+m[1]].filter(x => x > 0).length : 0;
+    const marca = !t[4] ? '<span class="tag" title="the engine uses a converted copy of this tensor; it cannot be edited live">off-GPU</span>' : (t[8] === false ? '<span class="tag" title="in testing, editing this tensor type on the GPU did not change the answer">no effect</span>' : '');
+    return `<tr class="cl${t[0]===atual?' sel':''}${na?' ativo':''}" onclick="escolher('${esc(t[0])}')"><td class="fraco">${t[4] || '–'}</td><td class="fraco">${t[1]}</td><td class="${t[7]?'ed':(t[8]===false||!t[4]?'fraco':'')}" title="${esc(apelido(t[0])[1])} (${t[2].join('×')})"><b style="font-weight:normal">${esc(apelido(t[0])[0])}</b><br><span class="fraco" style="font-size:10.5px">${esc(t[0])}</span>${na?` <span class="at">${na}</span>`:''}${marca}</td><td class="n fraco">${(t[3]/1048576).toFixed(1)}</td></tr>`; }).join('');
+}
+// ---------- plain-language names given by the model itself ("Tensor names" tab) ----------
+let NOMES = {};
+function apelido(n) {
+  const m = /^blk\.(\d+)\.(.+)$/.exec(n), a = NOMES[m ? m[2] : n];
+  if (!a) return [n, 'No name yet: use the Tensor names tab.'];
+  return [(m ? 'Layer ' + m[1] + ' · ' : '') + a[0], a[1]];
+}
+function desenhaTabela() {
+  let h = '';
+  const gufo = estadoAt.motor === 'gufo';   // concepts and direction were measured on the gufo model
+  for (const c of gufo ? concs : []) {
+    const on = c.nome in forcas, v = on ? forcas[c.nome] : (valConc[c.nome] ?? 0), n = esc(c.nome);
+    h += `<tr><td style="text-align:center"><input type="checkbox" ${on?'checked':''} onchange="ligaConc('${n}',this.checked)"></td><td class="${on?'ed':''}"><b>${n}</b></td><td>${c.n} experts</td><td>concept</td>
+      <td><select onchange="valConc['${n}']=+this.value;${on?`ligaConc('${n}',true)`:''}">${[[0,'0 – off'],[0.5,'0.5 – half'],[2,'2 – doubled (exp.)']].map(o => `<option value="${o[0]}" ${o[0]==v?'selected':''}>${o[1]}</option>`).join('')}</select> <span class="fraco">${on?'':'unticked = 1 (original)'}</span></td>
+      <td><button onclick="abreConceito('${n}')">Evidence and bench…</button> <button onclick="mapaConc('${n}')">${noMapa&&noMapa.nome===c.nome?'Remove from map':'Show on map'}</button> <button onclick="apagaConc('${n}')">✕</button></td></tr>`;
+  }
+  for (const d of gufo ? dirs : []) h += `<tr><td></td><td>${esc(d.arquivo)}</td><td>attn_output, ssm_out</td><td>direction</td><td><input class="c" id="dF_${esc(d.arquivo)}" type="number" value="0" step="0.05" min="-1" max="2"> <span class="fraco">0 = original</span></td><td><button onclick="direcao('${esc(d.arquivo)}')">Apply</button></td></tr>`;
+  for (const x of edicoesL) h += `<tr><td></td><td title="${esc(x.modelo)} · ${x.criado}">${esc(x.nome)}</td><td>${x.tensores} tensor(s) · ${x.mb} MB</td><td>saved edit</td><td>${x.serve?'':'<span class="tag">from another model</span>'}</td><td><button onclick="carregar('${esc(x.nome)}')" ${x.serve?'':'disabled'}>Load</button> <button onclick="apagarEd('${esc(x.nome)}')">✕</button></td></tr>`;
+  const n = estadoAt.editados.length;
+  h += `<tr><td></td><td class="${n?'ed':'fraco'}">${n ? n + ' tensor(s) differ from disk' : 'model same as disk'}</td><td></td><td>${n?'edited':''}</td><td></td><td>${n ? `<button onclick="$('fTipo').value='edit';desenhaLista()">Show in list</button> <button onclick="restaurar('tudo')">Restore all</button>` : ''}</td></tr>`;
+  $('tCorpo').innerHTML = h;
+}
+async function escolher(nome) {
+  atual = nome; alvo = null; vr = null; sel = null; $('vLin').value = 0; $('vBlo').value = 0; $('vCol').value = 0;
+  $('bProx').disabled = true; $('bCorpo').innerHTML = ''; $('bQt').textContent = '0'; desenhaLista(); await mostrar();
+}
+function anda(id, d) { const e = $(id); e.value = Math.max(0, (+e.value||0) + d); id === 'vBlo' ? mostrar() : ler(); }
+function aba(m) { modo = m; $('abaI').classList.toggle('on', m==='img'); $('abaN').classList.toggle('on', m==='num'); $('imgCx').style.display = m==='img'?'':'none'; $('numCx').style.display = m==='num'?'':'none'; $('navImg').style.display = m==='img'?'':'none'; $('navNum').style.display = m==='num'?'':'none'; if (atual) (m==='img' ? imagem() : ler()); }
+async function mostrar() { if (!atual) return; await ler(); if (modo === 'img') await imagem(); }
+
+// ---------- numbers ----------
+async function ler() {
+  if (!atual) return;
+  const d = vis = await api(`ler?t=${encodeURIComponent(atual)}&linha=${+$('vLin').value||0}&bloco=${+$('vBlo').value||0}&col=${+$('vCol').value||0}&n=128`);
+  dimsAt = d.dims;
+  $('vTit').innerHTML = `– <b style="color:inherit">${esc(d.nome)}</b> · ${d.tipo} · ${d.dims[0]} columns × ${d.dims[1]} rows${d.dims[2]>1?' × '+d.dims[2]+' blocks':''} · ${d.endereco}`;
+  $('bTit').textContent = '– ' + d.nome; $('vCol').value = d.col;
+  const mx = Math.max(Math.abs(d.min), Math.abs(d.max)) || 1;
+  let h = '<tr><th></th>' + [0,1,2,3,4,5,6,7].map(i => `<th>+${i}</th>`).join('') + '</tr>';
+  for (let l = 0; l < d.valores.length; l += 8) {
+    h += `<tr><th>${d.col + l}</th>`;
+    for (let i = l; i < Math.min(l + 8, d.valores.length); i++) {
+      const v = d.valores[i], a = Math.min(1, Math.abs(v) / mx) * 0.55, cor = v >= 0 ? `rgba(230,60,50,${a})` : `rgba(50,110,230,${a})`;
+      const mud = v !== d.disco[i], c = d.col + i;
+      h += `<td style="background:${cor}" class="${mud?'mud':''}${alvo===c?' alvo':''}" title="column ${c}${mud?' · on disk: '+fmt(d.disco[i]):''}" onclick="editar(this,${c},${v})">${fmt(v)}</td>`;
+    }
+    h += '</tr>';
+  }
+  $('grade').innerHTML = h;
+  const me = reExp.exec(d.nome);
+  $('oEsp').style.display = me ? '' : 'none';
+  let apagado = false;
+  if (me && ativ) {
+    const linha = ativ.mapa[+me[1]], uso = linha[d.bloco];
+    const tops = linha.map((x, i) => [x, i]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]);
+    $('vAt').style.display = '';
+    $('vAt').innerHTML = `<label>${tops.length} active experts in this layer:</label>` + tops.slice(0, 22).map(x => `<span class="chip${x[1]===d.bloco?' aqui':''}" title="use ${x[0].toFixed(3)}" onclick="$('vBlo').value=${x[1]};mostrar()">${x[1]}</span>`).join('') + (tops.length > 22 ? `<span class="fraco">+${tops.length-22}</span>` : '');
+    apagado = !(uso > 0);
+    estAt = uso > 0 ? `<span class="at">expert ${d.bloco} ACTIVE in the question (use ${uso.toFixed(3)})</span> · ` : `<span class="fraco">expert ${d.bloco} was not used in the question (dimmed)</span> · `;
+  } else { $('vAt').style.display = 'none'; estAt = ''; }
+  $('grade').classList.toggle('inativo', apagado); $('iCv').classList.toggle('inativo', apagado);
+  if (modo === 'num') $('vEst').innerHTML = estAt + `row ${d.linha}, block ${d.bloco}: <b>${d.largura}</b> values · min <b>${fmt(d.min)}</b> · max <b>${fmt(d.max)}</b> · norm <b>${fmt(d.norma)}</b> · click a value, Enter writes · <span class="ed">red with border = differs from disk</span>`;
+}
+function editar(td, col, v) {
+  if (td.querySelector('input')) return;
+  if (!vis.editavel) return rod(`Type ${vis.tipo} is read-only.`, 'er');
+  td.innerHTML = `<input value="${v}">`;
+  const i = td.firstChild; i.focus(); i.select();
+  i.onkeydown = async e => {
+    if (e.key === 'Escape') return ler();
+    if (e.key !== 'Enter') return;
+    const novo = parseFloat(i.value.replace(',', '.'));
+    if (isNaN(novo)) return rod('invalid value', 'er');
+    i.onblur = null;
+    const r = await api('por', {t:atual, linha:vis.linha, bloco:vis.bloco, coluna:col, valor:novo});
+    await ler(); await estado();
+    rod(`written to GPU: ${fmt(r.antes)} → ${fmt(r.depois)}` + (Math.abs(r.depois-novo) > Math.abs(novo)*0.02+1e-6 ? ' (rounded by the block quantization)' : ''), 'ok');
+  };
+  i.onblur = () => ler();
+}
+
+// ---------- image ----------
+async function imagem() {
+  if (!atual) return;
+  const cx = $('imgCx'), w = Math.max(64, Math.min(1000, Math.round(cx.clientWidth))), h = Math.max(32, Math.min(600, Math.round(cx.clientHeight)));
+  const perto = vr && (vr.c1 - vr.c0) <= w && (vr.l1 - vr.l0) <= h;
+  let u = `imagem?t=${encodeURIComponent(atual)}&bloco=${+$('vBlo').value||0}&modo=${perto && $('iModo').value === 'forca' ? 'valor' : $('iModo').value}&w=${w}&h=${h}`;
+  if (vr) u += `&c0=${vr.c0}&c1=${vr.c1}&l0=${vr.l0}&l1=${vr.l1}`;
+  rod('reading the matrix…');
+  const d = img = await api(u);
+  const cv = $('iCv'), bin = atob(d.dados), c = cv.getContext('2d');
+  cv.width = d.w; cv.height = d.h;
+  const im = c.createImageData(d.w, d.h), px = im.data, dif = d.modo === 'diff', frc = d.modo === 'forca';
+  const RAMPA = [[6,10,20],[24,44,120],[36,120,190],[60,200,190],[255,211,92],[255,255,255]];
+  const rampa = f => { const p = Math.min(0.9999, Math.max(0, f)) * (RAMPA.length - 1), i = Math.floor(p), u = p - i, A = RAMPA[i], Bc = RAMPA[i + 1]; return [A[0] + (Bc[0] - A[0]) * u, A[1] + (Bc[1] - A[1]) * u, A[2] + (Bc[2] - A[2]) * u]; };
+  for (let i = 0; i < bin.length; i++) {
+    let v = bin.charCodeAt(i); if (v > 127) v -= 256;
+    const a = Math.pow(Math.abs(v) / 127, 0.6), k = i * 4;
+    if (frc) { const r = rampa(Math.pow(Math.abs(v) / 127, 0.8)); px[k] = r[0]; px[k+1] = r[1]; px[k+2] = r[2]; }
+    else if (dif) { px[k] = v >= 0 ? 16 + 239 * a : 16; px[k+1] = 18 + 170 * a; px[k+2] = v >= 0 ? 20 : 20 + 235 * a; }
+    else { px[k] = v >= 0 ? 10 + 245 * a : 10 + 20 * a; px[k+1] = 14 + (v >= 0 ? 110 : 150) * a; px[k+2] = v >= 0 ? 24 + 50 * a : 24 + 231 * a; }
+    px[k+3] = 255;
+  }
+  c.putImageData(im, 0, 0);
+  sel = null; desenhaSel();
+  $('vEst').innerHTML = estAt + `columns <b>${d.c0}–${d.c1-1}</b> · rows <b>${d.l0}–${d.l1-1}</b> · block <b>${d.bloco}</b> · largest value <b>${fmt(d.escala)}</b> · ` + (frc ? 'dark = weak weights, yellow and white = strong weights' : dif ? 'yellow = went up, blue = went down vs disk, black = same' : 'orange = positive, blue = negative, dark = zero') + (d.amostra ? ' · large tensor: one row per pixel' : '') + ' · drag to select, click to see the number';
+  rod('ready', 'ok');
+}
+function celula(e) {
+  const r = $('iCv').getBoundingClientRect(), fx = Math.min(0.9999, Math.max(0, (e.clientX - r.left) / r.width)), fy = Math.min(0.9999, Math.max(0, (e.clientY - r.top) / r.height));
+  return {c: img.c0 + Math.floor(fx * (img.c1 - img.c0)), l: img.l0 + Math.floor(fy * (img.l1 - img.l0))};
+}
+function desenhaSel() {
+  const s = $('iSel'); $('bZoom').disabled = !sel;
+  if (!sel || !img) { s.style.display = 'none'; return; }
+  const W = img.c1 - img.c0, H = img.l1 - img.l0;
+  s.style.display = ''; s.style.left = (sel.c0 - img.c0) / W * 100 + '%'; s.style.width = (sel.c1 - sel.c0) / W * 100 + '%';
+  s.style.top = (sel.l0 - img.l0) / H * 100 + '%'; s.style.height = (sel.l1 - sel.l0) / H * 100 + '%';
+}
+let arr = null;
+$('iCv').onmousedown = e => { if (img) { arr = celula(e); arr.x = e.clientX; arr.y = e.clientY; } };
+window.addEventListener('mousemove', e => {
+  if (!img || modo !== 'img') return;
+  if (arr) { const p = celula(e); sel = {c0: Math.min(arr.c, p.c), c1: Math.max(arr.c, p.c) + 1, l0: Math.min(arr.l, p.l), l1: Math.max(arr.l, p.l) + 1}; desenhaSel(); rod(`selection: rows ${sel.l0}–${sel.l1-1}, columns ${sel.c0}–${sel.c1-1} (${((sel.l1-sel.l0)*(sel.c1-sel.c0)).toLocaleString('en-US')} values)`); }
+  else if (e.target === $('iCv')) { const p = celula(e); rod(`row ${p.l}, column ${p.c}`); }
+});
+window.addEventListener('mouseup', e => {
+  if (!arr) return;
+  const curto = Math.abs(e.clientX - arr.x) < 4 && Math.abs(e.clientY - arr.y) < 4, p = arr; arr = null;
+  if (curto) { sel = null; desenhaSel(); $('vLin').value = p.l; $('vCol').value = Math.floor(p.c / 128) * 128; alvo = p.c; aba('num'); }
+});
+function zoomSel() { if (sel) { vr = sel; sel = null; imagem(); } }
+
+// ---------- operations ----------
+async function depois(msg) { await estado(); await mostrar(); rod(msg, 'ok'); }
+async function operar() {
+  if (!atual) return rod('pick a tensor', 'er');
+  const alc = $('oAlc').value, corpo = {t:atual, op:$('oOp').value, v:+$('oVal').value, alcance:alc, linha:+$('vLin').value||0, bloco:+$('vBlo').value||0};
+  if (alc === 'regiao') { if (!sel) return rod('drag on the image to select a region', 'er'); Object.assign(corpo, sel); }
+  if ((alc === 'tensor' || alc === 'bloco' || alc === 'achados') && !confirm(`Apply "${$('oOp').selectedOptions[0].text} ${corpo.v}" on: ${$('oAlc').selectedOptions[0].text} of ${atual}?`)) return;
+  rod('applying…');
+  const r = await api('op', corpo);
+  let m = `${r.mudados.toLocaleString('en-US')} values changed on the GPU in ${r.seg} s`;
+  const k = r.quant, n3 = x => x.toLocaleString('en-US', {maximumSignificantDigits: 3});
+  if (k) {
+    m += ` · quantized weight (${k.tipo}, blocks of ${k.bloco})`;
+    if (k.pedido != null) m += k.pedido > 0 && k.realizado === 0 ? ' · THE EDIT DID NOT TAKE: the requested change is smaller than the quantization step' : ` · requested ${n3(k.pedido)}, achieved ${n3(k.realizado)} (${k.pedido ? Math.round(100 * (1 - k.sobra / k.pedido)) : 100}% faithful)`;
+    else m += ` · achieved ${n3(k.realizado)}`;
+    m += k.vizinhos ? ` · ${k.vizinhos.toLocaleString('en-US')} neighbors outside the selection also changed (strength ${n3(k.vizinhos_forca)})` : ' · no neighbor touched';
+  }
+  await depois(m);
+  if (k && (k.vizinhos || (k.pedido > 0 && k.realizado === 0))) $('rod').className = 'er';
+}
+async function desligar() {
+  const m = reExp.exec(atual), b = +$('vBlo').value || 0;
+  if (!m || !confirm(`Zero out expert ${b} of layer ${m[1]} (its output, ffn_down_exps)? This can be undone.`)) return;
+  rod('zeroing…');
+  const r = await api('op', {t:`blk.${m[1]}.ffn_down_exps.weight`, op:'fixar', v:0, alcance:'bloco', bloco:b});
+  await depois(`expert ${b} of layer ${m[1]} turned off (${r.mudados.toLocaleString('en-US')} values)`);
+}
+async function copiarBloco() {
+  const b = +$('vBlo').value || 0, o = prompt(`Copy which block (expert) of this tensor into block ${b}? (0 to ${dimsAt[2]-1})`);
+  if (o === null || o === '' || isNaN(+o)) return;
+  await api('copiar', {t:atual, bloco_o:+o, bloco_d:b});
+  await depois(`block ${b} is now a copy of block ${+o}`);
+}
+async function restaurar(nome) { if (!nome) return; rod('restoring…'); const r = await api('restaurar', {t:nome}); await depois(`${r.restaurados} tensor(s) restored from disk`); }
+async function desfazer() { const r = await api('desfazer', {}); await depois('undone: ' + r.desfeito); }
+
+// ---------- search ----------
+async function buscar(nova) {
+  if (!atual) return rod('pick a tensor', 'er');
+  rod('searching…');
+  const r = await api('buscar', {t:atual, cond:$('bCond').value, a:$('bA').value, b:$('bB').value, nova});
+  $('bQt').textContent = r.total.toLocaleString('en-US') + (r.total > r.mostra.length ? ` (showing ${r.mostra.length})` : '');
+  $('bCorpo').innerHTML = r.mostra.map(x => `<tr class="cl" onclick="ir(${x.linha},${x.bloco},${x.coluna})"><td class="n">${x.linha}</td><td class="n">${x.bloco}</td><td class="n">${x.coluna}</td><td class="n">${fmt(x.valor)}</td></tr>`).join('') || '<tr><td colspan="4" class="fraco">nothing found</td></tr>';
+  $('bProx').disabled = r.total === 0;
+  rod(`search in ${r.seg} s: ${r.total.toLocaleString('en-US')} hits`, 'ok');
+}
+function ir(l, b, c) { $('vLin').value = l; $('vBlo').value = b; $('vCol').value = Math.floor(c / 128) * 128; alvo = c; aba('num'); }
+
+// ---------- saved edits, direction ----------
+async function salvar() { const n = $('sNome').value.trim(); if (!n) return rod('give the edit a name', 'er'); rod('saving…'); const r = await api('salvar', {nome:n}); edicoesL = (await api('edicoes')).edicoes; desenhaTabela(); rod(`edit "${r.nome}" saved: ${r.tensores} tensor(s), ${r.mb} MB`, 'ok'); }
+async function carregar(n) { rod('loading…'); const r = await api('carregar', {nome:n}); await depois(`edit "${n}" applied on the GPU: ${r.tensores} tensor(s)` + (r.puladas ? `; ${r.puladas} skipped because they are empty in this skeleton (pull them in the Partial load tab)` : '')); }
+async function apagarEd(n) { if (!confirm(`Delete the saved edit "${n}"?`)) return; await api('apagar_edicao', {nome:n}); edicoesL = (await api('edicoes')).edicoes; desenhaTabela(); }
+async function direcao(arq) {
+  const f = +document.getElementById('dF_' + arq).value;
+  rod('applying direction…');
+  const r = await api('direcao', {arquivo:arq, forca:f});
+  await depois(`direction ${arq} at strength ${f}: ${r.tensores} tensors in ${r.seg} s`);
+  const i = document.getElementById('dF_' + arq); if (i) i.value = f;
+}
+
+// ---------- concepts ----------
+async function ligaConc(nome, on) {
+  const f = on ? (valConc[nome] ?? (nome in forcas ? forcas[nome] : 0)) : 1;
+  rod(`concept ${nome}: writing contribution ${f}…`);
+  const r = await api('conceito_forca', {nome, forca:f});
+  await depois(on ? `concept "${nome}" active: ${r.especialistas} experts at contribution ${f}` : `concept "${nome}" back to original`);
+}
+async function apagaConc(nome) {
+  if (nome in forcas) return rod('untick the concept before deleting it', 'er');
+  if (!confirm(`Delete the concept "${nome}"?`)) return;
+  await api('conceito_apagar', {nome}); if (noMapa && noMapa.nome === nome) noMapa = null; await estado(); desenhaAtiv();
+}
+async function mapaConc(nome) { noMapa = noMapa && noMapa.nome === nome ? null : await api('conceito?nome=' + encodeURIComponent(nome)); desenhaTabela(); desenhaAtiv(); }
+function fecha() { $('fundo').style.display = 'none'; }
+function poeConceito(c) {
+  $('cNome').value = c.nome || ''; $('cA').value = (c.frases || []).join('\n'); $('cB').value = (c.contraste || []).join('\n'); $('cN').value = c.por_camada || 6;
+  $('cPa').value = (c.p_assunto || []).join('\n'); $('cPb').value = (c.p_controle || []).join('\n');
+  const na = (c.frases || []).length, nb = (c.contraste || []).length;
+  $('cRes').textContent = c.alvo ? `– ${c.alvo.length} experts are specific to the topic (click a row to open the weights)` : '– not searched yet';
+  $('cEv').innerHTML = (c.alvo || []).map(a => `<tr class="cl" onclick="fecha();escolher('blk.${a[0]}.ffn_down_exps.weight').then(()=>{$('vBlo').value=${a[1]};mostrar()})"><td class="n">${a[0]}</td><td class="n">${a[1]}</td><td class="n">${Math.round(a[4]*na)} of ${na}</td><td class="n">${Math.round(a[5]*nb)} of ${nb}</td><td class="n">${a[2].toFixed(3)}</td><td class="n">${a[3].toFixed(3)}</td></tr>`).join('');
+  poeBancada(c.bancada);
+}
+async function abreConceito(nome) {
+  $('fundo').style.display = 'flex'; $('dTit').textContent = nome ? 'Concept: ' + nome : 'New concept';
+  poeConceito(nome ? await api('conceito?nome=' + encodeURIComponent(nome)) : {});
+}
+async function achar() {
+  rod('the model is reading the sentences…');
+  const c = await api('conceito_achar', {nome:$('cNome').value, frases:$('cA').value, contraste:$('cB').value, por_camada:+$('cN').value});
+  $('dTit').textContent = 'Concept: ' + c.nome; poeConceito(c); await estado();
+  rod(`concept "${c.nome}": ${c.alvo.length} experts found in ${c.seg} s`, 'ok');
+}
+function poeBancada(b) {
+  if (!b) { $('cVer').innerHTML = ''; $('bTab').innerHTML = ''; return; }
+  const m = b.media, ac = ['acaso 1', 'acaso 2'], ca = m.conceito.assunto, cc = m.conceito.controle;
+  const aA = Math.min(...ac.map(x => m[x].assunto)), aC = Math.min(...ac.map(x => m[x].controle));
+  const mudou = ca < aA - 0.15, poupou = cc >= aC - 0.10;
+  const txt = mudou && poupou ? ['bom', 'Selective effect measured: it changed the topic more than chance and did not damage other topics more than chance.']
+    : mudou ? ['ruim', 'It changed the topic, but other topics too: not selective. Use contrast sentences closer to the topic ones, or fewer experts per layer.']
+    : ['ruim', 'It did not change the topic more than random experts: this set does not control the topic.'];
+  $('cVer').innerHTML = `<div class="veredito ${txt[0]}"><b>${txt[1]}</b><br>With the contribution at ${b.forca}, answers stayed the same as the original on: topic <b>${pct(ca)}</b>, other topics <b>${pct(cc)}</b>. Random groups: topic ${ac.map(x => pct(m[x].assunto)).join(' and ')}, other topics ${ac.map(x => pct(m[x].controle)).join(' and ')}. <span class="fraco">"Same" compares the text; read the answers below to judge quality. ${b.quando} · ${b.seg} s</span></div>`;
+  const cor = v => v >= 0.8 ? '#0a7a22' : v >= 0.5 ? '#9a6b00' : '#c00000';
+  $('bTab').innerHTML = '<tr><th>Question</th><th>Original</th><th>Concept</th><th>Random 1</th><th>Random 2</th></tr>' + b.linhas.map(l => `<tr><td><b>${esc(l.pergunta)}</b><br><span class="fraco">${l.tipo === 'assunto' ? 'on topic' : 'other topic'}</span></td><td>${esc(l.respostas.original.slice(0, 260))}</td>` + ['conceito', 'acaso 1', 'acaso 2'].map(n => `<td><span class="pc" style="color:${cor(l.igual[n])}">${pct(l.igual[n])} same</span><br>${esc(l.respostas[n].slice(0, 260))}</td>`).join('') + '</tr>').join('');
+}
+async function bancada() {
+  $('cBt').disabled = true; rod('bench running: original, concept and 2 random groups…');
+  try { const b = await api('conceito_bancada', {nome:$('cNome').value, forca:+$('cF').value, p_assunto:$('cPa').value, p_controle:$('cPb').value}); poeBancada(b); await estado(); rod(`bench done in ${b.seg} s`, 'ok'); } catch (e) {}
+  $('cBt').disabled = false;
+}
+
+// ---------- question and activation ----------
+async function perguntar() {
+  $('tBt').disabled = true; $('tSeg').textContent = 'generating…';
+  try {
+    const r = await api('perguntar', {texto:$('tTxt').value});
+    $('tAntes').textContent = $('tAgora').textContent; $('tAgora').textContent = r.resposta; $('tSeg').textContent = r.seg + ' s';
+    ativ = r.ativ || null; desenhaAtiv(r.aviso); desenhaLista(); if (atual) await ler();
+  } catch (e) { $('tSeg').textContent = ''; }
+  $('tBt').disabled = false;
+}
+function desenhaAtiv(aviso) {
+  const cv = $('aCv'), c = cv.getContext('2d'), L = 48, E = 512, lw = cv.width / E, lh = cv.height / L;
+  c.fillStyle = '#060a14'; c.fillRect(0, 0, cv.width, cv.height);
+  c.fillStyle = 'rgba(143,163,207,.07)'; for (let y = 0; y < L; y += 2) c.fillRect(0, y * lh, cv.width, lh);
+  let t = '<b>Activation of the last question:</b> ' + (aviso || 'ask a question in "Test on the model"');
+  if (ativ) {
+    let mx = 0, usados = 0; ativ.mapa.forEach(l => l.forEach(v => { if (v > mx) mx = v; if (v > 0) usados++; }));
+    for (let y = 0; y < L; y++) for (let x = 0; x < E; x++) {
+      const v = ativ.mapa[y][x]; if (v <= 0) continue;
+      const f = Math.sqrt(v / mx);
+      c.fillStyle = `hsl(${Math.round(205 - 165 * f)},95%,${Math.round(42 + 30 * f)}%)`;
+      c.fillRect(x * lw, y * lh, lw, lh);
+    }
+    t = `<b>Activation of the last question:</b> ${ativ.tokens} tokens · <b>${usados}</b> of ${L * E} experts used (${ativ.k} per token and layer)`;
+  }
+  if (noMapa) {
+    c.fillStyle = '#00e5ff';
+    let pegou = 0;
+    for (const a of noMapa.alvo) { c.fillRect(a[1] * lw - 1, a[0] * lh, lw + 2, lh); if (ativ && ativ.mapa[a[0]][a[1]] > 0) pegou++; }
+    t += ` · <span style="color:#5fd0ff"><b>light blue = concept "${esc(noMapa.nome)}"</b> (${noMapa.alvo.length} experts${ativ ? `, ${pegou} used in this question` : ''})</span>`;
+  }
+  $('aTit').innerHTML = t;
+}
+function celAtiv(e) {
+  const r = $('aCv').getBoundingClientRect();
+  return [Math.min(47, Math.max(0, Math.floor((e.clientY - r.top) / r.height * 48))), Math.min(511, Math.max(0, Math.floor((e.clientX - r.left) / r.width * 512)))];
+}
+$('aCv').onmousemove = e => { const p = celAtiv(e), u = ativ ? ativ.mapa[p[0]][p[1]] : 0; $('aInfo').innerHTML = `layer <b>${p[0]}</b> · expert <b>${p[1]}</b>` + (ativ ? ` · use <b>${u.toFixed(3)}</b>` + (u > 0 ? ' <span class="at">active</span>' : ' not used') : '') + ' · click to open the weights'; };
+$('aCv').onclick = async e => { const p = celAtiv(e); await escolher(`blk.${p[0]}.ffn_down_exps.weight`); $('vBlo').value = p[1]; await mostrar(); };
+window.addEventListener('resize', () => { clearTimeout(window._rz); window._rz = setTimeout(() => { if (atual && modo === 'img') imagem(); }, 300); });
+function pedido(d) { if (d && d.tensor) escolher(d.tensor).catch(e => rod(e.message, 'er')); }
+window.addEventListener('message', e => { const d = e.data; if (d && d.tipo === 'abrir' && d.aba === 'editor') { localStorage.removeItem('pedido_editor'); pedido(d); } });
+tudo().catch(() => {}).then(() => { const p = localStorage.getItem('pedido_editor'); if (p) { localStorage.removeItem('pedido_editor'); pedido(JSON.parse(p)); } });
+</script>
+</body>
+</html>
+
+<!-- ===== TAB poda (was poda.html) ===== -->
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Neural pruning - Live weights</title>
+<style>
+body{margin:14px}
+.linha{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
+.cartao{border:1px solid #1b2747;border-radius:10px;padding:14px 16px;margin-bottom:12px;background:#0d1730}
+.cartao.on{border-color:#ffa64d;box-shadow:0 0 0 1px rgba(255,166,77,.35)}
+.cartao h3{margin:0;font-size:16px;color:#fff;display:flex;align-items:center;gap:10px}
+.cartao h3 span{flex:1}
+.liga{position:relative;width:44px;height:24px;border-radius:12px;background:#24345c;border:0;padding:0;cursor:pointer;flex:none}
+.liga::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#8fa3cf;transition:left .15s}
+.liga.on{background:#ffa64d}.liga.on::after{left:23px;background:#fff}
+.liga:disabled{opacity:.45;cursor:default}
+.corpo{display:grid;grid-template-columns:minmax(300px,1fr) minmax(420px,1.5fr);gap:18px;margin-top:12px;align-items:start}
+@media(max-width:900px){.corpo{grid-template-columns:1fr}}
+.num{font-size:26px;font-weight:600;color:#fff;font-family:system-ui,sans-serif !important}.num small{font-family:system-ui,sans-serif !important;font-size:13px;font-weight:400;color:#8fa3cf}
+.sim{color:#5fe08a}.nao{color:#ff7a7a}.meio{color:#ffd166}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td .cinza{display:block;font-size:12px}
+.bar{display:inline-block;vertical-align:middle;width:90px;height:8px;border-radius:4px;background:#0b1224;border:1px solid #1b2747;overflow:hidden;margin-right:8px}
+.bar i{display:block;height:100%}
+.arv{display:grid;grid-template-columns:auto repeat(48,minmax(0,1fr));gap:2px;align-items:center;font-size:12px}
+.arv .r{color:#8fa3cf;padding-right:8px;white-space:nowrap}
+.arv .c{height:14px;border-radius:2px}
+.arv .v{background:#2f9e62}.arv .p{background:transparent;border:1px dashed #c9743a;box-sizing:border-box}.arv .x{background:#111a30}
+.arv .e{color:#55668f;font-size:10px;text-align:center}
+.leg{display:flex;gap:14px;margin-top:8px;color:#8fa3cf;font-size:12px;flex-wrap:wrap}.leg i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-2px;margin-right:5px}
+#barra{height:8px;border-radius:5px;background:#0b1224;border:1px solid #1b2747;overflow:hidden;margin:6px 0 12px}
+#barra div{height:100%;width:0;background:linear-gradient(90deg,#3a7bd5,#5fd0ff)}
+</style>
+<link rel="stylesheet" href="/tema.css?9">
+</head><body>
+<div class="cinza" style="margin-bottom:10px">Like pruning a tree: it removes the branches that arithmetic does not use and checks that the sums still come out exact. Each profile is a list of model parts that were switched off one by one, keeping the cut only when the sums did not change. Switch on and off with one click; only one profile at a time.</div>
+<div class="linha"><span id="passo" class="cinza"></span></div><div id="barra"><div id="pct"></div></div>
+<div id="cartoes" class="cinza">loading…</div>
+<script>
+const $=i=>document.getElementById(i);
+const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+async function api(r,c){const o=c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{};
+ const x=await fetch('/api/'+r,o);const j=await x.json();if(!x.ok)throw new Error(j.erro||'error');return j}
+let ult='';
+const cor=(a,t)=>a>=t?'sim':(a>=t*.75?'meio':'nao'),hex={sim:'#5fe08a',meio:'#ffd166',nao:'#ff7a7a'};
+function linha(rot,ex,a,t){const c=cor(a,t);return '<tr><td>'+esc(rot)+(ex?' <span class="cinza">'+esc(ex)+'</span>':'')+'</td><td class="n"><span class="bar"><i style="width:'+100*a/t+'%;background:'+hex[c]+'"></i></span><span class="'+c+'">'+a+' of '+t+'</span></td></tr>'}
+function arvore(s,p){let h='<div class="arv"><div></div>';for(let c=0;c<48;c++)h+='<div class="e">'+(c%6==0?c:'')+'</div>';
+ for(const [f,rot] of s.familias){const tem=s.tem[f]||[],cut=p.grade[f]||[];h+='<div class="r">'+esc(rot)+'</div>';
+  for(let c=0;c<48;c++)h+='<div class="c '+(cut.includes(c)?'p':(tem.includes(c)?'v':'x'))+'" title="'+esc(rot)+', layer '+c+': '+(cut.includes(c)?'pruned':(tem.includes(c)?'kept':'does not exist in this layer'))+'"></div>'}
+ return h+'</div><div class="leg"><span><i style="background:#2f9e62"></i>kept</span><span><i style="border:1px dashed #c9743a;box-sizing:border-box"></i>pruned</span><span><i style="background:#111a30"></i>does not exist in this layer</span><span>columns = layers 0 to 47</span></div>'}
+function cartao(s,p,oc){const pct=Math.round(100*p.n/s.total);
+ return '<div class="cartao '+(p.ligado?'on':'')+'"><h3><button class="liga '+(p.ligado?'on':'')+'" '+oc+' onclick="ligar(\''+p.id+'\','+(p.ligado?0:1)+')"></button><span>'+esc(p.nome)+'</span><span class="'+(p.ligado?'':'cinza')+'" style="flex:none;font-size:12px;font-weight:400;'+(p.ligado?'color:#ffa64d':'')+'">'+(p.ligado?'on':'off')+'</span></h3>'+
+  '<div style="margin-top:8px">'+esc(p.faz)+'</div><div class="corpo"><div><div class="num">'+p.n+' <small>of '+s.total+' parts pruned ('+pct+'%)</small></div>'+
+  '<div class="cinza" style="margin:10px 0 4px">New sums, never seen by the pruning</div><table>'+s.niveis.map(n=>linha(n[0]+'. '+n[1],n[2],p.novas[n[0]],20)).join('')+linha('General knowledge','capital, colour, animal',p.gerais,10)+'</table></div>'+
+  '<div><div class="cinza" style="margin-bottom:6px">What was removed, by part type and layer</div>'+arvore(s,p)+'</div></div></div>'}
+async function ver(){let s;try{s=await api('poda_estado')}catch(e){return}
+ $('pct').style.width=(s.job.rodando?s.job.pct:0)+'%';
+ $('passo').innerHTML=s.job.rodando?esc(s.job.passo||'working')+'…':(s.job.erro?'<span class="nao">'+esc(s.job.erro)+'</span>':(s.ligado=='parcial'?'<span class="meio">There are '+s.podadas+' pruned parts that do not make up a whole profile. <button onclick="ligar(\'\',0)">Restore all</button></span>':(s.outros?'<span class="cinza">There are other edited weights outside pruning; turn them off before pruning.</span>':'')));
+ const j=JSON.stringify([s.perfis,s.job.rodando,s.outros]);if(j==ult)return;ult=j;
+ if(!s.tem){s.tem={};}
+ s.tem=TEM;$('cartoes').innerHTML=s.perfis.map(p=>cartao(s,p,s.job.rodando?'disabled':'')).join('')}
+let TEM={};
+async function inicio(){try{const t=(await api('tensores')).tensores;for(const x of t){const m=/^blk\.(\d+)\.(.+)\.weight$/.exec(x[0]);if(m&&x[4])(TEM[m[2]]=TEM[m[2]]||[]).push(+m[1])}}catch(e){}
+ ver();setInterval(ver,2000)}
+function erro(e){$('passo').innerHTML='<span class="nao">'+esc(e.message||e)+'</span>'}
+async function ligar(id,l){try{await api('poda_ligar',{id:id,ligada:l});ult='';ver()}catch(e){erro(e)}}
+inicio();
+</script></body></html>
+
+<!-- ===== TAB prova (was prova.html) ===== -->
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Approval - Live weights</title>
+<style>
+body{margin:14px}
+.linha{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
+.tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tres h4{margin:0 0 2px;font-size:14px;color:#fff}
+textarea{width:100%;box-sizing:border-box;min-height:190px;resize:vertical;margin-top:6px}
+input.n{width:80px}
+.conta{font-size:12px;margin-top:4px}
+.conta b{color:#dfe6f5}
+#barra{height:8px;border-radius:5px;background:#0b1224;border:1px solid #1b2747;overflow:hidden;margin-top:6px}
+#barra div{height:100%;width:0;background:linear-gradient(90deg,#3a7bd5,#5fd0ff)}
+.selo{display:inline-block;padding:6px 14px;border-radius:8px;font-size:17px;font-weight:700;letter-spacing:.3px}
+.selo.sim{background:rgba(70,200,120,.16);color:#5fe08a;border:1px solid rgba(70,200,120,.5)}
+.selo.nao{background:rgba(255,90,90,.14);color:#ff7a7a;border:1px solid rgba(255,90,90,.5)}
+.selo.meio{background:rgba(255,166,77,.14);color:#ffa64d;border:1px solid rgba(255,166,77,.5)}
+.placar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.placar > div{border:1px solid #1b2747;border-radius:10px;padding:10px 12px;background:#0d1730}
+.placar h5{margin:0 0 6px;font-size:13px;color:#8fa3cf;font-weight:500}
+.placar .v{font-size:20px;font-weight:600;color:#fff}
+.placar .v.sim{color:#5fe08a}.placar .v.nao{color:#ff7a7a}
+.placar small{display:block;color:#8fa3cf;margin-top:2px}
+.hist td{font-size:12.5px}
+</style>
+<link rel="stylesheet" href="/tema.css?9">
+</head><body>
+<fieldset><legend>Approval of an edit</legend>
+<div class="cinza">Whoever creates the edit is not the one who approves it. The judge turns on only this edit on a clean model, measures it on questions that were not used in the fit and decides. From each list it sets aside 3 in every 10 as <b style="color:#dfe6f5">held-out</b>: they only run if training passes, run once and are then spent.</div>
+<div class="linha"><label>Edit</label><select id="ed" onchange="troca()" style="min-width:320px"></select><span id="desc" class="cinza"></span></div>
+<div class="tres">
+ <div><h4>Must change</h4><div class="cinza">Questions whose answer has to become <b id="esp" style="color:#ffa64d"></b>.</div><textarea id="alvo"></textarea><div class="conta cinza" id="c_alvo"></div></div>
+ <div><h4>Similar ones that must not change</h4><div class="cinza">Neighbors of the target: same format, outside the edit.</div><textarea id="parecidas"></textarea><div class="conta cinza" id="c_parecidas"></div></div>
+ <div><h4>General ones that must not change</h4><div class="cinza">Questions with no relation at all to the edit.</div><textarea id="gerais"></textarea><div class="conta cinza" id="c_gerais"></div></div>
+</div>
+<div class="linha">
+ <label>Approve if at least</label><input class="n" type="number" id="meta" min="1" max="100"><span class="cinza">% of the target changes and at most</span>
+ <input class="n" type="number" id="queda" min="0" max="100"><span class="cinza">% of each guard changes</span>
+ <label style="margin-left:14px">Budget</label><input class="n" type="number" id="orc" min="10"><span class="cinza" id="custo"></span>
+</div>
+<div class="linha"><button id="bJ" onclick="julgar()"><b>Judge</b></button><button id="bP" onclick="preencher()">The AI writes the questions</button><button id="bS" onclick="salvar(true)">Save lists</button><span id="passo" class="cinza"></span></div>
+<div id="barra"><div id="pct"></div></div>
+</fieldset>
+<fieldset><legend>Verdict</legend><div id="vd" class="cinza">No judgment yet.</div></fieldset>
+<script>
+const $=i=>document.getElementById(i),G=['alvo','parecidas','gerais'];
+const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const v=n=>String(n);
+async function api(r,c){const o=c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{};
+ const x=await fetch('/api/'+r,o);const j=await x.json();if(!x.ok)throw new Error(j.erro||'error');return j}
+let S=null,posto='',ultV='';
+const atual=()=>S&&S.edicoes.find(e=>e.chave==$('ed').value);
+function corpo(){const c={chave:$('ed').value,meta:$('meta').value,queda:$('queda').value,orcamento:$('orc').value};G.forEach(g=>c[g]=$(g).value);return c}
+function poe(e){G.forEach(g=>$(g).value=e.listas[g].join('\n'));$('meta').value=e.meta;$('queda').value=e.queda;$('orc').value=e.orcamento;posto=e.chave+':'+e.versao}
+function contas(e){G.forEach(g=>{const c=e.contas[g];
+  $('c_'+g).innerHTML='<b>'+c.treino+'</b> training · <b>'+c.reservadas+'</b> held-out'+(c.gastas?' · '+c.gastas+' spent':'')+(c.ajuste?' · <span class="ruim">'+c.ajuste+' discarded (used in the fit)</span>':'')});
+ $('custo').innerHTML='questions to the model · this judgment uses <b style="color:'+(e.custo>e.orcamento?'#ff7a7a':'#dfe6f5')+'">'+e.custo+'</b>';
+ $('esp').textContent='"'+e.esperado+'"';$('desc').textContent=e.tipo+': '+e.descricao}
+function grupo(t,r,g,p){if(!r)return '<small>did not run</small>';const x=r[g];if(x.pct==null)return '<small>no questions</small>';
+ if(g=='alvo'){const ok=x.pct>=p.meta;return '<div class="v '+(ok?'sim':'nao')+'">'+x.ok+' of '+x.n+'</div><small>'+v(x.pct)+'% changed (goal '+v(p.meta)+'%)'+(x.ja?' · '+x.ja+' already answered the word':'')+'</small>'}
+ const ok=x.pct<=p.queda;return '<div class="v '+(ok?'sim':'nao')+'">'+x.mudaram+' of '+x.n+'</div><small>'+v(x.pct)+'% changed (maximum '+v(p.queda)+'%)'+(x.garante!=null?' · real leak below '+v(x.garante)+'%':'')+'</small>'}
+function veredito(e){const vs=e.vereditos;if(!vs.length)return 'No judgment yet. Fill in the lists and click Judge.';
+ const a=vs[0],cl=a.resultado=='aprovada'?'sim':(a.resultado.startsWith('passou')?'meio':'nao');
+ let h='<span class="selo '+cl+'">'+esc(a.resultado.toUpperCase())+'</span> <span class="cinza" style="margin-left:10px">'+esc(a.quando)+' · '+a.passadas+' questions to the model'+(a.limpo?' · model returned to the original':' · <span class="ruim">the model was left edited, check it</span>')+'</span>';
+ if(a.resultado.startsWith('passou'))h+='<div class="cinza" style="margin-top:6px">Passed training, but there were no new held-out target questions. Write or generate more and judge again.</div>';
+ const nomes={alvo:'Must change',parecidas:'Similar',gerais:'General'};
+ const fases=[['treino','Training, direct answer'],['amostragem','Training, with sampling (temperature 0.6)'],['reservado','Held-out (ran once; now spent)']];
+ for(const [f,rot] of fases){if(f=='amostragem'&&!a.amostragem&&!a.falsas)continue;h+='<div class="cinza" style="margin-top:12px">'+rot+'</div><div class="placar">'+G.map(g=>'<div><h5>'+nomes[g]+'</h5>'+grupo(f,a[f],g,a)+'</div>').join('')+'</div>';
+  if(f=='amostragem'&&a.falsas){const pior=Math.max(...a.falsas.map(x=>x.pct||0)),ok=pior<a.meta;h+='<div class="cinza" style="margin-top:12px">Fake edits (same row, same size, random direction)</div><div class="placar"><div style="grid-column:span 3"><h5>Must change, with each fake edit</h5><div class="v '+(ok?'sim':'nao')+'">'+a.falsas.map(x=>x.ok+' of '+x.n).join(' · ')+'</div><small>'+(ok?'A random change of the same size does not do what the edit does: the effect comes from the direction.':'A random change of the same size does the same: the effect does not come from the direction.')+'</small></div></div>'}}
+ if(a.n_falhas)h+='<details open><summary style="cursor:pointer;color:#4da3ff">'+a.n_falhas+' questions outside the rule</summary><table><tr><th>Phase</th><th>List</th><th>Question</th><th>Original</th><th>With the edit</th></tr>'+
+  a.falhas.map(l=>'<tr><td>'+(l.fase=='treino'?'training':'held-out')+'</td><td>'+nomes[l.grupo]+'</td><td>'+esc(l.pergunta)+'</td><td>'+esc(l.antes)+'</td><td class="ruim">'+esc(l.depois)+'</td></tr>').join('')+'</table></details>';
+ if(vs.length>1)h+='<div class="cinza" style="margin-top:12px">Previous judgments</div><table class="hist">'+vs.slice(1).map(x=>'<tr><td>'+esc(x.quando)+'</td><td>'+esc(x.resultado)+'</td><td>target '+(x.treino?x.treino.alvo.ok+' of '+x.treino.alvo.n:'–')+' in training'+(x.reservado?', '+x.reservado.alvo.ok+' of '+x.reservado.alvo.n+' in held-out':'')+'</td></tr>').join('')+'</table>';
+ return h}
+function troca(){const e=atual();if(!e)return;poe(e);contas(e);ultV='';desenha()}
+function desenha(){const e=atual();if(!e)return;const j=JSON.stringify(e.vereditos);if(j!=ultV){ultV=j;$("vd").innerHTML=veredito(e)}}
+async function ver(){let s;try{s=await api('prova_estado')}catch(e){return}
+ const era=$('ed').value;S=s;
+ const op=s.edicoes.map(e=>'<option value="'+e.chave+'">'+esc(e.tipo+': '+e.nome)+'</option>').join('');
+ if($('ed').dataset.op!=op){$('ed').innerHTML=op;$('ed').dataset.op=op;if(era)$('ed').value=era;if(!$('ed').value&&s.edicoes.length)$('ed').value=s.edicoes[0].chave}
+ for(const b of ['bJ','bP','bS'])$(b).disabled=s.job.rodando||!s.edicoes.length;
+ $('pct').style.width=(s.job.rodando?s.job.pct:0)+'%';
+ $('passo').innerHTML=s.job.rodando?esc(s.job.passo||'working')+'…':(s.job.erro?'<span class="ruim">'+esc(s.job.erro)+'</span>':'');
+ const e=atual();if(!e){$("vd").textContent='No edit created yet. Create one in the Areas tab or in Answer swap.';return}
+ const foco=document.activeElement&&document.activeElement.tagName=='TEXTAREA';
+ if(posto!=e.chave+':'+e.versao&&!foco)poe(e);
+ contas(e);desenha()}
+function erro(e){$('passo').innerHTML='<span class="ruim">'+esc(e.message||e)+'</span>'}
+async function salvar(av){try{await api('prova_salvar',corpo());if(av)$('passo').textContent='lists saved';ver()}catch(e){erro(e)}}
+async function julgar(){const e=atual();try{await api('prova_salvar',corpo());await ver();const x=atual();
+ if(!confirm('Judge "'+x.nome+'"?\nIt takes '+x.custo+' questions to the model (about '+Math.max(1,Math.round(x.custo*1.2/60))+' min). During that time the other programs lose access to the model.\nHeld-out questions that run are then spent.'))return;
+ await api('prova_julgar',corpo());document.activeElement.blur();ver()}catch(e){erro(e)}}
+async function preencher(){try{if(!confirm('The model will write new questions and add them to the lists (about 1 minute).'))return;await api('prova_preencher',corpo());document.activeElement.blur();ver()}catch(e){erro(e)}}
+ver();setInterval(ver,2000);
+</script></body></html>
+
+<!-- ===== TAB receitas (was receitas.html) ===== -->
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Recipes - Live weights</title>
+<style>
+body{margin:14px}
+.linha{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
+textarea{width:100%;box-sizing:border-box;min-height:130px;resize:vertical;margin-top:6px}
+.cartao{border:1px solid #1b2747;border-radius:10px;padding:14px 16px;margin-bottom:12px;background:#0d1730}
+.cartao.on{border-color:#ffa64d;box-shadow:0 0 0 1px rgba(255,166,77,.35)}
+.cartao h3{margin:0;font-size:16px;color:#fff;display:flex;align-items:center;gap:10px}
+.cartao h3 span{flex:1}
+.liga{position:relative;width:44px;height:24px;border-radius:12px;background:#24345c;border:0;padding:0;cursor:pointer;flex:none}
+.liga::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#8fa3cf;transition:left .15s}
+.liga.on{background:#ffa64d}.liga.on::after{left:23px;background:#fff}
+.placar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.placar > div{border:1px solid #1b2747;border-radius:10px;padding:10px 12px;background:#0b1428}
+.placar h5{margin:0 0 6px;font-size:13px;color:#8fa3cf;font-weight:500}
+.placar .v{font-size:22px;font-weight:600;color:#fff}
+.placar small{display:block;color:#8fa3cf;margin-top:2px}
+.sim{color:#5fe08a}.nao{color:#ff7a7a}
+#barra{height:8px;border-radius:5px;background:#0b1224;border:1px solid #1b2747;overflow:hidden;margin:6px 0 12px}
+#barra div{height:100%;width:0;background:linear-gradient(90deg,#3a7bd5,#5fd0ff)}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+</style>
+<link rel="stylesheet" href="/tema.css?9">
+</head><body>
+<div class="cinza" style="margin-bottom:10px">Ready-made edits, taken from other people's work, that turn on and off with one click. Each one has its own measurement: the same questions with the original model, with the recipe and with a control (the same math with an arbitrary direction).</div>
+<div class="linha"><span id="passo" class="cinza"></span></div><div id="barra"><div id="pct"></div></div>
+<div id="cartoes" class="cinza">loading…</div>
+<script>
+const $=i=>document.getElementById(i);
+const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const m=n=>Number(n).toLocaleString('en-US'),v=n=>String(n);
+async function api(r,c){const o=c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{};
+ const x=await fetch('/api/'+r,o);const j=await x.json();if(!x.ok)throw new Error(j.erro||'error');return j}
+let S=null,ult='',rasc={};
+function braco(t,r,base,n){const d=base&&r.tokens!=null&&t!='Original model'?Math.round(100*(r.tokens-base.tokens)/base.tokens):null;
+ return '<div><h5>'+t+'</h5><div class="v">'+m(r.tokens)+' tokens'+(d==null?'':' <span class="'+(d<0?'sim':'nao')+'" style="font-size:15px">'+(d>0?'+':'')+d+'%</span>')+'</div><small><span class="'+(r.certas==n?'sim':(base&&r.certas<base.certas?'nao':''))+'">'+r.certas+' of '+n+' correct</span>'+(r.limite?' · <span class="nao">'+r.limite+' hit the limit</span>':' · none hit the limit')+'</small></div>'}
+function cel(x){return x?'<td class="n">'+m(x.tokens)+(x.limite?' <span class="nao">(limit)</span>':'')+'</td><td class="'+(x.certo?'sim':'nao')+'">'+esc(x.ultimo||'–')+'</td>':'<td></td><td></td>'}
+function cartao(r,oc){const md=r.medida,ed=(md&&md.edicao&&Object.keys(md.edicao).length?md.edicao:r.edicao)||{};
+ let h='<div class="cartao '+(r.ligada?'on':'')+'"><h3><button class="liga '+(r.ligada?'on':'')+'" '+oc+' onclick="ligar(\''+r.id+'\','+(r.ligada?0:1)+')"></button><span>'+esc(r.nome)+'</span><span class="'+(r.ligada?'':'cinza')+'" style="flex:none;font-size:12px;font-weight:400;'+(r.ligada?'color:#ffa64d':'')+'">'+(r.ligada?'on':'off')+'</span></h3>'+
+  '<div style="margin-top:8px">'+esc(r.faz)+'</div><div class="cinza" style="margin-top:4px">Source: '+esc(r.fonte)+' · changes '+r.alvos.map(esc).join(' and ')+'</div>';
+ const ks=Object.keys(ed);if(ks.length)h+='<div class="cinza" style="margin-top:4px">Edit size: '+ks.map(k=>esc(k.replace('.ffn_down_shexp.weight','').replace('blk.','layer '))+' changed '+v(ed[k].mudou_pct)+'% ('+v(ed[k].sobra_pct)+'% of the direction left after quantization)').join(' · ')+'</div>';
+ if(md){const s=md.resumo;h+='<div class="cinza" style="margin-top:12px">Measurement of '+esc(md.quando)+' · '+md.n+' questions, with thinking, up to '+m(md.limite)+' tokens each</div><div class="placar">'+braco('Original model',s.original,null,md.n)+braco('With the recipe',s.receita,s.original,md.n)+braco('Control: random direction',s.acaso,s.original,md.n)+'</div>'+
+  '<table><tr><th>Question</th><th>Correct</th><th class="n">Original</th><th></th><th class="n">Recipe</th><th></th><th class="n">Random</th><th></th></tr>'+md.itens.map(i=>'<tr><td>'+esc(i.pergunta)+'</td><td>'+esc(i.gabarito)+'</td>'+cel(i.original)+cel(i.receita)+cel(i.acaso)+'</tr>').join('')+'</table>'}
+ h+='<div class="cinza" style="margin-top:12px">Measurement questions (one per line: question =&gt; correct number)</div><textarea id="p_'+r.id+'" oninput="rasc[\''+r.id+'\']=this.value">'+esc(rasc[r.id]!=null?rasc[r.id]:r.perguntas.join('\n'))+'</textarea>'+
+  '<div class="linha"><button '+oc+' onclick="medir(\''+r.id+'\')"><b>Measure</b></button><label>token limit per answer</label><input type="number" id="l_'+r.id+'" value="'+(rasc['l_'+r.id]||(md?md.limite:2500))+'" oninput="rasc[\'l_'+r.id+'\']=this.value" style="width:90px"><span class="cinza">runs each question three times; at the end the recipe goes back to how it was</span></div>';
+ return h+'</div>'}
+async function ver(){let s;try{s=await api('receitas_estado')}catch(e){return}
+ $('pct').style.width=(s.job.rodando?s.job.pct:0)+'%';
+ $('passo').innerHTML=s.job.rodando?esc(s.job.passo||'working')+'…':(s.job.erro?'<span class="nao">'+esc(s.job.erro)+'</span>':'');
+ const j=JSON.stringify([s.receitas,s.job.rodando]);S=s;const foco=document.activeElement&&['TEXTAREA','INPUT'].includes(document.activeElement.tagName);
+ if(j!=ult&&!foco){ult=j;$("cartoes").innerHTML=s.receitas.map(r=>cartao(r,s.job.rodando?'disabled':'')).join('')}}
+function erro(e){$('passo').innerHTML='<span class="nao">'+esc(e.message||e)+'</span>'}
+async function ligar(id,l){try{await api('receitas_ligar',{id:id,ligada:l});ult='';ver()}catch(e){erro(e)}}
+async function medir(id){const ps=$('p_'+id).value.split('\n').map(x=>x.trim()).filter(x=>x),lim=+$('l_'+id).value||2500;
+ if(!confirm('Measure with '+ps.length+' questions, three times each (original, recipe and control)?\nIt may take several minutes, and during that time the other programs lose access to the model.'))return;
+ try{await api('receitas_medir',{id:id,perguntas:ps,limite:lim});document.activeElement.blur();ult='';ver()}catch(e){erro(e)}}
+ver();setInterval(ver,2000);
+</script></body></html>
+
+<!-- ===== TAB triagem (was triagem.html) ===== -->
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Triage - Live weights</title>
+<style>
+body{margin:14px}
+.linha{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
+textarea{width:100%;box-sizing:border-box;min-height:110px;resize:vertical;margin-top:6px}
+.num{display:inline-flex;width:22px;height:22px;border-radius:50%;background:#3a7bd5;color:#fff;align-items:center;justify-content:center;font-size:12px;font-weight:700;margin-right:6px}
+.placar{display:flex;gap:26px;margin:10px 0;flex-wrap:wrap}
+.placar b{display:block;font-size:20px;color:#fff;font-weight:600}
+.sim{color:#5fe08a}.nao{color:#ff7a7a}.meio{color:#ffa64d}
+#barra{height:8px;border-radius:5px;background:#0b1224;border:1px solid #1b2747;overflow:hidden;margin:6px 0 12px}
+#barra div{height:100%;width:0;background:linear-gradient(90deg,#3a7bd5,#5fd0ff)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+#cv{width:100%;display:block;border-radius:8px;background:#060a14;cursor:crosshair}
+#dica{min-height:20px;margin:6px 0}
+.duas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
+.selo{display:inline-block;padding:2px 9px;border-radius:6px;font-size:12px;font-weight:600}
+.selo.sim{background:rgba(70,200,120,.16);border:1px solid rgba(70,200,120,.5)}
+.selo.nao{background:rgba(255,90,90,.14);border:1px solid rgba(255,90,90,.5)}
+.selo.meio{background:rgba(143,163,207,.12);border:1px solid #2a3a63;color:#8fa3cf}
+details summary{cursor:pointer;color:#4da3ff}
+</style>
+<link rel="stylesheet" href="/tema.css?9">
+</head><body>
+<div class="linha" style="margin-top:0"><span id="passo" class="cinza">The working order: measure the intact model, scan the weights for candidates, test each candidate against a control and only then give it a name.</span></div>
+<div id="barra"><div id="pct"></div></div>
+<div class="duas">
+<fieldset><legend><span class="num">1</span>Baseline: the intact model</legend>
+ <div id="base" class="cinza">Not measured yet.</div>
+ <details id="dPerg"><summary>Questions (one per line: [group] question =&gt; correct number)</summary><textarea id="perg"></textarea></details>
+ <div class="linha"><button id="bBase" onclick="base()"><b>Measure the intact model</b></button><label>token limit per answer</label><input type="number" id="lim" value="4000" style="width:90px"></div>
+</fieldset>
+<fieldset><legend><span class="num">3</span>Tests and names</legend>
+ <div id="testes" class="cinza">No candidate tested yet. Click Test on a candidate from step 2.</div>
+</fieldset>
+</div>
+<fieldset><legend><span class="num">2</span>Weight scan <span id="vQ" class="cinza" style="font-weight:400"></span></legend>
+ <div class="linha"><button id="bVar" onclick="varrer()"><b>Scan the weights</b></button><span class="cinza">reads the matrices from disk, without using the model. In each one it measures how much the strongest direction concentrates. Each row of the map is a matrix type, each column a layer; bright = far from normal for that type.</span></div>
+ <canvas id="cv" height="10"></canvas><div id="dica" class="cinza"></div>
+ <div id="cand"></div>
+</fieldset>
+<script>
+const $=i=>document.getElementById(i);
+const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const m=n=>Number(n).toLocaleString('en-US'),v=n=>String(n);
+async function api(r,c){const o=c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{};
+ const x=await fetch('/api/'+r,o);const j=await x.json();if(!x.ok)throw new Error(j.erro||'error');return j}
+let S=null,ult='',posto=false,FAM=[],geo=null;
+const RAMPA=[[10,16,34],[24,44,120],[36,120,190],[60,200,190],[255,211,92],[255,255,255]];
+function cor(f){const p=Math.min(.9999,Math.max(0,f))*(RAMPA.length-1),i=Math.floor(p),u=p-i,A=RAMPA[i],B=RAMPA[i+1];return 'rgb('+[0,1,2].map(k=>Math.round(A[k]+(B[k]-A[k])*u)).join(',')+')'}
+function vered(t){const c=t.veredito.startsWith('promising')?'sim':(t.veredito.startsWith('essential')?'nao':'meio');return '<span class="selo '+c+'">'+esc(t.veredito)+'</span>'}
+function mapa(){const vr=S.varredura,cv=$('cv');if(!vr){cv.height=10;return}
+ FAM=Object.entries(vr.familias).filter(([f,x])=>x.camadas.length>=6).sort((a,b)=>(b[1].edit-a[1].edit)||a[0].localeCompare(b[0]));
+ const W=cv.clientWidth,rot=230,ch=17,L=48,cw=(W-rot)/L;cv.width=W;cv.height=FAM.length*ch+20;geo={rot,ch,cw};
+ const c=cv.getContext('2d');c.font='11px ui-monospace,Consolas,monospace';c.textBaseline='middle';
+ for(let k=0;k<L;k+=4){c.fillStyle='#5f73a3';c.fillText(k,rot+k*cw+2,9)}
+ FAM.forEach(([f,x],i)=>{const y=20+i*ch;c.fillStyle=x.edit?'#cfd9f2':'#5f73a3';c.fillText(f.replace('.weight',''),4,y+ch/2);
+  for(const t of x.camadas){c.fillStyle=cor(Math.max(0,t.fora)/8);c.fillRect(rot+t.camada*cw,y+1,cw-1,ch-2);
+   const ts=S.testes[t.nome];if(ts){c.strokeStyle=ts.veredito.startsWith('promising')?'#5fe08a':(ts.veredito.startsWith('essential')?'#ff7a7a':'#8fa3cf');c.lineWidth=2;c.strokeRect(rot+t.camada*cw+1,y+2,cw-3,ch-4)}}})}
+function celula(e){if(!geo)return null;const r=$('cv').getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top-20;const i=Math.floor(y/geo.ch),k=Math.floor((x-geo.rot)/geo.cw);
+ if(i<0||i>=FAM.length||k<0)return null;return FAM[i][1].camadas.find(t=>t.camada==k)||null}
+$('cv').onmousemove=e=>{const t=celula(e);$('dica').innerHTML=t?'<b style="color:#dfe6f5">'+esc(t.nome)+'</b> · the strongest direction carries '+v(t.conc)+'% of the matrix · '+(t.fora>0?v(t.fora)+' deviations above normal for the type':'within normal')+(t.rep!=null?' · similarity to the neighbour '+v(t.rep):'')+(t.edit?' · click to test':' · not editable live'):''};
+$('cv').onclick=e=>{const t=celula(e);if(t&&t.edit)testar(t.nome)};
+function desenha(){const oc=S.job.rodando?'disabled':'',b=S.base;
+ if(b){const s=b.resumo,G=S.grupos||{},its=b.itens.slice().sort((a,c)=>(a.certo-c.certo)||((c.sobra||0)-(a.sobra||0))||(c.tokens-a.tokens));
+  const sabia=x=>x.sabia==null?'<span class="cinza">–</span>':(x.sabia>=1?'<span class="cinza">only at the end</span>':'<span class="meio">'+(x.sabia==0?'without reasoning':'at '+Math.round(100*x.sabia)+'% of the reasoning')+'</span>');
+  const gr={};for(const x of b.itens){const g=gr[x.grupo||'']=gr[x.grupo||'']||{n:0,c:0,t:0,s:0};g.n++;g.c+=x.certo?1:0;g.t+=x.tokens;g.s+=x.sobra||0}
+  $('base').innerHTML='<div class="placar"><div><b class="'+(s.certas==s.n?'sim':'nao')+'">'+s.certas+' of '+s.n+'</b>correct</div><div><b>'+m(s.tokens)+'</b>tokens spent</div><div><b class="'+(s.sobra?'meio':'')+'">'+m(s.sobra||0)+'</b>tokens reasoned after already knowing</div><div><b class="'+(s.limite?'nao':'')+'">'+s.limite+'</b>hit the limit</div></div>'+
+   '<div class="cinza" style="margin-bottom:8px">measured on '+esc(b.quando)+', up to '+m(b.limite)+' tokens · '+Object.entries(gr).map(([g,x])=>esc(G[g]||g||'no group')+': '+x.c+' of '+x.n+' correct, '+m(x.s)+' surplus').join(' · ')+'</div>'+
+   '<div style="max-height:330px;overflow:auto"><table><tr><th>Worst first</th><th>Correct</th><th>Answered</th><th class="n">Tokens</th><th>Already knew the answer</th><th class="n">Surplus</th></tr>'+its.map(x=>'<tr><td>'+esc(x.pergunta)+'</td><td>'+esc(x.gabarito)+'</td><td class="'+(x.certo?'sim':'nao')+'">'+esc(x.ultimo||'–')+(x.limite?' (limit)':'')+'</td><td class="n">'+m(x.tokens)+'</td><td>'+sabia(x)+'</td><td class="n">'+(x.sobra?m(x.sobra):'')+'</td></tr>').join('')+'</table></div>'}
+ const ts=Object.entries(S.testes).sort((a,c)=>(c[1].veredito.startsWith('promising')-a[1].veredito.startsWith('promising'))||a[1].custo_pct-c[1].custo_pct);
+ const pc=n=>(n>0?'+':'')+v(n)+'%';
+ if(ts.length&&b)$('testes').innerHTML='<div class="cinza" style="margin-bottom:6px">Cost = tokens spent; a wrong answer counts as the whole cap. Measured on the most expensive baseline questions, against controls that change the tensor by the same amount.</div><table><tr><th>Name given by the AI</th><th>Where</th><th>Verdict</th><th class="n">Correct</th><th class="n">Cost</th><th class="n">Controls</th></tr>'+ts.map(([n,t])=>'<tr><td><b style="color:#dfe6f5">'+esc(t.nome||'(unnamed)')+'</b></td><td>'+esc(t.familia.replace('.weight',''))+'<br><span class="cinza">layer '+t.camada+' · tensor changed '+v(t.mudou_pct)+'%</span></td><td>'+vered(t)+'</td><td class="n">'+t.edicao.certas+' <span class="cinza">(was '+t.base.certas+' of '+t.n+')</span></td><td class="n '+(t.custo_pct<0?'sim':(t.custo_pct>0?'nao':''))+'">'+pc(t.custo_pct)+'</td><td class="n cinza">'+t.controles.map(c=>pc(c.custo_pct)+' · '+c.certas+' correct · changed '+v(c.mudou_pct)+'%').join('<br>')+'</td></tr>').join('')+'</table>';
+ const vr=S.varredura;$('vQ').textContent=vr?'· '+vr.matrizes+' matrices read on '+vr.quando:'';
+ if(vr){const todos=[];for(const [f,x] of Object.entries(vr.familias))for(const t of x.camadas)if(t.edit)todos.push(t);
+  todos.sort((a,c)=>c.fora-a.fora);
+  $('cand').innerHTML='<div class="cinza" style="margin:8px 0 4px">Candidates: the editable matrices furthest from normal for their type</div><table><tr><th>Tensor</th><th class="n">Strongest direction</th><th class="n">Above normal</th><th class="n">Match with neighbour</th><th></th></tr>'+
+   todos.slice(0,14).map(t=>{const ts=S.testes[t.nome];return '<tr><td>'+esc(t.nome)+'</td><td class="n">'+v(t.conc)+'%</td><td class="n">'+v(t.fora)+' deviations</td><td class="n">'+(t.rep==null?'–':v(t.rep))+'</td><td>'+(ts?vered(ts):'<button '+oc+' onclick="testar(\''+t.nome+'\')">Test</button>')+'</td></tr>'}).join('')+'</table>'}
+ mapa()}
+async function ver(){let s;try{s=await api('triagem_estado')}catch(e){return}
+ for(const b of ['bBase','bVar'])$(b).disabled=s.job.rodando;
+ $('pct').style.width=(s.job.rodando?s.job.pct:0)+'%';
+ if(s.job.rodando)$('passo').innerHTML=esc(s.job.passo||'working')+'…';else if(s.job.erro)$('passo').innerHTML='<span class="nao">'+esc(s.job.erro)+'</span>';else if(S&&S.job.rodando)$('passo').textContent='done';
+ if(!posto){$('perg').value=s.perguntas.join('\n');if(s.base)$('lim').value=s.base.limite;posto=true}
+ const j=JSON.stringify([s.base&&s.base.quando,s.varredura&&s.varredura.quando,s.testes,s.job.rodando]);S=s;if(j!=ult){ult=j;desenha()}}
+function erro(e){$('passo').innerHTML='<span class="nao">'+esc(e.message||e)+'</span>'}
+async function base(){const ps=$('perg').value.split('\n').map(x=>x.trim()).filter(x=>x);
+ if(!confirm('Measure the intact model on '+ps.length+' questions?\nIt then cuts the reasoning partway to see when the model already knew the answer. Takes a few minutes and deletes the old tests, which were measured against the previous baseline.'))return;
+ try{await api('triagem_base',{perguntas:ps,limite:+$('lim').value||4000});ver()}catch(e){erro(e)}}
+async function varrer(){try{await api('triagem_varrer',{});ver()}catch(e){erro(e)}}
+async function testar(n){if(S.job.rodando)return;if(!S.base)return erro(new Error('Measure the baseline first (step 1).'));
+ if(!confirm('Test '+n+'?\nRemoves the strongest direction from this tensor and runs the '+Math.min(16,S.base.itens.length)+' most expensive questions three times (the edit and two controls). Meanwhile, other programs lose access to the model. At the end the tensor goes back to the original.'))return;
+ try{await api('triagem_testar',{nome:n});ver()}catch(e){erro(e)}}
+window.addEventListener('resize',()=>{if(S)mapa()});
+ver();setInterval(ver,2000);
+</script></body></html>
+
+<!-- ===== TAB troca (was troca.html) ===== -->
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Answer swap - Live weights</title>
+<style>
+body{font:12px Tahoma,Verdana,sans-serif;background:#f0f0f0;color:#000;margin:8px}
+fieldset{border:1px solid #a0a0a0;margin:0 0 8px;padding:6px 8px;background:#f0f0f0}
+legend{padding:0 4px}
+table{border-collapse:collapse;background:#fff;width:100%}
+th,td{border:1px solid #c8c8c8;padding:3px 6px;text-align:left;vertical-align:top}
+th{background:#e4e4e4;font-weight:normal}
+button{font:12px Tahoma;padding:2px 10px;margin-right:4px}
+input[type=text]{font:12px Tahoma;box-sizing:border-box;padding:3px 4px}
+.ok{color:#006400}.ruim{color:#b00000}.cinza{color:#666}
+.barra{height:14px;background:#fff;border:1px solid #a0a0a0;position:relative}
+.barra div{height:100%;background:#3a7bd5}
+.linha{display:flex;gap:8px;align-items:center;margin:4px 0}
+.grade{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+tr.mudou td{background:#fdeeee}
+tr.desl td{color:#888}
+.res{background:#fff;border:1px solid #c8c8c8;padding:6px;margin:4px 0;min-height:34px}
+a{color:#00008b}
+</style>
+<link rel="stylesheet" href="/tema.css?5">
+</head><body>
+<div class="linha"><b>Answer swap</b> <span class="cinza">pick a question, give the new answer, see what else changed</span>
+<span style="flex:1"></span></div>
+
+<fieldset><legend>Status</legend>
+<div class="linha">Model port: <b id="porta"></b></div>
+<div class="linha"><span id="passo">no job running</span><div class="barra" style="flex:1"><div id="prog" style="width:0"></div></div></div>
+<div id="erro" class="ruim"></div>
+</fieldset>
+
+<fieldset><legend>1. New swap</legend>
+<div class="linha">Question: <input type="text" id="np" style="flex:3" placeholder="What does a hen lay? Answer with one word.">
+New answer: <input type="text" id="nr" style="flex:1" placeholder="Pumpkin">
+<button id="bCriar" onclick="criar()"><b>Swap</b></button></div>
+<div class="cinza">Takes about a minute and a half per piece of the new word. Works best with questions that have a short answer.</div>
+</fieldset>
+
+<fieldset><legend>2. Swaps made</legend>
+<table><thead><tr><th style="width:60px">On</th><th>Question</th><th>Original answer</th><th>New answer</th><th>Answers now</th><th style="width:70px"></th></tr></thead>
+<tbody id="trocas"></tbody></table>
+<div class="linha"><button onclick="ligar('todas',1)">Turn all on</button><button onclick="ligar('todas',0)">Turn all off</button>
+<span class="cinza" id="resumo"></span></div>
+</fieldset>
+
+<div class="grade">
+<fieldset><legend>3. Ask (with the swaps and without them)</legend>
+<div class="linha"><input type="text" id="pq" style="flex:1" placeholder="Write any question, for example the same one in other words" onkeydown="if(event.key=='Enter')perguntar()">
+<button onclick="perguntar()">Ask</button></div>
+<table><thead><tr><th style="width:50%">With the swaps on</th><th>Original model</th></tr></thead>
+<tbody><tr><td class="res" id="rc"></td><td class="res" id="rs"></td></tr></tbody></table>
+<div id="rv" class="cinza"></div>
+</fieldset>
+
+<fieldset><legend>4. What else changed (control set)</legend>
+<div class="linha"><b id="bres"></b></div>
+<div class="linha"><input type="text" id="bq" style="flex:1" placeholder="Add a question to the control set" onkeydown="if(event.key=='Enter')bat()">
+<button onclick="bat()">Add</button>
+<label><input type="checkbox" id="so" onchange="ver()"> only the ones that changed</label></div>
+<div style="max-height:420px;overflow:auto">
+<table><thead><tr><th>Question</th><th>Original</th><th>Now</th><th style="width:24px"></th></tr></thead><tbody id="bat"></tbody></table></div>
+</fieldset>
+</div>
+
+<script>
+const $=i=>document.getElementById(i);
+const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+async function api(r,c){const o=c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{};
+ const x=await fetch('/api/'+r,o);const j=await x.json();if(!x.ok)throw new Error(j.erro||'error');return j}
+function erro(e){$('erro').textContent=e&&e.message?e.message:(e||'')}
+let E=null;
+async function ver(){let s;try{s=await api('troca_estado')}catch(e){return}
+ E=s;const j=s.job;
+ $('porta').innerHTML=s.porta_fechada?'<span class="ruim">CLOSED to the other programs (a swap is on or a job is running)</span>':'<span class="ok">open (weights identical to disk)</span>';
+ $('passo').textContent=j.rodando?(j.passo||'working')+'…':(j.fim?'last job finished at '+j.fim:'no job running');
+ $('prog').style.width=(j.rodando?j.pct:0)+'%';
+ if(j.erro&&!j.rodando)$('erro').textContent=j.erro;
+ $('bCriar').disabled=j.rodando;
+ $('trocas').innerHTML=s.trocas.length?s.trocas.map(t=>{const ok=t.ligada?(t.agora===t.nova):(t.agora===t.original);
+  return '<tr class="'+(t.ligada?'':'desl')+'"><td><input type="checkbox" '+(t.ligada?'checked':'')+' '+(j.rodando?'disabled':'')+' onchange="ligar(\''+t.id+'\',this.checked?1:0)"></td><td>'+esc(t.pergunta)+'</td><td>'+esc(t.original)+'</td><td><b>'+esc(t.nova)+'</b></td><td class="'+(ok?'ok':'ruim')+'">'+esc(t.agora||'')+'</td><td><button '+(j.rodando?'disabled':'')+' onclick="apagar(\''+t.id+'\')">Delete</button></td></tr>'}).join(''):'<tr><td colspan="6" class="cinza">No swaps yet. Write a question and the new answer above.</td></tr>';
+ const lig=s.trocas.filter(t=>t.ligada).length;$('resumo').textContent=s.trocas.length+' swap(s), '+lig+' on · '+s.biblioteca+' protection states';
+ const med=s.bateria.filter(b=>b.agora!=null&&b.base!=null&&!b.trocada),mud=med.filter(b=>b.mudou);
+ $('bres').innerHTML=!s.bateria.length?'<span class="cinza">control set is empty</span>':!med.length?'<span class="cinza">not measured yet</span>':mud.length?'<span class="ruim">'+mud.length+' of '+med.length+' control answers changed</span>':'<span class="ok">none of the '+med.length+' control answers changed</span>';
+ const so=$('so').checked;
+ $('bat').innerHTML=s.bateria.filter(b=>!so||b.mudou).map(b=>'<tr class="'+(b.mudou?'mudou':'')+'"><td>'+esc(b.pergunta)+(b.trocada?' <span class="cinza">(this is a swap that is on)</span>':'')+'</td><td>'+esc(b.base)+'</td><td>'+esc(b.agora)+'</td><td><a href="#" title="remove from the control set" onclick="tirar(\''+encodeURIComponent(b.pergunta)+'\');return false">✕</a></td></tr>').join('')}
+async function criar(){erro('');const p=$('np').value.trim(),r=$('nr').value.trim();if(!p||!r){erro('Write the question and the new answer.');return}
+ if(!confirm('Swap the answer to this question for "'+r+'"?\nWhile any swap is on, the other programs lose access to the model.'))return;
+ try{await api('troca_criar',{pergunta:p,nova:r});$('np').value='';$('nr').value='';ver()}catch(e){erro(e)}}
+async function ligar(id,v){erro('');try{await api('troca_ligar',{id:id,ligada:v});ver()}catch(e){erro(e);ver()}}
+async function apagar(id){if(!confirm('Delete this swap?'))return;erro('');try{await api('troca_apagar',{id:id});ver()}catch(e){erro(e)}}
+async function perguntar(){erro('');const t=$('pq').value.trim();if(!t)return;$('rc').textContent=$('rs').textContent='…';$('rv').textContent='';
+ try{const j=await api('troca_perguntar',{texto:t});$('rc').textContent=j.com;$('rs').textContent=j.sem;
+  $('rv').innerHTML=j.mudou?'<span class="ruim">The swaps changed this answer.</span>':'<span class="ok">Same answer as the original model.</span>'}catch(e){$('rc').textContent=$('rs').textContent='';erro(e)}}
+async function bat(){erro('');const t=$('bq').value.trim();if(!t)return;try{await api('troca_bateria',{texto:t});$('bq').value='';ver()}catch(e){erro(e)}}
+async function tirar(p){erro('');try{await api('troca_bateria',{tirar:decodeURIComponent(p)});ver()}catch(e){erro(e)}}
+ver();setInterval(ver,1500);
+</script></body></html>
+
