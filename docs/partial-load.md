@@ -8,7 +8,7 @@ What has been run on a real engine, on one machine: the VRAM and RAM block (eigh
 
 **VRAM and RAM.** Set **Layers in VRAM** and click **Apply**: the last layers move to RAM, or back, while the model stays loaded. **Measure** generates 200 tokens with a fixed question and adds a row to a table with VRAM, free RAM, speed, and whether the text is the same as in the first row for that model. Measure works with any engine the panel can reach; moving layers needs Gufo built with the patch in [`engine/gufo-residency`](../engine/gufo-residency) and started with `GUFO_RESIDENCY_DIR`. The tab finds that folder from the running process, so there is nothing to configure. `GUFO_RESIDENCY_MOVABLE` sets how many of the last layers can move. The panel does not see the weights of movable layers: the tab says how many, and the other tabs cannot read or edit them while the control is on.
 
-If you want a **Turn on** / **Turn off** button for the memory control, create `carga/motor.json` with your own commands to restart the engine with and without it:
+If you want a **Turn on** / **Turn off** button for the memory control, create `partial_load/motor.json` with your own commands to restart the engine with and without it:
 
 ```json
 {
@@ -23,7 +23,7 @@ If you want a **Turn on** / **Turn off** button for the memory control, create `
 **Expert use.** This shows whether a few experts do most of the work in what you ask the model. Recording needs the same patched engine.
 
 1. Click **Record**, use the model as you normally do, then **Stop**. To record only, start the engine with `GUFO_RESIDENCY_MOVABLE=0`.
-2. Give the recording a name and click **Save**. It goes to `carga/rastros/` and is analyzed right away. **Analyze** runs it again with other cache sizes, and works without the patched engine.
+2. Give the recording a name and click **Save**. It goes to `partial_load/rastros/` and is analyzed right away. **Analyze** runs it again with other cache sizes, and works without the patched engine.
 3. Read the numbers by their tag:
    - **measured**: how much of the work the most used experts of each layer do, how many different experts each layer used, and the same by request. "Chosen beforehand" picks the experts on the first half of the requests and checks them on the second.
    - **estimated**: a simulation that keeps only N experts per layer in memory and reads the rest from disk. It gives misses per token, VRAM freed and read time per token. Nothing is actually moved. For the read time, fill in **Disk read per expert** or click **Measure the disk**.
