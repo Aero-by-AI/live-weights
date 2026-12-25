@@ -1,5 +1,6 @@
 """The panel tabs."""
 import argparse
+import base64
 import contextlib
 import copy
 import ctypes
@@ -5293,3 +5294,683 @@ def debugger_ligar(srv):
     srv.SEM_TRAVA.update(debugger_rotas())
     srv.SO_DONO.update(set(debugger_rotas()) - {'debugger_estado', 'debugger_esperar'})
     threading.Thread(target=_dep_retoma, daemon=True).start()
+
+
+# ===== trace (was trace.py) =====
+"""Trace: the path of each word through the layers of the loaded model, for any question.
+trace/trabalhador.py does the reading, in a separate process with limits on memory and cores; this section only keeps what it tells.
+Read-only, except "compare with the original" and the breakpoint, which take the edit out of memory for a moment and put it back.
+trace/preparar.py draws the tensors for the comparison page, in the background."""
+
+trace_AQUI = os.path.join(AQUI, 'trace')
+GIB = 1 << 30
+trace_SRV = None
+_trace_T = threading.Lock()
+trace_T = {'p': None, 'modelo': None, 'pronto': None}
+trace_C = {'n': 0, 'ev': [], 'pergunta': '', 'modelo': None, 'rodando': False, 'erro': '', 'ficha': None}
+TQ = {'v': 0, 'fam': None, 'cam': [], 'pesada': False, 'erro': '', 'ev': []}         # touches of the piece the comparison page is showing
+trace_TETO = 800 << 20                       # numbers per tensor: above this there is no drawing
+trace_UNIDADE = 'live-weights-clouds'        # systemd unit that draws the tensors
+
+_P = threading.Lock()
+PREP = {'modelo': None, 'erro': ''}
+_TS = {'arqs': None, 't': {}}
+
+
+def trace_ligar(srv):
+    global trace_SRV
+    trace_SRV = srv
+    srv.SEM_TRAVA.update(trace_rotas())
+    srv.SO_DONO.update({'trace_breakpoint', 'trace_breakpoint_parar', 'trace_comparar', 'trace_comparar_parar', 'trace_decidir', 'trace_decidir_parar'})
+    if os.path.exists(_cmp_arq('json')):                          # the panel went down in the middle of a comparison: the edit goes back
+        threading.Thread(target=pv.insistir, args=('Trace', 'putting the edit back', _cmp_volta), daemon=True).start()
+
+
+# ---------------------------------------------------------------- the tensors to draw
+
+def _trace_tensores():
+    """{name: tensor} of the loaded model, from its GGUF files."""
+    pid, modelo, _ = pv.achar_processo()
+    arqs = pv.arquivos_do_modelo(pid, modelo)
+    if arqs != _TS['arqs']:
+        ts = {}
+        for a in arqs:
+            ts.update(pv.ler_gguf(a))
+        _TS.update(arqs=arqs, t=ts)
+    return _TS['t']
+
+
+def _trace_desenhaveis():
+    return {n: t for n, t in _trace_tensores().items() if n.startswith('blk.') and len(t['dims']) == 2 and min(t['dims']) >= 16 and t['n'] <= trace_TETO and t['tipo'] in pv.LEITURA}
+
+
+def _fam(nome):
+    m = re.match(r'blk\.(\d+)\.(.+?)(\.weight)?$', nome)
+    return (m.group(2), int(m.group(1))) if m else (re.sub(r'\.weight$', '', nome), None)
+
+
+def _nuvem(t):
+    """Where the drawing of a tensor is kept. The name depends on the file, so another model never gets this one's drawing."""
+    chave = f'{os.path.basename(t["arq"])}|{t["pos"]}|{t["bytes"]}|{int(os.path.getmtime(t["arq"]))}'
+    return os.path.join(trace_AQUI, 'nuvens', hashlib.sha1(chave.encode()).hexdigest()[:20] + '.npy')
+
+
+def r_nuvem(_, q):
+    a = _nuvem(_trace_desenhaveis().get(q.get('t') or '') or pv.fim('unknown tensor'))
+    if not os.path.exists(a):
+        pv.fim('This tensor has not been drawn yet.')
+    return {'dados': base64.b64encode(np.ascontiguousarray(np.load(a), '<i2').tobytes()).decode()}
+
+
+def r_preparo(_, q):
+    """Draws what is missing in the background, starting with the piece on the page, and says what is ready."""
+    fam = str(q.get('fam') or '')
+    with _P:
+        ts = _trace_desenhaveis()
+        modelo = _TS['arqs'][0]
+        prontos = {n for n, t in ts.items() if os.path.exists(_nuvem(t))}
+        roda = subprocess.run(['systemctl', 'is-active', '-q', trace_UNIDADE]).returncode == 0
+        if roda and PREP['modelo'] not in (None, modelo):          # another model: the old drawing stops
+            subprocess.run(['systemctl', 'stop', trace_UNIDADE])
+            roda = False
+        if len(prontos) < len(ts):
+            arq = os.path.join(trace_AQUI, 'preparo.json')
+            if fam or not roda:
+                with open(arq + '.tmp', 'w', encoding='utf-8') as f:
+                    json.dump({'fam': fam}, f)
+                os.replace(arq + '.tmp', arq)
+            if not roda and PREP['modelo'] == modelo and PREP.get('feitos') == len(prontos):      # it ran and made no progress: do not insist
+                PREP['erro'] = 'Could not draw all the tensors of this model.'
+            elif not roda:
+                PREP.update(modelo=modelo, erro='', feitos=len(prontos))
+                subprocess.run(['systemd-run', '--collect', '-q', '--unit', trace_UNIDADE, '-p', 'MemoryMax=6G', '-p', 'CPUQuota=800%', '-p', 'CPUWeight=20', '-p', 'Nice=15',
+                                '-p', 'OOMScoreAdjust=950', '-p', f'WorkingDirectory={trace_AQUI}', sys.executable, '-B', os.path.join(trace_AQUI, 'preparar.py')], check=True)
+                roda = True
+        fams = {}
+        for n, t in ts.items():
+            f, c = _fam(n)
+            fams.setdefault(f, []).append([c, n, n in prontos])
+        nomes = {k: [v.get('nome', ''), v.get('faz', '')] for k, v in _tensor_names_carrega()['nomes'].items() if v.get('nome')}
+        return {'familias': {f: sorted(x) for f, x in fams.items()}, 'nomes': nomes, 'prontos': len(prontos), 'total': len(ts), 'rodando': roda, 'erro': PREP['erro']}
+
+
+# ---------------------------------------------------------------- the question
+
+def r_modelos(_, q):
+    """Only the model loaded in the engine can be read, and only on Gufo."""
+    try:
+        pid, atual, _ = pv.achar_processo()
+        motor = pv.info_motor(pid)[0]
+    except (SystemExit, OSError):
+        return {'modelos': [], 'aberto': trace_T['modelo'], 'erro': 'No model is loaded.'}
+    if motor != 'gufo':
+        return {'modelos': [], 'aberto': trace_T['modelo'], 'erro': 'The loaded model is not running on Gufo: only that engine can be read.'}
+    return {'modelos': [{'id': 'principal', 'nome': re.sub(r'-\d{5}-of-\d{5}|\.gguf', '', os.path.basename(atual)), 'nota': 'running now', 'pode': True}], 'aberto': trace_T['modelo']}
+
+
+def _fecha():
+    p, trace_T['p'], trace_T['modelo'], trace_T['pronto'] = trace_T['p'], None, None, None
+    if p and p.poll() is None:
+        p.stdin.close()
+        try:
+            p.wait(3)
+        except subprocess.TimeoutExpired:
+            p.terminate()                       # systemd-run takes along what it opened
+
+
+def _solta():
+    f, trace_C['ficha'] = trace_C['ficha'], None
+    pv.soltar(f)
+
+
+def _trace_ouve(p):
+    for l in p.stdout:
+        try:
+            e = json.loads(l)
+        except ValueError:
+            continue
+        with _trace_T:
+            if trace_T['p'] is not p:
+                return
+            if e['ev'] == 'pronto':
+                trace_T['pronto'] = e
+            elif e.get('corrida', trace_C['n']) != trace_C['n']:
+                continue
+            if e['ev'] in ('peca', 'toque', 'toque_erro'):
+                if e['ev'] != 'toque':
+                    TQ.update(v=TQ['v'] + 1, fam=e['fam'], cam=e.get('cam') or [], pesada=e.get('pesada', False), erro=e.get('msg', ''), ev=[])
+                elif e['fam'] == TQ['fam']:
+                    TQ['ev'] += e['s']
+                continue
+            if e['ev'] == 'erro':
+                trace_C['erro'], trace_C['rodando'] = e['msg'], False
+            elif e['ev'] == 'fim':
+                trace_C['rodando'] = False
+            if e['ev'] in ('escrito', 'fim', 'erro'):
+                _solta()
+            trace_C['ev'].append(e)
+    with _trace_T:
+        if trace_T['p'] is p:
+            trace_T.update(p=None, modelo=None, pronto=None)
+            if trace_C['rodando']:
+                trace_C['rodando'], trace_C['erro'] = False, trace_C['erro'] or 'the reader closed in the middle (out of memory, or the model reloaded?)'
+            _solta()
+
+
+def _trace_abre(modelo):
+    if modelo != 'principal':
+        pv.fim('Only the loaded model can be read.')
+    amb = [f'--setenv={k}={os.environ[k]}' for k in ('PESOS_GGML',) if os.environ.get(k)]
+    p = subprocess.Popen(['systemd-run', '--pipe', '--wait', '--collect', '-q', *amb, '-p', f'MemoryMax={9 * GIB}', '-p', 'CPUQuota=1000%', '-p', 'Nice=5',
+                          '-p', 'OOMScoreAdjust=900', '-p', f'WorkingDirectory={trace_AQUI}', sys.executable, '-B', os.path.join(trace_AQUI, 'trabalhador.py')],
+                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
+    trace_T.update(p=p, modelo=modelo, pronto=None)
+    threading.Thread(target=_trace_ouve, args=(p,), daemon=True).start()
+
+
+def trace_r_abrir(_, q):
+    """Opens the reader before the question. Does not interrupt an answer in progress."""
+    modelo = q.get('modelo') or 'principal'
+    with _trace_T:
+        if trace_C['rodando'] or trace_T['modelo'] == modelo and trace_T['p'] is not None and trace_T['p'].poll() is None:
+            return {'aberto': trace_T['modelo']}
+        _fecha()
+        TQ.update(v=TQ['v'] + 1, fam=None, cam=[], erro='', ev=[])
+        _trace_abre(modelo)
+        return {'aberto': modelo}
+
+
+def trace_r_perguntar(_, q):
+    texto = (q.get('texto') or '').strip()
+    if not texto:
+        pv.fim('Write the question.')
+    if len(texto) > 2000:
+        pv.fim('The question is too long: up to 2,000 characters.')
+    modelo = q.get('modelo') or 'principal'
+    with _trace_T:
+        _solta()
+        ficha = pv.pegar('Trace', 'reading the path of a question', passa=('Editor',))
+        try:
+            if trace_T['modelo'] != modelo or trace_T['p'] is None or trace_T['p'].poll() is not None:
+                _fecha()
+                TQ.update(fam=None, cam=[])
+                _trace_abre(modelo)
+            trace_C.update(n=trace_C['n'] + 1, ev=[trace_T['pronto']] if trace_T['pronto'] else [], pergunta=texto, modelo=modelo, rodando=True, erro='', ficha=ficha)
+            TQ.update(v=TQ['v'] + 1, erro='', ev=[])
+            trace_T['p'].stdin.write(json.dumps({'corrida': trace_C['n'], 'texto': texto, 'max': max(1, min(400, int(q.get('max') or 60)))}) + '\n')
+            trace_T['p'].stdin.flush()
+        except BaseException:
+            trace_C['rodando'] = False
+            pv.soltar(ficha)
+            trace_C['ficha'] = None
+            raise
+        return {'corrida': trace_C['n']}
+
+
+def trace_r_parar(_, q):
+    with _trace_T:
+        if trace_T['p'] and trace_C['rodando']:
+            trace_T['p'].stdin.write('{"parar":1}\n')
+            trace_T['p'].stdin.flush()
+    return {'ok': True}
+
+
+def r_toque(_, q):
+    """The comparison page says which piece it is showing (and repeats it while open) and gets the touches it does not have yet."""
+    fam = str(q.get('fam') or '')
+    if not re.fullmatch(r'[a-z_.]{3,30}', fam):
+        pv.fim('unknown tensor')
+    with _trace_T:
+        aberto = trace_T['modelo'] is not None and trace_C['modelo'] in (None, trace_T['modelo']) and trace_T['p'] is not None and trace_T['p'].poll() is None
+        if aberto:
+            trace_T['p'].stdin.write(json.dumps({'toque': fam}) + '\n')
+            trace_T['p'].stdin.flush()
+        if fam != TQ['fam']:
+            return {'aberto': aberto, 'corrida': trace_C['n'], 'v': -1, 'n': 0, 'ev': []}
+        n = int(q.get('n') or 0) if q.get('v') == TQ['v'] else 0
+        return {'aberto': aberto, 'corrida': trace_C['n'], 'v': TQ['v'], 'cam': TQ['cam'], 'pesada': TQ['pesada'], 'erro': TQ['erro'], 'n': len(TQ['ev']), 'ev': TQ['ev'][n:]}
+
+
+def trace_r_estado(_, q):
+    """The events of the run from number n on (the page only asks for what is missing)."""
+    with _trace_T:
+        n = int(q.get('n') or 0) if int(q.get('corrida') or -1) == trace_C['n'] else 0
+        return {'corrida': trace_C['n'], 'pergunta': trace_C['pergunta'], 'modelo': trace_C['modelo'], 'rodando': trace_C['rodando'], 'erro': trace_C['erro'], 'n': len(trace_C['ev']), 'ev': trace_C['ev'][n:]}
+
+
+# ---------------------------------------------------------------- what the edit changed inside
+# The same sentence goes through the model twice, with the edit and with the original, and the state after each layer is compared.
+# Only the bytes that differ from the disk leave the memory: they go to trace/cache/comparar.bin before and come back checked. 'editados' does not
+# change, so the model's port stays closed to the other programs from start to end.
+
+class LeitorTrace(Leitor):
+    """The reader of the Pulse tab with its own job, running trace/leitor.py: layer_reader.py plus the experts, the whole state and what decided a word."""
+    def __init__(self, job, parar):
+        self.job, self.parar = job, parar
+        self.job.update(passo='opening the layer reader', pct=0)
+        if self.parar.is_set():
+            raise Parado()
+        amb = [f'--setenv={k}={os.environ[k]}' for k in ('PESOS_GGML',) if os.environ.get(k)]
+        self.p = subprocess.Popen(['systemd-run', '--pipe', '--wait', '--collect', '-q', *amb, '-p', 'MemoryMax=9G', '-p', 'CPUQuota=1000%', '-p', 'Nice=5',
+                                   '-p', 'OOMScoreAdjust=900', '-p', f'WorkingDirectory={trace_AQUI}', sys.executable, '-u', '-B',
+                                   os.path.join(trace_AQUI, 'leitor.py')], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
+        self.camadas = self._ouve()['camadas']
+
+
+CMP = {'rodando': False, 'passo': '', 'pct': 0, 'erro': '', 'fim': '', 'res': None}
+CMP_PARAR = threading.Event()
+CMP_TETO = 3 * GIB
+CMP_PALAVRAS = 8
+
+
+def _cmp_arq(fim):
+    return os.path.join(trace_AQUI, 'cache', 'comparar.' + fim)
+
+
+def _cmp_passo(t, pct=0):
+    CMP.update(passo=t, pct=pct)
+    if CMP_PARAR.is_set():
+        raise Parado()
+
+
+def _cmp_partes(s):
+    """[[tensor, start byte, end byte]] of what differs from the disk."""
+    return [[n, a, b] for n in list(s.est['editados']) for a, b in pv.em_bytes(s, n, pv.diferentes(s, n, pv._tudo(s, n)))]
+
+
+def _cmp_guarda(s, partes):
+    """The edit goes to disk before it leaves the memory. The .json only exists once the .bin is whole."""
+    os.makedirs(os.path.dirname(_cmp_arq('bin')), exist_ok=True)
+    with open(_cmp_arq('bin'), 'wb') as f:
+        for n, a, b in partes:
+            for q in range(a, b, 64 << 20):
+                f.write(s.mem.ler(s.ende[n] + q, min(64 << 20, b - q)))
+        f.flush()
+        os.fsync(f.fileno())
+    with open(_cmp_arq('json.tmp'), 'w', encoding='utf-8') as f:
+        json.dump({'pid': s.pid, 'inicio': str(s.inicio), 'partes': partes}, f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(_cmp_arq('json.tmp'), _cmp_arq('json'))
+
+
+def _cmp_original(s, partes):
+    for n, a, b in partes:
+        for q in range(a, b, 64 << 20):
+            s.mem.gravar(s.ende[n] + q, pv.amostra_disco(s.tensores[n], q, min(64 << 20, b - q)))
+
+
+def _cmp_volta():
+    """Puts the edit back from the file and checks it byte by byte. If the model reloaded, there is nowhere to put it."""
+    if not os.path.exists(_cmp_arq('json')):
+        return
+    g = json.load(open(_cmp_arq('json'), encoding='utf-8'))
+    with trace_SRV.TRAVA:
+        s = trace_SRV.sessao()
+        mesma = s.pid == g['pid'] and str(s.inicio) == g['inicio']
+        if mesma:
+            with open(_cmp_arq('bin'), 'rb') as f:
+                for n, a, b in g['partes']:
+                    for q in range(a, b, 64 << 20):
+                        x = f.read(min(64 << 20, b - q))
+                        s.mem.gravar(s.ende[n] + q, x)
+                        if s.mem.ler(s.ende[n] + q, len(x)) != x:
+                            raise RuntimeError(f'{n} did not come back the same')
+    os.remove(_cmp_arq('json'))
+    os.remove(_cmp_arq('bin'))
+    if not mesma:
+        raise RuntimeError('the model reloaded in the middle, and the edit that was in memory was lost with it')
+
+
+def _cmp_devolve():
+    """Three tries with the reservation in hand; if none works, keeps trying in the background until it does."""
+    for v in range(3):
+        try:
+            return _cmp_volta()
+        except (Exception, SystemExit):
+            if not os.path.exists(_cmp_arq('json')) or v == 2:
+                if os.path.exists(_cmp_arq('json')):
+                    threading.Thread(target=pv.insistir, args=('Trace', 'putting the edit back', _cmp_volta), daemon=True).start()
+                raise
+            time.sleep(1)
+
+
+def _cmp_conta(A, B, R, quais, inicio):
+    """A with the edit, B original: words x layers x state. R = the words `quais` of A read again: what changes there is reading noise.
+    inicio = layer of the earliest edited tensor: nothing can change before it, so a change there is a bad reading and the result is void."""
+    dif = lambda x, y: np.linalg.norm(x.astype(np.float64) - y, axis=-1) / np.maximum(np.linalg.norm(y.astype(np.float64), axis=-1), 1e-12)
+    d, r = dif(A, B), dif(R, A[quais])
+    d, r = d[np.isfinite(d).all(1)], r[np.isfinite(r).all(1)]          # the reader leaves blank a word it could not read
+    if not len(d) or not len(r):
+        raise RuntimeError('the reader could not read the layers in this answer; try another question')
+    ruido = float(r.max())
+    corte = max(1e-6, 3 * ruido)
+    m = d.mean(0)
+    mudou = np.flatnonzero(d.max(0) > corte)
+    if len(mudou) and mudou[0] < inicio:
+        raise RuntimeError(f'bad reading (a change at layer {mudou[0]}, before the edited tensor); try again')
+    return {'camadas': [float(f'{x:.3g}') for x in m], 'primeira': int(mudou[0]) if len(mudou) else None, 'maior': int(m.argmax()) if len(mudou) else None, 'ruido': ruido, 'corte': corte, 'lidas': len(d)}
+
+
+def _cmp_inicio(partes):
+    """Layer of the earliest edited tensor: nothing can change before it."""
+    cam = [re.match(r'blk\.(\d+)\.', n) for n in {p[0] for p in partes} if not n.startswith('output')]
+    return min((int(c.group(1)) if c else 0 for c in cam), default=0)
+
+
+def _cmp_roda(texto):
+    srv = trace_SRV
+    _cmp_passo('looking for what differs from the original')
+    with srv.TRAVA:
+        s = srv.sessao()
+        partes, nomes = _cmp_partes(s), list(s.est['editados'])
+    if not partes:
+        pv.fim('The tensors marked as edited are equal to the original: nothing to compare.')
+    if sum(b - a for _, a, b in partes) > CMP_TETO:
+        pv.fim('The edit is too big to compare here: over 3 GB.')
+    fala = lambda: (srv._pedir(texto, 60)['choices'][0]['message'].get('content') or '').strip()
+    _cmp_passo('asking with the edit')
+    com = fala()
+    if not com:
+        pv.fim('With the edit the model returned an empty answer.')
+    L, lido = None, {}
+
+    def le(nome, quais=None):
+        """One word per request, so Stop works at every word."""
+        g, sai, H, n, k = _cmp_arq(nome + '.npz'), [], [], len(quais or [0]), 0
+        while k < n:
+            r = L.pede('caminho', nome=nome, pergunta=texto, texto=com, teto=CMP_PALAVRAS, cheio=True, guarda=g, quais=[quais[k] if quais else k])
+            n, k = len(quais) if quais else r['total'], k + 1
+            sai += r['palavras']
+            with np.load(g) as z:
+                H.append(z['cheio'])
+            CMP['pct'] = round(100 * k / n)
+        lido[nome] = np.concatenate(H)
+        return sai
+    try:
+        L = LeitorTrace(CMP, CMP_PARAR)
+        _cmp_passo('reading the layers with the edit')
+        pa = le('com')
+        _cmp_passo('checking the reading')
+        boas = [i for i, x in enumerate(lido['com']) if np.isfinite(x).all()][:2]
+        if not boas:
+            pv.fim('The reader could not read the layers in this answer; try another question.')
+        le('repete', quais=[pa[i]['i'] for i in boas])
+        _cmp_passo('putting the original in place')
+        try:
+            with srv.TRAVA:
+                if srv.sessao() is not s:
+                    raise RuntimeError('the model reloaded in the middle')
+                _cmp_guarda(s, partes)
+                _cmp_original(s, partes)
+            _cmp_passo('asking the original')
+            sem = fala()
+            _cmp_passo('reading the layers of the original')
+            pb = le('sem')
+        finally:
+            CMP.update(passo='putting the edit back')
+            _cmp_devolve()
+    finally:
+        if L:
+            L.fecha()
+        for f in glob.glob(_cmp_arq('*.npz')):
+            os.remove(f)
+    r = _cmp_conta(lido['com'], lido['sem'], lido['repete'], boas, _cmp_inicio(partes))
+    # the chance of each word uses the output matrix from disk: with that one edited, the "com" side is not valid
+    saida = any(n.startswith(('output', 'token_embd')) for n in nomes)
+    r.update(pergunta=texto, com=com, sem=sem, pecas=nomes, saida=saida, quando=time.strftime('%d/%m %H:%M'),
+             palavras=[] if saida else [{'p': a['p'], 'com': a['chance'], 'sem': b['chance'], 'quer': b['quer'], 'quer_chance': b['quer_chance']} for a, b in zip(pa, pb)])
+    CMP['res'] = r
+    srv._diario(evento='trace: compared with the original', pergunta=texto, pecas=nomes, primeira=r['primeira'], maior=r['maior'], ruido=r['ruido'])
+
+
+def _cmp_trabalho(texto):
+    try:
+        _cmp_roda(texto)
+    except Parado:
+        CMP['erro'] = 'Stopped. The edit is in place.'
+
+
+def _cmp_pedido(q):
+    """The question, or the refusal: for everything that takes the edit out of memory."""
+    texto = str(q.get('texto') or '').strip()
+    if not texto:
+        pv.fim('Write the question.')
+    if len(texto) > 1500:
+        pv.fim('The question is too long: up to 1,500 characters.')
+    if os.path.exists(_cmp_arq('json')):
+        pv.fim('The edit of the previous comparison has not gone back to the model yet.')
+    with trace_SRV.TRAVA:
+        if not trace_SRV.sessao().est['editados']:
+            pv.fim('No tensor is edited now: nothing to compare.')
+    return texto
+
+
+def r_comparar(_, q):
+    texto = _cmp_pedido(q)
+
+    def antes():
+        CMP_PARAR.clear()
+        CMP['res'] = None
+    return pv.iniciar(CMP, lambda: _cmp_trabalho(texto), 'Trace', 'comparing the edit with the original', antes)
+
+
+def r_comparado(_, q):
+    s = trace_SRV.SES.get('s')
+    return dict(CMP, editados=len(s.est['editados']) if s else 0)
+
+
+def r_comparar_parar(_, q):
+    if CMP['rodando']:
+        CMP_PARAR.set()
+    return {'ok': True}
+
+
+# ---- breakpoint: the earliest word at which the edit changes the experts. Both sides read the same text, the answer given with the edit.
+# Measured on Qwen4 without any edit: from one reading to the next the model itself changes 1 or 2 of the 8, mostly the weakest ones. So only a
+# change bigger than the one it makes by itself in this question counts, and the word is read again before stopping.
+BRK = {'rodando': False, 'passo': '', 'pct': 0, 'erro': '', 'fim': '', 'res': None}
+BRK_PARAR = threading.Event()
+BRK_PALAVRAS = 16
+BRK_PISO = 2                                 # own variation above this is a bad reading, not variation
+
+
+def _brk_passo(t, pct=0):
+    BRK.update(passo=t, pct=pct)
+    if BRK_PARAR.is_set():
+        raise Parado()
+
+
+def _brk_trocas(a, b):
+    """How many experts of a are not in b, per layer."""
+    return [len({e for e, _ in x} - {e for e, _ in y}) for x, y in zip(a, b)]
+
+
+def _brk_piso(a, b):
+    n = max(_brk_trocas(a, b))
+    if n > BRK_PISO:
+        raise RuntimeError('bad reading of the experts; try again')
+    return n
+
+
+def _brk_mudou(com, sem, piso):
+    """Layers where every reading with the edit differs from every reading of the original by more than the floor."""
+    pares = [_brk_trocas(b, a) for a in com for b in sem]
+    return [c for c, n in enumerate(map(min, zip(*pares))) if n > piso]
+
+
+def _brk_procura(ler, total, inicio, troca_pesos, passo):
+    """ler(lado, i) -> word read. Reads twice with the edit, puts the original in place and walks until a change that repeats."""
+    com, piso = {}, 0
+    for i in range(total()):
+        passo('reading the experts with the edit', round(100 * i / total()))
+        a = ler('com', i)
+        if a['esp']:
+            b = ler('com', i)
+            if b['esp']:
+                piso = max(piso, _brk_piso(a['esp'], b['esp']))
+                com[i] = [a, b]
+    if not com:
+        pv.fim('The reader could not read the layers in this answer; try another question.')
+    troca_pesos()
+    lidas = []
+    for n, (i, ab) in enumerate(com.items()):
+        passo('looking for the change', round(100 * n / len(com)))
+        o = ler('sem', i)
+        if not o['esp']:
+            continue
+        lidas.append(i)
+        lado = [x['esp'] for x in ab]
+        if not _brk_mudou(lado, [o['esp']], piso):
+            continue
+        passo('checking the change', round(100 * n / len(com)))
+        o2 = ler('sem', i)
+        if not o2['esp']:
+            lidas.pop()
+            continue
+        piso = max(piso, _brk_piso(o['esp'], o2['esp']))
+        cs = _brk_mudou(lado, [o['esp'], o2['esp']], piso)
+        if not cs:
+            continue
+        if cs[0] < inicio:
+            raise RuntimeError(f'bad reading (a change at layer {cs[0]}, before the edited tensor); try again')
+        return {'i': i, 'p': o['p'], 'camadas': [{'c': c, 'com': lado[0][c], 'sem': o['esp'][c]} for c in cs]}, piso, lidas
+    if not lidas:
+        pv.fim('The reader could not read the layers in this answer; try another question.')
+    return None, piso, lidas
+
+
+def _brk_roda(texto):
+    srv = trace_SRV
+    _brk_passo('looking for what differs from the original')
+    with srv.TRAVA:
+        s = srv.sessao()
+        partes, nomes = _cmp_partes(s), list(s.est['editados'])
+    if not partes:
+        pv.fim('The tensors marked as edited are equal to the original: nothing to compare.')
+    if sum(b - a for _, a, b in partes) > CMP_TETO:
+        pv.fim('The edit is too big to compare here: over 3 GB.')
+    _brk_passo('asking with the edit')
+    com = (srv._pedir(texto, 60)['choices'][0]['message'].get('content') or '').strip()
+    if not com:
+        pv.fim('With the edit the model returned an empty answer.')
+    L, visto = None, {'total': 1, 'p': {}}
+
+    def ler(lado, i):
+        r = L.pede('caminho', nome=lado, pergunta=texto, texto=com, teto=BRK_PALAVRAS, especialistas=True, quais=[i])
+        visto['total'] = r['total']
+        visto['p'][i] = r['palavras'][0]['p']
+        return r['palavras'][0]
+
+    def original():
+        _brk_passo('putting the original in place')
+        with srv.TRAVA:
+            if srv.sessao() is not s:
+                raise RuntimeError('the model reloaded in the middle')
+            _cmp_guarda(s, partes)
+            _cmp_original(s, partes)
+    try:
+        L = LeitorTrace(BRK, BRK_PARAR)
+        visto['total'] = L.pede('caminho', nome='com', pergunta=texto, texto=com, teto=BRK_PALAVRAS, quais=[])['total']
+        try:
+            parou, piso, lidas = _brk_procura(ler, lambda: visto['total'], _cmp_inicio(partes), original, _brk_passo)
+        finally:
+            BRK.update(passo='putting the edit back')
+            _cmp_devolve()
+    finally:
+        if L:
+            L.fecha()
+    BRK['res'] = {'pergunta': texto, 'com': com, 'parou': parou, 'piso': piso, 'pecas': nomes, 'quando': time.strftime('%d/%m %H:%M'),
+                  'palavras': [{'p': p, 'lida': i in lidas} for i, p in sorted(visto['p'].items()) if not parou or i <= parou['i']]}
+    srv._diario(evento='trace: expert breakpoint', pergunta=texto, pecas=nomes, piso=piso, lidas=len(lidas),
+                parou=parou and [parou['i'], parou['p'], parou['camadas'][0]['c'], len(parou['camadas'])])
+
+
+def _brk_trabalho(texto):
+    try:
+        _brk_roda(texto)
+    except Parado:
+        BRK['erro'] = 'Stopped. The edit is in place.'
+
+
+def r_breakpoint(_, q):
+    texto = _cmp_pedido(q)
+
+    def antes():
+        BRK_PARAR.clear()
+        BRK['res'] = None
+    return pv.iniciar(BRK, lambda: _brk_trabalho(texto), 'Trace', 'looking for where the experts change', antes)
+
+
+def r_breakpoint_estado(_, q):
+    return BRK
+
+
+def r_breakpoint_parar(_, q):
+    if BRK['rodando']:
+        BRK_PARAR.set()
+    return {'ok': True}
+
+
+# ---- what decided the word: the chosen word's lead over the second one, split between the attention and the experts of each layer. Read-only.
+DEC = {'rodando': False, 'passo': '', 'pct': 0, 'erro': '', 'fim': '', 'res': None}
+DEC_PARAR = threading.Event()
+DEC_PALAVRAS = 24
+
+
+def _dec_roda(texto):
+    DEC.update(passo='asking the model', pct=0)
+    resposta = (trace_SRV._pedir(texto, 80)['choices'][0]['message'].get('content') or '').strip()
+    if not resposta:
+        pv.fim('The model returned an empty answer.')
+    res = {'pergunta': texto, 'resposta': resposta, 'quando': time.strftime('%d/%m %H:%M'), 'palavras': []}
+    L, n, k = LeitorTrace(DEC, DEC_PARAR), 1, 0
+    try:
+        while k < n:
+            DEC.update(passo='reading what pushed each word', pct=round(100 * k / n) if k else 0)
+            r = L.pede('decide', nome='quem', pergunta=texto, texto=resposta, teto=DEC_PALAVRAS, quais=[k])
+            n, k = r['total'], k + 1
+            res['palavras'] += [{'p': w['p'], 'quem': w['quem']} for w in r['palavras']]
+            DEC['res'] = dict(res, palavras=list(res['palavras']))
+    finally:
+        L.fecha()
+    if not any(w['quem'] for w in res['palavras']):
+        pv.fim('The reader could not read the layers in this answer; try another question.')
+
+
+def _dec_trabalho(texto):
+    try:
+        _dec_roda(texto)
+    except Parado:
+        DEC['erro'] = '' if DEC['res'] else 'Stopped before any word was read.'
+
+
+def r_decidir(_, q):
+    texto = str(q.get('texto') or '').strip()
+    if not texto:
+        pv.fim('Write the question.')
+    if len(texto) > 1500:
+        pv.fim('The question is too long: up to 1,500 characters.')
+    with trace_SRV.TRAVA:                                    # the sum uses these tensors from disk: with them edited it would be wrong
+        ruins = [n for n in trace_SRV.sessao().est['editados'] if n.startswith(('output', 'token_embd', 'per_layer')) or '.hc_' in n]
+    if ruins:
+        pv.fim(f'{ruins[0]} is edited, and this sum depends on its original.')
+
+    def antes():
+        DEC_PARAR.clear()
+        DEC['res'] = None
+    return pv.iniciar(DEC, lambda: _dec_trabalho(texto), 'Trace', 'finding what decided the word', antes)
+
+
+def r_decidido(_, q):
+    return DEC
+
+
+def r_decidir_parar(_, q):
+    if DEC['rodando']:
+        DEC_PARAR.set()
+    return {'ok': True}
+
+
+def trace_rotas():
+    return {'trace_breakpoint': r_breakpoint, 'trace_breakpoint_estado': r_breakpoint_estado, 'trace_breakpoint_parar': r_breakpoint_parar, 'trace_decidir': r_decidir, 'trace_decidido': r_decidido, 'trace_decidir_parar': r_decidir_parar, 'trace_comparar': r_comparar, 'trace_comparado': r_comparado, 'trace_comparar_parar': r_comparar_parar, 'trace_toque': r_toque, 'trace_preparo': r_preparo, 'trace_nuvem': r_nuvem, 'trace_abrir': trace_r_abrir, 'trace_modelos': r_modelos, 'trace_perguntar': trace_r_perguntar, 'trace_parar': trace_r_parar, 'trace_estado': trace_r_estado}

@@ -3,6 +3,7 @@
   tests.py                 runs every group, each in its own process
   tests.py GROUP [TEST]    runs one group (or one test, e.g. tests.py partial_load Servidor.test_registro)"""
 import contextlib
+import copy
 import glob
 import importlib.util
 import io
@@ -2730,11 +2731,754 @@ class PulseServer(unittest.TestCase):
                 self.assertNotIn(x, t)
 
 
+# ===== trace (was teste_trace.py) =====
+class LeitorFalso:
+    """A fake model with 6 layers: layer c depends only on its own tensor and on what comes before, as in the real one."""
+    C, D, falha, visto, branco, suja = 6, 8, None, None, (), 0
+    PECAS = {3: 'blk.3.attn_output.weight'}
+
+    def __init__(self, job, parar):
+        self.job, self.parar, self.fechado = job, parar, False
+
+    def pede(self, cmd, **q):
+        s = srv.SES['s']
+        type(self).visto.append((q['nome'], s.igual(), list(s.est['editados'])))
+        if self.falha == q['nome']:
+            raise RuntimeError('the reader fell')
+        if self.parar.is_set():
+            raise tabs.Parado()
+        ps, H = q.get('quais') or [0, 1, 2], []
+        for p in ps:
+            h, l = np.random.default_rng(p).standard_normal(self.D), []
+            for c in range(self.C):
+                h = h * .9 + 1 + (pv.ler_faixa(s, self.PECAS[c], 0, 8) if c in self.PECAS else 0)
+                l.append(h)
+            if q['nome'] == 'sem':
+                l[1] = l[1] + self.suja
+            H.append([x * np.nan for x in l] if p in self.branco else l)
+        np.savez(q['guarda'], cheio=np.array(H, np.float32))
+        return {'palavras': [{'i': p, 'p': 'a', 'chance': .5, 'quer': 'a', 'quer_chance': .5} for p in ps], 'total': 3}
+
+    def fecha(self):
+        self.fechado = True
+
+
+class CompararBase(teste_unificacao_Base):
+    def setUp(self):
+        super().setUp()
+        am = tabs
+        os.makedirs(self.pasta + '/trace/cache')
+        LeitorFalso.falha, LeitorFalso.visto, LeitorFalso.branco, LeitorFalso.suja = None, [], (), 0
+        self.falas = []
+        def fala(t, n):
+            self.falas.append(self.s.igual())
+            return {'choices': [{'message': {'content': 'answer'}}]}
+        for p in (patch.object(am, 'trace_AQUI', self.pasta + '/trace'), patch.object(am, 'trace_SRV', srv), patch.object(tabs, 'LeitorTrace', LeitorFalso), patch.object(srv, '_pedir', fala)):
+            p.start()
+            self.addCleanup(p.stop)
+        am.CMP.update(rodando=False, erro='', res=None)
+
+    def edita(self, nome, n=8):
+        t, end = self.s.tensor(nome)
+        x = pv.ler_faixa(self.s, nome, 0, n)
+        self.s.mem.gravar(end, (x + 1).astype('<f4').tobytes())
+        self.s.marcar(nome, 'teste')
+
+    def roda(self):
+        tabs.r_comparar(None, {'texto': 'oi?'})
+        t0 = time.time()
+        while tabs.CMP['rodando'] and time.time() - t0 < 20:
+            time.sleep(.01)
+        self.assertFalse(tabs.CMP['rodando'])
+        return tabs.CMP
+
+    def limpo(self, antes, ed):
+        self.assertEqual(bytes(self.s.mem.b), antes)                     # the edit came back byte by byte
+        self.assertEqual(self.s.est['editados'], ed)
+        self.assertEqual(os.listdir(self.pasta + '/trace/cache'), [])
+        self.assertEqual(pv.ocupado(), '')
+
+
+class Comparar(CompararBase):
+    def test_primeira_camada_e_volta(self):
+        self.edita('blk.3.attn_output.weight')
+        self.edita('blk.44.ffn_down_shexp.weight', 3)
+        antes, ed = bytes(self.s.mem.b), copy.deepcopy(self.s.est['editados'])
+        r = self.roda()
+        self.assertEqual(r['erro'], '')
+        self.assertEqual(r['res']['primeira'], 3)
+        self.assertEqual(r['res']['camadas'][:3], [0, 0, 0])
+        self.assertEqual(r['res']['ruido'], 0)
+        self.assertEqual([(n, i) for n, i, _ in LeitorFalso.visto], [('com', False)] * 3 + [('repete', False)] * 2 + [('sem', True)] * 3)
+        self.assertTrue(all(e for _, _, e in LeitorFalso.visto))          # 'editados' is never empty: the port does not open in the middle
+        self.assertEqual(self.falas, [False, True])
+        self.limpo(antes, ed)
+
+    def test_palavra_em_branco_fica_fora(self):
+        self.edita('blk.3.attn_output.weight')
+        LeitorFalso.branco = (0,)
+        r = self.roda()['res']
+        self.assertEqual((r['primeira'], r['lidas'], r['ruido']), (3, 2, 0))
+        self.assertTrue(np.isfinite(r['camadas']).all())
+        LeitorFalso.branco = (0, 1, 2)
+        antes, ed = bytes(self.s.mem.b), copy.deepcopy(self.s.est['editados'])
+        self.assertIn('another question', self.roda()['erro'])
+        self.limpo(antes, ed)
+
+    def test_leitura_suja_nao_vira_resultado(self):
+        self.edita('blk.3.attn_output.weight')
+        antes, ed = bytes(self.s.mem.b), copy.deepcopy(self.s.est['editados'])
+        LeitorFalso.suja = .5                                              # layer 1 shows up changed, before the tensor of layer 3
+        r = self.roda()
+        self.assertIn('bad reading', r['erro'])
+        self.assertIsNone(r['res'])
+        self.limpo(antes, ed)
+
+    def test_sem_mudanca_no_caminho(self):
+        self.edita('blk.45.ffn_down_shexp.weight', 2)
+        self.assertIsNone(self.roda()['res']['primeira'])
+
+    def test_saida_editada_nao_mostra_chance(self):
+        self.edita(T)
+        r = self.roda()['res']
+        self.assertEqual((r['saida'], r['palavras'], r['primeira']), (True, [], None))
+
+    def test_falha_no_meio_devolve(self):
+        self.edita('blk.3.attn_output.weight')
+        antes, ed = bytes(self.s.mem.b), copy.deepcopy(self.s.est['editados'])
+        for falha in ('com', 'repete', 'sem'):
+            LeitorFalso.falha = falha
+            self.assertIn('fell', self.roda()['erro'])
+            self.limpo(antes, ed)
+
+    def test_parar_devolve(self):
+        self.edita('blk.3.attn_output.weight')
+        antes, ed = bytes(self.s.mem.b), copy.deepcopy(self.s.est['editados'])
+        with patch.object(tabs, '_cmp_original', side_effect=lambda s, p, f=tabs._cmp_original: (f(s, p), tabs.CMP_PARAR.set())):
+            self.assertIn('Stopped', self.roda()['erro'])
+        self.limpo(antes, ed)
+
+    def test_parar_vale_na_palavra_seguinte(self):
+        self.edita('blk.3.attn_output.weight')
+        antes, ed = bytes(self.s.mem.b), copy.deepcopy(self.s.est['editados'])
+
+        def pede(eu, cmd, f=LeitorFalso.pede, **q):
+            r = f(eu, cmd, **q)
+            tabs.CMP_PARAR.set()
+            raise tabs.Parado()                                            # as the real reader does: the answer arrives, the file stays
+        with patch.object(LeitorFalso, 'pede', pede):
+            self.assertIn('Stopped', self.roda()['erro'])
+        self.assertEqual(len(LeitorFalso.visto), 1)
+        self.limpo(antes, ed)
+
+    def test_queda_do_painel_no_meio(self):
+        self.edita('blk.3.attn_output.weight')
+        antes = bytes(self.s.mem.b)
+        ps = tabs._cmp_partes(self.s)
+        tabs._cmp_guarda(self.s, ps)
+        tabs._cmp_original(self.s, ps)
+        self.assertTrue(self.s.igual('blk.3.attn_output.weight'))
+        with self.assertRaises(SystemExit):
+            tabs.r_comparar(None, {'texto': 'oi?'})
+        tabs._cmp_volta()                                          # what the panel does when it comes back
+        self.assertEqual(bytes(self.s.mem.b), antes)
+
+    def test_modelo_recarregado_no_meio(self):
+        self.edita('blk.3.attn_output.weight')
+        tabs._cmp_guarda(self.s, tabs._cmp_partes(self.s))
+        self.usa().inicio = '2'
+        with self.assertRaises(RuntimeError):
+            tabs._cmp_volta()
+        self.assertTrue(self.s.igual())                                   # nothing was written into the new load
+        self.assertEqual(os.listdir(self.pasta + '/trace/cache'), [])
+
+    def test_recusas(self):
+        for f in (tabs.r_comparar, tabs.r_breakpoint):
+            for q in ({'texto': ''}, {'texto': 'x' * 1501}, {'texto': 'oi'}):  # empty, long, no edit
+                with self.assertRaises(SystemExit):
+                    f(None, q)
+        self.edita('blk.3.attn_output.weight')
+        for f in (tabs.r_comparar, tabs.r_breakpoint):
+            with pv.reserva('Outro'), self.assertRaises(SystemExit):
+                f(None, {'texto': 'oi'})
+        self.assertEqual(self.falas, [])
+
+
+class LeitorEsp:
+    """5 words, 6 layers, 8 experts. With layer 3 edited, from word 2 on the layers 3 to 5 change `forca` experts.
+    ruido[(side, word, time)] = (layer, how many): a reading that varies by itself."""
+    def __init__(self, job, parar):
+        self.job, self.parar, self.vezes = job, parar, {}
+
+    def fecha(self):
+        pass
+
+    def pede(self, cmd, **q):
+        s, eu = srv.SES['s'], type(self)
+        if self.parar.is_set():
+            raise tabs.Parado()
+        if not q['quais']:
+            return {'palavras': [], 'total': 5}
+        i, lado = q['quais'][0], q['nome']
+        v = self.vezes[lado, i] = self.vezes.get((lado, i), 0) + 1
+        ed = not s.igual('blk.3.attn_output.weight')
+        eu.visto.append((lado, i, ed, bool(s.est['editados'])))
+        if eu.falha == (lado, i):
+            raise RuntimeError('the reader fell')
+        E = [[[c * 10 + e, .1] for e in range(8)] for c in range(6)]
+        def muda(c, n, base):
+            for e in range(n):
+                E[c][7 - e][0] = base + e
+        if ed and i >= 2:
+            for c in (3, 4, 5):
+                muda(c, eu.forca, 200)
+        if (lado, i, v) in eu.ruido:
+            muda(*eu.ruido[lado, i, v], 300)
+        return {'palavras': [{'i': i, 'p': f' p{i}', 'esp': None if i in eu.branco else E}], 'total': 5}
+
+
+class Breakpoint(CompararBase):
+    def setUp(self):
+        super().setUp()
+        LeitorEsp.visto, LeitorEsp.falha, LeitorEsp.forca, LeitorEsp.ruido, LeitorEsp.branco = [], None, 3, {}, ()
+        p = patch.object(tabs, 'LeitorTrace', LeitorEsp)
+        p.start()
+        self.addCleanup(p.stop)
+        self.edita('blk.3.attn_output.weight')
+        self.antes, self.ed = bytes(self.s.mem.b), copy.deepcopy(self.s.est['editados'])
+        tabs.BRK.update(rodando=False, erro='', res=None)
+
+    def para(self):
+        tabs.r_breakpoint(None, {'texto': 'oi?'})
+        t0 = time.time()
+        while tabs.BRK['rodando'] and time.time() - t0 < 20:
+            time.sleep(.01)
+        self.assertFalse(tabs.BRK['rodando'])
+        self.limpo(self.antes, self.ed)                                    # in every case the edit comes back byte by byte
+        return tabs.BRK
+
+    def test_para_na_primeira_palavra_e_camada(self):
+        r = self.para()
+        self.assertEqual(r['erro'], '')
+        x = r['res']['parou']
+        self.assertEqual((x['i'], x['p'], [c['c'] for c in x['camadas']], r['res']['piso']), (2, ' p2', [3, 4, 5], 0))
+        self.assertEqual({e for e, _ in x['camadas'][0]['com']} - {e for e, _ in x['camadas'][0]['sem']}, {200, 201, 202})
+        self.assertEqual([v[:2] for v in LeitorEsp.visto if v[0] == 'sem'], [('sem', 0), ('sem', 1), ('sem', 2), ('sem', 2)])     # reads again and goes no further
+        self.assertTrue(all(ed == (lado == 'com') and porta for lado, _, ed, porta in LeitorEsp.visto))
+        self.assertEqual([p['p'] for p in r['res']['palavras']], [' p0', ' p1', ' p2'])
+
+    def test_so_o_dono(self):
+        falso = SimpleNamespace(SO_DONO=set(), SEM_TRAVA=set())
+        with patch.object(tabs, 'trace_SRV', None):
+            tabs.trace_ligar(falso)
+        for r in ('trace_breakpoint', 'trace_comparar', 'trace_decidir'):     # they take the edit out of memory or keep the model busy
+            self.assertLessEqual({r, r + '_parar'}, falso.SO_DONO & set(tabs.trace_rotas()))
+
+    def test_sem_troca_nao_para(self):
+        LeitorEsp.forca = 0
+        r = self.para()
+        self.assertEqual((r['erro'], r['res']['parou'], len(r['res']['palavras'])), ('', None, 5))
+
+    def test_variacao_propria_nao_conta(self):
+        LeitorEsp.forca, LeitorEsp.ruido = 1, {('com', 0, 2): (4, 1)}      # the model already changes 1 by itself: an edit that changes 1 does not stop it
+        r = self.para()['res']
+        self.assertEqual((r['parou'], r['piso']), (None, 1))
+        LeitorEsp.forca = 2
+        self.assertEqual(self.para()['res']['parou']['i'], 2)
+
+    def test_mudanca_que_nao_se_repete(self):
+        LeitorEsp.forca, LeitorEsp.ruido = 0, {('sem', 1, 1): (4, 2)}
+        self.assertIsNone(self.para()['res']['parou'])
+
+    def test_leitura_suja(self):
+        LeitorEsp.ruido = {('com', 1, 2): (4, 8)}
+        self.assertIn('bad reading', self.para()['erro'])
+        LeitorEsp.ruido = {('sem', 1, 1): (1, 5), ('sem', 1, 2): (1, 5)}   # layer 1, before the tensor of layer 3
+        r = self.para()
+        self.assertIn('before the edited tensor', r['erro'])
+        self.assertIsNone(r['res'])
+
+    def test_palavra_sem_leitura(self):
+        LeitorEsp.branco = (2,)
+        r = self.para()['res']
+        self.assertEqual((r['parou']['i'], [p['lida'] for p in r['palavras']]), (3, [True, True, False, True]))
+        LeitorEsp.branco = (0, 1, 2, 3, 4)
+        self.assertIn('another question', self.para()['erro'])
+
+    def test_queda_e_parar_devolvem(self):
+        for f in (('com', 1), ('sem', 0), ('sem', 2)):
+            LeitorEsp.falha = f
+            self.assertIn('fell', self.para()['erro'])
+        LeitorEsp.falha = None
+        with patch.object(tabs, '_cmp_original', side_effect=lambda s, p, f=tabs._cmp_original: (f(s, p), tabs.BRK_PARAR.set())):
+            self.assertIn('Stopped', self.para()['erro'])
+
+
+def _leitor_mod():
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'trace'))
+    import leitor
+    return leitor
+
+
+class DecidirConta(unittest.TestCase):
+    """A fake model made with the engine's reference arithmetic: what attention and experts wrote in each layer is known."""
+    F, D, C, V, R = 4, 16, 6, 40, 5
+
+    def setUp(self):
+        self.lt = _leitor_mod()
+        g, (F, D, C, V, R) = np.random.default_rng(3), (self.F, self.D, self.C, self.V, self.R)
+        n = lambda *f, e=1.: g.standard_normal(f).astype(np.float32) * e
+        self.P = {'token_embd.weight': n(V, D)}
+        for c in range(C):
+            for lado in ('attn', 'ffn'):
+                self.P[f'blk.{c}.hc_{lado}_norm.weight'] = 1 + n(F * D, e=.1)
+                self.P[f'blk.{c}.hc_{lado}_down_inject.weight'] = np.concatenate([n(R, F * D, e=50), n(4, F * D, e=.4)])      # as in Qwen4: inject at the end
+        self.O, self.hc = n(V, D), (1 + n(F * D, e=.1), n(R, F * D, e=.2), n(F * D, R, e=.5))
+        self.at, self.es = n(C, D, e=.6).astype(np.float64), n(C, D, e=.6).astype(np.float64)
+        ts = {k: {'dims': list(v.shape[::-1]), 'n': v.size, 'x': v} for k, v in self.P.items()}
+        L = self.L = object.__new__(self.lt.Leitor)
+        L.F, L.D, L.C, L.arqs, L.tq = F, D, C, ['x.gguf'], None
+        L.lente = SimpleNamespace(O=self.O, hc=self.hc, peca=lambda i: f'p{i}')
+        for p in (patch.object(pv, 'ler_gguf', lambda a: ts), patch.object(pv, 'ler_disco', lambda t, a, k: t['x'].reshape(-1)[a:a + k])):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def anda(self, tok, extra=None):
+        """The engine's arithmetic (reference.cpp): returns the state at the end of each layer and what each part added."""
+        F, D, H, A, E = self.F, self.D, [], [], []
+        x = np.tile(self.P['token_embd.weight'][tok].astype(np.float64), (F, 1))
+
+        def peso(c, lado, x):
+            y = (x / np.sqrt((x * x).mean(1, keepdims=True) + 1e-6)).reshape(-1) * self.P[f'blk.{c}.hc_{lado}_norm.weight']
+            return 2 / (1 + np.exp(-(self.P[f'blk.{c}.hc_{lado}_down_inject.weight'][-4:] @ y) / 4))
+        for c in range(self.C):
+            if extra is not None and c == 1:
+                x = x + extra
+            a = peso(c, 'attn', x)[:, None] * self.at[c]
+            x = x + a
+            e = peso(c, 'ffn', x)[:, None] * self.es[c]
+            x = x + e
+            H.append(x), A.append(a), E.append(e)
+        return np.array(H, np.float32).reshape(self.C, -1), np.array(A), np.array(E)
+
+    def saida(self, x):
+        """The score of each word through the whole output of the model."""
+        N, A, B = self.hc
+        x = np.asarray(x, np.float64).reshape(self.F, -1)
+        y = (x / np.sqrt((x * x).mean(1, keepdims=True) + 1e-6)).reshape(-1) * N
+        d = A @ y / 4
+        return self.O @ (y / (1 + np.exp(-(B @ (d / (1 + np.exp(-d))))))).reshape(self.F, -1).mean(0)
+
+    def test_soma_fecha_e_separa(self):
+        for tok in range(8):
+            H, A, E = self.anda(tok)
+            z = self.saida(H[-1])
+            alvo = int(z.argmax())
+            r = self.L.quem(H, tok, alvo)
+            o = np.sort(z)[::-1]
+            self.assertAlmostEqual(r['vantagem'], o[0] - o[1], 2)
+            self.assertEqual(r['rival'], f'p{np.argsort(-z)[1]}')
+            self.assertAlmostEqual(r['entrada'] + sum(r['toda']), r['vantagem'], 1)
+            self.assertNotIn(None, r['atencao'])
+            I = np.concatenate([np.tile(self.P['token_embd.weight'][tok], self.F)[None], H[:-1]]).reshape(self.C, self.F, -1).astype(np.float64)
+            m, ok = self.L.tq.separa(I, H.reshape(I.shape).astype(np.float64))
+            real = H.reshape(I.shape) - E
+            self.assertTrue(ok.all())
+            self.assertLess(np.abs(m - real).max() / np.abs(real).max(), 1e-3)          # the middle found against the true one
+
+    def test_parte_estranha_nao_e_separada(self):
+        """If something that is neither attention nor experts entered the layer, it shows up whole instead of with an invented split."""
+        H, _, _ = self.anda(3)
+        H[4:] += np.random.default_rng(9).standard_normal(H.shape[1]).astype(np.float32)
+        r = self.L.quem(H, 3, int(self.saida(H[-1]).argmax()))
+        self.assertIsNone(r['atencao'][4])
+
+    def test_sobra_pequena_ja_recusa(self):
+        """On Qwen4 a 1% leftover already flipped the sign of the attention: almost right also counts as not separated."""
+        H, _, _ = self.anda(3)
+        z = np.random.default_rng(9).standard_normal(H.shape[1]).astype(np.float32)
+        H[4:] += z * .02 * np.linalg.norm(H[4] - H[3]) / np.linalg.norm(z)
+        r = self.L.quem(H, 3, int(self.saida(H[-1]).argmax()))
+        self.assertIsNone(r['atencao'][4])
+        self.assertIsNotNone(r['atencao'][3])
+
+    def test_empurrao_bate_com_o_valor_verdadeiro(self):
+        """The value of each part must be its effect on the lead, with the norm and the gate held still."""
+        H, A, E = self.anda(2)
+        z = self.saida(H[-1])
+        alvo, rival = np.argsort(-z)[:2]
+        r = self.L.quem(H, 2, int(alvo))
+        N, Ad, B = self.hc
+        x = H[-1].astype(np.float64).reshape(4, -1)
+        n = np.sqrt((x * x).mean(1, keepdims=True) + 1e-6)
+        d = Ad @ ((x / n).reshape(-1) * N) / 4
+        porta = 1 / (1 + np.exp(-(B @ (d / (1 + np.exp(-d))))))
+        parada = lambda p: float((self.O[alvo] - self.O[rival]) @ ((p / n).reshape(-1) * N * porta).reshape(4, -1).mean(0))
+        for c in range(self.C):
+            self.assertAlmostEqual(r['atencao'][c], parada(A[c]), 2)
+            self.assertAlmostEqual(r['toda'][c] - r['atencao'][c], parada(E[c]), 2)
+
+    def test_entrada_extra_nao_e_separada(self):
+        self.L._partes().sem_entrada = {1}
+        H, _, _ = self.anda(4, extra=np.random.default_rng(1).standard_normal((4, self.D)))
+        r = self.L.quem(H, 4, int(self.saida(H[-1]).argmax()))
+        self.assertIsNone(r['atencao'][1])
+        self.assertAlmostEqual(r['entrada'] + sum(r['toda']), r['vantagem'], 1)
+
+    def test_palavra_que_nao_era_a_primeira(self):
+        H, _, _ = self.anda(5)
+        z = self.saida(H[-1])
+        r = self.L.quem(H, 5, int(np.argsort(-z)[3]))
+        self.assertLess(r['vantagem'], 0)
+        self.assertEqual(r['rival'], f'p{z.argmax()}')
+
+    def test_entrada_errada_acusa(self):
+        """With a broken output matrix the sum does not close and the reader refuses."""
+        H, _, _ = self.anda(5)
+        with patch.object(self.L.lente, 'O', self.O * np.nan), self.assertRaises(RuntimeError):
+            self.L.quem(H, 5, 1)
+
+
+class LeitorTraceLe(unittest.TestCase):
+    """What trace/leitor.py adds to layer_reader.py, on a fake engine with 3 layers: the experts of each layer, the whole state and the words without a reading."""
+    C, F, D = 3, 4, 2
+
+    def setUp(self):
+        lt, C = _leitor_mod(), self.C
+        eu = self
+        self.H = np.arange(C * self.F * self.D, dtype=np.float32).reshape(C, -1) + 1
+        self.vez, self.suja, self.outra = 0, (), ()                              # readings with the experts of the next layer; answers with another word
+
+        class Espia:
+            exp, nucleos = [], 0
+
+            def outro_nucleo(e):
+                e.nucleos += 1
+
+            def repete(e):
+                v = eu.vez = eu.vez + 1
+                e.exp = [(np.array([c * 10, c * 10 + 1 + (c == 1 and v in eu.suja)], '<i4'), np.array([.2, .6], '<f4')) for c in range(C)]
+                return {'content': 'other' if v in eu.outra else 'b'}, C, [(c, 1, eu.H[c]) for c in range(C)]
+        L = self.L = object.__new__(lt.Leitor)
+        L.C, L.F, L.D, L.es, L.cam = C, self.F, self.D, Espia(), {}
+
+        def caminho(l, q):                                                       # layer_reader's: two words, the second one could not be read
+            c = l.cam[q['nome']] = {'n0': 5, 'tk': list(range(9))}
+            l.meio(c, ['', '', '', '', 'b', 'c'], 4)
+            l.meio(c, ['', '', '', '', 'b', 'c'], 5)
+            return {'palavras': [{'i': 0, 'p': 'c'}, {'i': 1, 'p': 'd'}], 'total': 2}
+        for p in (patch.object(layer_reader.Leitor, 'caminho', caminho), patch.object(layer_reader.Leitor, 'meio', lambda l, c, pe, j: self.H if j == 4 else None)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_especialistas_so_contam_repetidos(self):
+        self.suja, self.outra = (1,), (2,)
+        a, b = self.L.caminho({'nome': 'com', 'especialistas': True})['palavras']
+        self.assertEqual(a['esp'], [[[1, .6], [0, .2]], [[11, .6], [10, .2]], [[21, .6], [20, .2]]])
+        self.assertIsNone(b['esp'])
+        self.assertEqual(self.vez, 4)                                            # one torn, one of another word, two equal
+
+    def test_especialistas_que_nunca_se_repetem(self):
+        self.outra = range(1000)
+        self.assertIsNone(self.L.caminho({'nome': 'com', 'especialistas': True})['palavras'][0]['esp'])
+        self.assertEqual((self.vez, self.L.es.nucleos), (120, 10))
+
+    def test_estado_inteiro_e_palavra_em_branco(self):
+        g = os.path.join(tempfile.mkdtemp(), 'cache', 'x.npz')
+        self.addCleanup(shutil.rmtree, os.path.dirname(os.path.dirname(g)))
+        r = self.L.caminho({'nome': 'com', 'cheio': True, 'guarda': g})
+        self.assertNotIn('esp', r['palavras'][0])
+        with np.load(g) as z:
+            self.assertTrue((z['cheio'][0] == self.H).all() and np.isnan(z['cheio'][1]).all())
+        self.assertEqual(self.vez, 0)
+
+    def test_decide(self):
+        with patch.object(self.L, 'quem', lambda H, entra, alvo: (H.shape, entra, alvo), create=True):
+            r = self.L.decide({'nome': 'quem'})
+        self.assertEqual([w['quem'] for w in r['palavras']], [((3, 8), 4, 5), None])
+
+
+class LeitorDecide:
+    falha, n = None, 3
+
+    def __init__(self, job, parar):
+        self.parar = parar
+
+    def pede(self, cmd, **q):
+        k = q['quais'][0]
+        if self.falha == k:
+            raise RuntimeError('the reader fell')
+        if self.parar.is_set():
+            raise tabs.Parado()
+        if k == 1:
+            self.depois(self)
+        return {'total': self.n, 'palavras': [{'i': k, 'p': f'w{k}', 'quem': None if k == 0 else {'vantagem': k}}]}
+
+    depois = staticmethod(lambda eu: None)
+
+    def fecha(self):
+        pass
+
+
+class Decidir(teste_unificacao_Base):
+    def setUp(self):
+        super().setUp()
+        self.antes = bytes(self.s.mem.b)
+        LeitorDecide.falha, LeitorDecide.depois = None, staticmethod(lambda eu: None)
+        for p in (patch.object(tabs, 'trace_SRV', srv), patch.object(tabs, 'LeitorTrace', LeitorDecide),
+                  patch.object(srv, '_pedir', lambda t, n: {'choices': [{'message': {'content': 'answer'}}]})):
+            p.start()
+            self.addCleanup(p.stop)
+        tabs.DEC.update(rodando=False, erro='', res=None)
+
+    def roda(self):
+        tabs.r_decidir(None, {'texto': 'oi?'})
+        t0 = time.time()
+        while tabs.DEC['rodando'] and time.time() - t0 < 20:
+            time.sleep(.01)
+        self.assertFalse(tabs.DEC['rodando'])
+        self.assertEqual(pv.ocupado(), '')
+        self.assertEqual(bytes(self.s.mem.b), self.antes)                               # read-only: no weight changes
+        return tabs.DEC
+
+    def test_le_todas_as_palavras(self):
+        d = self.roda()
+        self.assertEqual((d['erro'], [w['p'] for w in d['res']['palavras']]), ('', ['w0', 'w1', 'w2']))
+
+    def test_parar_guarda_o_que_ja_leu(self):
+        LeitorDecide.depois = staticmethod(lambda eu: eu.parar.set())
+        d = self.roda()
+        self.assertEqual((d['erro'], len(d['res']['palavras'])), ('', 2))
+
+    def test_falha_aparece(self):
+        LeitorDecide.falha = 1
+        self.assertIn('fell', self.roda()['erro'])
+
+    def test_recusas(self):
+        for t in ('', 'x' * 1501):
+            with self.assertRaises(SystemExit):
+                tabs.r_decidir(None, {'texto': t})
+        self.s.est['editados'] = {'output.weight': 'teste'}
+        with self.assertRaises(SystemExit):
+            tabs.r_decidir(None, {'texto': 'oi'})
+        self.s.est['editados'] = {}
+        with pv.reserva('Outro'), self.assertRaises(SystemExit):
+            tabs.r_decidir(None, {'texto': 'oi'})
+
+
+class Animacao(unittest.TestCase):
+    """A fake engine with 4 layers. The layers only show when it writes the word itself, and a draw among the top K with the seed ULTIMA gives the
+    K-th. postos: word -> (rank computed here, rank in the engine)."""
+    TXT, PEDACOS = '<s>Which color?</s>', ['<s>', 'Which', ' color', '?', '</s>']
+    RESPOSTA = ['Light', ' blue', '.']
+
+    def roda(self, postos=None, rasgada=0, sem_inicio=False):
+        _leitor_mod()
+        import trabalhador as tb
+        import queue
+        C, D, ditos, motor = 4, 8, [], {'pedidos': 0, 'espia': 0}
+        postos = postos or {}
+        estado = lambda texto: np.outer(np.arange(1, C + 1), np.random.default_rng(len(texto)).standard_normal(D)).astype(np.float32)
+
+        def segue(c):                                      # the word the engine writes after a text
+            motor['pedidos'] += 1
+            t = c['prompt']
+            if t.startswith(self.TXT):
+                k = next(i for i in range(4) if t == self.TXT + ''.join(self.RESPOSTA[:i]))
+                return self.RESPOSTA[k] if k < 3 else ''
+            j = next(i for i in range(5) if t == ''.join(self.PEDACOS[:i]))
+            p = self.PEDACOS[j]
+            return p if 'top_k' not in c or c['seed'] == tb.ULTIMA and c['top_k'] == postos.get(p, (1, 1))[1] else 'other'
+
+        def post(rota, c, t=60):
+            if rota == '/apply-template':
+                return {'prompt': self.TXT}
+            if rota == '/tokenize':
+                return {'tokens': next(list(range(i)) for i in range(6) if ''.join(self.PEDACOS[:i]) == c['content'])}
+            w = segue(c)
+            return {'content': w, 'stopped_eos': not w}
+
+        class Lente:
+            camadas, hc = C, None
+
+            def __init__(eu, arq):
+                pass
+
+            def peca(eu, i):
+                return self.PEDACOS[i]
+
+            def posto(eu, h, alvo):
+                return postos.get(self.PEDACOS[alvo], (1, 1))[0], .5
+
+            def __call__(eu, h):
+                return [['x', 1.]] * C, [1.] * C
+
+        class Espia(tb.Espia):
+            def __init__(eu, r, camadas):
+                eu.D, eu.K, eu.C, eu.f, eu.nucleo, eu.p = D, 1, C, 1, 8, SimpleNamespace(pid=0)
+
+            def uma(eu, linha, c):
+                motor['espia'] += 1
+                r = post('/completion', c)
+                H = estado(c['prompt'] + (r['content'] if not linha else ''))
+                if linha:
+                    if sem_inicio and linha == 3:
+                        return r, 0, []
+                    return r, 2, [(0, 1, H[0]), (C - 1, 1, H[C - 1])]      # in a batch only the ends show
+                eu.exp = [(np.array([k], '<i4'), np.array([1.], '<f4')) for k in range(C)]
+                L = [(k, 1, H[k].copy()) for k in range(C)]
+                if motor['espia'] <= rasgada:
+                    L[2][2][:4] = 99                       # a copy taken in the middle of a write
+                return r, C, L
+        q = queue.Queue()
+        q.put({'corrida': 1, 'texto': 'Which color?', 'max': 9})
+        real = tb.diz
+
+        def diz(ev, **k):
+            ditos.append((ev, k))
+            if ev == 'fim':
+                q.put(None)
+        with patch.multiple(tb, post=post, Lente=Lente, Espia=Espia, diz=diz, achar=lambda *a: {'dim': D, 'fluxos': 1}, partes=lambda: ['x.gguf'], conecta=lambda p: None), \
+                patch.object(pv, 'achar_processo', lambda: (1, 'x.gguf', 0)), patch.object(os, 'sched_setaffinity', lambda *a: None, create=True):
+            tb.principal(q)
+        self.assertIsNot(real, diz)
+        T = [k for ev, k in ditos if ev == 'tok']
+        self.estados, self.ditos = estado, ditos
+        return T, [k for ev, k in ditos if ev == 'erro'], next(k for ev, k in ditos if ev == 'fim'), motor
+
+    def test_qwen4_le_pergunta_e_resposta(self):
+        T, erros, fim, _ = self.roda()
+        self.assertEqual([t['peca'] for t in T], self.PEDACOS[1:] + self.RESPOSTA)
+        self.assertEqual([t['de'] for t in T], ['pergunta'] * 3 + ['inicio'] + ['resposta'] * 3)
+        self.assertEqual((erros, fim['perdidos'], fim['por']), ([], 0, 'fim'))
+
+    def test_palavra_rara_vem_depois_da_resposta(self):
+        T, erros, fim, m = self.roda({'Which': (900, 2000), ' color': (500, 560), '?': (40, 43)})
+        self.assertEqual([t['peca'] for t in T], ['?', '</s>'] + self.RESPOSTA + [' color'])      # the one too far away stays unread
+        self.assertEqual((erros, fim['perdidos']), ([], 1))
+        self.assertLess(m['pedidos'], 650)
+        self.assertEqual([k['pecas'] for ev, k in self.ditos if ev == 'frase'], [['Which', ' color', '?']])      # the page gets the whole question
+        self.assertEqual([(k['i'], k['k']) for ev, k in self.ditos if ev == 'lugar'], [(0, 2), (5, 1)])
+
+    def test_simbolo_partido_nao_desloca_as_palavras(self):
+        _leitor_mod()
+        import trabalhador as tb
+        t, r = 'hi \U0001f993 at home', '\ufffd'
+        ini = tb.lugares(t, ['hi', ' ' + r, r, r, ' at', ' home'])
+        self.assertEqual([t[a:b] for a, b in zip(ini, ini[1:])], ['hi', ' \U0001f993', '', '', ' at', ' home'])
+
+    def test_acha_as_pecas_juntas_do_qwen4(self):
+        _leitor_mod()
+        import toque
+        W = np.arange(12 * 3, dtype=np.float32).reshape(12, 3)
+        T = object.__new__(toque.Toque)
+        T.ts = {'blk.0.hc_attn_down_inject.weight': {'n': 36, 'dims': [3, 12]}}
+        with patch.object(pv, 'ler_disco', lambda t, a, n: W.reshape(-1)[a:a + n]):
+            self.assertTrue((T._m('blk.0.hc_attn_down.weight') == W[:8]).all())
+            self.assertTrue((T._m('blk.0.hc_attn_inject.weight') == W[8:]).all())
+            with self.assertRaises(KeyError):
+                T._m('blk.0.attn_nada.weight')
+
+    def test_sem_o_fim_da_pergunta_a_resposta_vem(self):
+        T, erros, fim, _ = self.roda(sem_inicio=True)
+        self.assertEqual([t['peca'] for t in T if t['de'] == 'resposta'], self.RESPOSTA)
+        self.assertEqual(erros, [])
+        self.assertEqual(fim['vistos'], 2)                 # the opening word of the answer does not check the reading of another word
+
+    def test_leitura_rasgada_nao_passa(self):
+        _leitor_mod()
+        import trabalhador as tb
+        h = np.random.default_rng(0).standard_normal(64).astype(np.float32)
+        ruim, v = h.copy(), []
+        ruim[:32] = 9
+        self.assertEqual([tb.firme(v, ruim), tb.firme(v, h), tb.firme(v, h * 1.0001)], [False, False, True])
+        T, _, fim, _ = self.roda(rasgada=9)
+        self.assertEqual((len(T), fim['perdidos']), (7, 0))
+
+    def test_posto_bate_com_a_conta_da_lente(self):
+        _leitor_mod()
+        import trabalhador as tb
+        g = np.random.default_rng(5)
+        L = object.__new__(tb.Lente)
+        L.O, L.hc = g.standard_normal((50, 8)).astype(np.float32), tuple(x.astype(np.float32) for x in (1 + .1 * g.standard_normal(32), g.standard_normal((3, 32)), g.standard_normal((32, 3))))
+        L.peca = lambda i: int(i)
+        h = g.standard_normal(32).astype(np.float32)
+        self.assertEqual(L.posto(h, L(h[None])[0][-1][0]), (1, 1.))
+        P = sorted(L.posto(h, i)[0] for i in range(50))
+        self.assertEqual(P, list(range(1, 51)))
+        n, c = L.posto(h, next(i for i in range(50) if L.posto(h, i)[0] == 4))
+        self.assertTrue(0 < c < 1 / 3)
+
+
+class Nuvens(teste_unificacao_Base):
+    """The clouds of the comparison page: drawn from the file, served as drawn, and only for the loaded model."""
+    def setUp(self):
+        super().setUp()
+        _leitor_mod()
+        import preparar
+        import toque
+        self.pr, self.tq = preparar, toque
+        self.W = np.random.default_rng(0).normal(size=(600, 40)).astype('<f4')
+        self.W[:, 5] *= 6
+        self.W[7] *= 30
+        arq = os.path.join(self.pasta, 'm.gguf')
+        self.W.tofile(arq)
+        self.t = {'dims': [40, 600], 'tipo': 'F32', 'arq': arq, 'pos': 0, 'bytes': self.W.nbytes, 'n': self.W.size}
+        os.makedirs(self.pasta + '/trace/nuvens')
+        for p in (patch.object(tabs, 'trace_AQUI', self.pasta + '/trace'), patch.object(pv, 'achar_processo', lambda: (1, arq, '1')), patch.object(pv, 'arquivos_do_modelo', lambda p, m: [arq]),
+                  patch.object(pv, 'ler_gguf', lambda a: {'blk.0.attn_output.weight': self.t, 'blk.0.attn_norm.weight': dict(self.t, dims=[40]), 'output.weight': self.t}),
+                  patch.dict(tabs._TS, arqs=None, t={}), patch.dict(tabs.PREP, modelo=None, erro='')):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_desenha_e_serve(self):
+        n = 'blk.0.attn_output.weight'
+        self.assertEqual(list(tabs._trace_desenhaveis()), [n])
+        self.recusa(lambda: tabs.r_nuvem(None, {'t': n}), 'not been drawn')
+        self.pr.um(n)
+        P = np.frombuffer(tabs.base64.b64decode(tabs.r_nuvem(None, {'t': n})['dados']), '<i2').reshape(-1, 3)
+        self.assertEqual((len(P), np.abs(P[7]).max()), (600, 32767))                    # one point per row; the far one stays on the edge
+        borda = np.flatnonzero(np.abs(P).max(1) == 32767)
+        self.assertLess(len(borda), 6)
+        U = np.linalg.svd(self.W - self.W.mean(0), full_matrices=False)
+        real = (U[0] * U[1])[:, :3]
+        for k in range(3):
+            self.assertGreater(abs(np.corrcoef(np.delete(real[:, k], borda), np.delete(P[:, k], borda))[0, 1]), .8)
+        self.recusa(lambda: tabs.r_nuvem(None, {'t': 'output.weight'}), 'unknown tensor')
+
+    def test_preparo_sobe_uma_vez_e_comeca_pela_peca_da_tela(self):
+        feitos = []
+        def roda(cmd, **k):
+            feitos.append(cmd[0])
+            return SimpleNamespace(returncode=1 if cmd[0] == 'systemctl' else 0)
+        with patch.object(tabs.subprocess, 'run', roda):
+            r = tabs.r_preparo(None, {'fam': 'attn_output'})
+            self.assertEqual((r['prontos'], r['total'], r['familias'], r['erro']), (0, 1, {'attn_output': [[0, 'blk.0.attn_output.weight', False]]}, ''))
+            self.assertEqual(self.pr.agora() if self.pr.AQUI == tabs.trace_AQUI else self.le(self.pasta + '/trace/preparo.json')['fam'], 'attn_output')
+            self.assertIn('Could not', tabs.r_preparo(None, {})['erro'])                 # it ended without drawing anything: it is not started again
+            self.assertEqual(feitos.count('systemd-run'), 1)
+
+    def test_peca_sem_desenho_espera(self):
+        T = object.__new__(self.tq.Toque)
+        T.C, T.fam, T.ts = 1, None, {'blk.0.attn_output.weight': self.t}
+        with self.assertRaises(self.tq.SemNuvem):
+            T.escolhe('attn_output')
+        self.assertIsNone(T.fam)
+
+    def test_so_o_modelo_carregado(self):
+        self.recusa(lambda: tabs.trace_r_perguntar(None, {'texto': 'hi', 'modelo': 'other.gguf'}), 'Only the loaded model')
+        self.assertEqual(pv.ocupado(), '')
+        with patch.object(pv, 'info_motor', lambda p: ('llama', 8080)):
+            r = tabs.r_modelos(None, {})
+        self.assertEqual((r['modelos'], 'Gufo' in r['erro']), ([], True))
+
+
 GRUPOS = {
     'regras': ({'ModeloFalso': ModeloFalso, 'Testes': Testes}, dict()),
     'unificacao': ({'Memoria': Memoria, 'Sessao': teste_unificacao_Sessao, 'Base': teste_unificacao_Base, 'Passo1': Passo1, 'Passo2': Passo2, 'Passo3': Passo3, 'Passo4': Passo4, 'Ligar': Ligar, 'load_tests': load_tests}, dict(warnings='ignore')),
     'partial_load': ({'Motor': Motor, 'Sessao': teste_partial_load_Sessao, 'Base': teste_partial_load_Base, 'Camadas': Camadas, 'Especialistas': Especialistas, 'CamadasFalhas': CamadasFalhas, 'Esqueleto': Esqueleto, 'Servidor': Servidor}, dict(warnings='ignore')),
     'debugger': ({'Debugger': Debugger}, dict(warnings='ignore')),
+    'trace': ({'Comparar': Comparar, 'Breakpoint': Breakpoint, 'DecidirConta': DecidirConta, 'LeitorTraceLe': LeitorTraceLe, 'Decidir': Decidir, 'Animacao': Animacao, 'Nuvens': Nuvens}, dict(warnings='ignore')),
     'pulse': ({'PulseMap': PulseMap, 'PulseCase': PulseCase, 'PulseRun': PulseRun, 'PulseServer': PulseServer}, dict(warnings='ignore')),
 }
 

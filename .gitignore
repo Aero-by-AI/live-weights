@@ -23,3 +23,7 @@ experiments/*.json
 partial_load/
 debugger/
 pulse/
+trace/cache/
+trace/nuvens/
+trace/preparo.json*
+!examples/self-edit/runs/*/diary.jsonl

@@ -1163,6 +1163,7 @@ ROTAS.update(tabs.persistent_edits_rotas())
 ROTAS.update(tabs.partial_load_rotas())
 ROTAS.update(tabs.pulse_rotas())
 ROTAS.update(tabs.debugger_rotas())
+ROTAS.update(tabs.trace_rotas())
 SEM_TRAVA |= set(measurements.agent_sandbox_rotas()) | set(measurements.conhecer_rotas()) | set(sandbox.rotas()) | set(measurements.caminho_rotas()) | set(measurements.grader_rotas())
 
 
@@ -1234,6 +1235,10 @@ class Pedido(BaseHTTPRequestHandler):
             return self._envia(200, _pagina('pulse.html'), 'text/html')
         if u.path == '/debugger':
             return self._envia(200, _pagina('debugger.html'), 'text/html')
+        if u.path == '/trace':
+            return self._envia(200, _pagina('trace.html'), 'text/html')
+        if u.path == '/trace_compare':
+            return self._envia(200, _pagina('trace_compare.html'), 'text/html')
         if u.path == '/agent_sandbox':
             return self._envia(200, _pagina('agent_sandbox.html'), 'text/html')
         nome = u.path.replace('/api/', '', 1)
@@ -1285,4 +1290,5 @@ if __name__ == '__main__':
     tabs.partial_load_ligar(sys.modules[__name__])
     tabs.pulse_ligar(sys.modules[__name__])
     tabs.debugger_ligar(sys.modules[__name__])
+    tabs.trace_ligar(sys.modules[__name__])
     ThreadingHTTPServer(('0.0.0.0', PORTA), Pedido).serve_forever()

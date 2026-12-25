@@ -30,7 +30,7 @@ We gave Qwen4 16 written rules and the tools of this panel, and let it work on i
 - **Against chance:** 10 random edits in the same layers, with the same size, gave no number. The model's own edit gave one at all 5 strengths tested.
 - **No training:** the edit is written into GPU memory while the model runs, and the file on disk stays as it was.
 
-This is one case, not a benchmark. The figure changes with the strength of the edit, and the edit reached other questions too: five told more, two got worse. The [16 rules](docs/minimal-edit-rules.md) are here, translated from Portuguese. The script of this run is not in this repository yet.
+This is one case, not a benchmark. The figure changes with the strength of the edit, and the edit reached other questions too: of 12 on censored subjects, two told more, two gave more detail with new errors and two got worse. The [16 rules](docs/minimal-edit-rules.md) are here, translated from Portuguese. The script and the full logs of the run, with the earlier run that failed the random control, are in [`examples/self-edit`](examples/self-edit).
 
 ## Debugger
 
@@ -66,7 +66,7 @@ It needs Gufo with Qwen4-35B-A3B, `gdb` and a C compiler. The engine needs no pa
 
 One word of a live answer, followed through the 40 layers of Qwen4. Each cloud is the same tensor in one layer, the yellow points are the rows the word lights up most, and the line is its path from layer to layer.
 
-This view is not in this repository yet.
+This is the **Trace comparison** tab. **Activation trace** follows the same words without the tensors. Both read the engine with the same [layer spy](engine/layer-spy) as the Pulse tab.
 
 ## Why
 
@@ -95,6 +95,8 @@ Every tool is a tab of the same panel.
 | **Persistent edits** | Re-apply chosen edits when the model reloads. Off by default. |
 | **Partial load** | Start from a nearly empty copy of the model and pull in only the weights you want. See the [guide](docs/partial-load.md). |
 | **Debugger** | Stop the model at a layer in the middle of a word, read and change its state, step one layer, go on. Needs a [patched engine](engine/gufo-debugger). |
+| **Activation trace** | Ask a question and follow each word through the layers: what the model would say if it stopped there, the experts it used, what decided the word. With an edit on, compare with the original. |
+| **Trace comparison** | The same paths drawn over the tensors of each layer. |
 | **Agent sandbox** | Let the model study and edit its own weights, in a cage with no network and no files. |
 
 The Agent sandbox tab makes this a testbed for **recursive self-improvement**. The model proposes an edit to itself and forecasts the result; the edit is applied, measured and stored for the next attempt. Plain code decides whether anything improved. The model never grades itself.
@@ -122,7 +124,7 @@ You need Linux, root, Python 3 and a GGUF model already running on **Gufo**, the
    ```
 3. Open `http://127.0.0.1:8198/`, go to **Weight editor**, pick a tensor, change a value and ask a question. **Restore this tensor** undoes it.
 
-The **Pulse** tab also needs `gdb` and a C compiler (`gcc` or `clang`) installed. The first time it reads a freshly loaded model, it pauses the engine for about a second.
+The **Pulse** and **Trace** tabs also need `gdb` and a C compiler (`gcc` or `clang`) installed. The first time one of them reads a freshly loaded model, it pauses the engine for about a second.
 
 The model's HTTP API is expected on `127.0.0.1:8091`. If yours differs, change `MODELO_API` in `live_weights_server.py` and `PORTA_MODELO` in `sandbox.py`.
 
@@ -176,8 +178,9 @@ What each file does: [`docs/files.md`](docs/files.md).
 - **Partial load needs a patched engine** to move layers between VRAM and RAM and to record expert use. The patch is in [`engine/gufo-residency`](engine/gufo-residency).
 - **The Debugger needs a patched engine too:** the patch in [`engine/gufo-debugger`](engine/gufo-debugger), for Gufo 0.42.0 and Qwen4-35B-A3B, without MTP.
 - **Pulse reads only Qwen4 on Gufo,** and gets its addresses from the engine's symbols. A build with stripped symbols, or another engine, will not work.
+- **The Trace tabs read the same engine as Pulse:** Gufo 0.42.0 with Qwen4-35B-A3B; anything else is refused. The engine is not patched, so each step is repeated until every layer is caught: slower than a normal answer (16 pieces of text took about 5 s in our run). A word the model finds very unlikely may stay unread, and the page says so.
+- **Part of the Trace code has only run against a simulated model in this copy:** "Compare with the original", the expert breakpoint and the "See what decided" button pass their tests, but were not run on the real model. Reading a path and drawing it over the tensors were.
 - **Portuguese in the code.** The panel, comments and messages are in English; identifiers and the questions sent to the model are in Portuguese.
-- **Two things shown above are not here yet:** the script of the self-editing run and the word-path view.
 
 ## Related
 
