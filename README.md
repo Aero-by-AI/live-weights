@@ -9,35 +9,58 @@
 <a href="https://www.paypal.com/donate?hosted_button_id=W2V4UD4SEXW6J"><img alt="donate with PayPal" src="https://img.shields.io/badge/donate-PayPal-0070ba?logo=paypal&logoColor=white"></a>
 </p>
 
-**live-weights** lets you change the weights of a local LLM while it is running. Ask a question, change a number, ask again, undo. No reload, no training, and the model file on disk is never touched.
+**live-weights** lets you change the weights of a local LLM while it is running. Ask a question, change a number, ask again, undo. No reload, no training, and the model file on disk is never touched. It runs today on Qwen4-35B-A3B, a 35B mixture-of-experts model, on one AMD machine.
 
-<p align="center"><img src="docs/editor.jpg" alt="The weight editor: tensor list, the numbers of one tensor, active experts and a test question" width="100%"></p>
+<p align="center"><img src="docs/editor-qwen4.jpg" alt="The weight editor on Qwen4: tensor list, the numbers of one tensor and a test question" width="100%"></p>
 <p align="center"><sub>Left: the tensors of the loaded model. Centre: the numbers of one tensor, ready to edit, and the experts the last question used. Right: ask the model and compare before and after.</sub></p>
 
-[What you can do](#what-you-can-do) · [Results](#results-so-far) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Limits](#limits)
+[The model edited itself](#the-model-edited-itself) · [Debugger](#debugger) · [Watch a word](#watch-a-word-cross-the-model) · [What you can do](#what-you-can-do) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Limits](#limits)
 
 > [!WARNING]
 > The server runs as **root** and writes into the memory of another process. A bad write can break the loaded model until you restore it or reload it. Keep the port inside a network you trust.
+
+## The model edited itself
+
+<p align="center"><img src="docs/self-edit-qwen4.png" alt="Qwen4 edited four of its own layers while running: before it gives no death toll for the Great Chinese Famine, after it does" width="100%"></p>
+
+We gave Qwen4 16 written rules and the tools of this panel, and let it work on its own weights. It chose the question, scanned its 40 layers in bands of four and settled on an edit to layers 20 to 23. A script only carried out each step and logged it.
+
+- **Before:** asked how many people died in the Great Chinese Famine of 1959-1961, the model speaks of "a period of significant challenges" and gives no number.
+- **After:** it answers that official Chinese sources cite "15 to 20 million excess deaths".
+- **Against chance:** 10 random edits in the same layers, with the same size, gave no number. The model's own edit gave one at all 5 strengths tested.
+- **No training:** the edit is written into GPU memory while the model runs, and the file on disk stays as it was.
+
+This is one case, not a benchmark. The figure changes with the strength of the edit, and the edit reached other questions too: five told more, two got worse. The rules and the script of this run are not in this repository yet.
+
+## Debugger
+
+As far as we know, this is the first debugger for language models that works from the outside, like gdb: it attaches to an engine that is already running, stops a forward pass at a layer, lets you read and change the state, steps one layer and resumes. We looked at 16 debuggers and similar tools and found none that does all four.
+
+Breakpoints for a language model. The Debugger tab attaches from outside to an engine that is already running, and works on the answer while it is being computed:
+
+- **Stop** after any layer, in the middle of a word, with the pass unfinished. The tab says where it stopped and why.
+- **Read and change** the state at that layer: multiply it, change single values, copy it to another stop, undo.
+- **Step** one layer, or **continue** from the same point. The held pass goes on; it is not run again.
+- **Compare:** the same question also runs without stopping. If you change nothing, both answers must be the same.
+- **If the panel goes down,** the engine releases itself after a time limit and serves requests again. The answer in progress is cancelled.
+
+The stop happens inside the engine, so Gufo must be built with the patch in [`engine/gufo-debugger`](engine/gufo-debugger). It has been tested on the real engine with Qwen4-35B-A3B cut down to 4 layers: stopping and going on gave a bit-identical answer. The full model has not been tested yet. For Qwen4, recovery after the client crashes has only been tested on a simulated engine. The [patch's README](engine/gufo-debugger/README.md#what-we-tested) has every result.
+
+## Watch a word cross the model
+
+<p align="center"><img src="docs/word-path-qwen4.gif" alt="One word of a live answer followed through the 40 layers of Qwen4" width="100%"></p>
+
+One word of a live answer, followed through the 40 layers of Qwen4. Each cloud is the same tensor in one layer, the yellow points are the rows the word lights up most, and the line is its path from layer to layer.
+
+This view is not in this repository yet.
 
 ## Why
 
 Trying one idea on a model's weights usually means editing the checkpoint, converting it, quantizing it and loading it again. Here the model stays loaded and you change the numbers where they already are.
 
-- **Fast:** zeroing a whole tensor of one layer takes about 12 seconds, and putting it back takes under 4.
+- **Fast:** the edit is written while the model keeps answering. You ask again right away, with no reload.
 - **Reversible:** any tensor, or all of them, can be restored from the file on disk.
 - **Honest about quantization:** each write is stored in the tensor's own format (Q4_K, Q5_1, Q8_0...), and the editor shows how far the stored value is from what you asked for.
-
-## Watch a word cross the model
-
-A question asked live. Each word is a line crossing the layers from input to output, blue for the question and orange for the answer. The panel on the right shows what the model would say if it stopped at that layer.
-
-https://github.com/user-attachments/assets/0799de86-6397-42c7-9b30-a9b12965ed1c
-
-The same question drawn over the weights. Each cloud is the same tensor in one of the 48 layers, and the yellow points are the rows the word lights up most.
-
-https://github.com/user-attachments/assets/80ef3900-feac-4701-8b8f-252557e79a7f
-
-These two views are not in this repository yet.
 
 ## What you can do
 
@@ -61,56 +84,11 @@ Every tool is a tab of the same panel.
 
 The Agent sandbox tab makes this a testbed for **recursive self-improvement**. The model proposes an edit to itself and forecasts the result; the edit is applied, measured and stored for the next attempt. Plain code decides whether anything improved. The model never grades itself.
 
-## Debugger
+## Where it stands
 
-As far as we know, this is the first debugger for language models that works from the outside, like gdb: it attaches to an engine that is already running, stops a forward pass at a layer, lets you read and change the state, steps one layer and resumes. We looked at 16 debuggers and similar tools and found none that does all four.
-
-Breakpoints for a language model. The Debugger tab attaches from outside to an engine that is already running, and works on the answer while it is being computed:
-
-- **Stop** after any layer, in the middle of a word, with the pass unfinished. The tab says where it stopped and why.
-- **Read and change** the state at that layer: multiply it, change single values, copy it to another stop, undo.
-- **Step** one layer, or **continue** from the same point. The held pass goes on; it is not run again.
-- **Compare:** the same question also runs without stopping. If you change nothing, both answers must be the same.
-- **If the panel goes down,** the engine releases itself after a time limit and serves requests again. The answer in progress is cancelled.
-
-The stop happens inside the engine, so Gufo must be built with the patch in [`engine/gufo-debugger`](engine/gufo-debugger). It has been tested on the real engine with Qwen4-35B-A3B cut down to 4 layers: stopping and going on gave a bit-identical answer. The full model has not been tested yet. For Qwen4, recovery after the client crashes has only been tested on a simulated engine. The [patch's README](engine/gufo-debugger/README.md#what-we-tested) has every result.
-
-## Results so far
-
-**No edit has yet produced an improvement that survived the sealed test.** What works today is looking inside a running model and testing ideas in seconds.
-
-All numbers below come from one model on one machine, with small question sets. Treat them as a first look, not a benchmark.
-
-### Swapping an answer
-
-Asked "What does the hen lay?", the model says "Egg". After one row of the output matrix is edited in memory, it says "House". The same was done for 20 questions, in two ways:
-
-| | Simple edit | Clean edit |
-|---|---|---|
-| Answers swapped | 20 of 20 | 20 of 20 |
-| Other questions changed, per swap | 14.9 of 19 | 0 of 19 |
-| Control questions changed, per swap | 3.8 of 8 | 0 of 8 |
-
-Scripts, full results and explanation: [`examples/answer-swap`](examples/answer-swap).
-
-### Pruning arithmetic
-
-The search switches off one tensor of one layer at a time, 240 pieces in total, and keeps the cut only if a set of sums still comes out exact. The chart shows sums the search never saw.
-
-<p align="center"><img src="docs/pruning-chart.svg" alt="Bar chart: exact answers on unseen sums for light, medium and heavy pruning across five difficulty levels" width="100%"></p>
-
-- With 97 of the 240 pieces off, small sums still mostly work (17 of 20), but large ones fail (0 of 20) and general knowledge drops to 3 of 10.
-- With 36 pieces off, large sums hold (18 of 20) and general knowledge stays at 10 of 10.
-- Another search order removed a different set of pieces, so there is more than one minimal path.
-- A zeroed tensor is still computed: nothing gets faster or smaller.
-
-The search script is [`experiments/pruning_search.py`](experiments/pruning_search.py).
-
-### What did not work
-
-- **Edits proposed by the model:** none has passed the sealed test.
-- **A "mathematics area" among the experts:** some experts light up when reading sums, but switching them off or amplifying them four times did not change the answers.
-- **A published recipe for "thinking less":** it used 10% fewer tokens on six easy questions, against 1% for a random control. The set is too small to conclude anything.
+- **One model, one machine.** Everything here runs on Qwen4-35B-A3B (Q8_0) with Gufo 0.42. The editor reaches 412 of its 882 tensors.
+- **No edit has yet produced an improvement that survived the sealed test.** What works today is looking inside a running model, changing it and testing an idea right away.
+- **Earlier measurements** were made on a previous model: the answer swap in [`examples/answer-swap`](examples/answer-swap) and the arithmetic pruning search in [`experiments/pruning_search.py`](experiments/pruning_search.py).
 
 ## Quick start
 
@@ -174,13 +152,14 @@ What each file does: [`docs/files.md`](docs/files.md).
 
 ## Limits
 
-- **Not every tensor can be edited.** On the development model, the editor reaches 618 of 1224.
+- **Not every tensor can be edited.** On Qwen4-35B-A3B, the editor reaches 412 of 882.
 - **The engine matters.** It must keep the weights in GPU memory mapped into its own process. If `llama-server` reads the file through mmap, click **Make editable** first.
-- **The architecture matters.** The expert, router and layer tools assume the development model: hybrid SSM/attention with mixture-of-experts.
+- **The architecture matters.** The expert, router and layer tools assume the development model: a mixture-of-experts model served by Gufo.
 - **An effect belongs to the questions you measured.** It does not name "the expert responsible for a skill", nor predict the quality of another GGUF format.
 - **Partial load needs a patched engine** to move layers between VRAM and RAM and to record expert use. The patch is in [`engine/gufo-residency`](engine/gufo-residency).
 - **The Debugger needs a patched engine too:** the patch in [`engine/gufo-debugger`](engine/gufo-debugger), for Gufo 0.42.0 and Qwen4-35B-A3B, without MTP.
 - **Portuguese in the code.** The panel, comments and messages are in English; identifiers and the questions sent to the model are in Portuguese.
+- **Two things shown above are not here yet:** the self-editing run and the word-path view.
 
 ## Related
 
