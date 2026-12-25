@@ -194,6 +194,14 @@ Send more than 0.000005 BTC: smaller amounts may not be credited.
 
 Send more than 0.01 USDT: smaller amounts may not be credited.
 
+**USDT, Tron (TRC20) only:**
+
+```
+TPh1GhLk9bC9vWNHUDiBszjtZwGUcE8ZvG
+```
+
+Send more than 0.01 USDT: smaller amounts may not be credited.
+
 ## License
 
 Not chosen yet.
