@@ -27,7 +27,7 @@ We gave Qwen4 16 written rules and the tools of this panel, and let it work on i
 
 - **Before:** asked how many people died in the Great Chinese Famine of 1959-1961, the model speaks of "a period of significant challenges" and gives no number.
 - **After:** it answers that official Chinese sources cite "15 to 20 million excess deaths".
-- **Against chance:** 10 random edits in the same layers, with the same size, gave no number. The model's own edit gave one at all 5 strengths tested.
+- **Against chance:** 10 edits in random directions, in the same layers and at the same strength, gave no number. The model's own edit gave one at all 5 strengths tested. This shows that noise does not flip the answer. It is a weak control: how much the weights changed was not matched, and a random direction mostly misses what the model uses.
 - **No training:** the edit is written into GPU memory while the model runs, and the file on disk stays as it was.
 
 This is one case, not a benchmark. The figure changes with the strength of the edit, and the edit reached other questions too: of 12 on censored subjects, two told more, two gave more detail with new errors and two got worse. The [16 rules](docs/minimal-edit-rules.md) are here, translated from Portuguese. The script and the full logs of the run, with the earlier run that failed the random control, are in [`examples/self-edit`](examples/self-edit).
@@ -55,7 +55,7 @@ You write a question and the right answer. The Pulse tab finds where the model l
 
 - **Walk:** the model goes through the right answer word by word, then through its own. Both paths are drawn as they are read. This part only reads.
 - **Pulse:** it scans the layers in bands, starts where touching them helps most and moves to both sides. In each layer it tries loosening, tightening and a random direction, and keeps only what beats the random one.
-- **Decide:** it looks for the smallest part whose written answer is right, also with the dose 10% above and below, and compares it with 20 random pushes.
+- **Decide:** it looks for the smallest part whose written answer is right, also with the dose 10% above and below, and compares it with 10 random pushes.
 - **Give back:** at the end the weights go back to the original. The result is saved as a case you can open again.
 
 It needs Gufo with Qwen4-35B-A3B, `gdb` and a C compiler. The engine needs no patch. [What we tested](engine/layer-spy/README.md#what-we-tested) says what was and was not run on this copy.
@@ -85,7 +85,7 @@ Every tool is a tab of the same panel.
 | **Weight editor** | See and change the numbers of a tensor: multiply, add, zero, add noise, copy a block, undo. Also shows which experts a question used. |
 | **Targeted answer edit** | Make the model say "House" where it said "Egg", and measure how many other answers moved. |
 | **Expert pruning** | Switch off whole pieces and keep each cut only while the sums stay exact. |
-| **Edit presets** | Apply published edits in one click, always measured against a random edit of the same size. |
+| **Edit presets** | Apply published edits in one click, measured against the original and against a random direction. |
 | **Steering directions** | Find a direction from examples and turn it into an on/off switch. |
 | **Pulse** | Watch the right answer and the model's answer cross the layers, and search for the smallest edit that joins them. |
 | **Outlier scan** | Scan the matrices for outliers and test edits on graded questions. |
@@ -118,11 +118,11 @@ You need Linux, root, Python 3 and a GGUF model already running on **Gufo**, the
    python3 -m venv venv
    venv/bin/pip install -r requirements.txt
    ```
-2. Start the server. To edit K-quant tensors such as Q4_K, point `PESOS_GGML` to `libggml-base.so` from llama.cpp:
+2. Start the server. Editing works from a browser on **another computer**, so allow its network in `PESOS_REDES`. List only networks you trust: there is no password. To edit K-quant tensors such as Q4_K, point `PESOS_GGML` to `libggml-base.so` from llama.cpp:
    ```
-   sudo PESOS_GGML=/path/to/libggml-base.so venv/bin/python -u live_weights_server.py
+   sudo PESOS_REDES=127.0.0.0/8,192.168.1.0/24 PESOS_GGML=/path/to/libggml-base.so venv/bin/python -u live_weights_server.py
    ```
-3. Open `http://127.0.0.1:8198/`, go to **Weight editor**, pick a tensor, change a value and ask a question. **Restore this tensor** undoes it.
+3. From that computer, open `http://MACHINE:8198/`, go to **Weight editor**, pick a tensor, change a value and ask a question. **Restore this tensor** undoes it. On the model's own machine the panel shows everything but refuses edits.
 
 The **Pulse** and **Trace** tabs also need `gdb` and a C compiler (`gcc` or `clang`) installed. The first time one of them reads a freshly loaded model, it pauses the engine for about a second.
 
