@@ -5,6 +5,7 @@
 import contextlib
 import glob
 import importlib.util
+import io
 import json
 import math
 import os
@@ -2192,10 +2193,318 @@ class Servidor(unittest.TestCase):
                 self.assertNotIn(x, t, a)
 
 
+# ===== debugger (was teste_debugger.py) =====
+class Debugger(unittest.TestCase):
+    """The conversation with the engine through the control directory, with a fake engine that follows the same protocol."""
+    C, F, D = 4, 4, 40
+
+    def setUp(self):
+        import numpy as np
+        self.np, self.d, self.m = np, tempfile.mkdtemp(), tabs
+        self.addCleanup(shutil.rmtree, self.d, True)
+        self.motor = {'pid': 1, 'porta': 1, 'pasta': self.d, 'camadas': self.C, 'fluxos': self.F, 'dim': self.D, 'reduzido': True, 'mtp': False}
+        self.fechou, m = [], self.m
+        self.srv = types.SimpleNamespace(SEM_TRAVA=set(), SO_DONO=set(), DEPURANDO=False, _diario=lambda **k: None,
+                                         sandbox=types.SimpleNamespace(PORTA_MODELO=8091, fechar=self.fechou.append))
+        for p in (patch.object(m, 'debugger_SRV', self.srv), patch.object(m, '_dep_motor', lambda: self.motor), patch.object(pv, 'fim', teste_unificacao_Base.fim),
+                  patch.object(m, 'DEP_DIR', self.d + '/kept'), patch.object(m, '_dep_desde', lambda pid: (77, 5.)),
+                  patch.dict(m.DEP, rodando=True, paradas=[2], alteracoes=[], texto='', erro='', base='', base_pronta=False, provas={}, registro=[], caiu=False),
+                  patch.dict(m.DEP_X, motor=self.motor, evento=None, estado=None, orig=None, chave=None, copia=None, pausar=False, fechar=False, base=0, seq=0,
+                             solo=False, quem=None, lido=0, de=0, reg_n=0, tela=0, anda={}, principal=False)):
+            p.start()
+            self.addCleanup(p.stop)
+        self.x = np.random.default_rng(3).normal(size=(self.C, self.D)).astype('<f4')
+        open(self.d + '/status', 'w').write('seq 7\nerror \n')
+
+    def para(self, i, camada=2, erro='', passada=1, tipo='stop', motivo='breakpoint'):
+        x = self.x.copy()
+        x[camada + 1:] = 0
+        open(self.d + '/stop.bin', 'wb').write(b'\0' * struct.calcsize(self.m.DEP_CAB) + x.tobytes())
+        open(self.d + '/event', 'w').write(f'id {i}\nkind {tipo}\nreason {motivo}\nerror {erro}\nseq 1\nlayer {camada}\nposition 9\nphase generation\ntoken 5\npass {passada}\n')
+
+    def comando(self):
+        return dict(l.split(' ', 1) for l in open(self.d + '/command').read().splitlines())
+
+    def responde(self, i, **k):
+        """The fake engine: when the command arrives, it announces again with another number."""
+        def roda():
+            for _ in range(400):
+                if os.path.exists(self.d + '/command'):
+                    return self.para(i, **k)
+                time.sleep(.005)
+        t = threading.Thread(target=roda, daemon=True)
+        t.start()
+        self.addCleanup(t.join)
+
+    def manda(self, faz, i, **k):
+        return self.m.r_dep_comando(None, {'faz': faz, 'id': i, **k})
+
+    def test_le_a_parada_e_o_estado(self):
+        self.para(1)
+        v = self.m._dep_vista()
+        n = self.np.linalg.norm
+        self.assertTrue(v['parado'])
+        self.assertEqual((v['evento']['camada'], v['evento']['posicao'], len(v['estado']['mudou'])), (2, 9, 3))
+        self.assertAlmostEqual(v['estado']['mudou'][2], float(n(self.x[2].astype(float) - self.x[1]) / n(self.x[1].astype(float))), places=3)
+        self.assertAlmostEqual(v['estado']['fluxos'][3], float(n(self.x[2][30:])), places=2)
+        i, f, k, val = v['estado']['maiores'][0]
+        self.assertEqual((i, i), (int(self.np.abs(self.x[2]).argmax()), f * 10 + k))
+        json.dumps(v)
+
+    def test_continuar_e_passo_levam_o_numero_da_parada(self):
+        self.para(4)
+        self.manda('continuar', 4)
+        self.assertEqual(self.comando(), {'id': '4', 'do': 'continue'})
+        self.manda('passo', 4)
+        self.assertEqual(self.comando(), {'id': '4', 'do': 'step'})
+        for faz, i in (('passo', 3), ('nada', 4)):
+            with self.assertRaises(SystemExit):
+                self.manda(faz, i)
+
+    def test_alterar_e_desfazer(self):
+        self.para(1)
+        o = self.x[2].copy()
+        self.m._dep_le()
+        self.x[2][7] = 5
+        self.responde(2)
+        self.manda('valor', 1, indice=7, valor='5')
+        self.assertEqual(self.np.fromfile(self.d + '/inject.bin', '<f4').tolist(), self.x[2].tolist())
+        self.assertTrue(self.m._dep_vista()['estado']['alterado'])
+        os.remove(self.d + '/command')
+        self.x[2] = o
+        self.responde(3)
+        self.manda('desfazer', 2)
+        self.assertEqual(self.np.fromfile(self.d + '/inject.bin', '<f4').tolist(), o.tolist())
+        self.assertFalse(self.m._dep_vista()['estado']['alterado'])
+
+    def test_um_fluxo_vira_a_mascara_dele(self):
+        self.para(1)
+        self.responde(2)
+        self.manda('escalar', 1, fator='0,5', fluxo='2')
+        self.assertEqual(self.comando(), {'id': '1', 'do': 'edit', 'op': 'scale', 'alpha': '0.5', 'streams': '4'})
+
+    def test_recusa_do_motor_chega_na_tela_e_nao_conta_como_alteracao(self):
+        self.para(1)
+        self.responde(2, erro='the edit gives a value that is not finite')
+        with self.assertRaises(SystemExit) as e:
+            self.manda('escalar', 1, fator=2)
+        self.assertIn('not finite', e.exception.msg)
+        self.assertEqual(self.m.DEP['alteracoes'], [])
+
+    def test_pausar_arma_a_camada_0_e_volta_ao_que_era(self):
+        self.m.r_dep_pausar(None, {})
+        self.assertIn('stop 0\n', open(self.d + '/control').read())
+        self.para(1, camada=0)
+        self.m._dep_le()
+        self.assertIn('stop 2\n', open(self.d + '/control').read())
+
+    def test_parar_desarma_e_solta(self):
+        self.para(1)
+        self.manda('parar', 1)
+        self.assertNotIn('stop', open(self.d + '/control').read())
+        self.assertEqual(self.comando()['do'], 'detach')
+
+    def test_modelo_que_nao_sabe_parar_ou_com_rascunho(self):
+        for mt in (None, {**self.motor, 'mtp': True}):
+            with patch.object(self.m, '_dep_motor', lambda: mt), self.assertRaises(SystemExit):
+                self.m.r_dep_rodar(None, {'texto': 'oi', 'paradas': [1]})
+
+    def test_no_principal_a_porta_fecha_antes_e_abre_no_fim_mesmo_com_erro(self):
+        self.motor['porta'] = 8091
+        visto = []
+
+        def nega(*a, **k):
+            visto.append((list(self.fechou), self.srv.DEPURANDO))
+            raise OSError('no network')
+        with patch.object(self.m.urllib.request, 'urlopen', nega), self.assertRaises(OSError):
+            self.m._dep_roda('oi', True)
+        self.assertEqual(visto, [(['debugger'], True)])
+        self.m._dep_fim(True)
+        self.assertFalse(self.srv.DEPURANDO)
+        self.assertNotIn('stop', open(self.d + '/control').read())
+
+    def test_so_o_dono(self):
+        self.m.debugger_ligar(self.srv)
+        self.addCleanup(setattr, self.m, 'debugger_SRV', self.m.debugger_SRV)
+        self.assertEqual(self.srv.SO_DONO, {'debugger_rodar', 'debugger_paradas', 'debugger_pausar', 'debugger_comando'})
+
+    # ---- log, proofs, comparison and coming back after the panel goes down
+    def avisa(self, i, tipo, motivo, camada=2, passada=1):
+        """One line of the engine's history, as it writes it."""
+        with open(self.d + '/events.log', 'a') as f:
+            f.write('\t'.join([f'id {i}', f'kind {tipo}', f'reason {motivo}', 'error ', 'seq 1', f'layer {camada}', 'position 9', 'phase generation', 'token 5',
+                               f'pass {passada}', 'session 1', 'wait 60', f'time_ms {1000 * i + 5}']) + '\n')
+
+    def ouve(self):
+        acabou = threading.Event()
+        acabou.set()
+        self.m._dep_ouve(acabou)
+        return set(self.m.DEP['provas'])
+
+    def test_registro_guarda_todos_os_avisos_com_o_horario_do_motor(self):
+        for i, (k, r) in enumerate((('stop', 'breakpoint'), ('run', 'step'), ('stop', 'step'), ('timeout', 'no command')), 1):
+            self.avisa(i, k, r, camada=2 + (i > 2))
+        self.assertEqual(self.ouve(), {'parou', 'passo', 'sozinho'})
+        r = self.m.DEP['registro']
+        self.assertEqual([(e['id'], e['t'], e['camada']) for e in r], [(1, 1.005, 2), (2, 2.005, 2), (3, 3.005, 3), (4, 4.005, 3)])
+        self.assertEqual([json.loads(l) for l in open(self.d + '/kept/log.jsonl')], r)
+        self.ouve()
+        self.assertEqual(len(self.m.DEP['registro']), 4)
+
+    def test_passo_que_pulou_camada_ou_aviso_recusado_nao_provam_nada(self):
+        self.avisa(1, 'stop', 'refused')
+        self.avisa(2, 'run', 'step', camada=0)
+        self.avisa(3, 'stop', 'step', camada=2)
+        self.assertEqual(self.ouve(), {'parou'})
+
+    def test_seguiu_do_mesmo_ponto_exige_a_mesma_passada_e_texto_novo(self):
+        self.avisa(1, 'stop', 'breakpoint', passada=4)
+        self.avisa(2, 'run', 'continue', passada=5)
+        self.ouve()
+        self.m.DEP['texto'] += 'a'
+        self.assertEqual(self.ouve(), {'parou'})
+        self.avisa(3, 'stop', 'breakpoint', passada=6)
+        self.avisa(4, 'run', 'continue', passada=6)
+        self.assertEqual(self.ouve(), {'parou'})
+        self.m.DEP['texto'] += 'b'
+        self.assertEqual(self.ouve(), {'parou', 'continuou'})
+
+    def test_mexeu_so_vale_pelo_que_se_le_de_volta(self):
+        self.para(1)
+        self.m._dep_le()
+        for i, muda in ((2, 0), (3, 5)):
+            self.x[2][7] += muda
+            self.para(i, motivo='edited')
+            self.m._dep_le()
+            self.assertEqual('mexeu' in self.m.DEP['provas'], bool(muda))
+
+    def test_prazo_curto_e_so_a_tela_aberta_renova(self):
+        self.m._dep_controle([2])
+        self.assertIn('wait 60\n', open(self.d + '/control').read())
+        self.ouve()
+        self.assertFalse(os.path.exists(self.d + '/alive'))
+        self.m.DEP_X['tela'] = time.time()
+        self.ouve()
+        self.assertTrue(os.path.exists(self.d + '/alive'))
+
+    def roda(self, sem, com, mexe=False, texto='oi'):
+        """One whole question, with the fake engine stopping only when a breakpoint is armed."""
+        def abre(r, timeout=0):
+            if isinstance(r, str):
+                return io.BytesIO(b'{"data":[{"id":"m"}]}')
+            armado = 'stop' in open(self.d + '/control').read()
+            pedidos.append(armado)
+            if armado:
+                self.avisa(1, 'stop', 'breakpoint')
+                self.para(1)
+                self.m._dep_le()
+                if mexe:
+                    self.m.DEP['alteracoes'].append({'faz': 'escalar'})
+                self.para(2, tipo='run')
+                self.avisa(2, 'run', 'continue')
+                time.sleep(.1)
+            return io.BytesIO(b''.join(b'data: ' + json.dumps({'choices': [{'text': x}]}).encode() + b'\n' for x in (com if armado else sem)))
+        pedidos = []
+        with patch.object(self.m.urllib.request, 'urlopen', abre):
+            self.m._dep_roda(texto, False)
+        return pedidos
+
+    def test_compara_com_a_resposta_sem_parar_e_o_controle(self):
+        for com, mexe, vale in (('abc', False, True), ('abd', False, False), ('abc', True, False)):
+            self.m.DEP.update(texto='', base='', base_pronta=False, alteracoes=[], provas={})
+            self.assertEqual(self.roda('abc', com, mexe), [False, True])
+            self.assertEqual((self.m.DEP['base'], self.m.DEP['base_pronta'], self.m.DEP['texto']), ('abc', True, com))
+            self.assertEqual('controle' in self.m.DEP['provas'], vale)
+
+    def test_sem_parada_marcada_roda_uma_vez_so(self):
+        self.m.DEP['paradas'] = []
+        self.assertEqual(self.roda('abc', 'abc'), [False])
+        self.assertEqual((self.m.DEP['texto'], self.m.DEP['base'], self.m.DEP['provas']), ('abc', '', {}))
+
+    def test_durante_a_resposta_sem_parar_nada_arma_parada(self):
+        self.m.DEP_X['solo'] = True
+        self.m._dep_controle([])
+        self.m.r_dep_paradas(None, {'paradas': [1]})
+        with self.assertRaises(SystemExit):
+            self.m.r_dep_pausar(None, {})
+        self.assertNotIn('stop', open(self.d + '/control').read())
+        self.assertEqual(self.m.DEP['paradas'], [1])
+
+    def cai(self):
+        """The panel dies with the engine held and one edit made; only what is on disk is left."""
+        m = self.m
+        m.debugger_SRV = self.srv
+        m._dep_liga(self.motor)
+        self.avisa(1, 'stop', 'breakpoint')
+        self.para(1)
+        self.ouve()
+        o = m.DEP_X['orig'].copy()
+        m.DEP['alteracoes'].append({'faz': 'escalar', 'camada': 2})
+        m._dep_manda(m.DEP_X['evento'], do='edit', op='scale', alpha='0.0')
+        self.x[2] = 0
+        self.avisa(2, 'stop', 'edited')
+        self.para(2, motivo='edited')
+        self.ouve()
+        m._dep_guarda()
+        m.DEP.update(rodando=False, registro=[], provas={}, alteracoes=[])
+        m.DEP_X.update(evento=None, estado=None, orig=None, chave=None, quem=None, lido=0, anda={})
+        return o
+
+    def test_painel_volta_com_o_motor_ainda_parado(self):
+        o, m = self.cai(), self.m
+        m._dep_retoma()
+        for _ in range(100):
+            v = m._dep_vista()
+            if v['parado'] and v['estado']:
+                break
+            time.sleep(.02)
+        self.assertTrue(v['parado'] and v['caiu'] and v['rodando'])
+        self.assertEqual([e.get('id') for e in v['registro'] if e['quem'] == 'motor'], [1, 2])
+        self.assertEqual(v['registro'][-1]['tipo'], 'voltou')
+        self.assertTrue({'ligou', 'parou', 'mexeu'} <= set(v['provas']))
+        self.assertTrue(v['estado']['alterado'])                         # the original came from disk: undo still works
+        self.assertEqual(m.DEP_X['orig'].tolist(), o.tolist())
+        self.avisa(3, 'timeout', 'no command')
+        self.para(3, tipo='timeout')
+        for _ in range(300):
+            if not m.DEP['rodando']:
+                break
+            time.sleep(.02)
+        self.assertFalse(m.DEP['rodando'])
+        self.assertIn('sozinho', m.DEP['provas'])
+        self.assertNotIn('stop', open(self.d + '/control').read())
+        self.assertFalse(json.load(open(self.d + '/kept/state.json'))['rodando'])
+
+    def test_motor_trocado_nao_herda_registro_nem_marcas(self):
+        self.cai()
+        with patch.object(self.m, '_dep_desde', lambda pid: (78, 5.)):
+            self.m._dep_retoma()
+        self.assertEqual((self.m.DEP['rodando'], self.m.DEP['registro'], self.m.DEP['provas']), (False, [], {}))
+
+    def test_a_porta_nao_reabre_enquanto_depura(self):
+        """The watcher that reopens the model port when nothing is edited must wait for the debugger."""
+        for depurando in (False, True):
+            falso = types.SimpleNamespace(SES={'s': types.SimpleNamespace(est={'editados': {}})}, ENSAIO={'info': None}, DEPURANDO=depurando)
+            with patch.object(sandbox, 'SRV', falso), patch.object(measurements, '_arq', lambda n: self.d + '/' + n):
+                self.assertEqual(sandbox._limpo(), not depurando)
+
+    def test_registro_no_servidor(self):
+        for n, f in tabs.debugger_rotas().items():
+            self.assertIs(srv.ROTAS[n], f)
+        self.assertIn(b'<title>Debugger - Live weights</title>', srv._pagina('debugger.html'))
+
+    def test_nada_desta_maquina(self):
+        for a in ('debugger.py', 'debugger.html'):
+            t = _trecho(a)
+            for x in ('/home/', '/root/', '8198', '/etc/', 'docker'):
+                self.assertNotIn(x, t, a)
+
+
 GRUPOS = {
     'regras': ({'ModeloFalso': ModeloFalso, 'Testes': Testes}, dict()),
     'unificacao': ({'Memoria': Memoria, 'Sessao': teste_unificacao_Sessao, 'Base': teste_unificacao_Base, 'Passo1': Passo1, 'Passo2': Passo2, 'Passo3': Passo3, 'Passo4': Passo4, 'Ligar': Ligar, 'load_tests': load_tests}, dict(warnings='ignore')),
     'partial_load': ({'Motor': Motor, 'Sessao': teste_partial_load_Sessao, 'Base': teste_partial_load_Base, 'Camadas': Camadas, 'Especialistas': Especialistas, 'CamadasFalhas': CamadasFalhas, 'Esqueleto': Esqueleto, 'Servidor': Servidor}, dict(warnings='ignore')),
+    'debugger': ({'Debugger': Debugger}, dict(warnings='ignore')),
 }
 
 

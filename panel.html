@@ -21,7 +21,7 @@ iframe.on{display:block}
 </style></head><body>
 <div id="topo"><div id="marca"><i></i>Live weights</div><span></span><div id="porta">model available</div></div>
 <script>
-const ABAS=[['outlier_scan','Outlier scan','/outlier_scan'],['state_map','State map','/state_map'],['weight_editor','Weight editor','/weight_editor'],['answer_edit','Targeted answer edit','/answer_edit'],['steering','Steering directions','/steering'],['validation','Validation','/validation'],['expert_pruning','Expert pruning','/expert_pruning'],['presets','Edit presets','/presets'],['persistent_edits','Persistent edits','/persistent_edits'],['partial_load','Partial load','/partial_load'],['tensor_names','Tensor names','/tensor_names'],['agent_sandbox','Agent sandbox','/agent_sandbox']];
+const ABAS=[['outlier_scan','Outlier scan','/outlier_scan'],['state_map','State map','/state_map'],['weight_editor','Weight editor','/weight_editor'],['answer_edit','Targeted answer edit','/answer_edit'],['steering','Steering directions','/steering'],['validation','Validation','/validation'],['expert_pruning','Expert pruning','/expert_pruning'],['presets','Edit presets','/presets'],['persistent_edits','Persistent edits','/persistent_edits'],['partial_load','Partial load','/partial_load'],['tensor_names','Tensor names','/tensor_names'],['debugger','Debugger','/debugger'],['agent_sandbox','Agent sandbox','/agent_sandbox']];
 const barra=document.getElementById('topo'),fim=barra.querySelector('span');
 for(const [id,nome,url] of ABAS){
  const b=document.createElement('button');b.id='b_'+id;b.textContent=nome;b.onclick=()=>{location.hash=id};barra.insertBefore(b,fim);
@@ -282,6 +282,91 @@ async function criar(){erroCriar='';try{await api('partial_load_criar',{real:$('
 async function ver(){let s;try{s=await api('partial_load_estado')}catch(e){erroRede='No answer from the panel: '+e.message;return topo()}
  erroRede='';S=s;topo();bloco1(s);bloco2(s);bloco3(s)}
 ver();setInterval(ver,2000);
+</script></body></html>
+
+<!-- ===== TAB debugger (was debugger.html) ===== -->
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Debugger - Live weights</title>
+<style>
+body{margin:14px}
+.l{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+#q{flex:1;min-width:220px}
+#dois{display:grid;grid-template-columns:minmax(210px,280px) minmax(0,1fr) 310px;gap:14px;align-items:start}
+@media(max-width:1050px){#dois{grid-template-columns:minmax(210px,300px) minmax(0,1fr)}#lado{grid-column:1/-1}}@media(max-width:760px){#dois{grid-template-columns:1fr}}
+.cx{border:1px solid #1b2747;border-radius:10px;padding:12px 14px;background:#0d1730}
+.cx h3{margin:0 0 8px;font-size:15px;color:#fff}
+#cam{max-height:62vh;overflow:auto;margin:0 -6px}
+.c1{display:flex;width:100%;gap:8px;align-items:center;padding:3px 6px;border:0;background:transparent;border-radius:5px;text-align:left;font-variant-numeric:tabular-nums}
+.c1:hover{background:#16234a}.c1 i{width:11px;height:11px;border-radius:50%;flex:none;border:1px solid #35508f}.c1.p i{background:#ff5a5a;border-color:#ff5a5a}
+.c1 b{width:24px;font-weight:500}.c1 u{flex:1;height:7px;border-radius:4px;background:#101b38;overflow:hidden;text-decoration:none}.c1 u span{display:block;height:100%;background:#3a7bd5}
+.c1 em{width:48px;text-align:right;font-style:normal;color:#8fa3cf;font-size:12px}
+.c1.a{background:#4a3410;outline:1px solid #ffa64d}.c1.a u span{background:#ffa64d}
+#onde{font-size:16px;color:#fff;min-height:24px;margin-bottom:8px}#onde.par{color:#ffd166}#err{color:#ff7a7a}
+.rr{display:grid;grid-template-columns:100px 1fr;gap:6px 10px}#txt,#bas{white-space:pre-wrap;min-height:26px;max-height:150px;overflow:auto;line-height:1.6;color:#e6ecff}#txt mark{background:#a33a3a;color:#fff}#bas mark{background:#5b3a16;color:#ffd2a6}#cmp{margin-top:6px;color:#fff}
+#pv div{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid #1b2747;color:#8fa3cf}#pv .ok{color:#fff}#pv b{font-weight:400;font-variant-numeric:tabular-nums}#pv .ok b{color:#6fdc8c}
+#reg{max-height:44vh;overflow:auto}#reg div{padding:4px 0;border-bottom:1px solid #1b2747;color:#fff}#reg .p{color:#8ec5ff}#reg small{display:block;color:#8fa3cf;font-variant-numeric:tabular-nums}
+#est{overflow-x:auto}#vals{width:100%;font-variant-numeric:tabular-nums}#vals input{width:110px}
+.cz{color:#8fa3cf}
+</style>
+<link rel="stylesheet" href="/panel.css?9">
+</head><body>
+<div class="l"><input id="q" maxlength="1500" placeholder="Question" aria-label="Question"><button id="ir">Run</button><button id="pausa">Pause</button><button id="cont">Continue</button><button id="passo">Next layer</button><button id="fim">Stop</button></div>
+<div id="onde" role="status"></div><div id="err" role="alert"></div>
+<div id="dois">
+<div class="cx"><h3>Layers</h3><div class="cz" id="dica">Click a layer to make the model stop there.</div><div id="cam"></div></div>
+<div><div class="cx"><h3>Answer</h3><div class="rr"><span class="cz">Without stopping</span><div id="bas"></div><span class="cz">With the stop</span><div id="txt"></div></div><div id="cmp"></div></div>
+<div class="cx" id="est" hidden style="margin-top:12px"><h3>State at this layer</h3>
+<div class="l"><label>Multiply <select id="fl" aria-label="Stream"></select></label><label>by <input id="fat" value="0.5" size="6" aria-label="Factor"></label><button id="esc">Apply</button><button id="zer">Zero</button><button id="desf">Undo</button><button id="cop">Copy state</button><button id="col">Paste state</button></div>
+<div class="cz" id="mud"></div>
+<h3 style="margin-top:12px">Largest values</h3><table id="vals"><thead><tr><th>Stream</th><th>Position</th><th>Value</th></tr></thead><tbody></tbody></table></div>
+<div class="cx" id="alt" hidden style="margin-top:12px"><h3>Changes in this answer</h3><div id="altl"></div></div></div>
+<div id="lado"><div class="cx"><h3>Proven in this session</h3><div id="pv"></div></div><div class="cx" style="margin-top:12px"><div class="l" style="justify-content:space-between;margin:0 0 6px"><h3 style="margin:0">Log</h3><button id="bx">Download</button></div><div id="reg"></div></div></div></div>
+<script>
+const $=i=>document.getElementById(i);
+async function api(r,c){const x=await fetch('/api/'+r,c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{});const j=await x.json();if(!x.ok)throw new Error(j.erro||'error');return j}
+let S={paradas:[]},P=[],R=[],rn=-1,rp='',nCam=0,marca='',ultEst='';try{P=JSON.parse(localStorage.getItem('dep_paradas'))||[]}catch(e){}
+const num=v=>v.toLocaleString('en-US',{maximumFractionDigits:4});
+function faz(fn){return async()=>{$('err').textContent='';try{await fn()}catch(e){$('err').textContent=e.message}}}
+const cmd=(f,m)=>faz(()=>api('debugger_comando',{faz:f,id:S.evento&&S.evento.id,...(m?m():{})}));
+function camadas(){const n=S.motor?S.motor.camadas:0,m=S.estado?S.estado.mudou:[],at=S.parado?S.evento.camada:-1,mx=Math.max(.0001,...m.filter(x=>x!=null));
+ if(n!=nCam){nCam=n;P=P.filter(x=>x<n);$('cam').replaceChildren(...Array.from({length:n},(_,i)=>{const b=document.createElement('button');b.className='c1';b.innerHTML='<i></i><b>'+i+'</b><u><span></span></u><em></em>';
+  b.onclick=faz(async()=>{P=P.includes(i)?P.filter(x=>x!=i):[...P,i].sort((a,b)=>a-b);localStorage.setItem('dep_paradas',JSON.stringify(P));camadas();if(S.rodando)await api('debugger_paradas',{paradas:P})});return b}))}
+ [...$('cam').children].forEach((b,i)=>{b.className='c1'+(P.includes(i)?' p':'')+(i==at?' a':'');b.setAttribute('aria-pressed',P.includes(i));b.querySelector('u span').style.width=m[i]!=null?100*m[i]/mx+'%':'0';b.querySelector('em').textContent=m[i]!=null?(100*m[i]).toFixed(1)+'%':'';
+  if(i==at&&ultEst!=S.evento.id)b.scrollIntoView({block:'nearest'})})}
+const PV=[['ligou','Attached from outside, engine already running'],['parou','Stopped at a layer, mid-computation'],['controle','Stopping without changes gave the same answer'],['mexeu','Changed the stopped state'],['passo','Stepped one layer'],['continuou','Resumed from the same point'],['sozinho','The engine released itself']];
+const hora=t=>{const d=new Date(t*1000);return d.toLocaleTimeString('en-GB')+'.'+String(d.getMilliseconds()).padStart(3,'0')};
+function frase(e){const n=e.camada!=null?': layer '+e.camada+', position '+e.posicao:'';
+ if(e.quem=='motor')return (e.tipo=='timeout'?'Released itself, time ran out':e.tipo=='run'?({step:'Moved one layer',detach:'Resumed with no more stops'}[e.motivo]||'Resumed'):({step:'Stopped after a step',edited:'State changed',refused:'Refused the change'}[e.motivo]||'Stopped'))+n;
+ if(e.tipo=='ligou')return 'Attached to process '+e.pid+', running since '+hora(e.desde).split('.')[0];
+ if(e.tipo=='rodar')return 'Sent the question'+((e.paradas||[]).length?', stop at '+e.paradas.join(', '):'');
+ if(e.tipo=='comando')return (e.op=='scale'?'Asked to multiply':e.op?'Asked to replace the state':{continue:'Asked to continue',step:'Asked for one more layer',detach:'Asked to end'}[e.pedido])+(e.op=='scale'?' by '+num(+e.valor):'');
+ return ({sem_parar:'Sent the question with no stop',pausar:'Asked to pause',voltou:'The panel came back'}[e.tipo]||e.tipo)}
+function compara(){const a=S.base||'',b=S.texto||'',acabou=!S.rodando&&S.fim,parou=R.length&&S.evento,A=[...a],B=[...b];let k=0;while(k<A.length&&k<B.length&&A[k]==B[k])k++;
+ const dif=a&&b&&(k<B.length||acabou&&S.base_pronta&&k<A.length)&&parou;for(const[id,x]of[['bas',A],['txt',B]]){const f=[document.createTextNode(x.slice(0,dif?k:x.length).join(''))];if(dif&&k<x.length){const m=document.createElement('mark');m.textContent=x.slice(k).join('');f.push(m)}$(id).replaceChildren(...f)}
+ const mexeu=(S.alteracoes||[]).length;$('cmp').textContent=S.caiu?'The panel went down midway: the text of this answer was lost.':!acabou||!S.base_pronta||!parou?'':!dif?'Both answers are the same.':mexeu?'Changed from the marked part on.':'Changed with no edit at all: this comparison is not valid.'}
+function lado(){if(rn==rp)return;rp=rn;$('pv').replaceChildren(...PV.map(([k,x])=>{const v=(S.provas||{})[k],d=document.createElement('div'),b=document.createElement('b');d.className=v?'ok':'';d.append(x,b);b.textContent=v?hora(v):'pending';return d}));
+ const g=$('reg'),pe=g.scrollTop+g.clientHeight>g.scrollHeight-30;g.replaceChildren(...R.map(e=>{const d=document.createElement('div'),s=document.createElement('small');d.className=e.quem=='motor'?'':'p';s.textContent=(e.quem=='motor'?'Engine':'Panel')+' '+hora(e.t)+(e.id?' no. '+e.id:'');d.append(s,frase(e)+(e.erro?' ('+e.erro+')':''));return d}));if(pe)g.scrollTop=g.scrollHeight}
+function pinta(){const m=S.motor,e=S.evento,r=S.rodando,p=S.parado;camadas();
+ $('ir').disabled=r||!m||m.mtp;$('pausa').disabled=!r||p||S.pausando||S.sem_parar||S.caiu;for(const b of ['cont','passo'])$(b).disabled=!p;$('fim').disabled=!r;
+ $('onde').className=p?'par':'';
+ $('onde').textContent=!m?'The running model cannot stop at a layer: it needs the engine from engine/gufo-debugger.':m.mtp?'Stopping does not work with MTP drafting on.':p?'Stopped at layer '+e.camada+', '+(e.fase=='prompt'?'before the first word':'after word '+(e.posicao-(S.ini==null?e.posicao:S.ini)+1))+'. If this screen closes, the engine releases itself within 90 s.':r?((S.pausando?'pausing':S.passo||'running')+'…'):m.reduzido?'Cut-down test model: its text makes no sense.':S.fim?'Finished.':'Ready.';
+ compara();lado();if(S.erro)$('err').textContent=S.erro;
+ $('est').hidden=!p;if(p&&S.estado&&ultEst!=e.id){ultEst=e.id;const v=$('fl').value,E=S.estado;
+  $('fl').replaceChildren(...[['','the whole state'],...E.fluxos.map((x,i)=>[i,'only stream '+i])].map(([a,b])=>{const o=document.createElement('option');o.value=a;o.textContent=b;return o}));$('fl').value=v;
+  $('mud').textContent=(E.alterado?'Changed.':'Unchanged.')+' Size of each stream: '+E.fluxos.map(num).join(' · ');
+  $('vals').tBodies[0].replaceChildren(...E.maiores.map(([i,f,k,x])=>{const l=document.createElement('tr');l.innerHTML='<td>'+f+'</td><td>'+k+'</td><td></td>';const n=document.createElement('input');n.value=num(x);n.setAttribute('aria-label','Value '+k);
+   n.onkeydown=ev=>{if(ev.key=='Enter')cmd('valor',()=>({indice:i,valor:n.value.replace(/,/g,'')}))()};l.cells[2].appendChild(n);return l}))}
+ $('desf').disabled=!(S.estado&&S.estado.alterado);$('col').disabled=!S.copia;
+ const NOME={escalar:'multiplied',valor:'changed a value',colar:'pasted the state',desfazer:'undid'};
+ $('alt').hidden=!(S.alteracoes||[]).length;$('altl').replaceChildren(...(S.alteracoes||[]).map(a=>{const d=document.createElement('div');d.textContent='Layer '+a.camada+': '+NOME[a.faz]+(a.fator!=null?' by '+num(a.fator)+(a.fluxo!=null?' (stream '+a.fluxo+')':''):'')+(a.valor!=null?': '+num(a.valor):'');return d}))}
+$('ir').onclick=faz(async()=>{S.ini=null;ultEst='';await api('debugger_rodar',{texto:$('q').value.trim(),paradas:P})});
+$('q').onkeydown=e=>{if(e.key=='Enter'&&!$('ir').disabled)$('ir').click()};
+$('bx').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({engine:S.motor,question:S.pergunta,breakpoints:S.paradas,without_stopping:S.base,with_stops:S.texto,changes:S.alteracoes,proven:S.provas,log:R},null,1)],{type:'application/json'}));a.download='debugger.json';a.click()};
+$('pausa').onclick=faz(()=>api('debugger_pausar',{}));$('cont').onclick=cmd('continuar');$('passo').onclick=cmd('passo');$('fim').onclick=cmd('parar');
+$('esc').onclick=cmd('escalar',()=>({fator:$('fat').value,fluxo:$('fl').value}));$('zer').onclick=cmd('escalar',()=>({fator:0,fluxo:$('fl').value}));$('desf').onclick=cmd('desfazer');$('cop').onclick=cmd('copiar');$('col').onclick=cmd('colar');
+(async()=>{let ini=null;for(;;){try{if(!document.body.clientWidth&&!S.rodando){await new Promise(r=>setTimeout(r,500));continue}
+ const j=await api('debugger_esperar?n='+rn+'&marca='+encodeURIComponent(marca));marca=j.marca;if(j.registro)R=j.registro;rn=j.registro_n;if(!j.rodando)ini=null;else if(ini==null&&j.evento&&j.evento.fase=='generation')ini=j.evento.posicao;S=j;S.ini=j.inicio??ini;pinta()}
+ catch(e){await new Promise(r=>setTimeout(r,1500))}}})();
 </script></body></html>
 
 <!-- ===== TAB agent_sandbox (was entorno.html) ===== -->

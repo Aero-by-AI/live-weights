@@ -21,3 +21,4 @@ expert_pruning/
 persistent_edits/
 experiments/*.json
 partial_load/
+debugger/

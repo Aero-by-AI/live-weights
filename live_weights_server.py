@@ -1150,6 +1150,7 @@ ROTAS.update(tabs.outlier_scan_rotas())
 ROTAS.update(tabs.expert_pruning_rotas())
 ROTAS.update(tabs.persistent_edits_rotas())
 ROTAS.update(tabs.partial_load_rotas())
+ROTAS.update(tabs.debugger_rotas())
 SEM_TRAVA |= set(measurements.agent_sandbox_rotas()) | set(measurements.conhecer_rotas()) | set(sandbox.rotas()) | set(measurements.caminho_rotas()) | set(measurements.grader_rotas())
 
 
@@ -1217,6 +1218,8 @@ class Pedido(BaseHTTPRequestHandler):
             return self._envia(200, _pagina('validation.html'), 'text/html')
         if u.path == '/answer_edit':
             return self._envia(200, _pagina('answer_edit.html'), 'text/html')
+        if u.path == '/debugger':
+            return self._envia(200, _pagina('debugger.html'), 'text/html')
         if u.path == '/agent_sandbox':
             return self._envia(200, _pagina('agent_sandbox.html'), 'text/html')
         nome = u.path.replace('/api/', '', 1)
@@ -1266,4 +1269,5 @@ if __name__ == '__main__':
     tabs.expert_pruning_ligar(sys.modules[__name__])
     tabs.persistent_edits_ligar(sys.modules[__name__])
     tabs.partial_load_ligar(sys.modules[__name__])
+    tabs.debugger_ligar(sys.modules[__name__])
     ThreadingHTTPServer(('0.0.0.0', PORTA), Pedido).serve_forever()

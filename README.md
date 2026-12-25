@@ -56,9 +56,24 @@ Every tool is a tab of the same panel.
 | **Validation** | Put an edit through the judge: hidden questions, controls and a rule fixed in advance. |
 | **Persistent edits** | Re-apply chosen edits when the model reloads. Off by default. |
 | **Partial load** | Start from a nearly empty copy of the model and pull in only the weights you want. See the [guide](docs/partial-load.md). |
+| **Debugger** | Stop the model at a layer in the middle of a word, read and change its state, step one layer, go on. Needs a [patched engine](engine/gufo-debugger). |
 | **Agent sandbox** | Let the model study and edit its own weights, in a cage with no network and no files. |
 
 The Agent sandbox tab makes this a testbed for **recursive self-improvement**. The model proposes an edit to itself and forecasts the result; the edit is applied, measured and stored for the next attempt. Plain code decides whether anything improved. The model never grades itself.
+
+## Debugger
+
+As far as we know, this is the first debugger for language models that works from the outside, like gdb: it attaches to an engine that is already running, stops a forward pass at a layer, lets you read and change the state, steps one layer and resumes. We looked at 16 debuggers and similar tools and found none that does all four.
+
+Breakpoints for a language model. The Debugger tab attaches from outside to an engine that is already running, and works on the answer while it is being computed:
+
+- **Stop** after any layer, in the middle of a word, with the pass unfinished. The tab says where it stopped and why.
+- **Read and change** the state at that layer: multiply it, change single values, copy it to another stop, undo.
+- **Step** one layer, or **continue** from the same point. The held pass goes on; it is not run again.
+- **Compare:** the same question also runs without stopping. If you change nothing, both answers must be the same.
+- **If the panel goes down,** the engine releases itself after a time limit and serves requests again. The answer in progress is cancelled.
+
+The stop happens inside the engine, so Gufo must be built with the patch in [`engine/gufo-debugger`](engine/gufo-debugger). It has been tested on the real engine with Qwen4-35B-A3B cut down to 4 layers: stopping and going on gave a bit-identical answer. The full model has not been tested yet. For Qwen4, recovery after the client crashes has only been tested on a simulated engine. The [patch's README](engine/gufo-debugger/README.md#what-we-tested) has every result.
 
 ## Results so far
 
@@ -164,6 +179,7 @@ What each file does: [`docs/files.md`](docs/files.md).
 - **The architecture matters.** The expert, router and layer tools assume the development model: hybrid SSM/attention with mixture-of-experts.
 - **An effect belongs to the questions you measured.** It does not name "the expert responsible for a skill", nor predict the quality of another GGUF format.
 - **Partial load needs a patched engine** to move layers between VRAM and RAM and to record expert use. The patch is in [`engine/gufo-residency`](engine/gufo-residency).
+- **The Debugger needs a patched engine too:** the patch in [`engine/gufo-debugger`](engine/gufo-debugger), for Gufo 0.42.0 and Qwen4-35B-A3B, without MTP.
 - **Portuguese in the code.** The panel, comments and messages are in English; identifiers and the questions sent to the model are in Portuguese.
 
 ## Related

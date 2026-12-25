@@ -105,7 +105,7 @@ def _vigia():
 def _limpo():
     s = SRV.SES.get('s')
     import measurements
-    return (s is not None and not s.est['editados'] and not SRV.ENSAIO['info'] and not os.path.exists(measurements._arq('andamento.json')))
+    return (s is not None and not getattr(SRV, 'DEPURANDO', False) and not s.est['editados'] and not SRV.ENSAIO['info'] and not os.path.exists(measurements._arq('andamento.json')))
 
 
 def estado_janela():

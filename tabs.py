@@ -4044,3 +4044,531 @@ if __name__ == '__main__':
         sys.exit('usage: tabs.py ' + '|'.join(COMANDOS) + ' ...')
     sys.argv[:2] = [sys.argv[0] + ' ' + sys.argv[1]]
     COMANDOS[sys.argv[0].rsplit(' ', 1)[1]]()
+
+
+# ===== debugger (was debugger.py) =====
+"""Debugger (25/12): stops the running model at a layer, shows the state going through it, lets you change it and goes on.
+
+The engine itself does the stopping (Gufo with the patch in engine/gufo-debugger, GUFO_TAP_DIR): it writes `event` and `stop.bin` in the
+control directory and waits for `command`. Here: the request, the breakpoints, the reading of the state and the commands. On the panel's own
+model the port closes to other programs meanwhile, or their requests would stop too.
+
+Every event of the engine (`events.log`) and every request from the screen goes to the log with its time. A proof is only marked by an event of
+the engine or by a number read back, never by a click. With the screen open the engine's wait is renewed (`alive`). With the panel down the
+engine releases itself, and when the panel comes back it picks up from there (debugger/state.json)."""
+
+debugger_SRV = None
+DEP = {'rodando': False, 'passo': '', 'pct': 0, 'erro': '', 'fim': '', 'pergunta': '', 'texto': '', 'paradas': [], 'alteracoes': [],
+       'base': '', 'base_pronta': False, 'provas': {}, 'registro': [], 'caiu': False}
+DEP_X = {'motor': None, 'visto': 0, 'evento': None, 'estado': None, 'orig': None, 'chave': None, 'copia': None, 'pausar': False, 'con': None,
+         'fechar': False, 'solo': False, 'quem': None, 'lido': 0, 'reg_n': 0, 'tela': 0, 'anda': {}}
+DEP_T = threading.RLock()
+DEP_CAB = '<8sIIQQQqIIIIiIIIIiIIfI'
+DEP_ESPERA = 60                              # seconds the engine waits before it releases itself; with the screen open the panel renews it
+DEP_TELA = 30                                # the screen asks at least every 20 s: silent for longer than this, it is closed
+DEP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'debugger')
+DEP_PALAVRAS = 200
+
+
+def _dep_kv(arq):
+    try:
+        return dict(l.partition(' ')[::2] for l in open(arq, encoding='utf-8').read().splitlines())
+    except OSError:
+        return {}
+
+
+def _dep_motor():
+    """The running engine that can stop: {pid, porta, pasta, camadas, fluxos, dim}, or None. Prefers the panel's own model."""
+    m = DEP_X['motor']
+    if m and time.time() - DEP_X['visto'] < 3 and os.path.exists(m['pasta'] + '/status'):
+        return m
+    achados = []
+    for pid in filter(str.isdigit, os.listdir('/proc')):
+        try:
+            amb = open(f'/proc/{pid}/environ', 'rb').read().split(b'\0')
+            p = next((v[13:].decode() for v in amb if v.startswith(b'GUFO_TAP_DIR=')), '')
+            arg = open(f'/proc/{pid}/cmdline', 'rb').read().decode('utf-8', 'replace').split('\0') if p else []
+        except OSError:
+            continue
+        if 'serve' not in arg:
+            continue
+        pasta = f'/proc/{pid}/root{p}'
+        s = _dep_kv(pasta + '/status')
+        if s.get('enabled') == '1' and 'stops' in s:
+            porta = next((arg[i + 1] for i, a in enumerate(arg[:-1]) if a == '--port'), '0')
+            achados.append({'pid': int(pid), 'porta': int(porta), 'pasta': pasta, 'camadas': int(s['layers']), 'fluxos': int(s['streams']), 'dim': int(s['hc_dim']),
+                            'reduzido': any(v.startswith(b'GUFO_') and v.endswith(b'_REDUCED=1') for v in amb), 'mtp': '--speculative' in arg and arg[arg.index('--speculative') + 1] == 'mtp'})
+    DEP_X['motor'] = min(achados, key=lambda x: x['porta'] != 8091, default=None)
+    DEP_X['visto'] = time.time()
+    return DEP_X['motor']
+
+
+def _dep_grava(nome, dados):
+    pasta = DEP_X['motor']['pasta']
+    with open(f'{pasta}/{nome}.new', 'wb') as f:
+        f.write(dados if isinstance(dados, bytes) else dados.encode())
+    os.replace(f'{pasta}/{nome}.new', f'{pasta}/{nome}')
+
+
+def _dep_controle(paradas):
+    seq = int(_dep_kv(DEP_X['motor']['pasta'] + '/status').get('seq') or 0)
+    DEP_X['seq'] = max(seq, DEP_X.get('seq', 0)) + 1
+    _dep_grava('control', f'seq {DEP_X["seq"]}\nop off\n' + (f'stop {",".join(map(str, paradas))}\nwait {DEP_ESPERA}\n' if paradas else ''))
+
+
+def _dep_anota(quem, tipo, t=None, **k):
+    """One line of the log. quem = motor (an event of the engine, with its clock) or painel (what was asked from here)."""
+    e = {'quem': quem, 'tipo': tipo, 't': t or time.time(), **k}
+    with DEP_T:
+        DEP['registro'].append(e)
+        del DEP['registro'][:-400]
+        DEP_X['reg_n'] += 1
+        os.makedirs(DEP_DIR, exist_ok=True)
+        with open(DEP_DIR + '/log.jsonl', 'a', encoding='utf-8') as f:
+            f.write(json.dumps(e, ensure_ascii=False) + '\n')
+    return e
+
+
+def _dep_guarda():
+    """What the panel needs to come back in the middle of a stop."""
+    with DEP_T:
+        g = {k: DEP[k] for k in ('rodando', 'pergunta', 'paradas', 'alteracoes', 'base', 'base_pronta', 'provas')}
+        g.update(quem=DEP_X['quem'], id=DEP_X.get('base', 0), lido=DEP_X.get('de', 0), principal=DEP_X.get('principal', False), chave=DEP_X['chave'])
+        os.makedirs(DEP_DIR, exist_ok=True)
+        with open(DEP_DIR + '/state.json.new', 'w', encoding='utf-8') as f:
+            json.dump(g, f, ensure_ascii=False)
+        os.replace(DEP_DIR + '/state.json.new', DEP_DIR + '/state.json')
+
+
+def _dep_prova(nome, t):
+    with DEP_T:
+        if nome not in DEP['provas']:
+            DEP['provas'][nome] = t
+            DEP_X['reg_n'] += 1
+            _dep_guarda()
+
+
+def _dep_desde(pid):
+    """When the engine process started: in ticks since boot (never changes) and as a time."""
+    with open(f'/proc/{pid}/stat') as f:
+        n = int(f.read().rsplit(')', 1)[1].split()[19])
+    with open('/proc/stat') as f:
+        boot = next(int(l.split()[1]) for l in f if l.startswith('btime'))
+    return n, boot + n / os.sysconf('SC_CLK_TCK')
+
+
+def _dep_liga(m):
+    """A new engine starts the log and the proofs from zero; the same one as before keeps both."""
+    n, desde = _dep_desde(m['pid'])
+    if DEP_X['quem'] != [m['pid'], n]:
+        DEP_X['quem'] = [m['pid'], n]
+        DEP.update(registro=[], provas={})
+        _dep_prova('ligou', _dep_anota('painel', 'ligou', pid=m['pid'], tiques=n, desde=desde)['t'])
+
+
+def _dep_aviso(e, grava=True):
+    """One event of the engine: it goes to the log and marks what it proves."""
+    v, p, c, t = DEP_X['anda'], int(e['pass']), int(e['layer']), int(e['time_ms']) / 1000
+    if grava:
+        _dep_anota('motor', e['kind'], t, id=int(e['id']), motivo=e['reason'], camada=c, posicao=int(e['position']), fase=e['phase'], passada=p, erro=e.get('error', ''))
+    if e['kind'] == 'stop':
+        if e['reason'] != 'refused':
+            _dep_prova('parou', t)
+        a = v.get('passo')
+        if e['reason'] == 'step' and a and ((p, c) == (a[0], a[1] + 1) or (c == 0 and a[1] == DEP_X['motor']['camadas'] - 1 and p > a[0])):
+            _dep_prova('passo', t)
+        v.update(parou=True, em=p)
+    elif e['kind'] == 'run':
+        v['passo'] = (p, c) if e['reason'] == 'step' else None
+        v['seguiu'] = len(DEP['texto']) if e['reason'] == 'continue' and v.get('em') == p else None     # the released pass is the one that was held
+    elif e['kind'] == 'timeout':
+        _dep_prova('sozinho', t)
+
+
+def _dep_avisos(ja=0):
+    """The new events of the engine, in order. ja = the last number already in the log before the panel went down."""
+    try:
+        with open(DEP_X['motor']['pasta'] + '/events.log', 'rb') as f:
+            f.seek(DEP_X['lido'])
+            b = f.read()
+    except OSError:
+        return
+    b = b[:b.rfind(b'\n') + 1]
+    DEP_X['lido'] += len(b)
+    for l in b.decode('utf-8', 'replace').splitlines():
+        e = dict(c.partition(' ')[::2] for c in l.split('\t'))
+        _dep_aviso(e, int(e['id']) > ja)
+
+
+def _dep_ouve(acabou):
+    """While the question runs: reads the engine's events and, with the screen open, renews its wait."""
+    t = 0
+    while True:
+        ultima = acabou.is_set()
+        try:
+            _dep_le()
+            with DEP_T:
+                _dep_avisos()
+                s = DEP_X['anda'].get('seguiu')
+                if s is not None and len(DEP['texto']) > s:
+                    DEP_X['anda']['seguiu'] = None
+                    _dep_prova('continuou', time.time())
+            if time.time() - t > 5 and time.time() - DEP_X['tela'] < DEP_TELA:
+                t, arq = time.time(), DEP_X['motor']['pasta'] + '/alive'
+                with open(arq, 'a'):
+                    os.utime(arq)
+        except (OSError, ValueError, KeyError):
+            pass                                                         # half an event, or the engine leaving: the next turn reads again
+        if ultima:
+            return
+        acabou.wait(.02)
+
+
+def _dep_numeros(paradas, camadas):
+    try:
+        v = sorted({int(x) for x in (paradas if isinstance(paradas, list) else str(paradas).replace(' ', '').split(',')) if x != ''})
+    except ValueError:
+        pv.fim('Layers as numbers, separated by commas: 3,20.')
+    if any(x < 0 or x >= camadas for x in v):
+        pv.fim(f'This model has layers 0 to {camadas - 1}.')
+    return v
+
+
+def _dep_le():
+    """The current event; at a new stop, reads the state. The original state of the stop is kept for undo."""
+    m = DEP_X['motor']
+    with DEP_T:
+        if not m or not DEP['rodando']:
+            return DEP_X['evento']
+        e = _dep_kv(m['pasta'] + '/event')
+        if not e.get('id') or int(e['id']) <= DEP_X.get('base', 0) or (DEP_X['evento'] and DEP_X['evento']['id'] == int(e['id'])):
+            return DEP_X['evento']
+        ev = {'id': int(e['id']), 'tipo': e['kind'], 'motivo': e['reason'], 'erro': e.get('error', ''), 'camada': int(e['layer']), 'posicao': int(e['position']),
+              'fase': e['phase'], 'desde': time.time()}
+        if ev['tipo'] == 'stop':
+            b = open(m['pasta'] + '/stop.bin', 'rb').read()
+            n = struct.calcsize(DEP_CAB)
+            H = np.frombuffer(b, '<f4', m['camadas'] * m['dim'], n).reshape(m['camadas'], m['dim'])[:ev['camada'] + 1].astype(np.float64)
+            atual = np.frombuffer(b, '<f4', m['dim'], n + ev['camada'] * m['dim'] * 4).copy()
+            chave = (e['pass'], ev['camada'])
+            if DEP_X['chave'] != chave:
+                DEP_X.update(chave=chave, orig=atual)
+            elif e['reason'] == 'edited' and DEP_X['estado'] and (atual != DEP_X['estado']['atual']).any():
+                _dep_prova('mexeu', time.time())                         # what counts is what is read back, not what was asked
+            nor = np.linalg.norm(H, axis=1)
+            mud = [None] + [round(float(np.linalg.norm(H[i] - H[i - 1]) / max(nor[i - 1], 1e-9)), 4) for i in range(1, len(H))]
+            o = m['dim'] // m['fluxos']
+            top = np.argsort(-np.abs(atual))[:12]
+            DEP_X['estado'] = {'atual': atual, 'mudou': mud, 'alterado': bool((atual != DEP_X['orig']).any()),
+                               'fluxos': [round(float(np.linalg.norm(atual[i * o:(i + 1) * o])), 3) for i in range(m['fluxos'])],
+                               'maiores': [[int(i), int(i // o), int(i % o), round(float(atual[i]), 4)] for i in top]}
+            if DEP_X['pausar']:
+                DEP_X['pausar'] = False
+                _dep_controle(DEP['paradas'])
+        DEP_X['evento'] = ev
+        return ev
+
+
+def _dep_vista():
+    ev, st, m = _dep_le(), DEP_X['estado'], _dep_motor()
+    parado = bool(DEP['rodando'] and ev and ev['tipo'] == 'stop')
+    return {**DEP, 'motor': m and {k: m[k] for k in ('porta', 'camadas', 'fluxos', 'reduzido', 'mtp')}, 'evento': ev, 'parado': parado, 'pausando': DEP_X['pausar'],
+            'sem_parar': DEP_X['solo'], 'registro_n': DEP_X['reg_n'], 'copia': DEP_X['copia'] is not None,
+            'estado': {k: v for k, v in st.items() if k != 'atual'} if st and parado else None}
+
+
+def _dep_pede(texto, alvo):
+    """One whole answer of the model, written to DEP[alvo] as it comes."""
+    m = DEP_X['motor']
+    corpo = {'model': json.load(urllib.request.urlopen(f'http://127.0.0.1:{m["porta"]}/v1/models', timeout=20))['data'][0]['id'], 'stream': True, 'max_tokens': DEP_PALAVRAS,
+             'temperature': 0, 'seed': 1, 'cache_prompt': False, **({'prompt': texto} if m['reduzido'] else {'messages': [{'role': 'user', 'content': texto}],
+                                                                   'chat_template_kwargs': {'enable_thinking': False}})}
+    r = urllib.request.Request(f'http://127.0.0.1:{m["porta"]}/v1/' + ('completions' if m['reduzido'] else 'chat/completions'), json.dumps(corpo).encode(),
+                               {'Content-Type': 'application/json'})
+    with urllib.request.urlopen(r, timeout=4 * 3600) as con:             # held with the screen open, the engine is silent for as long as the owner wants
+        for l in con:
+            if DEP_X['fechar'] and not (DEP_X['evento'] and DEP_X['evento']['tipo'] == 'stop'):
+                break
+            if not l.startswith(b'data: ') or l.strip() == b'data: [DONE]':
+                continue
+            c = json.loads(l[6:])
+            if 'error' in c:
+                raise RuntimeError(str(c['error'])[:200])
+            for x in c.get('choices') or []:
+                DEP[alvo] += (x.get('text') if m['reduzido'] else (x.get('delta') or {}).get('content')) or ''
+    s = _dep_kv(m['pasta'] + '/status')
+    if s.get('error'):
+        raise RuntimeError(s['error'])
+
+
+def _dep_sem_parar(texto):
+    """The same question with no stop at all: the answer with stops is compared with it."""
+    DEP_X['solo'] = True
+    try:
+        _dep_controle([])
+        DEP['passo'] = 'generating the answer without stopping'
+        _dep_anota('painel', 'sem_parar')
+        _dep_pede(texto, 'base')
+        DEP['base_pronta'] = not DEP_X['fechar']
+    finally:
+        DEP_X['solo'] = False
+
+
+def _dep_porta(principal):
+    if principal:
+        DEP['passo'] = 'closing the model to other programs'
+        debugger_SRV.DEPURANDO = True
+        debugger_SRV.sandbox.fechar('debugger')
+
+
+def _dep_roda(texto, principal):
+    pasta = DEP_X['motor']['pasta']
+    _dep_porta(principal)
+    tam = os.path.getsize(pasta + '/events.log') if os.path.exists(pasta + '/events.log') else 0
+    DEP_X.update(base=int(_dep_kv(pasta + '/event').get('id') or 0), lido=tam, de=tam, anda={}, principal=principal)
+    acabou = threading.Event()
+    ouve = threading.Thread(target=_dep_ouve, args=(acabou,), daemon=True)
+    ouve.start()
+    try:
+        if DEP['paradas']:
+            _dep_sem_parar(texto)
+        if not DEP_X['fechar']:
+            _dep_guarda()
+            _dep_controle(DEP['paradas'])
+            DEP['passo'] = 'running'
+            _dep_anota('painel', 'rodar', paradas=DEP['paradas'])
+            _dep_pede(texto, 'texto')
+        if not DEP_X['fechar'] and DEP_X['evento'] and not DEP['base_pronta']:      # stopped by the Pause button: the comparison comes later
+            _dep_sem_parar(texto)
+    finally:
+        acabou.set()
+        ouve.join(5)
+    if DEP_X['anda'].get('parou') and DEP['base_pronta'] and not DEP['alteracoes'] and DEP['texto'] and DEP['texto'] == DEP['base']:
+        _dep_prova('controle', time.time())                              # without this, a difference after an edit means nothing
+
+
+def _dep_fim(principal):
+    DEP['passo'] = ''
+    try:
+        _dep_controle([])
+    finally:
+        if principal:
+            debugger_SRV.DEPURANDO = False
+        DEP['rodando'], era = False, DEP['rodando']
+        try:
+            _dep_guarda()
+        finally:
+            DEP['rodando'] = era                                         # pv.iniciar is what really ends the job
+    debugger_SRV._diario(evento='debugger', pergunta=DEP['pergunta'], paradas=DEP['paradas'], alteracoes=DEP['alteracoes'], texto=DEP['texto'][:300])
+
+
+def _dep_retoma():
+    """The panel is back. Same engine: recovers the log and the proofs; if it went down in the middle of a stop, follows on from there."""
+    try:
+        with open(DEP_DIR + '/state.json', encoding='utf-8') as f:
+            g = json.load(f)
+        m = _dep_motor()
+        if not m or [m['pid'], _dep_desde(m['pid'])[0]] != g['quem']:
+            return
+        reg, ja = [], 0
+        with open(DEP_DIR + '/log.jsonl', encoding='utf-8') as f:
+            for l in f:
+                e = json.loads(l)
+                if e['tipo'] == 'ligou':
+                    reg = []
+                reg.append(e)
+        ja = max((e['id'] for e in reg if e['quem'] == 'motor'), default=0)
+    except (OSError, ValueError, KeyError):
+        return
+    with DEP_T:
+        DEP_X.update(quem=g['quem'], reg_n=DEP_X['reg_n'] + 1)
+        DEP.update(registro=reg[-400:], provas=g['provas'])
+    if not g['rodando']:
+        return
+
+    def antes():
+        DEP.update({k: g[k] for k in ('pergunta', 'paradas', 'alteracoes', 'base', 'base_pronta')}, texto='', caiu=True)
+        DEP_X.update(evento=None, estado=None, orig=None, chave=None, pausar=False, fechar=False, base=g['id'], lido=g['lido'], de=g['lido'], anda={}, principal=g['principal'])
+        if g['chave'] and g['alteracoes']:
+            try:
+                DEP_X.update(orig=np.load(DEP_DIR + '/orig.npy'), chave=tuple(g['chave']))
+            except (OSError, ValueError):
+                pass
+        _dep_anota('painel', 'voltou')
+
+    def acompanha():
+        _dep_porta(g['principal'])
+        with DEP_T:
+            _dep_avisos(ja)
+        DEP['passo'] = 'following the engine'
+        acabou = threading.Event()
+        ouve = threading.Thread(target=_dep_ouve, args=(acabou,), daemon=True)
+        ouve.start()
+        t = time.time()
+        while time.time() - t < 2:                                       # released 2 s ago and no new stop: the engine cancelled the request that went down with the panel
+            if DEP_X['evento'] and DEP_X['evento']['tipo'] == 'stop':
+                t = time.time()
+            time.sleep(.05)
+        acabou.set()
+        ouve.join(5)
+    try:
+        pv.iniciar(DEP, acompanha, 'Debugger', 'following the engine after the panel went down', antes, lambda: _dep_fim(g['principal']))
+    except SystemExit:
+        _dep_controle([])                                                # another tab took the model: at least leave no breakpoint armed
+
+
+def r_dep_estado(_, q):
+    return _dep_vista()
+
+
+def r_dep_esperar(_, q):
+    """Stays open until the engine has news, or 20 s: the screen learns of a stop at once."""
+    visto, t0 = str(q.get('marca') or ''), time.time()
+    DEP_X['tela'] = t0
+    while True:
+        ev = _dep_le()
+        marca = f'{ev["id"] if ev else 0}/{len(DEP["texto"])}/{DEP["rodando"]}/{DEP["passo"]}/{DEP["erro"]}/{DEP_X["pausar"]}/{DEP["paradas"]}/{len(DEP["base"])}/{DEP_X["reg_n"]}'
+        if marca != visto or time.time() - t0 > 20:
+            v = {**_dep_vista(), 'marca': marca}
+            if str(q.get('n')) == str(v['registro_n']):
+                del v['registro']                                        # the screen already has these lines
+            return v
+        time.sleep(.02)
+
+
+def r_dep_rodar(_, q):
+    texto = str(q.get('texto') or '').strip()
+    if not texto:
+        pv.fim('Write the question.')
+    if len(texto) > 1500:
+        pv.fim('Question too long: up to 1,500 characters.')
+    m = _dep_motor()
+    if not m:
+        pv.fim('The running model cannot stop at a layer: it needs the engine from engine/gufo-debugger.')
+    if m['mtp']:
+        pv.fim('Stopping does not work with MTP drafting on.')
+    paradas = _dep_numeros(q.get('paradas') or '', m['camadas'])
+    principal = m['porta'] == srv_porta()
+
+    def antes():
+        _dep_liga(m)
+        DEP.update(pergunta=texto, texto='', paradas=paradas, alteracoes=[], base='', base_pronta=False, caiu=False)
+        DEP_X.update(evento=None, estado=None, orig=None, chave=None, pausar=False, fechar=False)
+    return pv.iniciar(DEP, lambda: _dep_roda(texto, principal), 'Debugger', 'running a question with breakpoints', antes, lambda: _dep_fim(principal))
+
+
+def srv_porta():
+    return debugger_SRV.sandbox.PORTA_MODELO
+
+
+def r_dep_paradas(_, q):
+    m = _dep_motor()
+    if not m:
+        pv.fim('No running engine can stop at a layer.')
+    DEP['paradas'] = _dep_numeros(q.get('paradas') or '', m['camadas'])
+    if DEP['rodando'] and not DEP_X['pausar'] and not DEP_X['solo']:
+        _dep_controle(DEP['paradas'])                                # from the next word on
+    return {'ok': True}
+
+
+def r_dep_pausar(_, q):
+    if DEP_X['solo']:
+        pv.fim('Wait for the answer without stopping to finish.')
+    with DEP_T:
+        ev = _dep_le()
+        if DEP['rodando'] and not (ev and ev['tipo'] == 'stop'):
+            _dep_anota('painel', 'pausar')
+            DEP_X['pausar'] = True
+            _dep_controle([0])
+    return {'ok': True}
+
+
+def _dep_manda(ev, **k):
+    _dep_anota('painel', 'comando', pedido=k['do'], op=k.get('op'), valor=k.get('alpha'), id=ev['id'], camada=ev['camada'], posicao=ev['posicao'])
+    if k['do'] == 'edit':
+        np.save(DEP_DIR + '/orig.npy', DEP_X['orig'])                    # if the panel goes down after the edit, undo still works
+    _dep_grava('command', f'id {ev["id"]}\n' + ''.join(f'{a} {b}\n' for a, b in k.items()))
+
+
+def r_dep_comando(_, q):
+    faz = str(q.get('faz') or '')
+    with DEP_T:
+        ev = _dep_le()
+        if faz == 'parar':
+            if DEP['rodando']:
+                DEP_X['fechar'] = True
+                _dep_controle([])
+                if ev and ev['tipo'] == 'stop':
+                    _dep_manda(ev, do='detach')
+            return {'ok': True}
+        if not DEP['rodando'] or not ev or ev['tipo'] != 'stop':
+            pv.fim('The model is not stopped now.')
+        if int(q.get('id') or 0) != ev['id']:
+            pv.fim('The stop has changed; look at the screen again.')
+        if faz in ('continuar', 'passo'):
+            _dep_manda(ev, do={'continuar': 'continue', 'passo': 'step'}[faz])
+            return {'ok': True}
+        m, atual = DEP_X['motor'], DEP_X['estado']['atual']
+        if faz == 'copiar':
+            DEP_X['copia'] = atual.copy()
+            return {'ok': True}
+        nota = {'camada': ev['camada'], 'posicao': ev['posicao'], 'faz': faz}
+        if faz == 'escalar':
+            try:
+                f = float(str(q.get('fator')).replace(',', '.'))
+            except ValueError:
+                pv.fim('Write the multiplier, for example 0.5.')
+            if not np.isfinite(f):
+                pv.fim('Write the multiplier, for example 0.5.')
+            fl = q.get('fluxo')
+            fl = None if fl in (None, '') else int(fl)
+            if fl is not None and not 0 <= fl < m['fluxos']:
+                pv.fim('That stream does not exist.')
+            nota.update(fator=f, fluxo=fl)
+            _dep_manda(ev, do='edit', op='scale', alpha=repr(f), **({} if fl is None else {'streams': 1 << fl}))
+        elif faz in ('valor', 'colar', 'desfazer'):
+            if faz == 'valor':
+                try:
+                    i, v = int(q['indice']), float(str(q.get('valor')).replace(',', '.'))
+                except (KeyError, ValueError):
+                    pv.fim('Write a number.')
+                if not 0 <= i < m['dim'] or not np.isfinite(np.float32(v)):
+                    pv.fim('Write a number that fits.')
+                novo = atual.copy()
+                novo[i] = v
+                nota.update(indice=i, valor=v)
+            elif faz == 'colar':
+                novo = DEP_X['copia']
+                if novo is None or len(novo) != m['dim']:
+                    pv.fim('Nothing copied yet.')
+            else:
+                novo = DEP_X['orig']
+            _dep_grava('inject.bin', novo.astype('<f4').tobytes())
+            _dep_manda(ev, do='edit', op='replace')
+        else:
+            pv.fim('Unknown command.')
+        DEP['alteracoes'].append(nota)
+        _dep_guarda()
+    t0 = time.time()                                                 # the engine answers with a new event: only then does the edit count
+    while time.time() - t0 < 10:
+        n = _dep_le()
+        if n['id'] != ev['id']:
+            if n['erro']:
+                DEP['alteracoes'].pop()
+                pv.fim('The engine refused: ' + n['erro'])
+            return {'ok': True}
+        time.sleep(.005)
+    pv.fim('The engine did not answer the change.')
+
+
+def debugger_rotas():
+    return {'debugger_estado': r_dep_estado, 'debugger_esperar': r_dep_esperar, 'debugger_rodar': r_dep_rodar, 'debugger_paradas': r_dep_paradas,
+            'debugger_pausar': r_dep_pausar, 'debugger_comando': r_dep_comando}
+
+
+def debugger_ligar(srv):
+    global debugger_SRV
+    debugger_SRV = srv
+    srv.SEM_TRAVA.update(debugger_rotas())
+    srv.SO_DONO.update(set(debugger_rotas()) - {'debugger_estado', 'debugger_esperar'})
+    threading.Thread(target=_dep_retoma, daemon=True).start()
