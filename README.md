@@ -46,19 +46,19 @@ Every tool is a tab of the same panel.
 | Tab | What it is for |
 |---|---|
 | **Weight editor** | See and change the numbers of a tensor: multiply, add, zero, add noise, copy a block, undo. Also shows which experts a question used. |
-| **Answer swap** | Make the model say "House" where it said "Egg", and measure how many other answers moved. |
-| **Neural pruning** | Switch off whole pieces and keep each cut only while the sums stay exact. |
-| **Recipes** | Apply published edits in one click, always measured against a random edit of the same size. |
-| **Areas** | Find a direction from examples and turn it into an on/off switch. |
-| **Triage** | Scan the matrices for outliers and test edits on graded questions. |
-| **Map** | See measured questions as points: similar internal states land close together. |
+| **Targeted answer edit** | Make the model say "House" where it said "Egg", and measure how many other answers moved. |
+| **Expert pruning** | Switch off whole pieces and keep each cut only while the sums stay exact. |
+| **Edit presets** | Apply published edits in one click, always measured against a random edit of the same size. |
+| **Steering directions** | Find a direction from examples and turn it into an on/off switch. |
+| **Outlier scan** | Scan the matrices for outliers and test edits on graded questions. |
+| **State map** | See measured questions as points: similar internal states land close together. |
 | **Tensor names** | Give each type of tensor a name based on what breaks when it is zeroed. |
-| **Approval** | Put an edit through the judge: hidden questions, controls and a rule fixed in advance. |
-| **Injection** | Re-apply chosen edits when the model reloads. Off by default. |
+| **Validation** | Put an edit through the judge: hidden questions, controls and a rule fixed in advance. |
+| **Persistent edits** | Re-apply chosen edits when the model reloads. Off by default. |
 | **Partial load** | Start from a nearly empty copy of the model and pull in only the weights you want. See the [guide](docs/partial-load.md). |
-| **Environment** | Let the model study and edit its own weights, in a cage with no network and no files. |
+| **Agent sandbox** | Let the model study and edit its own weights, in a cage with no network and no files. |
 
-The Environment tab makes this a testbed for **recursive self-improvement**. The model proposes an edit to itself and forecasts the result; the edit is applied, measured and stored for the next attempt. Plain code decides whether anything improved. The model never grades itself.
+The Agent sandbox tab makes this a testbed for **recursive self-improvement**. The model proposes an edit to itself and forecasts the result; the edit is applied, measured and stored for the next attempt. Plain code decides whether anything improved. The model never grades itself.
 
 ## Results so far
 
@@ -89,7 +89,7 @@ The search switches off one tensor of one layer at a time, 240 pieces in total, 
 - Another search order removed a different set of pieces, so there is more than one minimal path.
 - A zeroed tensor is still computed: nothing gets faster or smaller.
 
-The search script is [`exp_area/corte2.py`](exp_area/corte2.py).
+The search script is [`experiments/pruning_search.py`](experiments/pruning_search.py).
 
 ### What did not work
 
@@ -110,28 +110,28 @@ You need Linux, root, Python 3 and a GGUF model already running on **Gufo**, the
    ```
 2. Start the server. To edit K-quant tensors such as Q4_K, point `PESOS_GGML` to `libggml-base.so` from llama.cpp:
    ```
-   sudo PESOS_GGML=/path/to/libggml-base.so venv/bin/python -u pesos_servidor.py
+   sudo PESOS_GGML=/path/to/libggml-base.so venv/bin/python -u live_weights_server.py
    ```
 3. Open `http://127.0.0.1:8198/`, go to **Weight editor**, pick a tensor, change a value and ask a question. **Restore this tensor** undoes it.
 
-The model's HTTP API is expected on `127.0.0.1:8091`. If yours differs, change `MODELO_API` in `pesos_servidor.py` and `PORTA_MODELO` in `gaiola.py`.
+The model's HTTP API is expected on `127.0.0.1:8091`. If yours differs, change `MODELO_API` in `live_weights_server.py` and `PORTA_MODELO` in `sandbox.py`.
 
 <details>
 <summary><b>Command line, without the panel</b></summary>
 
 ```
-sudo venv/bin/python pesos_vivo.py mapa                # list tensors and where they are
-sudo venv/bin/python pesos_vivo.py ler <tensor>        # read values
-sudo venv/bin/python pesos_vivo.py diff                # what differs from disk
-sudo venv/bin/python pesos_vivo.py restaurar <tensor>  # undo
+sudo venv/bin/python live_weights.py mapa                # list tensors and where they are
+sudo venv/bin/python live_weights.py ler <tensor>        # read values
+sudo venv/bin/python live_weights.py diff                # what differs from disk
+sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 ```
 </details>
 
 <details>
 <summary><b>Letting the model edit itself, or connecting an agent</b></summary>
 
-- **In the cage:** open the **Environment** tab, calibrate the tasks, prepare the sealed set, run the controls and start a session. The cage uses `systemd-run`, `iptables` and an agent CLI that talks to the local model.
-- **Outside the cage:** register `pesos_mcp.py` as a stdio MCP server. There, an agent can only read and measure; edits are refused.
+- **In the cage:** open the **Agent sandbox** tab, calibrate the tasks, prepare the sealed set, run the controls and start a session. The cage uses `systemd-run`, `iptables` and an agent CLI that talks to the local model.
+- **Outside the cage:** register `mcp_server.py` as a stdio MCP server. There, an agent can only read and measure; edits are refused.
 </details>
 
 <details>
@@ -144,7 +144,7 @@ sudo venv/bin/python pesos_vivo.py restaurar <tensor>  # undo
 | `PESOS_SKILL` | `skill/SKILL.md` | Skill file copied into the cage |
 | `PESOS_AGENTE` | `claude` on the PATH | Agent program run inside the cage |
 
-On first start the server creates an owner key in `/etc/pesos-vivo/pesos-dono.chave`, readable only by root. Routes that leave an edit switched on require it. [`deploy/pesos-vivo.service`](deploy/pesos-vivo.service) is an example systemd unit.
+On first start the server creates an owner key in `/etc/pesos-vivo/pesos-dono.chave`, readable only by root. Routes that leave an edit switched on require it. [`deploy/live-weights.service`](deploy/live-weights.service) is an example systemd unit.
 </details>
 
 ## How it works
@@ -164,7 +164,7 @@ What each file does: [`docs/files.md`](docs/files.md).
 - **The architecture matters.** The expert, router and layer tools assume the development model: hybrid SSM/attention with mixture-of-experts.
 - **An effect belongs to the questions you measured.** It does not name "the expert responsible for a skill", nor predict the quality of another GGUF format.
 - **Partial load needs a patched engine** to move layers between VRAM and RAM and to record expert use. The patch is in [`engine/gufo-residency`](engine/gufo-residency).
-- **Portuguese in the code.** The panel, comments and messages are in English; identifiers, file names and the questions sent to the model are in Portuguese.
+- **Portuguese in the code.** The panel, comments and messages are in English; identifiers and the questions sent to the model are in Portuguese.
 
 ## Related
 

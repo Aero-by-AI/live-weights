@@ -1,0 +1,131 @@
+/* Single theme for the Live weights panel. Loaded after each tab's own style; it only changes the look. */
+:root { color-scheme:dark; --f:#111a30; --b:#24345c; --bl:#1b2747; --t:#dfe6f5; --m:#8fa3cf; --sel:#3a7bd5; --ok:#5fe08a; --er:#ff7b7b;
+  --fundo:#0a0f1e; --caixa:#111a30; --campo:#0b1224; --realce:#4da3ff; }
+* { scrollbar-width:thin; scrollbar-color:#2a3b66 transparent; }
+html, body { background:var(--fundo); }
+body { color:var(--t); font:13px/1.45 "Segoe UI",Inter,system-ui,sans-serif; }
+input, select, textarea, button { font:13px "Segoe UI",Inter,system-ui,sans-serif; color:var(--t); }
+a { color:var(--realce); }
+
+/* boxes */
+fieldset { background:var(--caixa); border:1px solid var(--bl); border-radius:10px; }
+body:not(.editor) fieldset { padding:12px 14px; margin:0 0 12px; }
+legend, fieldset > legend { font-weight:600; color:#fff; padding:0 8px; font-size:13px; }
+fieldset > legend span { color:var(--m); font-weight:400; }
+.corpo { background:var(--campo); border-top:1px solid var(--bl); border-radius:0 0 9px 9px; }
+
+/* fields and buttons */
+input, select, textarea, input[type=text] { background:var(--campo); border:1px solid var(--b); border-radius:6px; padding:5px 8px; color:var(--t); outline:none; }
+input:focus, select:focus, textarea:focus { border-color:var(--realce); box-shadow:0 0 0 2px rgba(77,163,255,.18); }
+input::placeholder, textarea::placeholder { color:#5d6f99; }
+input[type=checkbox] { accent-color:var(--realce); width:15px; height:15px; padding:0; }
+button { background:#1b2a50; border:1px solid #35508f; border-radius:6px; padding:5px 13px; color:var(--t); cursor:pointer; transition:background .12s,border-color .12s; }
+button:hover { background:#27408a; border-color:var(--realce); }
+button:disabled { background:#151e38; border-color:var(--bl); color:#5d6f99; cursor:default; }
+button.aba.on { background:var(--sel); border-color:var(--realce); color:#fff; font-weight:600; }
+button b { font-weight:600; }
+
+/* tables */
+table { background:transparent; }
+th { background:#16213f; color:var(--m); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; border-color:var(--bl); border-bottom:1px solid var(--b); padding:6px 8px; }
+td { border-color:var(--bl); }
+body:not(.editor) table { border-radius:8px; overflow:hidden; background:var(--campo); }
+body:not(.editor) th, body:not(.editor) td { border:0; border-bottom:1px solid var(--bl); padding:7px 10px; }
+body:not(.editor) tr:hover td { background:rgba(77,163,255,.05); }
+tr.cl:hover td { background:rgba(77,163,255,.12); }
+tr.sel td { background:var(--sel) !important; }
+tr.ativo td { background:rgba(95,224,138,.10); }
+tr.mudou td, .dif { background:rgba(255,123,123,.13) !important; }
+tr.sem td { background:transparent; }
+.ev, .ev td { background:#0d1730 !important; border-color:var(--bl); }
+#tCorpo td { border-bottom:1px solid var(--bl); }
+
+/* status text */
+.ok { color:var(--ok); } .ruim { color:var(--er); } .cinza, .fraco, .rot, .est { color:var(--m); }
+.est b { color:var(--t); }
+.ed { color:#ffa64d; } .at { color:var(--ok); }
+.nome { color:#fff; }
+.tec, .num, .lista td, #grade td, #grade th, pre { font-family:"Cascadia Mono",Consolas,monospace; }
+.tec { color:var(--m); }
+.tag { background:#16213f; border:1px solid var(--b); border-radius:4px; color:var(--m); }
+.chip { background:rgba(95,224,138,.08); border:1px solid #2f7a45; border-radius:10px; padding:0 8px; }
+.chip:hover { background:rgba(95,224,138,.2); } .chip.aqui { background:#2f7a45; }
+pre, .resp, .res, .veredito { background:var(--campo); border:1px solid var(--bl); border-radius:6px; color:var(--t); }
+.veredito.bom { background:rgba(95,224,138,.10); border-color:#2f7a45; } .veredito.ruim { background:rgba(255,123,123,.10); border-color:#a04444; }
+
+/* progress bar (simple tabs) */
+body:not(.editor) .barra { background:var(--campo); border:1px solid var(--bl); border-radius:7px; height:10px; overflow:hidden; }
+body:not(.editor) .barra > div { background:linear-gradient(90deg,#3a7bd5,#5fd0ff); border-radius:7px; }
+
+/* editor */
+body.editor header { border-bottom:1px solid var(--bl); padding:8px 10px; background:var(--caixa); }
+body.editor header .ico { border:0; border-radius:7px; background:linear-gradient(135deg,#3a7bd5,#5fd0ff); color:#06101f; }
+body.editor header .proc { background:var(--campo); border:1px solid var(--bl); border-radius:6px; padding:5px 10px; }
+body.editor main { gap:10px; padding:10px; }
+body.editor td { padding:3px 8px; }
+body.editor footer { border-top:1px solid var(--bl); background:var(--caixa); padding:5px 10px; }
+#imgCx, #aCv { background:#060a14; border:1px solid var(--bl); border-radius:6px; }
+#grade td.alvo { outline:2px solid var(--realce); }
+#fundo { background:rgba(3,6,14,.7); backdrop-filter:blur(3px); }
+#dlg { background:var(--caixa); border:1px solid var(--b); border-radius:12px; box-shadow:0 20px 60px rgba(0,0,0,.6); overflow:hidden; }
+#dlg h3 { background:#16213f; font:600 13px "Segoe UI",sans-serif; padding:10px 14px; }
+.passo i { border-radius:50%; }
+#bTab td { background:var(--campo); border-color:var(--bl); }
+
+/* tensor list: full name, wrapping if needed */
+body.editor main { grid-template-columns:430px minmax(0,1fr) 330px; }
+#lCorpo td { vertical-align:top; }
+#lCorpo td:nth-child(3) { white-space:normal; word-break:break-word; font-family:"Segoe UI",Inter,sans-serif; font-size:13px; line-height:1.3; }
+#lCorpo td:nth-child(3) span.fraco { font-family:"Cascadia Mono",Consolas,monospace; }
+#lCorpo td:nth-child(1) { font-size:10.5px; color:var(--m); padding-right:2px; }
+#lista th:nth-child(1), #lista th:nth-child(2) { font-size:10px; }
+
+/* ---- reworked editor: list | large images | test ---- */
+body.editor main { grid-template-columns:330px minmax(0,1fr) 370px; grid-template-rows:minmax(0,1fr) 215px; }
+#lista { grid-column:1; grid-row:1 / span 2; }
+#visor { grid-column:2; grid-row:1; }
+#tabela { grid-column:2; grid-row:2; }
+#lado { grid-column:3; grid-row:1 / span 2; display:flex; flex-direction:column; gap:10px; min-height:0; }
+#lado #teste { flex:1; min-height:0; }
+#lado #dir { display:flex; flex-direction:column; grid-template-rows:none; height:300px; margin-top:8px; }
+#lado #dir fieldset:first-child { flex:1; }
+#avanc { background:var(--caixa); border:1px solid var(--bl); border-radius:10px; padding:8px 10px; flex:none; }
+#avanc summary { cursor:pointer; color:var(--m); }
+#lista th:nth-child(1), #lista th:nth-child(2), #lCorpo td:nth-child(1), #lCorpo td:nth-child(2) { display:none; }
+#lCorpo td:nth-child(3) { padding:6px 10px; }
+#lCorpo td:nth-child(4) { color:var(--m); font-size:11px; }
+#imgCx { flex:3; min-height:200px; margin:0 10px; }
+#aCv { height:auto; flex:2; min-height:150px; width:calc(100% - 20px); margin:0 10px; }
+#visor .barra { padding:8px 10px; gap:6px; }
+#visor .est { padding:5px 10px; font-size:12px; }
+#teste .resp { min-height:70px; flex:1; overflow:auto; font-size:13.5px; line-height:1.5; padding:8px 10px; }
+#teste .barra { flex:1; gap:4px; }
+#teste textarea { font-size:13.5px; }
+body.editor header .proc { text-align:left; color:var(--m); }
+#tabela > div:last-child { grid-template-columns:minmax(0,1fr) 250px !important; }
+
+/* editor: activation in its own box at the bottom, controls in the right column */
+body.editor { grid-template-columns:minmax(0,1fr); }
+body.editor > * { min-width:0; }
+body.editor header { flex-wrap:wrap; }
+body.editor main { grid-template-rows:minmax(0,1fr) 250px; }
+#ativq { grid-column:2; grid-row:2; }
+#ativq #aCv { flex:1; min-height:0; height:auto; margin:6px 10px 0; width:calc(100% - 20px); }
+#ativq .est { padding:4px 10px; }
+#lado #tabela { grid-column:auto; grid-row:auto; flex:1; min-height:0; }
+#lado #teste { flex:1.1; }
+#tabela > div:last-child { display:block !important; overflow:auto; }
+#tabela > div:last-child > .corpo:last-child { display:none; }
+#tabela th:nth-child(3), #tabela th:nth-child(4), #tCorpo td:nth-child(3), #tCorpo td:nth-child(4) { display:none; }
+#tCorpo td { white-space:normal; padding:6px 8px; }
+#tCorpo td button { margin:2px 2px 2px 0; padding:3px 8px; font-size:12px; }
+#tabela .barra .fraco { display:none; }
+#imgCx { flex:1; min-height:140px; }
+#teste .resp { min-height:44px; }
+body.editor main { grid-template-columns:300px minmax(0,1fr) 340px; }
+#lado { min-width:0; overflow:hidden; }
+#lado > * { min-width:0; }
+#visor { overflow:hidden auto; }
+#visor .barra { flex-wrap:wrap; }
+#visor .est, #ativq .est { font-size:11.5px; line-height:1.35; }
+#ativq #aCv { min-height:110px; }
