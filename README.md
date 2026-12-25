@@ -7,6 +7,7 @@
 <img alt="no training" src="https://img.shields.io/badge/training-none-5fe08a">
 <img alt="python 3" src="https://img.shields.io/badge/python-3-8fa3cf">
 <a href="https://www.paypal.com/donate?hosted_button_id=W2V4UD4SEXW6J"><img alt="donate with PayPal" src="https://img.shields.io/badge/donate-PayPal-0070ba?logo=paypal&logoColor=white"></a>
+<a href="https://discord.gg/Xqzf6Md7jb"><img alt="chat on Discord" src="https://img.shields.io/badge/chat-Discord-5865f2?logo=discord&logoColor=white"></a>
 </p>
 
 **live-weights** lets you change the weights of a local LLM while it is running. Ask a question, change a number, ask again, undo. No reload, no training, and the model file on disk is never touched. It runs today on Qwen4-35B-A3B, a 35B mixture-of-experts model, on one AMD machine.
@@ -187,6 +188,10 @@ What each file does: [`docs/files.md`](docs/files.md).
 - [weight-shapes](https://github.com/Aero-by-AI/weight-shapes): see the weights of a model as shapes.
 - [weight-edits](https://github.com/Aero-by-AI/weight-edits): the editing methods as a small numpy library.
 - [moe-scanner](https://github.com/Aero-by-AI/moe-scanner): look inside every expert of a GGUF model without loading it.
+
+## Community
+
+Questions, results and ideas are welcome on the [Live weights Discord](https://discord.gg/Xqzf6Md7jb).
 
 ## Support this project
 
