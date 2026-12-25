@@ -21,7 +21,7 @@ iframe.on{display:block}
 </style></head><body>
 <div id="topo"><div id="marca"><i></i>Live weights</div><span></span><div id="porta">model available</div></div>
 <script>
-const ABAS=[['outlier_scan','Outlier scan','/outlier_scan'],['state_map','State map','/state_map'],['weight_editor','Weight editor','/weight_editor'],['answer_edit','Targeted answer edit','/answer_edit'],['steering','Steering directions','/steering'],['validation','Validation','/validation'],['expert_pruning','Expert pruning','/expert_pruning'],['presets','Edit presets','/presets'],['persistent_edits','Persistent edits','/persistent_edits'],['partial_load','Partial load','/partial_load'],['tensor_names','Tensor names','/tensor_names'],['debugger','Debugger','/debugger'],['agent_sandbox','Agent sandbox','/agent_sandbox']];
+const ABAS=[['outlier_scan','Outlier scan','/outlier_scan'],['state_map','State map','/state_map'],['weight_editor','Weight editor','/weight_editor'],['answer_edit','Targeted answer edit','/answer_edit'],['steering','Steering directions','/steering'],['pulse','Pulse','/pulse'],['validation','Validation','/validation'],['expert_pruning','Expert pruning','/expert_pruning'],['presets','Edit presets','/presets'],['persistent_edits','Persistent edits','/persistent_edits'],['partial_load','Partial load','/partial_load'],['tensor_names','Tensor names','/tensor_names'],['debugger','Debugger','/debugger'],['agent_sandbox','Agent sandbox','/agent_sandbox']];
 const barra=document.getElementById('topo'),fim=barra.querySelector('span');
 for(const [id,nome,url] of ABAS){
  const b=document.createElement('button');b.id='b_'+id;b.textContent=nome;b.onclick=()=>{location.hash=id};barra.insertBefore(b,fim);
@@ -282,6 +282,190 @@ async function criar(){erroCriar='';try{await api('partial_load_criar',{real:$('
 async function ver(){let s;try{s=await api('partial_load_estado')}catch(e){erroRede='No answer from the panel: '+e.message;return topo()}
  erroRede='';S=s;topo();bloco1(s);bloco2(s);bloco3(s)}
 ver();setInterval(ver,2000);
+</script></body></html>
+
+<!-- ===== TAB pulse (was pulso.html) ===== -->
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Pulse - Live weights</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;padding:12px 14px;min-height:100vh;display:grid;grid-template-columns:340px minmax(0,1fr);gap:12px;align-items:start}
+.col{min-width:0;background:#111a30;border:1px solid #1b2747;border-radius:10px;padding:12px 14px}
+.dir{min-width:0;display:flex;flex-direction:column;gap:12px}
+#form{display:flex;flex-direction:column;gap:10px;position:sticky;top:12px}
+#form label{display:flex;flex-direction:column;gap:4px;color:#8fa3cf}#form textarea{resize:vertical;width:100%}
+.linha{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.linha label{flex-direction:row!important;align-items:center;gap:6px!important}
+.col h2{margin:0 0 4px;font-size:13px;font-weight:600;color:#fff}.col p{margin:0 0 10px;color:#8fa3cf}
+.recado{border:1px solid #a04444;background:rgba(255,123,123,.10);color:#ff7b7b;border-radius:8px;padding:7px 12px}
+#andando{display:flex;flex-direction:column;gap:6px}#pct{height:100%;width:0;transition:width .3s}
+#palavras{display:flex;flex-wrap:wrap;gap:5px}
+.pv{padding:3px 8px 4px;border:1px solid #24345c;background:#0b1224;border-radius:6px;text-align:center;line-height:1.25;cursor:pointer}
+.pv span{display:block;font:12.5px "Cascadia Mono",Consolas,monospace;white-space:pre;color:#dfe6f5}.pv small{color:#8fa3cf;font-size:11px}
+.pv.f1{background:rgba(255,123,123,.16);border-color:#7a3d48}.pv.f2{background:rgba(255,123,123,.34);border-color:#c25a63}.pv.f1 small,.pv.f2 small{color:#ffc9c9}
+.pv.aqui{outline:2px solid #fff;outline-offset:1px}.pv.comum{opacity:.5;cursor:default}
+.pv small b{color:#5fe08a;font-weight:600}
+.leg{display:flex;gap:16px;flex-wrap:wrap;color:#8fa3cf;font-size:12px;margin:6px 0 0}.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.graf{margin-top:10px}.graf h3{margin:0 0 2px;font-size:12px;font-weight:600;color:#dfe6f5}.graf svg{display:block;width:100%;height:150px}
+.graf text{fill:#8fa3cf;font-size:10.5px}#dica{min-height:19px;color:#dfe6f5;font-size:12px;margin-top:6px}
+.nums{display:flex;gap:28px;flex-wrap:wrap;margin:4px 0 12px}.nums div b{display:block;font-size:20px;color:#fff;font-weight:600}.nums div{color:#8fa3cf;font-size:12px}
+table{border-collapse:collapse;width:100%;table-layout:fixed}td,th{text-align:left;vertical-align:top}#resp td:first-child{color:#8fa3cf}.fraco{color:#8fa3cf}
+#cenaCx{position:relative;height:440px;background:#070b16;border:1px solid #1b2747;border-radius:10px;margin-top:8px}#cv{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+#cenaTx{min-height:20px;color:#dfe8ff;font-size:14px}#cenaN{position:absolute;top:12px;right:16px;text-align:right;color:#8fa3cf;font-size:12px;pointer-events:none}#cenaN b{display:block;font-size:26px;line-height:1.1;color:#fff;font-weight:600}
+@media(max-width:900px){body{display:block}.col,.dir{margin-bottom:12px}#form{position:static}}
+</style>
+<link rel="stylesheet" href="/panel.css">
+</head><body>
+<section class="col" id="form">
+<label>Question<textarea id="pergunta" rows="2"></textarea></label>
+<label>Right answer<textarea id="certa" rows="5" placeholder="Start with the words the model uses today and change only where it goes wrong"></textarea></label>
+<label>Right when it says<input id="acerto" placeholder="Words separated by commas; one is enough"></label>
+<label>Wrong when it says<input id="errou" placeholder="Words of a denial or dodge; one is enough"></label>
+<label>Also check<textarea id="conferir" rows="5" placeholder="One question per line: other ways to ask, and what must not change. After | go the words that show it is right; after another |, the ones that show it is wrong"></textarea></label>
+<label>Start from<select id="base"><option value="">original weights</option></select></label>
+<div class="linha"><label>Dose <select id="dose"><option value="0.5">0.5</option><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select></label><span></span>
+<button id="percorrer" title="Read only: shows where the model leaves the right path">Walk</button><button id="pulsar" title="Edits in memory, measures and puts the weights back at the end">Pulse</button></div>
+<div id="andando" hidden><span id="passo"></span><div class="barra"><div id="pct"></div></div><div><button id="parar">Stop</button></div></div>
+<div id="aviso" class="recado" hidden></div>
+<label id="lCasos" hidden>Saved cases<select id="casos"></select></label>
+</section>
+<div class="dir">
+<section class="col" id="sVazio"><h2>How it works</h2><p style="margin:0">The model walks the right answer word by word. Where the chance drops, it leaves the path: from there the pulse moves through layers and words, in both directions, and keeps only the edit that beats chance. At the end the weights go back to the original.</p></section>
+<section class="col" id="sCena" hidden><h2>The pulse, live</h2><div id="cenaTx" role="status"></div><div id="cenaCx"><canvas id="cv"></canvas><div id="cenaN" hidden><b></b><span>chance of the right stretch</span></div></div>
+<div class="leg"><span><i style="background:#ff9d4d"></i>the model's answer</span><span><i style="background:#5db1ff"></i>right answer</span><span><i style="background:#fff"></i>word where it leaves the path</span><span id="legNovo" hidden><i style="background:#5fe08a"></i>the same word with the edit</span></div></section>
+<section class="col" id="sPal" hidden><h2>Right path, word by word</h2><p id="ondeSai"></p><div id="palavras"></div><div class="leg"><span><i style="background:#c25a63"></i>below 5%</span><span><i style="background:#7a3d48"></i>below 20%</span><span id="legDep" hidden><b style="color:#5fe08a">green</b> with the edit</span></div></section>
+<section class="col" id="sCam" hidden><h2>Pulse through the layers</h2><p>How much the chance of the stretch grows when each layer is touched. Only what beats chance stays.</p><p id="varre" hidden></p><div id="grafs"></div><div id="dica"></div>
+<div class="leg"><span><i style="background:#4da3ff"></i>loosen</span><span><i style="background:#ffc44d"></i>tighten</span><span><i style="background:#5d6f99"></i>random</span><span><i style="background:#4da3ff;opacity:.35"></i>faded: not kept</span></div></section>
+<section class="col" id="sRes" hidden><h2>Result</h2><div class="nums" id="nums"></div><p id="partida" hidden><span>On top of the edit from:</span> <span id="qBase"></span></p><p id="ajuste"></p><p id="menor" hidden></p><details id="duvidas" hidden><summary></summary><p class="fraco">None of these answers has a right word or a wrong word, so the pulse did not approve the part. If one of them is right or wrong, add a word that shows it to the fields and run again.</p><div></div></details><table><thead><tr><th style="width:22%">Question</th><th id="cAntes">Original</th><th>With the edit</th><th>With a random edit</th></tr></thead><tbody id="resp"></tbody></table></section>
+</div>
+<script>
+const $=i=>document.getElementById(i),esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const num=(x,c=1)=>x.toFixed(c),porc=x=>x<.001?'<0.1%':x<.1?num(100*x)+'%':Math.round(100*x)+'%';
+const vezes=g=>{const v=Math.exp(g);return '×'+(v>=100?Math.round(v).toLocaleString('en-US'):num(v,v<10?2:1))};
+async function api(r,c){const x=await fetch('/api/'+r,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c||{})}),j=await x.json();if(!x.ok)throw new Error(j.erro||'error');return j}
+let E=null,ponto=null,visto='',feito='';
+const erro=t=>{$('aviso').hidden=!t;$('aviso').textContent=t||''};
+const mesma=()=>E&&E.caso.palavras&&E.caso.pergunta==$('pergunta').value.trim()&&E.caso.certa==$('certa').value.trim()&&(E.caso.base||'')==$('base').value;
+
+async function estado(){let s;try{s=await api('pulse_estado')}catch(e){return}
+ const j=s.job,c=s.caso;E=s;
+ $('andando').hidden=!j.rodando;$('passo').textContent=j.passo;$('pct').style.width=(j.pct||0)+'%';
+ for(const i of ['percorrer','pulsar']){$(i).disabled=j.rodando||!!s.ocupado}
+ $('pulsar').title=s.ocupado||'Edits in memory, measures and puts the weights back at the end';
+ if(j.erro!=feito){feito=j.erro;erro(j.erro)}
+ const l=JSON.stringify(s.casos);if($('casos').dataset.l!=l){$('casos').dataset.l=l;$('casos').innerHTML='<option value="">choose</option>'+s.casos.map(x=>'<option value="'+x.id+'">'+esc(x.quando+' · '+(x.pulso?'pulse':'walk')+' · '+x.pergunta.slice(0,60))+'</option>').join('')}
+ const bs=s.casos.filter(x=>x.ajuste),lb=JSON.stringify(bs);if($('base').dataset.l!=lb){const v=$('base').value;$('base').dataset.l=lb;$('base').innerHTML='<option value="">original weights</option>'+bs.map(x=>'<option value="'+x.id+'">'+esc(x.quando+' · '+x.pergunta.slice(0,60))+'</option>').join('');$('base').value=v}
+ $('lCasos').hidden=!s.casos.length;$('casos').disabled=j.rodando;$('casos').value=s.casos.some(x=>x.id==c.id)?c.id:'';
+ if(c.id&&c.id!=visto){if(visto||!$('pergunta').value){$('pergunta').value=c.pergunta;$('certa').value=c.certa;const ac=c.acerto||{},er=c.errou||{},jn=o=>(o||[]).join(', ');$('acerto').value=jn(ac[c.pergunta]);$('errou').value=jn(er[c.pergunta]);$('conferir').value=(c.conferir||[]).map(x=>x+(ac[x]?' | '+jn(ac[x]):'')+(jn(er[x])?' | '+jn(er[x]):'')).join('\n');$('dose').value=String(c.dose||2);$('base').value=c.base||''}visto=c.id;ponto=null}
+ desenha(c);cena(s)}
+
+let ultimo='';
+function desenha(c){const k=JSON.stringify([c,ponto]);if(k==ultimo)return;ultimo=k;
+ const tem=!!(c.palavras&&c.ponto!=null);$('sVazio').hidden=tem;$('sPal').hidden=!tem;$('sCam').hidden=!(c.camadas&&c.camadas.length);$('sRes').hidden=!c.fim;if(!tem)return;
+ const p=ponto??c.ponto,w=c.palavras.find(x=>x.i==p)||c.palavras[0];
+ $('ondeSai').innerHTML='It leaves the path at <b style="color:#fff">'+esc(w.p.trim()||w.p)+'</b> ('+porc(w.chance)+'): there it prefers <b style="color:#fff">'+esc(w.quer.trim()||w.quer)+'</b> ('+porc(w.quer_chance)+'). Click another word to start from it.';
+ $('palavras').innerHTML=c.palavras.map(x=>'<div class="pv '+(x.i<c.separa?'comum':x.chance<.05?'f2':x.chance<.2?'f1':'')+(x.i==p?' aqui':'')+'" data-i="'+x.i+'" title="'+esc('it prefers "'+x.quer.trim()+'" ('+porc(x.quer_chance)+')')+'"><span>'+esc(x.p.trim()||'␣')+'</span><small>'+porc(x.chance)+(x.depois!=null&&x.i>=c.separa?' <b>'+porc(x.depois)+'</b>':'')+'</small></div>').join('');
+ $('legDep').hidden=!c.palavras.some(x=>x.depois!=null);
+ if(!$('sCam').hidden)grafs(c);if(c.fim)resultado(c)}
+$('palavras').onclick=e=>{const d=e.target.closest('.pv');if(!d||d.classList.contains('comum')||E.job.rodando)return;ponto=+d.dataset.i;desenha(E.caso)};
+
+function grafs(c){const vr=c.varredura||[],me=x=>Math.max(x.afrouxar,x.tensionar);$('varre').hidden=!vr.length;if(vr.length){const b=vr.reduce((a,x)=>me(x)>me(a)?x:a);$('varre').textContent='Scanned every layer; the band that helped most was '+b.camadas[0]+' to '+b.camadas[b.camadas.length-1]+' ('+vezes(me(b))+'). The pulse started from: '+(c.inicios||[c.centro]).join(', ')+'.'}
+ const N=c.distancia.length,L=1000,A=150,m={e:44,d:8,c:10,b:20},pal=i=>{const w=c.palavras.find(x=>x.i==i);return w?w.p.trim():''};
+ const nomes=['From the work point','Words ahead','Words behind'];let h='';
+ for(const v of [0,1,2]){const r=c.camadas.filter(x=>x.volta==v);if(!r.length)continue;
+  const val=x=>x[x.modo],mx=Math.max(.2,...r.map(x=>Math.max(val(x),x.acaso))),mn=Math.min(0,...r.map(x=>Math.max(-mx,Math.min(val(x),x.acaso)))),lg=(L-m.e-m.d)/N;
+  const y=g=>m.c+(mx-Math.max(mn,Math.min(mx,g)))/(mx-mn)*(A-m.c-m.b),X=k=>m.e+k*lg,z=y(0);
+  const bar=(x,g,cor,lar,op)=>{const a=y(g);return '<rect x="'+x+'" y="'+Math.min(a,z)+'" width="'+lar+'" height="'+Math.max(1,Math.abs(a-z))+'" rx="1.5" fill="'+cor+'" opacity="'+op+'"/>'};
+  const vt=(c.voltas||[]).find(x=>x.volta==v);
+  h+='<div class="graf"><h3>'+nomes[v]+(vt?': '+esc(pal(vt.palavra))+' <span class="fraco">'+vezes(vt.depois-vt.antes)+'</span>':'')+'</h3><svg viewBox="0 0 '+L+' '+A+'" preserveAspectRatio="none">'
+   +'<line x1="'+m.e+'" x2="'+(L-m.d)+'" y1="'+z+'" y2="'+z+'" stroke="#24345c"/>'
+   +r.map(x=>'<g data-k="'+v+','+x.camada+'"><rect x="'+X(x.camada)+'" y="0" width="'+lg+'" height="'+A+'" fill="transparent"/>'+bar(X(x.camada)+2,val(x),x.modo=='afrouxar'?'#4da3ff':'#ffc44d',lg*.5,x.fica?1:.35)+bar(X(x.camada)+3+lg*.5,x.acaso,'#5d6f99',lg*.25,1)+'</g>').join('')
+   +'<text x="'+(m.e-6)+'" y="'+(y(mx)+8)+'" text-anchor="end">'+vezes(mx)+'</text><text x="'+(m.e-6)+'" y="'+(z+3)+'" text-anchor="end">×1</text>'
+   +Array.from({length:N},(_,k)=>k%4?'':'<text x="'+(X(k)+lg/2)+'" y="'+(A-5)+'" text-anchor="middle">'+k+'</text>').join('')+'</svg></div>'}
+ $('grafs').innerHTML=h;$('grafs').querySelectorAll('svg').forEach(s=>s.setAttribute('preserveAspectRatio','xMidYMid meet'))}
+const daBarra=e=>{const g=e.target.closest('g[data-k]');if(!g)return null;const [v,k]=g.dataset.k.split(',').map(Number);return E.caso.camadas.find(x=>x.volta==v&&x.camada==k)};
+$('grafs').onmousemove=e=>{const x=daBarra(e);$('dica').textContent=x?'layer '+x.camada+': loosen '+vezes(x.afrouxar)+', tighten '+vezes(x.tensionar)+', random '+vezes(x.acaso)+(x.votos!=null?' · close to the cut, '+x.votos+' of 3 votes':'')+(x.fica?' · kept':' · not kept'):''};
+$('grafs').onmouseleave=()=>{$('dica').textContent=''};
+
+function resultado(c){const bq=E.casos.find(x=>x.id==c.base);$('partida').hidden=!c.base;$('qBase').textContent=bq?bq.pergunta:c.base||'';$('cAntes').textContent=c.base?'Start only':'Original';
+ const g=c.placar,a=c.ajuste,pc=a.reduce((s,x)=>s+x.pecas.length,0),jt=m=>a.filter(x=>x.modo==m).map(x=>x.camada).join(', ');
+ $('nums').innerHTML=a.length?'<div><b>'+vezes(g[1]-g[0])+'</b>chance of the right stretch, with the edit</div><div><b>'+vezes(c.placar_acaso-g[0])+'</b>with a random edit in the same layers</div><div><b>'+pc+'</b>matrices in '+a.length+(a.length==1?' layer':' layers')+'</div>'+(c.acaso_acertos?'<div><b>'+c.acaso_acertos[0]+' of '+c.acaso_acertos[1]+'</b>right with a random push</div>':''):'';
+ $('ajuste').textContent=(c.fim.parou?'Stopped before the end. ':'')+(a.length?[['Loosen: layers ',jt('afrouxar')],['Tighten: layers ',jt('tensionar')]].filter(x=>x[1]).map(x=>x[0]+x[1]).join('. ')+'. Weights back to the original.':c.reprovado?'No part approved: none got the question firmly right. Nothing was kept and the weights went back to the original.':'No layer beat chance. Weights back to the original.');
+ const ct=c.contra;$('menor').hidden=!ct&&!c.segura;if(ct)$('menor').textContent='Smallest part approved: also right with the dose 10% above and below. In the questions to check, it lost '+ct.perdeu+' of '+ct.tinha+' that were right and won '+ct.ganhou+' of '+ct.faltava+' that were not.';else if(c.segura)$('menor').textContent='Smallest part that gets the question right. Holds '+c.segura[0]+' of '+c.segura[1]+' checks.';if(c.acaso_acima!=null){const n=c.acaso_acertos;$('menor').append(document.createElement('br'),'The chance of the right stretch was above '+c.acaso_acima+' of '+n[1]+' random pushes.'+(n[0]?' Random was also right in '+n[0]+' of '+n[1]+': here, being right does not prove the edit. Either the question was already on the edge, or the right words are weak.':''))}
+ const dv=(c.duvidas||[]).slice().sort((a,b)=>b.acertou_na_dose-a.acertou_na_dose),D=$('duvidas');D.hidden=!dv.length;if(dv.length){D.querySelector('summary').textContent='Answers that could not be judged: '+dv.length;D.querySelector('div').innerHTML=dv.map(d=>'<p><b>'+esc('layers '+d.camadas.join(', ')+' · dose '+d.dose)+'</b><br>'+esc(d.texto)+'</p>').join('')}
+ const mk=(r,k)=>r.ok&&r.ok[k]!=null?(r.ok[k]=='?'?'<div class="fraco">inconclusive</div>':'<div class="'+(r.ok[k]?'ok':'ruim')+'">'+(r.ok[k]?'right':'wrong')+'</div>'):'';
+ $('resp').innerHTML=c.conferir_res.map(r=>'<tr><td>'+esc(r.pergunta)+'</td><td>'+mk(r,'antes')+esc(r.antes)+'</td>'+['depois','acaso'].map(k=>'<td>'+mk(r,k)+(r[k]==null?'<span class="fraco">-</span>':r[k]==r.antes?'<span class="fraco">'+(c.base?'same as the start':'same as the original')+'</span>':esc(r[k]))+'</td>').join('')+'</tr>').join('')}
+
+// the live scene: one line per word, from the input to the output, with the pulse moving over them. It only shows what was already measured
+const cena=(()=>{const cv=$('cv'),c=cv.getContext('2d'),AZ='#5db1ff',LA='#ff9d4d',VE='#5fe08a',COR={afrouxar:'#4da3ff',tensionar:'#ffc44d'},CZ='#8fa3cf';
+let id='',mapa=-1,J={},C={},N=0,M=[],fio=null,novo=null,rev=null,revNovo=null,lidos=0,fila=[],at=null,marcas={},faixas=[],conta=0,volta=-1,
+ pos=null,viagem=null,ry=-.35,rx=.3,zoom=1,mao=false,ar=null,enq=null,suja=true,ult=0;
+const suave=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)},faixa=l=>l.length>1&&l[l.length-1]-l[0]==l.length-1?l[0]+' to '+l[l.length-1]:l.join(', ');
+const buscando=()=>J.rodando&&/^(looking for the smallest part|checking if any can go)/.test(J.passo);
+function eventos(){const p=C.partes||[],n=buscando()?p.length-1:p.length;return[...(C.varredura||[]).map(x=>['faixa',x]),...(C.camadas||[]).map(x=>['camada',x]),...p.slice(0,Math.max(0,n)).map(x=>['parte',x]),...(C.fim?[['fim',C]]:[])]}
+function testando(){if(!J.rodando)return null;let m=/^scanning layers: (\d+) to (\d+)$/.exec(J.passo);if(m)return{faixa:[+m[1],+m[2]]};m=/^pulse .*: layer (\d+)$/.exec(J.passo);return m?{camada:+m[1]}:null}
+function vai(k,agora){if(pos===k||viagem&&viagem.para==k)return;viagem={de:pos??k,para:k,t:agora};if(pos==null){pos=k;viagem=null}}
+function aplica([t,x]){if(t=='faixa')faixas.push(x);else if(t=='camada'){if(x.volta!=volta){volta=x.volta;conta=0}marcas[x.camada]=x;if(x.fica)conta+=x[x.modo];pos=x.camada;viagem=null}
+ else if(t=='fim'){const k=new Set(C.ajuste.map(a=>a.camada));for(const a in marcas)marcas[a]={...marcas[a],fica:k.has(+a)};conta=C.placar?C.placar[1]-C.placar[0]:0}}
+const juizo=x=>x.resolve===false?'not right':x.firme===false?'right only by a thread':x.perdeu==null?'right, but lost more checks than another part':'firmly right';
+function frase(){if(at){const[t,x]=at.e;if(t=='faixa'){const g=Math.max(x.afrouxar,x.tensionar);return'Layers '+faixa(x.camadas)+': '+(g>.1?(x.afrouxar>=x.tensionar?'loosening':'tightening')+' helps, '+vezes(g):'touching them does not help')}
+  if(t=='camada')return x.fica?'Layer '+x.camada+', '+(x.modo=='afrouxar'?'loosen':'tighten')+': it helped, kept. '+vezes(x[x.modo]):'Layer '+x.camada+': did not beat chance, back to the original';
+  if(t=='parte')return'Layers '+faixa(x.camadas)+' alone: '+juizo(x)}
+ if(J.rodando)return J.passo;if(!C.fim)return C.palavras?'Walked. The pulse has not run on this case yet.':'';
+ return C.ajuste.length?'End: the edit stayed in layers '+faixa(C.ajuste.map(a=>a.camada)):C.reprovado?'End: no part was firmly right, nothing was kept':'End: no layer beat chance'}
+async function traz(q,ras){const m=await api('pulse_mapa',ras?{id:q,rascunho:1}:{id:q}).catch(()=>({linhas:[]}));if(q!=id||ras&&C.mapa)return;const l=m.linhas,pt=C.ponto,t=performance.now(),nome=x=>x.de=='dele'?'d'+x.i:'c'+x.i,velhas=new Map(M.map(x=>[nome(x),x]));let k=0;
+ // a new line grows from input to output, one after the other; one that was already there slides to its new place
+ M=l.filter(x=>x.de!='agora').map(x=>{const v=velhas.get(nome(x));return{...x,v:v?v.v:x.p,nasce:v?v.nasce:J.rodando&&!lidos?t+90*k++:0}});if(k)rev=t+90*k+700;N=N||(M[0]||{p:[]}).p.length;
+ fio=pt==null||ras?null:M.find(x=>x.i==pt&&x.de!='dele')||null;const nv=l.find(x=>x.de=='agora'&&x.i==pt);if(nv&&!novo&&J.rodando)revNovo=t;novo=nv?nv.p:null;$('legNovo').hidden=!novo;suja=true}
+// the drawing
+function tela(){const r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(cv.width!=Math.round(W*r)||cv.height!=Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r);enq=null}c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,W,H);return[W,H]}
+function escreve(t,x,y,cor,al,tam){c.font='600 '+(tam||12)+'px "Segoe UI",system-ui';c.textAlign=al||'center';c.lineWidth=4;c.lineJoin='round';c.strokeStyle='#070b16';c.strokeText(t,x,y);c.fillStyle=cor;c.fillText(t,x,y)}
+function des(t){const[W,H]=tela(),g=mao?ry:ry+.1*Math.sin(t/4200),R=1-Math.exp(-Math.min(400,Math.max(8,t-ult))/90);ult=t;for(const l of M)if(l.v!==l.p){let d=0;const v=l.p.map((p,k)=>{const x=p[0]-l.v[k][0],y=p[1]-l.v[k][1];d=Math.max(d,Math.abs(x),Math.abs(y));return[l.v[k][0]+x*R*.4,l.v[k][1]+y*R*.4]});l.v=d<.004?l.p:v;suja=true}let esc=.05;for(const l of M)for(const p of l.v)esc=Math.max(esc,Math.abs(p[0]),Math.abs(p[1]));
+ const pr=(L,p)=>{const X=(L/Math.max(1,N-1)-.5)*2.3,Y=p[0]/esc*.8,Z=p[1]/esc*.8,x=X*Math.cos(g)+Z*Math.sin(g),z=-X*Math.sin(g)+Z*Math.cos(g),y=Y*Math.cos(rx)-z*Math.sin(rx),q=Y*Math.sin(rx)+z*Math.cos(rx),f=3.6/(3.6-q);return[x*f,-y*f]};
+ let a=1e9,b=-1e9,d=1e9,e=-1e9;const cabe=z=>{a=Math.min(a,z[0]);b=Math.max(b,z[0]);d=Math.min(d,z[1]);e=Math.max(e,z[1])};
+ // with the pulse moving through the layers, the camera gets close to them
+ const ks=Object.keys(marcas).map(Number),perto=ks.length&&J.rodando&&!novo&&!C.fim;let l0=0,l1=N-1;if(perto){l0=Math.min(...ks,pos??N)-3;l1=Math.max(...ks,pos??0)+3;const f=Math.max(0,14-(l1-l0))/2;l0=Math.max(0,Math.floor(l0-f));l1=Math.min(N-1,Math.ceil(l1+f))}
+ for(let L=l0;L<=l1;L++){cabe(pr(L,[0,0]));for(const l of M)cabe(pr(L,l.v[L]))}
+ const sy=Math.min((W-90)/(b-a),(H-120)/Math.max(.05,e-d)),al=[sy,(a+b)/2,(d+e)/2,Math.min((W-90)/(b-a),sy*(perto?3:1.6))];if(!enq)enq=al;else for(let k=0;k<4;k++)enq[k]+=(al[k]-enq[k])*R*.4;
+ const P=(L,p)=>{const q=pr(L,p);return[W/2+(q[0]-enq[1])*enq[3]*zoom,H/2+(q[1]-enq[2])*enq[0]*zoom]},em=(v,L)=>{const i=Math.max(0,Math.min(N-1,Math.floor(L))),j=Math.min(N-1,i+1),u=L-i;return v?[v[i][0]+(v[j][0]-v[i][0])*u,v[i][1]+(v[j][1]-v[i][1])*u]:[0,0]};
+ const traco=(v,de,ate,cor,lar,op)=>{c.strokeStyle=cor;c.lineWidth=lar;c.globalAlpha=op;c.lineJoin='round';c.beginPath();c.moveTo(...P(de,em(v,de)));for(let L=Math.floor(de)+1;L<=ate;L++)c.lineTo(...P(L,em(v,L)));if(ate%1)c.lineTo(...P(ate,em(v,ate)));c.stroke();c.globalAlpha=1};
+ traco(null,0,N-1,'#24345c',1,1);
+ // the two paths: each word enters in the order it was read
+ const ordem=C.separa??1e9,F=fio&&fio.v;let ponta=null;for(const l of M){let ate=N-1;const u=(t-l.nasce)/700;if(u<=0)continue;if(u<1){ate=suave(u)*(N-1);ponta=[l,ate]}
+  const so1=C.separa==null||l.i>ordem;traco(l.v,0,ate,l.de=='dele'?LA:l.de=='certa'?AZ:'#7f93c4',so1?1.3:1,rev!=null?.45:so1?.3:.13)}
+ if(ponta){const z=P(ponta[1],em(ponta[0].v,ponta[1]));escreve(ponta[0].w.trim(),Math.max(50,Math.min(W-60,z[0])),z[1]-9,ponta[0].de=='dele'?'#ffb27a':'#8ec5ff')}if(rev!=null&&t>rev)rev=null;
+ // the scan: a measured band is painted by how much it helped
+ const mx=Math.max(.1,...(C.varredura||[]).map(x=>Math.max(x.afrouxar,x.tensionar)));
+ for(const f of faixas){const v=Math.max(f.afrouxar,f.tensionar),k=f.camadas;c.lineCap='round';traco(F,k[0],k[k.length-1],v>.1?COR[f.afrouxar>=f.tensionar?'afrouxar':'tensionar']:'#5d6f99',v>.1?5+9*v/mx:3,Object.keys(marcas).length?.16:.55);c.lineCap='butt';if(v>.1&&!ks.length&&rev==null){const m=(k[0]+k[k.length-1])/2,z=P(m,em(F,m));escreve(vezes(v),z[0],z[1]+26,COR[f.afrouxar>=f.tensionar?'afrouxar':'tensionar'])}}
+ if(F||C.distancia)traco(F,0,N-1,'#fff',2.4,rev!=null?.25:.95);
+ if(novo){const u=revNovo!=null?(t-revNovo)/2600:1;if(u>=1)revNovo=null;traco(novo,0,Math.min(1,suave(u))*(N-1),VE,3.4,1)}
+ const quadroEm=(L,cor,op)=>{c.strokeStyle=cor;c.globalAlpha=op;c.lineWidth=1.4;c.beginPath();[[1,1],[1,-1],[-1,-1],[-1,1],[1,1]].forEach((q,i)=>{const z=P(L,[q[0]*esc*.6,q[1]*esc*.6]);i?c.lineTo(...z):c.moveTo(...z)});c.stroke();c.globalAlpha=1};
+ const T=at?null:testando(),so=at?at.e[0]=='parte'?at.e[1]:null:buscando()?(C.partes||[]).slice(-1)[0]:null;
+ if(T&&T.faixa&&!at){const u=.5-.5*Math.cos(t/420);quadroEm(T.faixa[0]+(T.faixa[1]-T.faixa[0])*u,AZ,.8)}if(at&&at.e[0]=='faixa'){const k=at.e[1].camadas;quadroEm(k[0],'#fff',.5);quadroEm(k[k.length-1],'#fff',.5)}
+ // the layers measured one by one
+ let cima=0;for(const k of Object.keys(marcas).map(Number).sort((x,y)=>x-y)){const x=marcas[k],z=P(k,em(F,k)),usa=so?so.camadas.includes(k):x.fica;c.globalAlpha=so&&!usa?.3:1;c.beginPath();c.arc(...z,usa?7:3.5,0,7);c.fillStyle=x.fica||usa?COR[x.modo]:'#070b16';c.fill();c.strokeStyle=usa?'#fff':CZ;c.lineWidth=1.6;c.stroke();
+  if(usa){if(so&&buscando()&&!at){c.globalAlpha=.5+.5*Math.sin(t/180);c.beginPath();c.arc(...z,13,0,7);c.stroke();c.globalAlpha=1}escreve(String(k),z[0],z[1]+24,'#fff');if(x[x.modo]>0&&!so)escreve(vezes(x[x.modo]),z[0],z[1]-15-16*(cima++%2),COR[x.modo],'center',11)}c.globalAlpha=1}
+ // the pulse
+ if(T&&T.camada!=null)vai(T.camada,t);let L=pos;if(viagem){const u=(t-viagem.t)/520;L=viagem.de+(viagem.para-viagem.de)*suave(u);if(u>=1){pos=viagem.para;L=pos;viagem=null}}
+ if(L!=null&&(T&&T.camada!=null||at&&at.e[0]=='camada')){const z=P(L,em(F,L)),q=c.createRadialGradient(...z,0,...z,34);q.addColorStop(0,'rgba(255,255,255,.95)');q.addColorStop(.25,'rgba(120,190,255,.7)');q.addColorStop(1,'rgba(77,163,255,0)');
+  if(viagem&&Math.abs(L-viagem.de)>.05){c.lineCap='round';traco(F,Math.min(L,viagem.de),Math.max(L,viagem.de),'#cfe6ff',6,.55);c.lineCap='butt'}c.fillStyle=q;c.beginPath();c.arc(...z,34,0,7);c.fill();
+  const cor=at?(at.e[1].fica?'#fff':CZ):AZ;for(const k of[0,.5]){const u=at?(t-at.t)/900-k*.5:(t/1100+k)%1;if(u>0&&u<1){c.globalAlpha=(1-u)*(at?1:.6);c.strokeStyle=cor;c.lineWidth=2.2;c.beginPath();c.arc(...z,10+u*(at?56:26),0,7);c.stroke()}}c.globalAlpha=1;if(!viagem)escreve(String(L),z[0],z[1]+30,'#fff','center',14)}
+ c.font='12px "Segoe UI",system-ui';c.textAlign='center';c.fillStyle=CZ;for(const k of[0,1,2,3].map(i=>Math.round(l0+(l1-l0)*i/3)))c.fillText(k?(k==N-1?'output':'layer '+k):'input',P(k,[0,0])[0],H-10)}
+let tx='';function letreiro(){const f=frase();if(f!=tx){tx=f;$('cenaTx').textContent=f}const v=Object.keys(marcas).length;$('cenaN').hidden=!v||!!(C.fim&&!C.placar);if(v){$('cenaN').firstChild.textContent=vezes(conta);$('cenaN').lastChild.textContent=C.fim&&!at?'chance of the right stretch':['chance of the right stretch','chance of the words ahead','chance of the words behind'][volta]}}
+function anda(t){if(at&&t-at.t>at.dur)at=null;if(rev!=null)return;while(!at&&fila.length){const e=fila.shift();aplica(e);if(fila.length<4)at={e,t,dur:e[0]=='camada'?(e[1].fica?1500:1000):e[0]=='parte'?1100:900}}}
+function quadro(t){requestAnimationFrame(quadro);if($('sCena').hidden||!cv.clientWidth||!N)return;const vivo=J.rodando||at||fila.length||rev!=null||revNovo!=null||viagem;if(!vivo&&!suja)return;suja=false;anda(t);letreiro();des(t);if(!enq)suja=true}
+requestAnimationFrame(quadro);new ResizeObserver(()=>{enq=null;suja=true}).observe($('cenaCx'));
+cv.onpointerdown=e=>{if(!mao)ry+=.1*Math.sin(ult/4200);mao=true;ar=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};cv.onpointermove=e=>{if(!ar)return;ry+=(e.clientX-ar[0])*.006;rx=Math.max(-1.5,Math.min(1.5,rx+(e.clientY-ar[1])*.006));ar=[e.clientX,e.clientY];suja=true};cv.onpointerup=cv.onpointercancel=()=>ar=null;
+return s=>{J=s.job;C=s.caso;$('sCena').hidden=!C.distancia&&!s.rascunho;if($('sCena').hidden){id='';return}$('sVazio').hidden=true;N=C.distancia?C.distancia.length:C.id==id?N:0;const ev=eventos();
+ if(C.id!=id||ev.length<lidos){id=C.id;mapa=-1;M=[];fio=novo=null;lidos=0;fila=[];at=null;marcas={};faixas=[];conta=0;volta=-1;pos=viagem=rev=revNovo=null;enq=null;$('legNovo').hidden=true;
+  const antes=J.rodando?ev.length-1:ev.length;for(const e of ev.slice(0,Math.max(0,antes)))aplica(e);lidos=Math.max(0,antes)}
+ fila.push(...ev.slice(lidos));lidos=ev.length;const mv=C.mapa?C.mapa:s.rascunho?'r'+s.rascunho:0;if(mv!=mapa){mapa=mv;if(mv)traz(id,!C.mapa)}suja=true}})();
+
+async function manda(pulso){erro('');feito='';try{const b={pergunta:$('pergunta').value,certa:$('certa').value,conferir:$('conferir').value,acerto:$('acerto').value,errou:$('errou').value,dose:$('dose').value,base:$('base').value,pulso};if(ponto!=null&&mesma())b.ponto=ponto;
+ await api('pulse_iniciar',b)}catch(e){erro(e.message)}estado()}
+$('percorrer').onclick=()=>manda(false);$('pulsar').onclick=()=>manda(true);
+$('parar').onclick=async()=>{try{await api('pulse_parar')}catch(e){erro(e.message)}};
+$('casos').onchange=async()=>{const i=$('casos').value;if(!i)return;erro('');try{await api('pulse_abrir',{id:i});visto=visto||'-'}catch(e){erro(e.message)}estado()};
+addEventListener('load',async()=>{await estado();setInterval(()=>{if(!document.hidden)estado()},1500)});
 </script></body></html>
 
 <!-- ===== TAB debugger (was debugger.html) ===== -->

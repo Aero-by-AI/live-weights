@@ -22,3 +22,4 @@ persistent_edits/
 experiments/*.json
 partial_load/
 debugger/
+pulse/

@@ -768,20 +768,22 @@ def cmd_restaurar(a):
 
 def aplicar_direcao(s, r, forca, alvos, quieto=False):
     """W' = W - forca * r (r^T W) on the tensors that write to the residual stream (rows = residual).
-    Always starts from the ORIGINAL bytes on disk, so repeating with another strength does not accumulate."""
-    r = (r / np.linalg.norm(r)).astype(np.float32)
+    Always starts from the ORIGINAL bytes on disk, so repeating with another strength does not accumulate.
+    r with several rows = several directions together on the same matrix (made orthonormal first, so a shared part does not count twice); forca can be one per direction."""
+    varias = np.ndim(r) == 2
+    r = (np.linalg.qr(np.asarray(r, np.float64).T)[0].T if varias else r / np.linalg.norm(r)).astype(np.float32)
     feitos, sobrou = 0, []
     for nome in sorted(s.ende):
         t = s.tensores[nome]
         if not any(nome.endswith(a + '.weight') for a in alvos):
             continue
-        if t['tipo'] not in EDITAVEIS or len(t['dims']) != 2 or t['dims'][1] != len(r):
+        if t['tipo'] not in EDITAVEIS or len(t['dims']) != 2 or t['dims'][1] != r.shape[-1]:
             continue
         bruto = amostra_disco(t, 0, t['bytes'])
         x = para_numeros(t['tipo'], bruto)
         W = x.reshape(t['dims'][1], t['dims'][0])
         proj = r @ W
-        novo = (W - forca * np.outer(r, proj)).astype(np.float32).ravel()
+        novo = (W - (r.T @ (np.reshape(forca, (-1, 1)) * proj) if varias else forca * np.outer(r, proj))).astype(np.float32).ravel()
         saida = para_bytes(t['tipo'], novo, x, bruto)
         s.mem.gravar(s.ende[nome], saida)
         depois = r @ para_numeros(t['tipo'], saida).reshape(W.shape)

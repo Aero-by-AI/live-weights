@@ -1,9 +1,11 @@
 """The panel tabs."""
 import argparse
 import contextlib
+import copy
 import ctypes
 import glob
 import hashlib
+import itertools
 import json
 import math
 import mmap
@@ -18,6 +20,7 @@ import tempfile
 import threading
 import time
 import urllib.request
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -4044,6 +4047,724 @@ if __name__ == '__main__':
         sys.exit('usage: tabs.py ' + '|'.join(COMANDOS) + ' ...')
     sys.argv[:2] = [sys.argv[0] + ' ' + sys.argv[1]]
     COMANDOS[sys.argv[0].rsplit(' ', 1)[1]]()
+
+
+# ===== pulse (was pulso.py) =====
+"""Pulse (24/12). You write the question and the right answer. The model walks the right answer word by word, and the chance of each word shows
+where it leaves the path: that is the work point. The pulse scans every layer in bands, starts in the band where touching helps most and in the
+ones that give at least half of it (the band where the paths are farthest apart can be the wrong one: measured on 24/12) and moves to both sides.
+In each layer it tries loosening, tightening and a random direction, and keeps only what beats the random one. Then it moves through the words,
+back and forward, and repeats where the chance stayed low. At the end it takes out what is not needed: with the words that show the answer is
+right, it looks for the smallest part whose ANSWER is right and that holds the questions to check (the chance of the words does not tell whether
+it was solved: measured on 24/12); without them, it takes out what does not lower the chance. Then it compares with random edits and puts the
+weights back: nothing stays on. It can start from a saved edit: that edit stays on underneath the whole time, and "before" becomes the model with it.
+
+layer_reader.py reads (a separate process with a memory limit); this file writes, with the reservation and the ownership of the weights."""
+
+pulse_SRV = None
+pulse_ABA = 'Pulse'
+
+pulse_PASTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pulse')
+CASOS = os.path.join(pulse_PASTA, 'cases')
+pulse_FAMILIAS = ('attn_output', 'ssm_out', 'ffn_down_shexp')
+pulse_MARGEM = .1                                  # how much (in ln of the chance) a step has to win over the random one
+FAIXA = 4                                    # neighbouring layers edited together in the scan
+pulse_FOLGA = (.0001, .025, .1)                    # the chosen part has to be right also with the dose a little above and a little below
+SORTEIOS = 10                                # random pushes on the main question, after the search
+CURTA, LONGA = 90, 600                       # no right or wrong word in the short reading: read the long one before deciding
+FALHAS = 3                                   # layers in a row with no gain until the pulse stops on that side
+FRACA, MUITO_FRACA = .2, .05
+pulse_JOB = {'rodando': False, 'passo': '', 'pct': 0, 'erro': '', 'fim': ''}
+CASO = {}                                    # the case on the screen
+RASCUNHO = {}                                # the paths read so far, while it walks
+PARAR = threading.Event()
+BASE = {}                                    # layer: [(direction, strength)] of the saved edit this one starts from
+
+
+class Parado(Exception):
+    pass
+
+
+def pulse_ligar(srv):
+    global pulse_SRV
+    pulse_SRV = srv
+    srv.SEM_TRAVA.update(pulse_rotas())
+    srv.SO_DONO.update({'pulse_iniciar', 'pulse_parar', 'pulse_abrir', 'pulse_medir'})
+
+
+# ---------------------------------------------------------------- cases on disk
+
+def _id(q):
+    i = str(q.get('id') or '')
+    return i if re.fullmatch(r'[0-9]{8}-[0-9]{6}', i) else pv.fim('unknown case')
+
+
+def _pulse_arq(i, fim):
+    return os.path.join(CASOS, i + fim)
+
+
+def _pulse_guarda():
+    a = _pulse_arq(CASO['id'], '.json')
+    json.dump(CASO, open(a + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False)
+    os.replace(a + '.tmp', a)
+
+
+def _lista():
+    sai = []
+    try:
+        nomes = sorted((n for n in os.listdir(CASOS) if n.endswith('.json')), reverse=True)
+    except OSError:
+        return []
+    for n in nomes[:40]:
+        try:
+            c = json.load(open(os.path.join(CASOS, n), encoding='utf-8'))
+            sai.append({'id': c['id'], 'pergunta': c['pergunta'], 'quando': c['quando'], 'pulso': bool(c.get('fim')), 'ajuste': bool(c.get('ajuste'))})
+        except (OSError, ValueError, KeyError):
+            pass
+    return sai
+
+
+def _direcoes(i):
+    """{layer: [(direction, strength)]} of a saved case, with what it already had underneath."""
+    if not i:
+        return {}
+    c = json.load(open(_pulse_arq(_id({'id': i}), '.json'), encoding='utf-8'))
+    d, V = _direcoes(c.get('base')), np.load(_pulse_arq(i, '.npy'))
+    for a in c.get('ajuste') or []:
+        d.setdefault(a['camada'], []).append((V[a['camada']], c['dose'] if a['modo'] == 'afrouxar' else -c['dose']))
+    return d
+
+
+# ---------------------------------------------------------------- the reader
+
+class Leitor:
+    def __init__(self):
+        self.job, self.parar = pulse_JOB, PARAR
+        self.job.update(passo='opening the layer reader', pct=0)
+        if self.parar.is_set():
+            raise Parado()
+        os.makedirs(pulse_PASTA, exist_ok=True)
+        self.p = subprocess.Popen(['systemd-run', '--pipe', '--wait', '--collect', '-q', '-p', 'MemoryMax=9G', '-p', 'CPUQuota=1000%', '-p', 'Nice=5',
+                                   '-p', 'OOMScoreAdjust=900', '-p', f'WorkingDirectory={pulse_PASTA}', sys.executable, '-u', '-B',
+                                   os.path.join(os.path.dirname(pulse_PASTA), 'layer_reader.py'), pulse_SRV.MODELO_API, pulse_PASTA], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
+        self.camadas = self._ouve()['camadas']
+
+    def _ouve(self):
+        """Stopping in the middle of a reading waits for it to end: otherwise its answer would be taken for the one of the next request."""
+        while True:
+            l = self.p.stdout.readline()
+            if not l:
+                raise RuntimeError('the layer reader closed halfway (out of memory, or the model reloaded)')
+            try:
+                e = json.loads(l)
+            except ValueError:
+                continue
+            if e['ev'] == 'passo':
+                self.job['pct'] = round(100 * e['feitos'] / max(1, e['de']))
+                if e.get('linhas'):
+                    RASCUNHO.update(id=CASO.get('id'), n=RASCUNHO.get('n', 0) + 1, linhas=e['linhas'])
+            elif e['ev'] == 'erro':
+                raise RuntimeError(e['msg'])
+            else:
+                return e
+
+    def pede(self, cmd, **q):
+        self.p.stdin.write(json.dumps(dict(q, cmd=cmd)) + '\n')
+        self.p.stdin.flush()
+        r = self._ouve()['r']
+        if self.parar.is_set():
+            raise Parado()
+        return r
+
+    def fecha(self):
+        try:
+            self.p.stdin.close()
+            self.p.wait(8)
+        except Exception:
+            self.p.kill()
+
+
+def _pulse_passo(t, pct=0):
+    pulse_JOB.update(passo=t, pct=pct)
+    if PARAR.is_set():
+        raise Parado()
+
+
+def _veredito(c, p, resposta):
+    """True right, False wrong (it has a wrong word: a denial also repeats the right one), None no way to tell."""
+    r = resposta.lower()
+    if any(w in r for w in (c.get('errou') or {}).get(p) or []):
+        return False
+    return True if any(w in r for w in c['acerto'].get(p) or []) else None
+
+
+def _avalia(c, p):
+    """(verdict, text)."""
+    t = _resposta(p, CURTA)
+    if not c['acerto'].get(p):
+        return None, t
+    v = _veredito(c, p, t)
+    if v is None:
+        t = _resposta(p, LONGA)
+        v = _veredito(c, p, t)
+    return v, t
+
+
+def _resposta(p, n=90):
+    return (pulse_SRV._pedir(p, n)['choices'][0]['message'].get('content') or '').strip()
+
+
+# ---------------------------------------------------------------- walk: read only
+
+def _percorrer(L):
+    c = CASO
+    os.makedirs(CASOS, exist_ok=True)
+    _pulse_passo('asking the model')
+    c['dele'] = _resposta(c['pergunta'], 60)
+    if not c['dele']:
+        pv.fim('The model returned an empty answer.')
+    _pulse_passo('walking the right answer')
+    c['palavras'] = L.pede('caminho', nome='certa', pergunta=c['pergunta'], texto=c['certa'], teto=72, avisa=1, desenha=1)['palavras']
+    _pulse_passo('walking its own answer')
+    L.pede('caminho', nome='dele', pergunta=c['pergunta'], texto=c['dele'], separa_de='certa', avisa=1, desenha=1)
+    _pulse_passo('comparing the two paths')
+    c.update(L.pede('direcao', desvio='dele', certa='certa', arquivo=_pulse_arq(c['id'], '.npy')))
+    ps = [w for w in c['palavras'] if w['i'] >= c['separa']]
+    perto = [w for w in ps if w['i'] < c['separa'] + 8]
+    # the first one where it gets lost: the later ones are already a choice of words inside the path
+    c['ponto'] = next((w for w in perto if w['chance'] < MUITO_FRACA), min(perto, key=lambda w: w['ln']))['i']
+    c['centro'] = int(np.argmax(c['distancia']))
+    _pulse_mapa(L)
+    _pulse_guarda()
+
+
+def _pulse_mapa(L, agora=''):
+    """The paths in 2 axes, for the screen to draw live. Only math on what was already read; if it fails, the screen has no lines and the pulse goes on."""
+    a = _pulse_arq(CASO['id'], '.mapa')
+    try:
+        m = L.pede('mapa', arquivo=a + '.npz', **({'agora': agora} if agora else {}))
+        if agora:
+            m = {'linhas': [x for x in json.load(open(a, encoding='utf-8'))['linhas'] if x['de'] != 'agora'] + m['linhas']}
+        json.dump(m, open(a + '.tmp', 'w', encoding='utf-8'))
+        os.replace(a + '.tmp', a)
+        CASO['mapa'] = 2 if agora else 1
+    except (RuntimeError, OSError, ValueError, KeyError):
+        CASO.setdefault('mapa', 0)
+
+
+# ---------------------------------------------------------------- write and give back
+
+def _pecas(c):
+    s = pulse_SRV.SES['s']
+    return [n for f in pulse_FAMILIAS for n in [f'blk.{c}.{f}.weight'] if n in s.ende and s.tensores[n]['tipo'] in pv.EDITAVEIS and len(s.tensores[n]['dims']) == 2]
+
+
+def _pulse_poe(c, vetor=None, forca=0):
+    """Always from the disk, with the starting edit underneath. forca > 0 loosens, < 0 tightens, 0 leaves only the start (or the original)."""
+    ds = BASE.get(c, []) + ([(vetor, forca)] if forca else [])
+    r, f = ds[0] if len(ds) == 1 else (np.array([d for d, _ in ds]), np.array([x for _, x in ds]))
+    with pulse_SRV.TRAVA:
+        s = pulse_SRV.sessao()
+        for n in _pecas(c):
+            if not ds:
+                if n in s.est['editados']:
+                    pv.posse_restaurar(s, n)
+                continue
+            pv.tomar(s, pulse_ABA, n)
+            pv.aplicar_direcao(s, r, f, [n[:-7]], quieto=True)
+
+
+def _pulse_liga(L):
+    """Checks that everything is original and writes to disk what will be touched (for the way back after a crash)."""
+    measurements._exige_original()
+    with pulse_SRV.TRAVA:
+        s = pulse_SRV.sessao()
+        nomes = [n for k in range(L.camadas) for n in _pecas(k)]
+        for n in nomes:
+            pv.exigir(s, pulse_ABA, n)
+    measurements._grava('andamento.json', {'tensores': nomes, 'quando': time.strftime('%d/%m/%Y %H:%M:%S')})
+    return nomes
+
+
+def _devolve(nomes):
+    with pulse_SRV.TRAVA:
+        s = pulse_SRV.sessao()
+        for n in nomes:
+            if n in s.est['editados']:
+                pv.posse_restaurar(s, n)
+        resto = [n for n in nomes if n in s.est['editados']]
+    if resto:
+        raise RuntimeError(f'{len(resto)} tensors did not go back to the original')
+    if os.path.exists(measurements._arq('andamento.json')):
+        os.remove(measurements._arq('andamento.json'))
+
+
+# ---------------------------------------------------------------- the pulse
+
+def _pulso(L):
+    c, dose = CASO, CASO['dose']
+    V = np.load(_pulse_arq(c['id'], '.npy'))
+    L.pede('caminho', nome='certa', pergunta=c['pergunta'], texto=c['certa'], teto=72, quais=[])
+    with pulse_SRV.TRAVA:
+        pulse_SRV.sessao()
+        tem = [k for k in range(L.camadas) if _pecas(k)]
+    semente = zlib.crc32(json.dumps([c['pergunta'], c['certa'], c.get('base') or '']).encode())      # same input, same pulse (seeded by the clock, one layer at the limit changed the whole result: 24/12)
+
+    def sorteio(*x):
+        v = np.random.default_rng([semente, *x]).standard_normal(V.shape).astype(np.float32)
+        return v / np.linalg.norm(v, axis=1, keepdims=True)
+
+    acaso, outros = sorteio(0), [sorteio(1, 0), sorteio(2, 0)]
+    c.update(camadas=[], ajuste=[], voltas=[], conferir_res=[], fim=None)
+    todas = [c['pergunta']] + c['conferir']
+    antes, tinha, avalia = {}, {}, bool(c['acerto'].get(c['pergunta']))
+    for k, p in enumerate(todas):
+        _pulse_passo('asking before touching anything', round(100 * k / len(todas)))
+        tinha[p], antes[p] = _avalia(c, p)
+        if tinha[c['pergunta']]:
+            t = ' '.join(antes[p].split())
+            i, w = min((t.lower().find(w), w) for w in c['acerto'][p] if w in t.lower())
+            pv.fim(f'Before any edit the answer already has “{w}”: “…{t[max(0, i - 80):i + 80]}…”. Either it is already right, or that word does not tell right from wrong.')
+    chance = {w['i']: w['chance'] for w in c['palavras']}
+    ligadas, alvos, foi = {}, [], {}                  # foi: everything the pulse kept at some moment, with the gain
+    c['partes'], c['duvidas'] = [], []
+
+    def placar():
+        return sum(L.pede('placar', nome='certa', palavras=alvos)['ln'])
+
+    def testa(k, volta, nota):
+        """One layer: loosen, tighten and random, with what was already kept in place. Returns the new score."""
+        g = {}
+        for nome, vet, f in (('afrouxar', V[k], dose), ('tensionar', V[k], -dose), ('acaso', acaso[k], dose)):
+            _pulse_poe(k, vet, f)
+            g[nome] = placar() - nota
+        melhor = max(('afrouxar', 'tensionar'), key=g.get)
+        passa = lambda a: g[melhor] > max(a, 0) + pulse_MARGEM
+        fica, votos = passa(g['acaso']), None
+        if abs(g[melhor] - max(g['acaso'], 0) - pulse_MARGEM) < pulse_MARGEM / 2:          # near the cut the draw was deciding: two more, and the majority counts
+            votos = [fica]
+            for o in outros:
+                _pulse_poe(k, o[k], dose)
+                votos.append(passa(placar() - nota))
+            fica = sum(votos) > 1
+        _pulse_poe(k, V[k], (dose if melhor == 'afrouxar' else -dose) if fica else 0)
+        c['camadas'].append({'volta': volta, 'camada': k, 'fica': fica, 'modo': melhor, **{x: round(v, 3) for x, v in g.items()}, **({'votos': sum(votos)} if votos else {})})
+        if fica:
+            ligadas[k] = melhor
+            foi[k] = (melhor, g[melhor])
+            return nota + g[melhor]
+        return nota
+
+    def varre(nota):
+        """Touches bands of neighbouring layers, from the start to the end of the model, and returns the layers worth starting from, best first."""
+        c['varredura'] = []
+        for n in range(0, len(tem), FAIXA):
+            f, g = tem[n:n + FAIXA], {}
+            _pulse_passo(f'scanning layers: {f[0]} to {f[-1]}', round(100 * n / len(tem)))
+            for nome, x in (('afrouxar', dose), ('tensionar', -dose)):
+                for k in f:
+                    _pulse_poe(k, V[k], x)
+                g[nome] = round(placar() - nota, 3)
+            for k in f:
+                _pulse_poe(k)
+            c['varredura'].append({'camadas': f, **g})
+        ganho = lambda x: max(x['afrouxar'], x['tensionar'])
+        fs = sorted(c['varredura'], key=ganho, reverse=True)
+        return [max(x['camadas'], key=lambda k: c['distancia'][k]) for x in fs if x is fs[0] or ganho(x) >= max(pulse_MARGEM, ganho(fs[0]) / 2)]
+
+    def onda(ponto, volta, onde):
+        """From each starting point to both sides at the same time; each side stops by itself after FALHAS layers with no gain or where it already went."""
+        for i in (ponto - 1, ponto, ponto + 1):
+            if i not in alvos and chance.get(i, 1) < .5:
+                alvos.append(i)
+        if ponto not in alvos:
+            alvos.append(ponto)
+        nota = inicio = placar()
+        if volta == 0:
+            c['inicios'] = varre(nota)
+            c['centro'] = c['inicios'][0]
+        vistas = set()
+        for centro in c['inicios']:
+            nota = anda(centro, volta, onde, nota, vistas)
+        c['voltas'].append({'volta': volta, 'palavra': ponto, 'antes': round(inicio, 3), 'depois': round(nota, 3)})
+        return nota
+
+    def anda(centro, volta, onde, nota, vistas):
+        lados = {-1: [k for k in reversed(tem) if k < centro], 1: [k for k in tem if k > centro]}
+        falhas, vez = {-1: 0, 1: 0}, 1
+        fila = [(0, centro)]
+        while True:
+            if fila:
+                lado, k = fila.pop()
+            else:
+                vivos = [x for x in (vez, -vez) if lados[x] and falhas[x] < FALHAS]
+                if not vivos:
+                    break
+                lado, vez = vivos[0], -vivos[0]
+                k = lados[lado].pop(0)
+            if k in vistas:
+                if lado:
+                    lados[lado] = []
+                    continue
+                break
+            vistas.add(k)
+            if k in ligadas:
+                continue
+            _pulse_passo(f'{onde}: layer {k}', round(100 * (1 - len(lados[-1] + lados[1]) / len(tem))))
+            n = len(ligadas)
+            nota = testa(k, volta, nota)
+            if lado:
+                falhas[lado] = 0 if len(ligadas) > n else falhas[lado] + 1
+        return nota
+
+    def rele(quais):
+        r = L.pede('caminho', nome='agora', pergunta=c['pergunta'], texto=c['certa'], teto=72, quais=quais, avisa=1)['palavras']
+        return {w['i']: w['chance'] for w in r}
+
+    def menor():
+        """The smallest part of what the pulse kept that is firmly right, loses fewer checks and wins more. False if none is approved."""
+        # first the ones the start already got right: a loss shows up early
+        viz, cand, postas = sorted((p for p in todas[1:] if c['acerto'].get(p)), key=lambda p: not tinha[p]), sorted(foi, key=lambda k: -foi[k][1]), dict(ligadas)
+        certas = sum(tinha[p] is True for p in viz)
+        ordem, fica = sorted(foi), None                       # fica: (lost, won, layers)
+        partes = [(k,) for k in cand[:10]] + list(itertools.combinations(cand[:6], 2))
+        for n in range(3, min(9, len(ordem))):                # bands of neighbours: the two that won most in each size
+            fx = [ordem[i:i + n] for i in range(len(ordem) - n + 1) if ordem[i + n - 1] - ordem[i] <= n]      # one gap allowed
+            partes += [tuple(f) for f in sorted(fx, key=lambda f: -sum(foi[k][1] for k in f))[:2]]
+        partes = list({tuple(sorted(x)): None for x in partes + [tuple(ligadas)]})
+
+        def poe(k, z=1):
+            _pulse_poe(k, V[k], z * (dose if foi[k][0] == 'afrouxar' else -dose))
+
+        def troca(conj):
+            for k in set(postas) - set(conj):
+                _pulse_poe(k, V[k], 0)
+                del postas[k]
+            for k in set(conj) - set(postas):
+                postas[k] = foi[k][0]
+                poe(k)
+
+        def prova(conj, limite):
+            """(lost, won) if it passes everything and is not worse than the limit; otherwise None."""
+            troca(conj)
+            x = {'camadas': sorted(conj), 'resolve': None, 'firme': None, 'perdeu': None, 'ganhou': None}
+            c['partes'].append(x)
+
+            def acerta(z):
+                v, t = _avalia(c, c['pergunta'])
+                if v is not True:                                                # where it fell, and whether it was wrong or only a word was missing
+                    x['caiu'] = {'dose': round(z * dose, 4), 'como': 'errou' if v is False else '?'}
+                    if v is None and all(d['texto'] != t for d in c['duvidas']):
+                        c['duvidas'].append({'camadas': sorted(conj), 'dose': round(z * dose, 4), 'acertou_na_dose': z != 1, 'texto': t})
+                return v is True
+
+            x['resolve'] = acerta(1)
+            if not x['resolve']:
+                return None
+            try:
+                for z in [1 + a * b for a in pulse_FOLGA for b in (-1, 1)]:            # a small part can be right by a thread: measured on 24/12
+                    _pulse_passo(pulse_JOB['passo'], pulse_JOB['pct'])
+                    for k in conj:
+                        poe(k, z)
+                    x['firme'] = acerta(z)
+                    if not x['firme']:
+                        return None
+            finally:
+                for k in conj:
+                    poe(k)
+            perdeu = ganhou = 0
+            for i, p in enumerate(viz):
+                _pulse_passo(pulse_JOB['passo'], pulse_JOB['pct'])
+                ok = _avalia(c, p)[0] is True
+                perdeu += tinha[p] is True and not ok
+                ganhou += ok and tinha[p] is not True
+                falta = sum(tinha[p] is not True for p in viz[i + 1:])
+                if limite and (perdeu, -ganhou - falta) > (limite[0], -limite[1]):          # already worse
+                    return None
+            x.update(perdeu=perdeu, ganhou=ganhou)
+            return perdeu, ganhou
+
+        try:
+            for n, conj in enumerate(partes):
+                _pulse_passo(f'looking for the smallest part: {n + 1} of {len(partes)}', round(100 * n / len(partes)))
+                r = prova(conj, fica)
+                if r and (not fica or (r[0], -r[1]) < (fica[0], -fica[1])):
+                    fica = (*r, conj)
+                if fica and fica[:2] == (0, len(viz) - certas):
+                    break
+            if fica and len(fica[2]) > 2:                                        # the search only tries bands: see if one in the middle is not needed
+                for k in sorted(fica[2], key=lambda k: foi[k][1]):
+                    _pulse_passo(f'checking if any can go: layer {k}')
+                    resto = tuple(x for x in fica[2] if x != k)
+                    r = prova(resto, fica) if resto else None
+                    if r:
+                        fica = (*r, resto)
+        except Parado:                                                           # stopping halfway counts: the best so far stays
+            c['parou_na_busca'] = True
+            PARAR.clear()
+        if not fica:
+            return False
+        troca(fica[2])
+        ligadas.clear()
+        ligadas.update({k: foi[k][0] for k in fica[2]})
+        c['contra'] = {'perdeu': fica[0], 'tinha': certas, 'ganhou': fica[1], 'faltava': len(viz) - certas}
+        return True
+
+    parou = achou = False
+    try:
+        nota = onda(c['ponto'], 0, 'pulse at the work point')
+        for volta, sentido in ((1, 'forward'), (2, 'back')):
+            _pulse_passo(f'moving {sentido} through the words')
+            fracas = [i for i, p in chance.items() if p < FRACA and i not in alvos and i >= c['separa'] and (i > c['ponto']) == (volta == 1)]
+            agora = rele(fracas) if fracas else {}
+            ruins = [i for i, p in agora.items() if p < MUITO_FRACA]
+            if ruins:
+                nota = onda(min(ruins, key=lambda i: abs(i - c['ponto'])), volta, f'pulse through the words, {sentido}')
+        achou = bool(ligadas) and avalia and menor()
+        for k in [] if avalia else sorted(ligadas, key=lambda k: abs(k - c['centro']), reverse=True):      # what stayed without being needed goes
+            _pulse_passo(f'taking out what is not needed: layer {k}')
+            _pulse_poe(k, V[k], 0)
+            sem = placar()
+            if sem >= nota - pulse_MARGEM:
+                nota = sem
+                del ligadas[k]
+            else:
+                _pulse_poe(k, V[k], dose if ligadas[k] == 'afrouxar' else -dose)
+    except Parado:
+        parou = True
+        PARAR.clear()
+    parou = parou or c.pop('parou_na_busca', False)
+    if avalia and not achou and not parou:                # with the words given, only what was approved is kept
+        ligadas.clear()
+        c['reprovado'] = True
+    for k in foi:                                         # stopping in the middle of the search leaves another part on: put back the one that counts
+        _pulse_poe(k, V[k], 0 if k not in ligadas else dose if ligadas[k] == 'afrouxar' else -dose)
+    c['ajuste'] = [{'camada': k, 'modo': ligadas[k], 'pecas': _pecas(k)} for k in sorted(ligadas)]
+    res = {p: {'pergunta': p, 'antes': antes[p]} for p in todas}
+    if ligadas:
+        pulse_JOB.update(passo='reading the words again with the edit', pct=0)
+        agora = rele([w['i'] for w in c['palavras'] if w['i'] >= c['separa']])
+        if c.get('mapa'):
+            _pulse_mapa(L, 'agora')
+        for w in c['palavras']:
+            w['depois'] = agora.get(w['i'], w['chance'])
+        for nome, vet in (('depois', V), ('acaso', acaso)):
+            if nome == 'acaso':
+                for k in ligadas:
+                    _pulse_poe(k, acaso[k], dose if ligadas[k] == 'afrouxar' else -dose)
+                c['placar_acaso'] = round(placar(), 3)
+            else:
+                c['alvos'] = sorted(alvos)
+                c['placar'] = [round(sum(w['ln'] for w in c['palavras'] if w['i'] in alvos), 3), round(placar(), 3)]   # the same words in both
+            for n, p in enumerate(todas):
+                pulse_JOB.update(passo='asking with the edit' if nome == 'depois' else 'asking with the random edit', pct=round(100 * n / len(todas)))
+                v, res[p][nome] = _avalia(c, p)
+                res[p].setdefault('ok', {})[nome] = v
+        if avalia:                       # if the start is on the edge, any push flips the answer: 4 of 20 in one case (measured on 24/12)
+            n = acima = 0
+            for x in range(SORTEIOS):
+                pulse_JOB.update(passo=f'random push {x + 1} of {SORTEIOS}', pct=round(100 * x / SORTEIOS))
+                outro = sorteio(3, x)
+                for k in ligadas:
+                    _pulse_poe(k, outro[k], dose if ligadas[k] == 'afrouxar' else -dose)
+                acima += c['placar'][1] > placar()
+                n += _avalia(c, c['pergunta'])[0] is True
+            c['acaso_acertos'], c['acaso_acima'] = [n, SORTEIOS], acima
+    for p in todas:
+        if c['acerto'].get(p):                                # None becomes '?': not even the long reading could tell
+            res[p]['ok'] = {k: '?' if v is None else v for k, v in {'antes': tinha[p], **res[p].get('ok', {})}.items()}
+        else:
+            res[p].pop('ok', None)
+    c['conferir_res'] = list(res.values())
+    c['fim'] = {'parou': parou, 'quando': time.strftime('%d/%m %H:%M')}
+
+
+def _pulse_roda(pulsar):
+    BASE.clear()
+    BASE.update(_direcoes(CASO.get('base')))
+    L, nomes, fez = Leitor(), [], False
+    try:
+        if pulsar or BASE:
+            nomes = _pulse_liga(L)
+            for k in BASE:
+                _pulse_passo('turning on the starting edit')
+                _pulse_poe(k)
+        if not CASO.get('palavras'):
+            _percorrer(L)
+        if pulsar:
+            _pulso(L)
+            fez = True
+    except Parado:
+        pass
+    finally:
+        try:
+            if nomes:
+                pulse_JOB.update(passo='giving the weights back')
+                _devolve(nomes)
+        finally:
+            L.fecha()
+    if fez:
+        _pulse_guarda()
+        pulse_SRV._diario(evento='pulse', caso=CASO['id'], pergunta=CASO['pergunta'], base=CASO.get('base'), ajuste=[[a['camada'], a['modo']] for a in CASO['ajuste']],
+                    placar=CASO.get('placar'), acaso=CASO.get('placar_acaso'))
+
+
+# ---------------------------------------------------------------- measure chosen combinations
+
+MED = {'id': None, 'res': []}
+
+
+def _pulse_medir(c, cfgs, perguntas=(), tamanho=60):
+    """Each item: {"doses": {layer: strength}, "de": the case the direction comes from, "acaso": seed}. Measures the same stretch the pulse measured.
+    With questions, also keeps the model's answer to each one."""
+    MED.update(id=c['id'], alvos=c['alvos'], res=[])
+    BASE.clear()
+    BASE.update(_direcoes(c.get('base')))
+    L, nomes, V = Leitor(), [], {}
+    try:
+        nomes = _pulse_liga(L)
+        for k in BASE:
+            _pulse_poe(k)
+        L.pede('caminho', nome='certa', pergunta=c['pergunta'], texto=c['certa'], teto=72, quais=[])
+        for n, x in enumerate(cfgs):
+            _pulse_passo(f'measuring combination {n + 1} of {len(cfgs)}', round(100 * n / len(cfgs)))
+            de = f"acaso{x['acaso']}" if x.get('acaso') is not None else x.get('de') or c['id']
+            if de not in V:
+                v = np.random.default_rng(int(x['acaso'])).standard_normal(np.load(_pulse_arq(c['id'], '.npy')).shape).astype(np.float32) if x.get('acaso') is not None else np.load(_pulse_arq(_id({'id': de}), '.npy'))
+                V[de] = v / np.linalg.norm(v, axis=1, keepdims=True)
+            ds = {int(k): float(f) for k, f in x['doses'].items() if float(f)}
+            for k, f in ds.items():
+                _pulse_poe(k, V[de][k], f)
+            m = L.pede('placar', nome='certa', palavras=c['alvos'])
+            ln = m['ln']
+            MED['res'].append({'de': de, 'doses': ds, 'ln': ln, 'prefere': m['prefere'], 'soma': round(sum(ln), 4), 'respostas': [_resposta(p, tamanho) for p in perguntas]})
+            for k in ds:
+                _pulse_poe(k)
+    except Parado:
+        pass
+    finally:
+        try:
+            if nomes:
+                pulse_JOB.update(passo='giving the weights back')
+                _devolve(nomes)
+        finally:
+            L.fecha()
+
+
+# ---------------------------------------------------------------- routes
+
+def _copia():
+    for _ in range(20):
+        try:
+            return copy.deepcopy(CASO)
+        except RuntimeError:                                  # the job changed the case in the middle of the copy
+            time.sleep(.01)
+    return {}
+
+
+def pulse_r_estado(_, q):
+    return {'job': {k: pulse_JOB[k] for k in ('rodando', 'passo', 'pct', 'erro', 'fim')}, 'caso': _copia(), 'rascunho': RASCUNHO.get('n', 0) if pulse_JOB['rodando'] and RASCUNHO.get('id') == CASO.get('id') else 0, 'casos': _lista(), 'ocupado': '' if pulse_JOB['rodando'] else pv.ocupado()}
+
+
+def pulse_r_iniciar(_, q):
+    perg, certa = str(q.get('pergunta') or '').strip(), str(q.get('certa') or '').strip()
+    if not perg or not certa:
+        pv.fim('Write the question and the right answer.')
+    if len(perg) > 1500 or len(certa) > 1500:
+        pv.fim('Text too long: up to 1,500 characters in each field.')
+    try:
+        dose = float(q.get('dose') or 2)
+    except ValueError:
+        pv.fim('The dose is a number.')
+    if not .25 <= dose <= 3:
+        pv.fim('The dose goes from 0.25 to 3.')
+    conf, acerto, errou = [], {}, {}
+    palavras = lambda t: [w for w in (x.strip().lower() for x in t.split(',')) if w][:12]
+    if palavras(str(q.get('acerto') or '')):
+        acerto[perg] = palavras(str(q['acerto']))
+        errou[perg] = palavras(str(q.get('errou') or ''))
+    for x in str(q.get('conferir') or '').split('\n'):          # "question | right words | wrong words"
+        x, _, w = x.partition('|')
+        w, _, e = w.partition('|')
+        x = x.strip()
+        if x and x != perg and x not in conf:
+            conf.append(x)
+            if palavras(w):
+                acerto[x], errou[x] = palavras(w), palavras(e)
+    if len(conf) > 14:
+        pv.fim('At most 14 questions to check.')
+    base = _id({'id': q['base']}) if q.get('base') else ''
+    if base and not _direcoes(base):
+        pv.fim('The case chosen in "Start from" kept no edit.')
+
+    def antes():
+        PARAR.clear()
+        if CASO.get('pergunta') != perg or CASO.get('certa') != certa or (CASO.get('base') or '') != base or not CASO.get('palavras'):
+            CASO.clear()
+            CASO.update(id=time.strftime('%Y%m%d-%H%M%S'), quando=time.strftime('%d/%m %H:%M'), pergunta=perg, certa=certa, base=base)
+        elif q.get('pulso') and CASO.get('fim'):                  # another pulse on the same path: new result, new file
+            velho = CASO['id']
+            CASO.update(id=time.strftime('%Y%m%d-%H%M%S'), quando=time.strftime('%d/%m %H:%M'))
+            os.link(_pulse_arq(velho, '.npy'), _pulse_arq(CASO['id'], '.npy'))
+            if CASO.get('mapa'):
+                os.link(_pulse_arq(velho, '.mapa.npz'), _pulse_arq(CASO['id'], '.mapa.npz'))
+                m = json.load(open(_pulse_arq(velho, '.mapa'), encoding='utf-8'))
+                json.dump({'linhas': [x for x in m['linhas'] if x['de'] != 'agora']}, open(_pulse_arq(CASO['id'], '.mapa'), 'w', encoding='utf-8'))
+                CASO['mapa'] = 1
+        CASO.update(conferir=conf, dose=dose, acerto=acerto, errou=errou)
+        if q.get('pulso'):                                        # the result of the previous pulse does not stay on the screen of this one
+            for k in ('camadas', 'ajuste', 'voltas', 'conferir_res', 'fim', 'placar', 'placar_acaso', 'alvos', 'partes', 'segura', 'acaso_acertos', 'varredura', 'inicios', 'contra', 'reprovado', 'acaso_acima', 'duvidas'):
+                CASO.pop(k, None)
+            for w in CASO.get('palavras') or []:
+                w.pop('depois', None)
+        if q.get('ponto') is not None and any(w['i'] == int(q['ponto']) for w in CASO.get('palavras') or []):
+            CASO['ponto'] = int(q['ponto'])
+    return pv.iniciar(pulse_JOB, lambda: _pulse_roda(bool(q.get('pulso'))), pulse_ABA, 'pulse' if q.get('pulso') else 'walking the right answer', antes)
+
+
+def pulse_r_medir(_, q):
+    c = json.load(open(_pulse_arq(_id(q), '.json'), encoding='utf-8'))
+    cfgs = q.get('combinacoes') or []
+    if not c.get('alvos') or not 0 < len(cfgs) <= 80 or any(not 0 <= int(k) < 200 or abs(float(f)) > 4 for x in cfgs for k, f in x['doses'].items()):
+        pv.fim('Case with no pulse, or combinations out of range (1 to 80, dose up to 4).')
+    pergs = [str(x)[:1500] for x in q.get('perguntas') or []][:14]
+    return pv.iniciar(pulse_JOB, lambda: _pulse_medir(c, cfgs, pergs, max(8, min(600, int(q.get('tamanho') or 60)))), pulse_ABA, 'measuring combinations', PARAR.clear)
+
+
+def r_medidas(_, q):
+    return dict(MED, rodando=pulse_JOB['rodando'])
+
+
+def r_parar(_, q):
+    if not pulse_JOB['rodando']:
+        pv.fim('Nothing in progress.')
+    PARAR.set()
+    return {'ok': True}
+
+
+def r_abrir(_, q):
+    if pulse_JOB['rodando']:
+        pv.fim('Wait for the job in progress to finish.')
+    try:
+        c = json.load(open(_pulse_arq(_id(q), '.json'), encoding='utf-8'))
+    except (OSError, ValueError):
+        pv.fim('unknown case')
+    CASO.clear()
+    CASO.update(c)
+    return {'ok': True}
+
+
+def pulse_r_mapa(_, q):
+    try:
+        if q.get('rascunho'):
+            return {'linhas': RASCUNHO['linhas'] if RASCUNHO.get('id') == _id(q) else []}
+        return json.load(open(_pulse_arq(_id(q), '.mapa'), encoding='utf-8'))
+    except (OSError, ValueError):
+        return {'linhas': []}
+
+
+def pulse_rotas():
+    return {'pulse_estado': pulse_r_estado, 'pulse_mapa': pulse_r_mapa, 'pulse_iniciar': pulse_r_iniciar, 'pulse_parar': r_parar, 'pulse_abrir': r_abrir, 'pulse_medir': pulse_r_medir, 'pulse_medidas': r_medidas}
 
 
 # ===== debugger (was debugger.py) =====

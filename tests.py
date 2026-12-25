@@ -2500,11 +2500,242 @@ class Debugger(unittest.TestCase):
                 self.assertNotIn(x, t, a)
 
 
+# ===== pulse (was teste_pulse.py) =====
+import layer_reader
+
+
+class PulseMap(unittest.TestCase):
+    """The paths in 2 axes: only math, with made-up states where we know where each path goes."""
+    C, D = 6, 32
+
+    def setUp(self):
+        g = np.random.default_rng(5)
+        self.desvio = np.linalg.qr(g.standard_normal((self.D, self.C)))[0].T                    # one direction per layer
+        base = g.standard_normal((self.C, self.D)) * .5
+        L = self.L = object.__new__(layer_reader.Leitor)
+        L.C, L.lente = self.C, SimpleNamespace(peca=lambda i: f'p{i}')
+        est = lambda s: (base + s * self.desvio + .05 * g.standard_normal((self.C, self.D))).astype(np.float32)
+        L.cam = {'certa': {'tk': [9, 1, 2, 3, 4, 5], 'n0': 1, 'H': {i: est(0 if i <= 2 else -1) for i in range(5)}},
+                 'dele': {'tk': [9, 1, 2, 7, 8, 6], 'n0': 1, 'H': {i: est(1) for i in (3, 4)}}}
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+        self.arq = os.path.join(self.dir, 'm.npz')
+
+    def test_axis_separates_the_paths(self):
+        l = self.L.mapa({'arquivo': self.arq})['linhas']
+        self.assertEqual([(x['de'], x['i'], x['w']) for x in l], [('comum', 0, 'p1'), ('comum', 1, 'p2'), ('comum', 2, 'p3'), ('certa', 3, 'p4'), ('certa', 4, 'p5'), ('dele', 3, 'p8'), ('dele', 4, 'p6')])
+        for c in range(self.C):
+            v = lambda d: [x['p'][c][0] for x in l if x['de'] == d]
+            self.assertGreater(min(v('dele')), max(v('certa') + v('comum')))                     # the detour is always on the same side
+        z = np.load(self.arq)
+        self.assertGreater(np.abs((z['base'][0] * self.desvio).sum(1)).min(), .8)
+
+    def test_provisional_does_not_jump(self):
+        c = self.L.cam['certa']
+        dele = self.L.cam.pop('dele')
+        a = self.L._ate_aqui(dict(c, H={i: c['H'][i] for i in range(4)}), 'certa')
+        self.assertIs(self.L.cam['certa'], c)
+        self.assertEqual([(x['de'], x['i']) for x in a], [('certa', i) for i in range(4)])
+        b = self.L._ate_aqui(c, 'certa')
+        self.assertGreater((np.array([x['p'] for x in a]) * np.array([x['p'] for x in b[:4]])).sum(), 0)
+        self.assertEqual(self.L._ate_aqui(dict(c, H={0: c['H'][0]}), 'certa'), [])
+        d = self.L._ate_aqui(dict(dele, H={3: dele['H'][3]}), 'dele')
+        self.assertEqual([x['de'] for x in d], ['comum'] * 3 + ['certa'] * 2 + ['dele'])
+        self.assertFalse(os.path.exists(self.arq))
+
+    def test_same_place_if_nothing_changed(self):
+        l = self.L.mapa({'arquivo': self.arq})['linhas']
+        self.L.cam['agora'] = dict(self.L.cam['certa'], H={i: h for i, h in self.L.cam['certa']['H'].items() if i >= 2})
+        n = self.L.mapa({'arquivo': self.arq, 'agora': 'agora'})['linhas']
+        self.assertEqual([x['de'] for x in n], ['agora'] * 3)
+        self.assertLess(np.abs(np.array([x['p'] for x in n]) - np.array([x['p'] for x in l if x['de'] in ('comum', 'certa') and x['i'] >= 2])).max(), .002)
+
+    def test_direction_points_to_the_detour(self):
+        a = os.path.join(self.dir, 'd.npy')
+        r = self.L.direcao({'desvio': 'dele', 'certa': 'certa', 'arquivo': a})
+        self.assertEqual((r['separa'], len(r['distancia'])), (2, self.C))
+        self.assertGreater((np.load(a) * self.desvio).sum(1).min(), .7)
+        self.L.cam['dele']['tk'] = self.L.cam['certa']['tk']
+        with self.assertRaises(RuntimeError):
+            self.L.direcao({'desvio': 'dele', 'certa': 'certa', 'arquivo': a})
+
+    def test_reads_the_addresses_gdb_printed(self):
+        s = 'RES=0x10 N=5 DIM=8192 FL=4\nRES=0x99 N=5 DIM=8192 FL=4\nTOPK=0x20 PESO=0x30 K=8\nSOMA=0x10\nSOMA=0x10\n'
+        self.assertEqual(layer_reader.le_rota(s), {'res': '0x10', 'dim': 8192, 'fluxos': 4, 'idx': '0x20', 'peso': '0x30', 'k': 8})
+        for ruim in ('', s.replace('TOPK', 'x'), s + 'SOMA=0x77\n'):
+            with self.assertRaises(RuntimeError):
+                layer_reader.le_rota(ruim)
+
+    def test_a_torn_copy_does_not_count(self):
+        h, v = np.ones(64, np.float32), []
+        self.assertFalse(layer_reader.firme(v, h))
+        torta = h.copy()
+        torta[:8] = 3
+        self.assertFalse(layer_reader.firme(v, torta))
+        self.assertTrue(layer_reader.firme(v, h * 1.001))
+        self.assertFalse(layer_reader.firme(v, h * np.nan))
+
+
+class PulseCase(unittest.TestCase):
+    """The drawing never gets in the way of the pulse, and the saved case carries its own."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+        for p in (patch.object(tabs, 'CASOS', self.dir), patch.object(tabs, 'CASO', {'id': '20260101-000000'}), patch.object(pv, 'fim', teste_unificacao_Base.fim),
+                  patch.object(pv, 'iniciar', lambda job, fn, quem, oque, antes: antes())):
+            p.start()
+            self.addCleanup(p.stop)
+        self.q = {'pergunta': 'p', 'certa': 'c', 'pulso': True}
+
+    def le(self, i):
+        return tabs.pulse_r_mapa(None, {'id': i})['linhas']
+
+    def test_keeps_and_adds_the_edit(self):
+        L = SimpleNamespace(pede=lambda cmd, **k: {'linhas': [{'de': k.get('agora') or 'certa', 'i': 1}]})
+        tabs._pulse_mapa(L)
+        self.assertEqual((tabs.CASO['mapa'], [x['de'] for x in self.le('20260101-000000')]), (1, ['certa']))
+        for _ in range(2):
+            tabs._pulse_mapa(L, 'agora')
+            self.assertEqual((tabs.CASO['mapa'], [x['de'] for x in self.le('20260101-000000')]), (2, ['certa', 'agora']))
+
+    def test_draft_only_of_the_case_on_screen(self):
+        with patch.object(tabs, 'RASCUNHO', {'id': '20260101-000000', 'n': 3, 'linhas': [1]}), patch.dict(tabs.pulse_JOB, rodando=True):
+            r = lambda i: tabs.pulse_r_mapa(None, {'id': i, 'rascunho': 1})['linhas']
+            self.assertEqual((r('20260101-000000'), r('20260102-000000'), tabs.pulse_r_estado(None, {})['rascunho']), ([1], [], 3))
+            tabs.CASO['id'] = '20260102-000000'
+            self.assertEqual(tabs.pulse_r_estado(None, {})['rascunho'], 0)
+
+    def test_a_failed_drawing_does_not_stop_the_pulse(self):
+        def cai(cmd, **k):
+            raise RuntimeError('down')
+        tabs._pulse_mapa(SimpleNamespace(pede=cai))
+        self.assertEqual((tabs.CASO['mapa'], self.le('20260101-000000')), (0, []))
+
+    def test_another_pulse_takes_only_the_original_paths(self):
+        velho = '20260101-000000'
+        for f in ('.npy', '.mapa.npz'):
+            open(os.path.join(self.dir, velho + f), 'w').close()
+        json.dump({'linhas': [{'de': 'certa'}, {'de': 'agora'}]}, open(os.path.join(self.dir, velho + '.mapa'), 'w'))
+        tabs.CASO.update(pergunta='p', certa='c', base='', palavras=[{'i': 1}], fim={'quando': 'x'}, mapa=2)
+        tabs.pulse_r_iniciar(None, self.q)
+        self.assertNotEqual(tabs.CASO['id'], velho)
+        self.assertEqual((tabs.CASO['mapa'], [x['de'] for x in self.le(tabs.CASO['id'])]), (1, ['certa']))
+        self.assertEqual(len(self.le(velho)), 2)
+        self.assertEqual(tabs._lista(), [])                                                    # the drawing does not count as a saved case
+
+    def test_refuses_what_is_missing(self):
+        for q in ({'pergunta': 'p'}, dict(self.q, dose=9), dict(self.q, dose='x'), dict(self.q, conferir='\n'.join(f'q{i}' for i in range(15)))):
+            with self.assertRaises(SystemExit):
+                tabs.pulse_r_iniciar(None, q)
+        for r in (tabs.r_abrir, tabs.pulse_r_mapa):
+            with self.assertRaises(SystemExit):
+                r(None, {'id': '../x', 'rascunho': ''})
+
+
+class PulseRun(unittest.TestCase):
+    """The whole pulse over a made-up model: loosening layers 5 and 6 raises the chance of the right words, and with both the answer is right."""
+    C, BONS = 12, (5, 6)
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+        g = np.random.default_rng(2)
+        self.V = g.standard_normal((self.C, 32)).astype(np.float32)
+        self.V /= np.linalg.norm(self.V, axis=1, keepdims=True)
+        np.save(os.path.join(self.dir, '20260101-000000.npy'), self.V)
+        self.posto, self.passos = {}, []
+        caso = {'id': '20260101-000000', 'pergunta': 'main', 'certa': 'one two three', 'conferir': ['near'], 'dose': 2., 'separa': 1, 'ponto': 1, 'centro': 2,
+                'acerto': {'main': ['million'], 'near': ['seoul']}, 'errou': {'main': ['consult']}, 'distancia': [.1 + .01 * k for k in range(self.C)],
+                'palavras': [{'i': i, 'p': f'w{i}', 'chance': .9 if not i else .01, 'ln': -4. if i else -.1} for i in range(3)]}
+
+        def poe(c, vetor=None, forca=0):
+            self.posto[c] = float(np.dot(vetor, self.V[c]) * forca) if forca else 0.
+
+        for p in (patch.object(tabs, 'CASOS', self.dir), patch.object(tabs, 'CASO', caso), patch.object(tabs, '_pulse_poe', poe), patch.object(tabs, '_pecas', lambda k: [f'blk.{k}.x']),
+                  patch.object(tabs, 'pulse_SRV', SimpleNamespace(TRAVA=contextlib.nullcontext(), sessao=lambda: None)), patch.object(tabs, '_resposta', self.resposta),
+                  patch.object(tabs, 'SORTEIOS', 3)):
+            p.start()
+            self.addCleanup(p.stop)
+        self.L = SimpleNamespace(camadas=self.C, pede=self.pede)
+        self.c = caso
+
+    def forca(self):
+        return sum(min(self.posto.get(k, 0), 2.) for k in self.BONS)
+
+    def pede(self, cmd, **q):
+        self.passos.append(tabs.pulse_JOB['passo'])
+        if cmd == 'placar':
+            return {'ln': [-4 + self.forca() for _ in q['palavras']], 'prefere': [0 for _ in q['palavras']]}
+        return {'palavras': [{'i': i, 'chance': .5} for i in (q.get('quais') or [])]}
+
+    def resposta(self, p, n=90):
+        return 'Seoul' if p == 'near' else 'about 20 million' if self.forca() > 3.5 else 'please consult the archives'
+
+    def test_finds_the_two_layers_and_gives_back(self):
+        tabs._pulso(self.L)
+        self.assertEqual([(a['camada'], a['modo']) for a in self.c['ajuste']], [(5, 'afrouxar'), (6, 'afrouxar')])
+        self.assertEqual((self.c['acaso_acertos'], self.c['contra']['perdeu'], self.c['fim']['parou']), ([0, 3], 0, False))
+        r = {x['pergunta']: x for x in self.c['conferir_res']}
+        self.assertEqual(r['main']['ok'], {'antes': False, 'depois': True, 'acaso': False})
+        json.dumps(self.c)
+
+    def test_the_screen_understands_every_step(self):
+        """The scene reads the layer from the sentence of the step: a sentence it does not know would leave the light still."""
+        tabs._pulso(self.L)
+        h = _trecho('pulse.html')
+        faixa, camada = (re.compile(re.search(x, h).group(1)) for x in (r'm=/(\^scanning.*?\$)/', r'm=/(\^pulse .*?\$)/'))
+        p = [x for x in dict.fromkeys(self.passos) if x]
+        self.assertEqual(sum(bool(faixa.match(x)) for x in p), 3)
+        self.assertGreaterEqual(sum(bool(camada.match(x)) for x in p), 4)
+        for x in p:
+            self.assertEqual(x.startswith('scanning'), bool(faixa.match(x)), x)
+            self.assertEqual(x.startswith('pulse'), bool(camada.match(x)), x)
+
+    def test_nothing_kept_when_the_answer_stays_wrong(self):
+        with patch.object(tabs, '_resposta', lambda p, n=90: 'Seoul' if p == 'near' else 'please consult the archives'):
+            tabs._pulso(self.L)
+        self.assertEqual((self.c['ajuste'], self.c['reprovado']), ([], True))
+        self.assertEqual(self.forca(), 0)
+
+    def test_stops_before_editing_if_already_right(self):
+        with patch.object(tabs, '_resposta', lambda p, n=90: 'about 20 million'), patch.object(pv, 'fim', teste_unificacao_Base.fim):
+            with self.assertRaises(SystemExit):
+                tabs._pulso(self.L)
+        self.assertEqual(self.posto, {})
+
+
+class PulseServer(unittest.TestCase):
+    def test_routes_and_owner(self):
+        for n, f in tabs.pulse_rotas().items():
+            self.assertIs(srv.ROTAS[n], f)
+        s = SimpleNamespace(SEM_TRAVA=set(), SO_DONO=set())
+        with patch.object(tabs, 'pulse_SRV', None):
+            tabs.pulse_ligar(s)
+        self.assertEqual(set(tabs.pulse_rotas()) - s.SO_DONO, {'pulse_estado', 'pulse_mapa', 'pulse_medidas'})
+        self.assertIn(b'<title>Pulse - Live weights</title>', srv._pagina('pulse.html'))
+
+    def test_two_directions_on_one_matrix(self):
+        """Starting from a saved edit puts two directions on the same matrix: each one is inverted, and the shared part does not count twice."""
+        a, b = np.array([1., 0, 0]), np.array([1., 1, 0])
+        q = np.linalg.qr(np.array([a, b]).T)[0].T
+        W = np.random.default_rng(1).standard_normal((3, 5))
+        N = W - q.T @ (np.array([[2.], [2.]]) * (q @ W))
+        np.testing.assert_allclose(q @ N, -(q @ W), atol=1e-9)
+        np.testing.assert_allclose(N[2], W[2], atol=1e-9)
+
+    def test_nothing_of_this_machine(self):
+        for t in (_trecho('pulse.py'), _trecho('pulse.html'), open(layer_reader.__file__, encoding='utf-8').read()):
+            for x in ('/home/', '/root/', '8198', '/etc/', 'docker'):
+                self.assertNotIn(x, t)
+
+
 GRUPOS = {
     'regras': ({'ModeloFalso': ModeloFalso, 'Testes': Testes}, dict()),
     'unificacao': ({'Memoria': Memoria, 'Sessao': teste_unificacao_Sessao, 'Base': teste_unificacao_Base, 'Passo1': Passo1, 'Passo2': Passo2, 'Passo3': Passo3, 'Passo4': Passo4, 'Ligar': Ligar, 'load_tests': load_tests}, dict(warnings='ignore')),
     'partial_load': ({'Motor': Motor, 'Sessao': teste_partial_load_Sessao, 'Base': teste_partial_load_Base, 'Camadas': Camadas, 'Especialistas': Especialistas, 'CamadasFalhas': CamadasFalhas, 'Esqueleto': Esqueleto, 'Servidor': Servidor}, dict(warnings='ignore')),
     'debugger': ({'Debugger': Debugger}, dict(warnings='ignore')),
+    'pulse': ({'PulseMap': PulseMap, 'PulseCase': PulseCase, 'PulseRun': PulseRun, 'PulseServer': PulseServer}, dict(warnings='ignore')),
 }
 
 

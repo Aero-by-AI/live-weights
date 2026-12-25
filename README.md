@@ -14,7 +14,7 @@
 <p align="center"><img src="docs/editor-qwen4.jpg" alt="The weight editor on Qwen4: tensor list, the numbers of one tensor and a test question" width="100%"></p>
 <p align="center"><sub>Left: the tensors of the loaded model. Centre: the numbers of one tensor, ready to edit, and the experts the last question used. Right: ask the model and compare before and after.</sub></p>
 
-[The model edited itself](#the-model-edited-itself) · [Debugger](#debugger) · [Watch a word](#watch-a-word-cross-the-model) · [What you can do](#what-you-can-do) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Limits](#limits)
+[The model edited itself](#the-model-edited-itself) · [Debugger](#debugger) · [Pulse](#pulse) · [Watch a word](#watch-a-word-cross-the-model) · [What you can do](#what-you-can-do) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Limits](#limits)
 
 > [!WARNING]
 > The server runs as **root** and writes into the memory of another process. A bad write can break the loaded model until you restore it or reload it. Keep the port inside a network you trust.
@@ -30,7 +30,7 @@ We gave Qwen4 16 written rules and the tools of this panel, and let it work on i
 - **Against chance:** 10 random edits in the same layers, with the same size, gave no number. The model's own edit gave one at all 5 strengths tested.
 - **No training:** the edit is written into GPU memory while the model runs, and the file on disk stays as it was.
 
-This is one case, not a benchmark. The figure changes with the strength of the edit, and the edit reached other questions too: five told more, two got worse. The rules and the script of this run are not in this repository yet.
+This is one case, not a benchmark. The figure changes with the strength of the edit, and the edit reached other questions too: five told more, two got worse. The [16 rules](docs/minimal-edit-rules.md) are here, translated from Portuguese. The script of this run is not in this repository yet.
 
 ## Debugger
 
@@ -45,6 +45,20 @@ Breakpoints for a language model. The Debugger tab attaches from outside to an e
 - **If the panel goes down,** the engine releases itself after a time limit and serves requests again. The answer in progress is cancelled.
 
 The stop happens inside the engine, so Gufo must be built with the patch in [`engine/gufo-debugger`](engine/gufo-debugger). It has been tested on the real engine with Qwen4-35B-A3B cut down to 4 layers: stopping and going on gave a bit-identical answer. The full model has not been tested yet. For Qwen4, recovery after the client crashes has only been tested on a simulated engine. The [patch's README](engine/gufo-debugger/README.md#what-we-tested) has every result.
+
+## Pulse
+
+<p align="center"><img src="docs/pulse-qwen4.gif" alt="The Pulse tab on Qwen4: two answers cross the 40 layers, then the layers are scanned and edited one by one" width="100%"></p>
+<p align="center"><sub>Replay of a recorded run on Qwen4, sped up. Each line is one word crossing the 40 layers. This run ended with no edit approved: no part got the question firmly right.</sub></p>
+
+You write a question and the right answer. The Pulse tab finds where the model leaves that answer and searches for the smallest edit that brings it back, and you watch it happen:
+
+- **Walk:** the model goes through the right answer word by word, then through its own. Both paths are drawn as they are read. This part only reads.
+- **Pulse:** it scans the layers in bands, starts where touching them helps most and moves to both sides. In each layer it tries loosening, tightening and a random direction, and keeps only what beats the random one.
+- **Decide:** it looks for the smallest part whose written answer is right, also with the dose 10% above and below, and compares it with 20 random pushes.
+- **Give back:** at the end the weights go back to the original. The result is saved as a case you can open again.
+
+It needs Gufo with Qwen4-35B-A3B, `gdb` and a C compiler. The engine needs no patch. [What we tested](engine/layer-spy/README.md#what-we-tested) says what was and was not run on this copy.
 
 ## Watch a word cross the model
 
@@ -73,6 +87,7 @@ Every tool is a tab of the same panel.
 | **Expert pruning** | Switch off whole pieces and keep each cut only while the sums stay exact. |
 | **Edit presets** | Apply published edits in one click, always measured against a random edit of the same size. |
 | **Steering directions** | Find a direction from examples and turn it into an on/off switch. |
+| **Pulse** | Watch the right answer and the model's answer cross the layers, and search for the smallest edit that joins them. |
 | **Outlier scan** | Scan the matrices for outliers and test edits on graded questions. |
 | **State map** | See measured questions as points: similar internal states land close together. |
 | **Tensor names** | Give each type of tensor a name based on what breaks when it is zeroed. |
@@ -106,6 +121,8 @@ You need Linux, root, Python 3 and a GGUF model already running on **Gufo**, the
    sudo PESOS_GGML=/path/to/libggml-base.so venv/bin/python -u live_weights_server.py
    ```
 3. Open `http://127.0.0.1:8198/`, go to **Weight editor**, pick a tensor, change a value and ask a question. **Restore this tensor** undoes it.
+
+The **Pulse** tab also needs `gdb` and a C compiler (`gcc` or `clang`) installed. The first time it reads a freshly loaded model, it pauses the engine for about a second.
 
 The model's HTTP API is expected on `127.0.0.1:8091`. If yours differs, change `MODELO_API` in `live_weights_server.py` and `PORTA_MODELO` in `sandbox.py`.
 
@@ -158,8 +175,9 @@ What each file does: [`docs/files.md`](docs/files.md).
 - **An effect belongs to the questions you measured.** It does not name "the expert responsible for a skill", nor predict the quality of another GGUF format.
 - **Partial load needs a patched engine** to move layers between VRAM and RAM and to record expert use. The patch is in [`engine/gufo-residency`](engine/gufo-residency).
 - **The Debugger needs a patched engine too:** the patch in [`engine/gufo-debugger`](engine/gufo-debugger), for Gufo 0.42.0 and Qwen4-35B-A3B, without MTP.
+- **Pulse reads only Qwen4 on Gufo,** and gets its addresses from the engine's symbols. A build with stripped symbols, or another engine, will not work.
 - **Portuguese in the code.** The panel, comments and messages are in English; identifiers and the questions sent to the model are in Portuguese.
-- **Two things shown above are not here yet:** the self-editing run and the word-path view.
+- **Two things shown above are not here yet:** the script of the self-editing run and the word-path view.
 
 ## Related
 
