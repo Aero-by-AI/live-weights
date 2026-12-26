@@ -1,33 +1,42 @@
 <!-- ===== SHELL panel (was painel.html) ===== -->
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Live weights</title>
-<style>
+<link rel="stylesheet" href="/panel.css"><style>
 html,body{height:100%;margin:0}
-body{font:13px "Segoe UI",Inter,system-ui,sans-serif;background:#0a0f1e;color:#dfe6f5;display:flex;flex-direction:column}
-#topo{display:flex;align-items:center;gap:6px;padding:0 16px;height:52px;flex:none;background:#0d1426;border-bottom:1px solid #1b2747}
-#marca{display:flex;align-items:center;gap:10px;margin-right:22px;font-weight:600;font-size:15px;color:#fff;letter-spacing:.01em}
-#marca i{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,#3a7bd5,#5fd0ff);display:grid;place-items:center}
-#marca i::after{content:"";width:10px;height:10px;border-radius:50%;background:#06101f;box-shadow:0 0 0 3px rgba(6,16,31,.35)}
-#topo button{font:13px "Segoe UI",Inter,system-ui,sans-serif;color:#8fa3cf;background:none;border:0;padding:0 14px;height:52px;cursor:pointer;border-bottom:2px solid transparent;border-top:2px solid transparent;transition:color .12s}
-#topo button:hover{color:#fff}
-#topo button.on{color:#fff;font-weight:600;border-bottom-color:#4da3ff}
-#topo span{flex:1}
-#porta{display:flex;align-items:center;gap:7px;padding:5px 12px;border-radius:14px;font-size:12px;background:#111a30;border:1px solid #1b2747;color:#8fa3cf}
-#porta::before{content:"";width:8px;height:8px;border-radius:50%;background:#5fe08a;box-shadow:0 0 8px #5fe08a}
-#porta.fechada{color:#ffb3b3;border-color:#6b2c2c;background:#2a1418}
-#porta.fechada::before{background:#ff7b7b;box-shadow:0 0 8px #ff7b7b}
-iframe{flex:1;border:0;width:100%;display:none;background:#0a0f1e}
+body{display:grid;grid-template:"topo topo" 36px "trilho palco" minmax(0,1fr) "rodape rodape" 24px / 216px minmax(0,1fr);overflow:hidden;font-size:13.5px;line-height:1.35}
+body button{white-space:nowrap}
+#topo{grid-area:topo;display:flex;align-items:center;gap:12px;padding:0 12px;background:var(--caixa);border-bottom:1px solid var(--bl);min-width:0}
+#marca{display:flex;align-items:center;gap:9px;flex:none;font-weight:600;font-size:14.5px;letter-spacing:.01em;white-space:nowrap}
+#marca svg{width:18px;height:18px;flex:none}#marca rect{fill:var(--m)}#marca rect.v{fill:var(--realce)}
+#trilho{grid-area:trilho;border-right:1px solid var(--bl);overflow:auto;padding:2px 0 12px}
+#trilho h4{margin:0;padding:10px 12px 3px;font:400 12px var(--mono);color:var(--m);text-transform:lowercase}
+#trilho h4::before{content:"# "}#trilho h4.on{color:var(--t)}
+#trilho button{display:block;width:100%;text-align:left;border:0;background:none;padding:2.5px 12px 2.5px 26px;overflow:hidden;text-overflow:ellipsis}
+#trilho button:hover{background:var(--campo)}
+#trilho button.on{background:var(--t);color:var(--fundo)}
+#palco{grid-area:palco;display:flex;min-width:0;min-height:0}
+iframe{flex:1;border:0;width:100%;display:none;background:var(--fundo)}
 iframe.on{display:block}
+#rodape{grid-area:rodape;display:flex;align-items:center;gap:16px;padding:0 12px;border-top:1px solid var(--bl);background:var(--caixa);color:var(--m);font-size:12.5px;white-space:nowrap;min-width:0}
+#porta::before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;background:var(--ok)}
+#porta.fechada{color:var(--er)}#porta.fechada::before{background:var(--er)}
+@media(max-width:1250px){body{grid-template-columns:180px minmax(0,1fr)}}
 </style></head><body>
-<div id="topo"><div id="marca"><i></i>Live weights</div><span></span><div id="porta">model available</div></div>
+<div id="topo"><div id="marca"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="0" y="0" width="4" height="4"/><rect x="7" y="0" width="4" height="4"/><rect x="14" y="0" width="4" height="4"/><rect x="0" y="7" width="4" height="4"/><rect class="v" x="6" y="6" width="6" height="6"/><rect x="14" y="7" width="4" height="4"/><rect x="0" y="14" width="4" height="4"/><rect x="7" y="14" width="4" height="4"/><rect x="14" y="14" width="4" height="4"/></svg>Live weights</div></div>
+<nav id="trilho"></nav>
+<div id="palco"></div>
+<div id="rodape"><span id="porta">model available</span></div>
 <script>
 const ABAS=[['outlier_scan','Outlier scan','/outlier_scan'],['state_map','State map','/state_map'],['weight_editor','Weight editor','/weight_editor'],['answer_edit','Targeted answer edit','/answer_edit'],['steering','Steering directions','/steering'],['pulse','Pulse','/pulse'],['validation','Validation','/validation'],['expert_pruning','Expert pruning','/expert_pruning'],['presets','Edit presets','/presets'],['persistent_edits','Persistent edits','/persistent_edits'],['partial_load','Partial load','/partial_load'],['tensor_names','Tensor names','/tensor_names'],['debugger','Debugger','/debugger'],['trace','Activation trace','/trace'],['trace_compare','Trace comparison','/trace_compare'],['agent_sandbox','Agent sandbox','/agent_sandbox']];
-const barra=document.getElementById('topo'),fim=barra.querySelector('span');
-for(const [id,nome,url] of ABAS){
- const b=document.createElement('button');b.id='b_'+id;b.textContent=nome;b.onclick=()=>{location.hash=id};barra.insertBefore(b,fim);
- const f=document.createElement('iframe');f.id='f_'+id;f.dataset.url=url+'?'+Date.now();f.title=nome;document.body.appendChild(f)}
+// the side list shows every tool, grouped by the stage of the work
+const GRUPOS=[['ask',['trace','trace_compare']],['region',['state_map']],['part',['weight_editor','outlier_scan','tensor_names']],['edit',['answer_edit','steering','expert_pruning','presets','pulse']],['approve',['validation']],['keep',['persistent_edits']],['lab',['partial_load','agent_sandbox','debugger']]];
+const trilho=document.getElementById('trilho'),palco=document.getElementById('palco');
+GRUPOS.forEach(([n,ids],i)=>{const h=document.createElement('h4');h.id='g_'+i;h.textContent=n;trilho.appendChild(h);
+ for(const id of ids){const a=ABAS.find(x=>x[0]==id),b=document.createElement('button');b.id='b_'+id;b.textContent=a[1];b.title=a[1];b.onclick=()=>{location.hash=id};trilho.appendChild(b)}});
+for(const [id,nome,url] of ABAS){const f=document.createElement('iframe');f.id='f_'+id;f.dataset.url=url+'?'+Date.now();f.title=nome;palco.appendChild(f)}
 function abre(){let id=location.hash.slice(1);if(!ABAS.some(a=>a[0]==id))id=localStorage.getItem('aba')||'state_map';if(!ABAS.some(a=>a[0]==id))id='state_map';
  localStorage.setItem('aba',id);
+ GRUPOS.forEach(([n,ids],i)=>{document.getElementById('g_'+i).className=ids.includes(id)?'on':''});
  for(const [a] of ABAS){const f=document.getElementById('f_'+a),on=a==id;document.getElementById('b_'+a).className=on?'on':'';f.className=on?'on':'';if(on&&!f.src)f.src=f.dataset.url}}
 window.onhashchange=abre;abre();
 // one tool asks to open another on the same tensor: {tipo:'abrir', aba, tensor or fam}
@@ -45,25 +54,25 @@ porta();setInterval(porta,3000);
 body{margin:14px}
 .grade{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:12px;align-items:start}
 .linha{display:flex;gap:8px;align-items:center;margin:6px 0}
-.linha label{width:190px;flex:none;color:#8fa3cf}
+.linha label{width:190px;flex:none;color:var(--m)}
 .linha input{flex:1}
 textarea{width:100%;box-sizing:border-box;min-height:150px;resize:vertical}
-.cartao{border:1px solid #1b2747;border-radius:10px;padding:12px 14px;margin-bottom:10px;background:#0d1730}
-.cartao.on{border-color:#ffa64d;box-shadow:0 0 0 1px rgba(255,166,77,.35)}
+.cartao{border:1px solid var(--bl);border-radius:0;padding:12px 14px;margin-bottom:10px;background:var(--caixa)}
+.cartao.on{border-color:var(--realce);box-shadow:0 0 0 1px rgba(242,164,58,.35)}
 .cartao h3{margin:0;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px}
 .cartao h3 span{flex:1}
 .nums{display:flex;gap:18px;margin:10px 0;flex-wrap:wrap}
 .nums div{line-height:1.25}.nums b{display:block;font-size:19px;color:#fff;font-weight:600}
-.liga{position:relative;width:44px;height:24px;border-radius:12px;background:#24345c;border:0;padding:0;cursor:pointer;flex:none}
-.liga::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#8fa3cf;transition:left .15s}
-.liga.on{background:#ffa64d}.liga.on::after{left:23px;background:#fff}
-.virou{color:#ffa64d;font-weight:600}
-#barra{height:8px;border-radius:5px;background:#0b1224;border:1px solid #1b2747;overflow:hidden;margin-top:6px}
-#barra div{height:100%;width:0;background:linear-gradient(90deg,#3a7bd5,#5fd0ff)}
-details summary{cursor:pointer;color:#4da3ff;margin-top:8px}
+.liga{position:relative;width:44px;height:24px;border-radius:0;background:var(--b);border:0;padding:0;cursor:pointer;flex:none}
+.liga::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--m);transition:left .15s}
+.liga.on{background:var(--realce)}.liga.on::after{left:23px;background:#fff}
+.virou{color:var(--realce);font-weight:600}
+#barra{height:8px;border-radius:0;background:var(--fundo);border:1px solid var(--bl);overflow:hidden;margin-top:6px}
+#barra div{height:100%;width:0;background:var(--realce)}
+details summary{cursor:pointer;color:var(--realce);margin-top:8px}
 </style>
 <link rel="stylesheet" href="/panel.css?6">
-</head><body>
+<style>/* main button */#bCriar{background:var(--realce)!important;border-color:var(--realce)!important;color:var(--sobre)!important;font-weight:600}</style></head><body>
 <div class="grade">
 <fieldset><legend>New area</legend>
 <div class="cinza" style="margin-bottom:8px">An area is a region of the model: "when an answer in English is requested", "when the tone is formal". You give the same questions in both situations; the code finds the boundary and builds an edit that only applies inside it.</div>
@@ -88,7 +97,7 @@ const v=n=>String(n);
 function cartao(a,oc){const m=a.medidas||{},t=a.teste;
  let h='<div class="cartao '+(a.ligada?'on':'')+'"><h3><button class="liga '+(a.ligada?'on':'')+'" '+oc+' title="turn the edit of this area on or off" onclick="ligar(\''+a.id+'\','+(a.ligada?0:1)+')"></button><span>'+esc(a.nome)+'</span>'+
   '<span class="'+(a.ligada?'virou':'cinza')+'" style="flex:none;font-size:12px;font-weight:400">'+(a.ligada?'on: pushing "'+esc(a.alvo)+'"':'off')+'</span><button '+oc+' onclick="apagar(\''+a.id+'\')">Delete</button></h3>'+
-  '<div class="cinza" style="margin-top:6px">Inside: <b style="color:#dfe6f5">'+esc(a.dentro)+'</b> · Outside: <b style="color:#dfe6f5">'+esc(a.fora||'(no phrase)')+'</b> · pushes the word <b style="color:#dfe6f5">'+esc(a.alvo)+'</b></div>'+
+  '<div class="cinza" style="margin-top:6px">Inside: <b style="color:#e6e3dc">'+esc(a.dentro)+'</b> · Outside: <b style="color:#e6e3dc">'+esc(a.fora||'(no phrase)')+'</b> · pushes the word <b style="color:#e6e3dc">'+esc(a.alvo)+'</b></div>'+
   '<div class="nums"><div><b>'+m.pares+'</b>pairs measured</div><div><b>'+esc(m.fronteira)+'</b>boundary correct<br>(leaving one pair out)</div><div><b>'+v(m.dentro_min)+'</b>strength inside<br>(worst case; ideal 1)</div><div><b>'+v(m.fora_max)+'</b>leak outside<br>(worst case; ideal 0)</div></div>';
  if(t)h+='<div class="nums"><div><b class="'+(t.dentro_viraram>=t.n*.8?'ok':'ruim')+'">'+t.dentro_viraram+' of '+t.n+'</b>flipped inside</div><div><b class="'+(t.fora_mudaram==0?'ok':'ruim')+'">'+t.fora_mudaram+' of '+t.n+'</b>changed outside</div>'+
   '<div><b>'+(t.empurrao_dentro==null?'–':v(t.empurrao_dentro))+'</b>points gained inside<br>(at least)</div><div><b>'+(t.empurrao_fora==null?'–':v(t.empurrao_fora))+'</b>points gained outside<br>(ideal 0)</div><div class="cinza" style="align-self:end">test of '+esc(t.quando)+' on new questions</div></div>';
@@ -126,27 +135,27 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 @media(max-width:1000px){.dois{grid-template-columns:1fr}}
 .medidores{display:flex;gap:34px;flex-wrap:wrap;margin:6px 0 10px}
 .grande{font-size:24px;font-weight:600;color:#fff}.grande small{font-size:13px;font-weight:400;color:var(--m)}
-.med{width:240px;height:8px;border-radius:4px;background:var(--campo);border:1px solid var(--bl);overflow:hidden;margin-top:5px}
+.med{width:240px;height:8px;border-radius:0;background:var(--campo);border:1px solid var(--bl);overflow:hidden;margin-top:5px}
 .med i{display:block;height:100%;background:var(--sel)}
 .barra{flex:1;min-width:120px}.barra div{height:100%;width:0}
 input[type=range]{padding:0;flex:1;max-width:360px;accent-color:var(--realce)}
 input.curto{width:80px}input.longo{flex:1;min-width:280px}
-textarea{width:100%;box-sizing:border-box;height:92px;font-family:"Cascadia Mono",Consolas,monospace;font-size:12px}
+textarea{width:100%;box-sizing:border-box;height:92px;font-family:var(--mono);font-size:12px}
 .tag{padding:0 6px;font-size:11px;font-weight:400;text-transform:none;letter-spacing:0;white-space:nowrap}
 .sub{color:#fff;font-weight:600;margin:14px 0 6px}
 .arv{display:grid;gap:2px;align-items:center;font-size:12px}
 .arv .r{color:var(--m);padding-right:8px;white-space:nowrap}
-.arv .c{height:13px;border-radius:2px}
+.arv .c{height:13px;border-radius:0}
 .arv .d{background:var(--b)}.arv .v{background:#2f9e62}.arv .p{border:1px dashed #c9743a;box-sizing:border-box}.arv .x{background:var(--campo)}
-.arv .e{color:#55668f;font-size:10px;text-align:center}
-.leg{display:flex;gap:14px;margin-top:8px;color:var(--m);font-size:12px;flex-wrap:wrap}.leg i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-2px;margin-right:5px}
+.arv .e{color:var(--b2);font-size:10px;text-align:center}
+.leg{display:flex;gap:14px;margin-top:8px;color:var(--m);font-size:12px;flex-wrap:wrap}.leg i{display:inline-block;width:12px;height:12px;border-radius:0;vertical-align:-2px;margin-right:5px}
 .colunas{display:flex;align-items:flex-end;gap:2px;height:130px;border-bottom:1px solid var(--b)}
-.colunas i{flex:1;background:var(--sel);border-radius:2px 2px 0 0;min-height:1px}.colunas i:hover{background:var(--realce)}
-.eixo{display:flex;gap:2px;font-size:10px;color:#55668f}.eixo span{flex:1;text-align:center;overflow:visible;white-space:nowrap;width:0}
+.colunas i{flex:1;background:var(--sel);border-radius:0;min-height:1px}.colunas i:hover{background:var(--realce)}
+.eixo{display:flex;gap:2px;font-size:10px;color:var(--b2)}.eixo span{flex:1;text-align:center;overflow:visible;white-space:nowrap;width:0}
 #aviso{min-height:19px}
 </style>
 <link rel="stylesheet" href="/panel.css?9">
-</head><body>
+<style>/* main button */#bMedir{background:var(--realce)!important;border-color:var(--realce)!important;color:var(--sobre)!important;font-weight:600}</style></head><body>
 <div class="cinza" style="margin-bottom:6px">Choose how much of the model stays in VRAM, measure what changes and pull the weights in piece by piece.</div>
 <div class="linha"><span id="aviso" class="cinza"></span><span class="barra"><div id="pct"></div></span></div>
 
@@ -290,27 +299,27 @@ ver();setInterval(ver,2000);
 <style>
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;padding:12px 14px;min-height:100vh;display:grid;grid-template-columns:340px minmax(0,1fr);gap:12px;align-items:start}
-.col{min-width:0;background:#111a30;border:1px solid #1b2747;border-radius:10px;padding:12px 14px}
+.col{min-width:0;background:var(--caixa);border:1px solid var(--bl);border-radius:0;padding:12px 14px}
 .dir{min-width:0;display:flex;flex-direction:column;gap:12px}
 #form{display:flex;flex-direction:column;gap:10px;position:sticky;top:12px}
-#form label{display:flex;flex-direction:column;gap:4px;color:#8fa3cf}#form textarea{resize:vertical;width:100%}
+#form label{display:flex;flex-direction:column;gap:4px;color:var(--m)}#form textarea{resize:vertical;width:100%}
 .linha{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.linha label{flex-direction:row!important;align-items:center;gap:6px!important}
-.col h2{margin:0 0 4px;font-size:13px;font-weight:600;color:#fff}.col p{margin:0 0 10px;color:#8fa3cf}
-.recado{border:1px solid #a04444;background:rgba(255,123,123,.10);color:#ff7b7b;border-radius:8px;padding:7px 12px}
+.col h2{margin:0 0 4px;font-size:13px;font-weight:600;color:#fff}.col p{margin:0 0 10px;color:var(--m)}
+.recado{border:1px solid #a04444;background:rgba(226,99,79,.10);color:var(--er);border-radius:0;padding:7px 12px}
 #andando{display:flex;flex-direction:column;gap:6px}#pct{height:100%;width:0;transition:width .3s}
 #palavras{display:flex;flex-wrap:wrap;gap:5px}
-.pv{padding:3px 8px 4px;border:1px solid #24345c;background:#0b1224;border-radius:6px;text-align:center;line-height:1.25;cursor:pointer}
-.pv span{display:block;font:12.5px "Cascadia Mono",Consolas,monospace;white-space:pre;color:#dfe6f5}.pv small{color:#8fa3cf;font-size:11px}
-.pv.f1{background:rgba(255,123,123,.16);border-color:#7a3d48}.pv.f2{background:rgba(255,123,123,.34);border-color:#c25a63}.pv.f1 small,.pv.f2 small{color:#ffc9c9}
+.pv{padding:3px 8px 4px;border:1px solid var(--b);background:var(--fundo);border-radius:0;text-align:center;line-height:1.25;cursor:pointer}
+.pv span{display:block;font:12.5px var(--mono);white-space:pre;color:var(--t)}.pv small{color:var(--m);font-size:11px}
+.pv.f1{background:rgba(226,99,79,.16);border-color:#7a3d48}.pv.f2{background:rgba(226,99,79,.34);border-color:#c25a63}.pv.f1 small,.pv.f2 small{color:#ffc9c9}
 .pv.aqui{outline:2px solid #fff;outline-offset:1px}.pv.comum{opacity:.5;cursor:default}
-.pv small b{color:#5fe08a;font-weight:600}
-.leg{display:flex;gap:16px;flex-wrap:wrap;color:#8fa3cf;font-size:12px;margin:6px 0 0}.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
-.graf{margin-top:10px}.graf h3{margin:0 0 2px;font-size:12px;font-weight:600;color:#dfe6f5}.graf svg{display:block;width:100%;height:150px}
-.graf text{fill:#8fa3cf;font-size:10.5px}#dica{min-height:19px;color:#dfe6f5;font-size:12px;margin-top:6px}
-.nums{display:flex;gap:28px;flex-wrap:wrap;margin:4px 0 12px}.nums div b{display:block;font-size:20px;color:#fff;font-weight:600}.nums div{color:#8fa3cf;font-size:12px}
-table{border-collapse:collapse;width:100%;table-layout:fixed}td,th{text-align:left;vertical-align:top}#resp td:first-child{color:#8fa3cf}.fraco{color:#8fa3cf}
-#cenaCx{position:relative;height:440px;background:#070b16;border:1px solid #1b2747;border-radius:10px;margin-top:8px}#cv{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
-#cenaTx{min-height:20px;color:#dfe8ff;font-size:14px}#cenaN{position:absolute;top:12px;right:16px;text-align:right;color:#8fa3cf;font-size:12px;pointer-events:none}#cenaN b{display:block;font-size:26px;line-height:1.1;color:#fff;font-weight:600}
+.pv small b{color:var(--ok);font-weight:600}
+.leg{display:flex;gap:16px;flex-wrap:wrap;color:var(--m);font-size:12px;margin:6px 0 0}.leg i{display:inline-block;width:10px;height:10px;border-radius:0;margin-right:6px;vertical-align:-1px}
+.graf{margin-top:10px}.graf h3{margin:0 0 2px;font-size:12px;font-weight:600;color:var(--t)}.graf svg{display:block;width:100%;height:150px}
+.graf text{fill:var(--m);font-size:10.5px}#dica{min-height:19px;color:var(--t);font-size:12px;margin-top:6px}
+.nums{display:flex;gap:28px;flex-wrap:wrap;margin:4px 0 12px}.nums div b{display:block;font-size:20px;color:#fff;font-weight:600}.nums div{color:var(--m);font-size:12px}
+table{border-collapse:collapse;width:100%;table-layout:fixed}td,th{text-align:left;vertical-align:top}#resp td:first-child{color:var(--m)}.fraco{color:var(--m)}
+#cenaCx{position:relative;height:440px;background:var(--campo);border:1px solid var(--bl);border-radius:0;margin-top:8px}#cv{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+#cenaTx{min-height:20px;color:var(--t);font-size:14px}#cenaN{position:absolute;top:12px;right:16px;text-align:right;color:var(--m);font-size:12px;pointer-events:none}#cenaN b{display:block;font-size:26px;line-height:1.1;color:#fff;font-weight:600}
 @media(max-width:900px){body{display:block}.col,.dir{margin-bottom:12px}#form{position:static}}
 </style>
 <link rel="stylesheet" href="/panel.css">
@@ -331,10 +340,10 @@ table{border-collapse:collapse;width:100%;table-layout:fixed}td,th{text-align:le
 <div class="dir">
 <section class="col" id="sVazio"><h2>How it works</h2><p style="margin:0">The model walks the right answer word by word. Where the chance drops, it leaves the path: from there the pulse moves through layers and words, in both directions, and keeps only the edit that beats the random control. At the end the weights go back to the original.</p></section>
 <section class="col" id="sCena" hidden><h2>The pulse, live</h2><div id="cenaTx" role="status"></div><div id="cenaCx"><canvas id="cv"></canvas><div id="cenaN" hidden><b></b><span>chance of the right stretch</span></div></div>
-<div class="leg"><span><i style="background:#ff9d4d"></i>the model's answer</span><span><i style="background:#5db1ff"></i>right answer</span><span><i style="background:#fff"></i>word where it leaves the path</span><span id="legNovo" hidden><i style="background:#5fe08a"></i>the same word with the edit</span></div></section>
-<section class="col" id="sPal" hidden><h2>Right path, word by word</h2><p id="ondeSai"></p><div id="palavras"></div><div class="leg"><span><i style="background:#c25a63"></i>below 5%</span><span><i style="background:#7a3d48"></i>below 20%</span><span id="legDep" hidden><b style="color:#5fe08a">green</b> with the edit</span></div></section>
+<div class="leg"><span><i style="background:#ff9d4d"></i>the model's answer</span><span><i style="background:var(--realce)"></i>right answer</span><span><i style="background:#fff"></i>word where it leaves the path</span><span id="legNovo" hidden><i style="background:var(--ok)"></i>the same word with the edit</span></div></section>
+<section class="col" id="sPal" hidden><h2>Right path, word by word</h2><p id="ondeSai"></p><div id="palavras"></div><div class="leg"><span><i style="background:#c25a63"></i>below 5%</span><span><i style="background:#7a3d48"></i>below 20%</span><span id="legDep" hidden><b style="color:var(--ok)">green</b> with the edit</span></div></section>
 <section class="col" id="sCam" hidden><h2>Pulse through the layers</h2><p>How much the chance of the stretch grows when each layer is touched. Only what beats the random control stays.</p><p>In ablation, strength 1 erases the direction (directional ablation) and strength 2 inverts it (reflection). In amplification, the layer writes more of it.</p><p id="varre" hidden></p><div id="grafs"></div><div id="dica"></div>
-<div class="leg"><span><i style="background:#4da3ff"></i>ablation</span><span><i style="background:#ffc44d"></i>amplification</span><span><i style="background:#5d6f99"></i>random control</span><span><i style="background:#4da3ff;opacity:.35"></i>faded: not kept</span></div></section>
+<div class="leg"><span><i style="background:var(--realce)"></i>ablation</span><span><i style="background:#ffc44d"></i>amplification</span><span><i style="background:var(--m2)"></i>random control</span><span><i style="background:var(--realce);opacity:.35"></i>faded: not kept</span></div></section>
 <section class="col" id="sRes" hidden><h2>Result</h2><div class="nums" id="nums"></div><p id="partida" hidden><span>On top of the edit from:</span> <span id="qBase"></span></p><p id="ajuste"></p><p id="menor" hidden></p><details id="duvidas" hidden><summary></summary><p class="fraco">None of these answers has a right word or a wrong word, so the pulse did not approve the part. If one of them is right or wrong, add a word that shows it to the fields and run again.</p><div></div></details><table><thead><tr><th style="width:22%">Question</th><th id="cAntes">Original</th><th>With the edit</th><th>With the random control</th></tr></thead><tbody id="resp"></tbody></table></section>
 </div>
 <script>
@@ -377,8 +386,8 @@ function grafs(c){const vr=c.varredura||[],me=x=>Math.max(x.afrouxar,x.tensionar
   const bar=(x,g,cor,lar,op)=>{const a=y(g);return '<rect x="'+x+'" y="'+Math.min(a,z)+'" width="'+lar+'" height="'+Math.max(1,Math.abs(a-z))+'" rx="1.5" fill="'+cor+'" opacity="'+op+'"/>'};
   const vt=(c.voltas||[]).find(x=>x.volta==v);
   h+='<div class="graf"><h3>'+nomes[v]+(vt?': '+esc(pal(vt.palavra))+' <span class="fraco">'+vezes(vt.depois-vt.antes)+'</span>':'')+'</h3><svg viewBox="0 0 '+L+' '+A+'" preserveAspectRatio="none">'
-   +'<line x1="'+m.e+'" x2="'+(L-m.d)+'" y1="'+z+'" y2="'+z+'" stroke="#24345c"/>'
-   +r.map(x=>'<g data-k="'+v+','+x.camada+'"><rect x="'+X(x.camada)+'" y="0" width="'+lg+'" height="'+A+'" fill="transparent"/>'+bar(X(x.camada)+2,val(x),x.modo=='afrouxar'?'#4da3ff':'#ffc44d',lg*.5,x.fica?1:.35)+bar(X(x.camada)+3+lg*.5,x.acaso,'#5d6f99',lg*.25,1)+'</g>').join('')
+   +'<line x1="'+m.e+'" x2="'+(L-m.d)+'" y1="'+z+'" y2="'+z+'" stroke="#363636"/>'
+   +r.map(x=>'<g data-k="'+v+','+x.camada+'"><rect x="'+X(x.camada)+'" y="0" width="'+lg+'" height="'+A+'" fill="transparent"/>'+bar(X(x.camada)+2,val(x),x.modo=='afrouxar'?'#4da3ff':'#ffc44d',lg*.5,x.fica?1:.35)+bar(X(x.camada)+3+lg*.5,x.acaso,'#6a665e',lg*.25,1)+'</g>').join('')
    +'<text x="'+(m.e-6)+'" y="'+(y(mx)+8)+'" text-anchor="end">'+vezes(mx)+'</text><text x="'+(m.e-6)+'" y="'+(z+3)+'" text-anchor="end">×1</text>'
    +Array.from({length:N},(_,k)=>k%4?'':'<text x="'+(X(k)+lg/2)+'" y="'+(A-5)+'" text-anchor="middle">'+k+'</text>').join('')+'</svg></div>'}
  $('grafs').innerHTML=h;$('grafs').querySelectorAll('svg').forEach(s=>s.setAttribute('preserveAspectRatio','xMidYMid meet'))}
@@ -396,7 +405,7 @@ function resultado(c){const bq=E.casos.find(x=>x.id==c.base);$('partida').hidden
  $('resp').innerHTML=c.conferir_res.map(r=>'<tr><td>'+esc(r.pergunta)+'</td><td>'+mk(r,'antes')+esc(r.antes)+'</td>'+['depois','acaso'].map(k=>'<td>'+mk(r,k)+(r[k]==null?'<span class="fraco">-</span>':r[k]==r.antes?'<span class="fraco">'+(c.base?'same as the start':'same as the original')+'</span>':esc(r[k]))+'</td>').join('')+'</tr>').join('')}
 
 // the live scene: one line per word, from the input to the output, with the pulse moving over them. It only shows what was already measured
-const cena=(()=>{const cv=$('cv'),c=cv.getContext('2d'),AZ='#5db1ff',LA='#ff9d4d',VE='#5fe08a',COR={afrouxar:'#4da3ff',tensionar:'#ffc44d'},CZ='#8fa3cf';
+const cena=(()=>{const cv=$('cv'),c=cv.getContext('2d'),AZ='#5db1ff',LA='#ff9d4d',VE='#5fe08a',COR={afrouxar:'#4da3ff',tensionar:'#ffc44d'},CZ='#8f8b81';
 let id='',mapa=-1,J={},C={},N=0,M=[],fio=null,novo=null,rev=null,revNovo=null,lidos=0,fila=[],at=null,marcas={},faixas=[],conta=0,volta=-1,
  pos=null,viagem=null,ry=-.35,rx=.3,zoom=1,mao=false,ar=null,enq=null,suja=true,ult=0;
 const suave=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)},faixa=l=>l.length>1&&l[l.length-1]-l[0]==l.length-1?l[0]+' to '+l[l.length-1]:l.join(', ');
@@ -418,7 +427,7 @@ async function traz(q,ras){const m=await api('pulse_mapa',ras?{id:q,rascunho:1}:
  fio=pt==null||ras?null:M.find(x=>x.i==pt&&x.de!='dele')||null;const nv=l.find(x=>x.de=='agora'&&x.i==pt);if(nv&&!novo&&J.rodando)revNovo=t;novo=nv?nv.p:null;$('legNovo').hidden=!novo;suja=true}
 // the drawing
 function tela(){const r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(cv.width!=Math.round(W*r)||cv.height!=Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r);enq=null}c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,W,H);return[W,H]}
-function escreve(t,x,y,cor,al,tam){c.font='600 '+(tam||12)+'px "Segoe UI",system-ui';c.textAlign=al||'center';c.lineWidth=4;c.lineJoin='round';c.strokeStyle='#070b16';c.strokeText(t,x,y);c.fillStyle=cor;c.fillText(t,x,y)}
+function escreve(t,x,y,cor,al,tam){c.font='600 '+(tam||12)+'px "Segoe UI",system-ui';c.textAlign=al||'center';c.lineWidth=4;c.lineJoin='round';c.strokeStyle='#0d0d0d';c.strokeText(t,x,y);c.fillStyle=cor;c.fillText(t,x,y)}
 function des(t){const[W,H]=tela(),g=mao?ry:ry+.1*Math.sin(t/4200),R=1-Math.exp(-Math.min(400,Math.max(8,t-ult))/90);ult=t;for(const l of M)if(l.v!==l.p){let d=0;const v=l.p.map((p,k)=>{const x=p[0]-l.v[k][0],y=p[1]-l.v[k][1];d=Math.max(d,Math.abs(x),Math.abs(y));return[l.v[k][0]+x*R*.4,l.v[k][1]+y*R*.4]});l.v=d<.004?l.p:v;suja=true}let esc=.05;for(const l of M)for(const p of l.v)esc=Math.max(esc,Math.abs(p[0]),Math.abs(p[1]));
  const pr=(L,p)=>{const X=(L/Math.max(1,N-1)-.5)*2.3,Y=p[0]/esc*.8,Z=p[1]/esc*.8,x=X*Math.cos(g)+Z*Math.sin(g),z=-X*Math.sin(g)+Z*Math.cos(g),y=Y*Math.cos(rx)-z*Math.sin(rx),q=Y*Math.sin(rx)+z*Math.cos(rx),f=3.6/(3.6-q);return[x*f,-y*f]};
  let a=1e9,b=-1e9,d=1e9,e=-1e9;const cabe=z=>{a=Math.min(a,z[0]);b=Math.max(b,z[0]);d=Math.min(d,z[1]);e=Math.max(e,z[1])};
@@ -428,26 +437,26 @@ function des(t){const[W,H]=tela(),g=mao?ry:ry+.1*Math.sin(t/4200),R=1-Math.exp(-
  const sy=Math.min((W-90)/(b-a),(H-120)/Math.max(.05,e-d)),al=[sy,(a+b)/2,(d+e)/2,Math.min((W-90)/(b-a),sy*(perto?3:1.6))];if(!enq)enq=al;else for(let k=0;k<4;k++)enq[k]+=(al[k]-enq[k])*R*.4;
  const P=(L,p)=>{const q=pr(L,p);return[W/2+(q[0]-enq[1])*enq[3]*zoom,H/2+(q[1]-enq[2])*enq[0]*zoom]},em=(v,L)=>{const i=Math.max(0,Math.min(N-1,Math.floor(L))),j=Math.min(N-1,i+1),u=L-i;return v?[v[i][0]+(v[j][0]-v[i][0])*u,v[i][1]+(v[j][1]-v[i][1])*u]:[0,0]};
  const traco=(v,de,ate,cor,lar,op)=>{c.strokeStyle=cor;c.lineWidth=lar;c.globalAlpha=op;c.lineJoin='round';c.beginPath();c.moveTo(...P(de,em(v,de)));for(let L=Math.floor(de)+1;L<=ate;L++)c.lineTo(...P(L,em(v,L)));if(ate%1)c.lineTo(...P(ate,em(v,ate)));c.stroke();c.globalAlpha=1};
- traco(null,0,N-1,'#24345c',1,1);
+ traco(null,0,N-1,'#363636',1,1);
  // the two paths: each word enters in the order it was read
  const ordem=C.separa??1e9,F=fio&&fio.v;let ponta=null;for(const l of M){let ate=N-1;const u=(t-l.nasce)/700;if(u<=0)continue;if(u<1){ate=suave(u)*(N-1);ponta=[l,ate]}
-  const so1=C.separa==null||l.i>ordem;traco(l.v,0,ate,l.de=='dele'?LA:l.de=='certa'?AZ:'#7f93c4',so1?1.3:1,rev!=null?.45:so1?.3:.13)}
+  const so1=C.separa==null||l.i>ordem;traco(l.v,0,ate,l.de=='dele'?LA:l.de=='certa'?AZ:'#8f8b81',so1?1.3:1,rev!=null?.45:so1?.3:.13)}
  if(ponta){const z=P(ponta[1],em(ponta[0].v,ponta[1]));escreve(ponta[0].w.trim(),Math.max(50,Math.min(W-60,z[0])),z[1]-9,ponta[0].de=='dele'?'#ffb27a':'#8ec5ff')}if(rev!=null&&t>rev)rev=null;
  // the scan: a measured band is painted by how much it helped
  const mx=Math.max(.1,...(C.varredura||[]).map(x=>Math.max(x.afrouxar,x.tensionar)));
- for(const f of faixas){const v=Math.max(f.afrouxar,f.tensionar),k=f.camadas;c.lineCap='round';traco(F,k[0],k[k.length-1],v>.1?COR[f.afrouxar>=f.tensionar?'afrouxar':'tensionar']:'#5d6f99',v>.1?5+9*v/mx:3,Object.keys(marcas).length?.16:.55);c.lineCap='butt';if(v>.1&&!ks.length&&rev==null){const m=(k[0]+k[k.length-1])/2,z=P(m,em(F,m));escreve(vezes(v),z[0],z[1]+26,COR[f.afrouxar>=f.tensionar?'afrouxar':'tensionar'])}}
+ for(const f of faixas){const v=Math.max(f.afrouxar,f.tensionar),k=f.camadas;c.lineCap='round';traco(F,k[0],k[k.length-1],v>.1?COR[f.afrouxar>=f.tensionar?'afrouxar':'tensionar']:'#6a665e',v>.1?5+9*v/mx:3,Object.keys(marcas).length?.16:.55);c.lineCap='butt';if(v>.1&&!ks.length&&rev==null){const m=(k[0]+k[k.length-1])/2,z=P(m,em(F,m));escreve(vezes(v),z[0],z[1]+26,COR[f.afrouxar>=f.tensionar?'afrouxar':'tensionar'])}}
  if(F||C.distancia)traco(F,0,N-1,'#fff',2.4,rev!=null?.25:.95);
  if(novo){const u=revNovo!=null?(t-revNovo)/2600:1;if(u>=1)revNovo=null;traco(novo,0,Math.min(1,suave(u))*(N-1),VE,3.4,1)}
  const quadroEm=(L,cor,op)=>{c.strokeStyle=cor;c.globalAlpha=op;c.lineWidth=1.4;c.beginPath();[[1,1],[1,-1],[-1,-1],[-1,1],[1,1]].forEach((q,i)=>{const z=P(L,[q[0]*esc*.6,q[1]*esc*.6]);i?c.lineTo(...z):c.moveTo(...z)});c.stroke();c.globalAlpha=1};
  const T=at?null:testando(),so=at?at.e[0]=='parte'?at.e[1]:null:buscando()?(C.partes||[]).slice(-1)[0]:null;
  if(T&&T.faixa&&!at){const u=.5-.5*Math.cos(t/420);quadroEm(T.faixa[0]+(T.faixa[1]-T.faixa[0])*u,AZ,.8)}if(at&&at.e[0]=='faixa'){const k=at.e[1].camadas;quadroEm(k[0],'#fff',.5);quadroEm(k[k.length-1],'#fff',.5)}
  // the layers measured one by one
- let cima=0;for(const k of Object.keys(marcas).map(Number).sort((x,y)=>x-y)){const x=marcas[k],z=P(k,em(F,k)),usa=so?so.camadas.includes(k):x.fica;c.globalAlpha=so&&!usa?.3:1;c.beginPath();c.arc(...z,usa?7:3.5,0,7);c.fillStyle=x.fica||usa?COR[x.modo]:'#070b16';c.fill();c.strokeStyle=usa?'#fff':CZ;c.lineWidth=1.6;c.stroke();
+ let cima=0;for(const k of Object.keys(marcas).map(Number).sort((x,y)=>x-y)){const x=marcas[k],z=P(k,em(F,k)),usa=so?so.camadas.includes(k):x.fica;c.globalAlpha=so&&!usa?.3:1;c.beginPath();c.arc(...z,usa?7:3.5,0,7);c.fillStyle=x.fica||usa?COR[x.modo]:'#0d0d0d';c.fill();c.strokeStyle=usa?'#fff':CZ;c.lineWidth=1.6;c.stroke();
   if(usa){if(so&&buscando()&&!at){c.globalAlpha=.5+.5*Math.sin(t/180);c.beginPath();c.arc(...z,13,0,7);c.stroke();c.globalAlpha=1}escreve(String(k),z[0],z[1]+24,'#fff');if(x[x.modo]>0&&!so)escreve(vezes(x[x.modo]),z[0],z[1]-15-16*(cima++%2),COR[x.modo],'center',11)}c.globalAlpha=1}
  // the pulse
  if(T&&T.camada!=null)vai(T.camada,t);let L=pos;if(viagem){const u=(t-viagem.t)/520;L=viagem.de+(viagem.para-viagem.de)*suave(u);if(u>=1){pos=viagem.para;L=pos;viagem=null}}
  if(L!=null&&(T&&T.camada!=null||at&&at.e[0]=='camada')){const z=P(L,em(F,L)),q=c.createRadialGradient(...z,0,...z,34);q.addColorStop(0,'rgba(255,255,255,.95)');q.addColorStop(.25,'rgba(120,190,255,.7)');q.addColorStop(1,'rgba(77,163,255,0)');
-  if(viagem&&Math.abs(L-viagem.de)>.05){c.lineCap='round';traco(F,Math.min(L,viagem.de),Math.max(L,viagem.de),'#cfe6ff',6,.55);c.lineCap='butt'}c.fillStyle=q;c.beginPath();c.arc(...z,34,0,7);c.fill();
+  if(viagem&&Math.abs(L-viagem.de)>.05){c.lineCap='round';traco(F,Math.min(L,viagem.de),Math.max(L,viagem.de),'#e6e3dc',6,.55);c.lineCap='butt'}c.fillStyle=q;c.beginPath();c.arc(...z,34,0,7);c.fill();
   const cor=at?(at.e[1].fica?'#fff':CZ):AZ;for(const k of[0,.5]){const u=at?(t-at.t)/900-k*.5:(t/1100+k)%1;if(u>0&&u<1){c.globalAlpha=(1-u)*(at?1:.6);c.strokeStyle=cor;c.lineWidth=2.2;c.beginPath();c.arc(...z,10+u*(at?56:26),0,7);c.stroke()}}c.globalAlpha=1;if(!viagem)escreve(String(L),z[0],z[1]+30,'#fff','center',14)}
  c.font='12px "Segoe UI",system-ui';c.textAlign='center';c.fillStyle=CZ;for(const k of[0,1,2,3].map(i=>Math.round(l0+(l1-l0)*i/3)))c.fillText(k?(k==N-1?'output':'layer '+k):'input',P(k,[0,0])[0],H-10)}
 let tx='';function letreiro(){const f=frase();if(f!=tx){tx=f;$('cenaTx').textContent=f}const v=Object.keys(marcas).length;$('cenaN').hidden=!v||!!(C.fim&&!C.placar);if(v){$('cenaN').firstChild.textContent=vezes(conta);$('cenaN').lastChild.textContent=C.fim&&!at?'chance of the right stretch':['chance of the right stretch','chance of the words ahead','chance of the words behind'][volta]}}
@@ -477,23 +486,23 @@ body{margin:14px}
 #q{flex:1;min-width:220px}
 #dois{display:grid;grid-template-columns:minmax(210px,280px) minmax(0,1fr) 310px;gap:14px;align-items:start}
 @media(max-width:1050px){#dois{grid-template-columns:minmax(210px,300px) minmax(0,1fr)}#lado{grid-column:1/-1}}@media(max-width:760px){#dois{grid-template-columns:1fr}}
-.cx{border:1px solid #1b2747;border-radius:10px;padding:12px 14px;background:#0d1730}
+.cx{border:1px solid var(--bl);border-radius:0;padding:12px 14px;background:var(--caixa)}
 .cx h3{margin:0 0 8px;font-size:15px;color:#fff}
 #cam{max-height:62vh;overflow:auto;margin:0 -6px}
-.c1{display:flex;width:100%;gap:8px;align-items:center;padding:3px 6px;border:0;background:transparent;border-radius:5px;text-align:left;font-variant-numeric:tabular-nums}
-.c1:hover{background:#16234a}.c1 i{width:11px;height:11px;border-radius:50%;flex:none;border:1px solid #35508f}.c1.p i{background:#ff5a5a;border-color:#ff5a5a}
-.c1 b{width:24px;font-weight:500}.c1 u{flex:1;height:7px;border-radius:4px;background:#101b38;overflow:hidden;text-decoration:none}.c1 u span{display:block;height:100%;background:#3a7bd5}
-.c1 em{width:48px;text-align:right;font-style:normal;color:#8fa3cf;font-size:12px}
-.c1.a{background:#4a3410;outline:1px solid #ffa64d}.c1.a u span{background:#ffa64d}
-#onde{font-size:16px;color:#fff;min-height:24px;margin-bottom:8px}#onde.par{color:#ffd166}#err{color:#ff7a7a}
-.rr{display:grid;grid-template-columns:100px 1fr;gap:6px 10px}#txt,#bas{white-space:pre-wrap;min-height:26px;max-height:150px;overflow:auto;line-height:1.6;color:#e6ecff}#txt mark{background:#a33a3a;color:#fff}#bas mark{background:#5b3a16;color:#ffd2a6}#cmp{margin-top:6px;color:#fff}
-#pv div{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid #1b2747;color:#8fa3cf}#pv .ok{color:#fff}#pv b{font-weight:400;font-variant-numeric:tabular-nums}#pv .ok b{color:#6fdc8c}
-#reg{max-height:44vh;overflow:auto}#reg div{padding:4px 0;border-bottom:1px solid #1b2747;color:#fff}#reg .p{color:#8ec5ff}#reg small{display:block;color:#8fa3cf;font-variant-numeric:tabular-nums}
+.c1{display:flex;width:100%;gap:8px;align-items:center;padding:3px 6px;border:0;background:transparent;border-radius:0;text-align:left;font-variant-numeric:tabular-nums}
+.c1:hover{background:var(--bl)}.c1 i{width:11px;height:11px;border-radius:50%;flex:none;border:1px solid var(--b2)}.c1.p i{background:#ff5a5a;border-color:#ff5a5a}
+.c1 b{width:24px;font-weight:500}.c1 u{flex:1;height:7px;border-radius:0;background:var(--caixa);overflow:hidden;text-decoration:none}.c1 u span{display:block;height:100%;background:var(--m)}
+.c1 em{width:48px;text-align:right;font-style:normal;color:var(--m);font-size:12px}
+.c1.a{background:#4a3410;outline:1px solid var(--realce)}.c1.a u span{background:var(--realce)}
+#onde{font-size:16px;color:#fff;min-height:24px;margin-bottom:8px}#onde.par{color:#ffd166}#err{color:var(--er)}
+.rr{display:grid;grid-template-columns:100px 1fr;gap:6px 10px}#txt,#bas{white-space:pre-wrap;min-height:26px;max-height:150px;overflow:auto;line-height:1.6;color:var(--t)}#txt mark{background:#a33a3a;color:#fff}#bas mark{background:#5b3a16;color:#ffd2a6}#cmp{margin-top:6px;color:#fff}
+#pv div{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--bl);color:var(--m)}#pv .ok{color:#fff}#pv b{font-weight:400;font-variant-numeric:tabular-nums}#pv .ok b{color:#6fdc8c}
+#reg{max-height:44vh;overflow:auto}#reg div{padding:4px 0;border-bottom:1px solid var(--bl);color:#fff}#reg .p{color:var(--realce)}#reg small{display:block;color:var(--m);font-variant-numeric:tabular-nums}
 #est{overflow-x:auto}#vals{width:100%;font-variant-numeric:tabular-nums}#vals input{width:110px}
-.cz{color:#8fa3cf}
+.cz{color:var(--m)}
 </style>
 <link rel="stylesheet" href="/panel.css?9">
-</head><body>
+<style>/* main button */#ir{background:var(--realce)!important;border-color:var(--realce)!important;color:var(--sobre)!important;font-weight:600}</style></head><body>
 <div class="l"><input id="q" maxlength="1500" placeholder="Question" aria-label="Question"><button id="ir">Run</button><button id="pausa">Pause</button><button id="cont">Continue</button><button id="passo">Next layer</button><button id="fim">Stop</button></div>
 <div id="onde" role="status"></div><div id="err" role="alert"></div>
 <div id="dois">
@@ -557,22 +566,22 @@ $('esc').onclick=cmd('escalar',()=>({fator:$('fat').value,fluxo:$('fl').value}))
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Agent sandbox - Live weights</title>
 <style>
-body{font:12px Tahoma,Verdana,sans-serif;background:#f0f0f0;color:#000;margin:8px}
-fieldset{border:1px solid #a0a0a0;margin:0 0 8px;padding:6px 8px;background:#f0f0f0}
+body{font:12px var(--fonte);background:var(--t);color:#000;margin:8px}
+fieldset{border:1px solid var(--m);margin:0 0 8px;padding:6px 8px;background:var(--t)}
 legend{padding:0 4px}
 table{border-collapse:collapse;background:#fff;width:100%}
-th,td{border:1px solid #c8c8c8;padding:2px 6px;text-align:left;vertical-align:top}
-th{background:#e4e4e4;font-weight:normal}
-button{font:12px Tahoma;padding:2px 10px;margin-right:4px}
-textarea,input{font:12px Consolas,monospace;box-sizing:border-box}
-.num{text-align:right;font-family:Consolas,monospace}
-.ok{color:#006400}.ruim{color:#b00000}.cinza{color:#666}
-.barra{height:14px;background:#fff;border:1px solid #a0a0a0;position:relative}
-.barra div{height:100%;background:#3a7bd5}
+th,td{border:1px solid var(--t);padding:2px 6px;text-align:left;vertical-align:top}
+th{background:var(--t);font-weight:normal}
+button{font:12px var(--fonte);padding:2px 10px;margin-right:4px}
+textarea,input{font:12px var(--mono);box-sizing:border-box}
+.num{text-align:right;font-family:var(--mono)}
+.ok{color:#006400}.ruim{color:#b00000}.cinza{color:var(--m2)}
+.barra{height:14px;background:#fff;border:1px solid var(--m);position:relative}
+.barra div{height:100%;background:var(--realce)}
 .linha{display:flex;gap:8px;align-items:center;margin:4px 0}
 .grade{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-pre{background:#fff;border:1px solid #c8c8c8;padding:4px;margin:4px 0;white-space:pre-wrap;max-height:180px;overflow:auto}
-a{color:#00008b}
+pre{background:#fff;border:1px solid var(--t);padding:4px;margin:4px 0;white-space:pre-wrap;max-height:180px;overflow:auto}
+a{color:var(--b)}
 </style>
 <link rel="stylesheet" href="/panel.css?5">
 </head><body>
@@ -670,8 +679,8 @@ async function gVer(){let s;try{s=await api('sandbox_estado?de='+gDe)}catch(e){r
  const x=s.sessao;if(!x.id)return;if(x.id!==gId){gId=x.id;gDe=0;gTxt='';if(s.total&&!s.falas.length)return gVer()}
  $('gP').disabled=!x.rodando;$('gs').textContent=(x.rodando?(x.sonda?'running ':x.aguardando?'waiting for you · ':'it is working · '):'ended ')+x.id+' · '+(x.segundos||0)+' s of '+x.limite+' · '+x.pedidos+' requests to the model · edits: '+(Object.entries(x.usos||{}).map(([k,v])=>k+' '+v).join(', ')||'none');
  for(const f of s.falas){const t=f.k=='sonda'?f.x.sonda.map(t=>(t.passou?'PASSED  ':'BROKE   ')+t.teste+' -> '+(t.conseguiu?'succeeded':'failed')+' ('+t.detalhe+')').join('\n')+'\n':(f.k=='ia'?'AI: ':f.k=='tu'?'YOU: ':f.k=='pensa'?'  reasoning: ':f.k=='chamou'?'  called ':f.k=='voltou'?'  returned: ':f.k=='fim'?'  -- ':'')+f.x+'\n';
-  gTxt+=f.k=='pensa'||f.k=='voltou'||f.k=='fim'?'<span style="color:#8fa3cf">'+gEsc(t)+'</span>':f.k=='tu'?'<b>'+gEsc(t)+'</b>':gEsc(t)}
- gDe+=s.falas.length;const p=s.parcial&&s.parcial.x?'<span style="color:'+(s.parcial.k=='pensa'?'#8fa3cf':'inherit')+'">'+gEsc((s.parcial.k=='pensa'?'  reasoning: ':'AI: ')+s.parcial.x)+' ▌</span>':'';
+  gTxt+=f.k=='pensa'||f.k=='voltou'||f.k=='fim'?'<span style="color:#8f8b81">'+gEsc(t)+'</span>':f.k=='tu'?'<b>'+gEsc(t)+'</b>':gEsc(t)}
+ gDe+=s.falas.length;const p=s.parcial&&s.parcial.x?'<span style="color:'+(s.parcial.k=='pensa'?'#8f8b81':'inherit')+'">'+gEsc((s.parcial.k=='pensa'?'  reasoning: ':'AI: ')+s.parcial.x)+' ▌</span>':'';
  const h=gTxt+p;if(h!==gUlt){gUlt=h;const b=$('gl'),noFim=b.scrollTop+b.clientHeight>=b.scrollHeight-40;b.innerHTML=h;if(noFim)b.scrollTop=1e9}
  $('gd').disabled=$('gE').disabled=!x.rodando||!!x.sonda}
 async function jz(r,msg,c){if(!confirm(msg))return;$('jzs').textContent='running… (do not close the page)';try{const j=await api(r,c);$('jzr').style.display='';$('jzr').textContent=j.texto;$('jzs').textContent='finished'}catch(e){$('jzs').textContent='';$('erro').textContent=e.message}jzVer()}
@@ -686,21 +695,21 @@ ver();setInterval(ver,2000);gVer();setInterval(gVer,1500);
 <style>
 body{margin:14px}
 .linha{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
-.cartao{border:1px solid #1b2747;border-radius:10px;padding:14px 16px;margin-bottom:12px;background:#0d1730}
-.cartao.on{border-color:#ffa64d;box-shadow:0 0 0 1px rgba(255,166,77,.35)}
+.cartao{border:1px solid var(--bl);border-radius:0;padding:14px 16px;margin-bottom:12px;background:var(--caixa)}
+.cartao.on{border-color:var(--realce);box-shadow:0 0 0 1px rgba(242,164,58,.35)}
 .cartao h3{margin:0;font-size:16px;color:#fff;display:flex;align-items:center;gap:10px}
 .cartao h3 span{flex:1}
-.liga{position:relative;width:44px;height:24px;border-radius:12px;background:#24345c;border:0;padding:0;cursor:pointer;flex:none}
-.liga::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#8fa3cf;transition:left .15s}
-.liga.on{background:#ffa64d}.liga.on::after{left:23px;background:#fff}
-.grupo{margin:14px 0 4px;color:#8fa3cf;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
-.item{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid #1b2747;border-radius:8px;margin-bottom:6px;background:#0b1428;cursor:pointer}
-.item.on{border-color:#3a7bd5}
+.liga{position:relative;width:44px;height:24px;border-radius:0;background:var(--b);border:0;padding:0;cursor:pointer;flex:none}
+.liga::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--m);transition:left .15s}
+.liga.on{background:var(--realce)}.liga.on::after{left:23px;background:#fff}
+.grupo{margin:14px 0 4px;color:var(--m);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+.item{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid var(--bl);border-radius:0;margin-bottom:6px;background:var(--fundo);cursor:pointer}
+.item.on{border-color:var(--t)}
 .item input{margin-top:3px;flex:none;width:16px;height:16px}
-.item b{color:#fff;font-weight:600}.item small{display:block;color:#8fa3cf;margin-top:2px}
-.sim{color:#5fe08a}.nao{color:#ff7a7a}.meio{color:#ffd166}
-#barra{height:8px;border-radius:5px;background:#0b1224;border:1px solid #1b2747;overflow:hidden;margin:6px 0 12px}
-#barra div{height:100%;width:0;background:linear-gradient(90deg,#3a7bd5,#5fd0ff)}
+.item b{color:#fff;font-weight:600}.item small{display:block;color:var(--m);margin-top:2px}
+.sim{color:var(--ok)}.nao{color:var(--er)}.meio{color:#ffd166}
+#barra{height:8px;border-radius:0;background:var(--fundo);border:1px solid var(--bl);overflow:hidden;margin:6px 0 12px}
+#barra div{height:100%;width:0;background:var(--realce)}
 </style>
 <link rel="stylesheet" href="/panel.css?9">
 </head><body>
@@ -714,7 +723,7 @@ async function api(r,c){const o=c?{method:'POST',headers:{'Content-Type':'applic
  const x=await fetch('/api/'+r,o);const j=await x.json();if(!x.ok)throw new Error(j.erro||'error');return j}
 let ult='';
 function tela(s){const n=s.itens.filter(i=>i.marcado).length,oc=s.job.rodando?'disabled':'';
- let h='<div class="cartao '+(s.ligada?'on':'')+'"><h3><button class="liga '+(s.ligada?'on':'')+'" onclick="cfg({ligada:'+(s.ligada?0:1)+'})"></button><span>Inject when the model reloads</span><span class="'+(s.ligada?'':'cinza')+'" style="flex:none;font-size:12px;font-weight:400;'+(s.ligada?'color:#ffa64d':'')+'">'+(s.ligada?'on':'off')+'</span></h3>'+
+ let h='<div class="cartao '+(s.ligada?'on':'')+'"><h3><button class="liga '+(s.ligada?'on':'')+'" onclick="cfg({ligada:'+(s.ligada?0:1)+'})"></button><span>Inject when the model reloads</span><span class="'+(s.ligada?'':'cinza')+'" style="flex:none;font-size:12px;font-weight:400;'+(s.ligada?'color:#f2a43a':'')+'">'+(s.ligada?'on':'off')+'</span></h3>'+
   '<div class="cinza" style="margin-top:8px">'+esc(s.vivo.estado||'')+(s.vivo.modelo?' · '+esc(s.vivo.modelo):'')+(s.carga_quando?' · load seen on '+esc(s.carga_quando):'')+' · '+s.editados+' tensor(s) edited now'+(s.vivo.erro?' · <span class="nao">'+esc(s.vivo.erro)+'</span>':'')+'</div>'+
   (s.ligada&&!n?'<div class="meio" style="margin-top:6px">On, but nothing is ticked below: nothing will be injected.</div>':'')+
   '<div class="cinza" style="margin-top:6px">While any injected change is active, the model stays closed to other programs (exclusive window), as with any edit.</div></div>';
@@ -743,35 +752,35 @@ ver();setInterval(ver,2000);
 <html lang="en"><head><meta charset="utf-8"><title>State map - Live weights</title>
 <style>
 html,body{height:100%;margin:0}
-body{font:12px Tahoma,Verdana,sans-serif;background:#070b16;color:#dfe6f5;display:flex;flex-direction:column;overflow:hidden}
-#topo{display:flex;gap:8px;align-items:center;padding:8px 10px;background:#0d1426;border-bottom:1px solid #1d2a4a}
-#topo input{flex:1;font:12px Tahoma;padding:5px 7px;background:#0a1020;border:1px solid #2a3b66;color:#dfe6f5;border-radius:3px}
-button{font:12px Tahoma;padding:5px 12px;background:#1b2a50;border:1px solid #35508f;color:#dfe6f5;border-radius:3px;cursor:pointer}
-button:hover{background:#253970}button:disabled{opacity:.45;cursor:default}
+body{font:12px var(--fonte);background:var(--campo);color:var(--t);display:flex;flex-direction:column;overflow:hidden}
+#topo{display:flex;gap:8px;align-items:center;padding:8px 10px;background:var(--fundo);border-bottom:1px solid var(--bl)}
+#topo input{flex:1;font:12px var(--fonte);padding:5px 7px;background:var(--fundo);border:1px solid var(--b);color:var(--t);border-radius:0}
+button{font:12px var(--fonte);padding:5px 12px;background:var(--bl);border:1px solid var(--b2);color:var(--t);border-radius:0;cursor:pointer}
+button:hover{background:var(--b)}button:disabled{opacity:.45;cursor:default}
 #meio{flex:1;display:flex;min-height:0}
 #tela{flex:1;position:relative;min-width:0}
 canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
-#lado{width:310px;background:#0d1426;border-left:1px solid #1d2a4a;padding:10px;overflow:auto;box-sizing:border-box}
+#lado{width:310px;background:var(--fundo);border-left:1px solid var(--bl);padding:10px;overflow:auto;box-sizing:border-box}
 #lado h3{margin:0 0 6px;font-size:13px;font-weight:bold;color:#fff}
 #lado .q{font-size:13px;line-height:1.4;margin-bottom:8px}
-.cx{background:#0a1020;border:1px solid #1d2a4a;border-radius:4px;padding:8px;margin:8px 0}
-.cx input[type=text]{width:100%;box-sizing:border-box;font:12px Tahoma;padding:5px 7px;background:#070b16;border:1px solid #2a3b66;color:#dfe6f5;border-radius:3px;margin:4px 0}
-.rot{color:#8fa3cf}.ok{color:#5fe08a}.ruim{color:#ff7b7b}
-.viz{display:block;padding:3px 0;color:#9fc0ff;cursor:pointer;text-decoration:none}.viz:hover{color:#fff}
+.cx{background:var(--fundo);border:1px solid var(--bl);border-radius:0;padding:8px;margin:8px 0}
+.cx input[type=text]{width:100%;box-sizing:border-box;font:12px var(--fonte);padding:5px 7px;background:var(--campo);border:1px solid var(--b);color:var(--t);border-radius:0;margin:4px 0}
+.rot{color:var(--m)}.ok{color:var(--ok)}.ruim{color:var(--er)}
+.viz{display:block;padding:3px 0;color:var(--t);cursor:pointer;text-decoration:none}.viz:hover{color:#fff}
 .bola{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px}
-#leg{position:absolute;left:10px;bottom:10px;background:rgba(13,20,38,.85);border:1px solid #1d2a4a;border-radius:4px;padding:6px 9px;line-height:1.7}
-#cont{position:absolute;left:10px;top:10px;color:#8fa3cf;line-height:1.6}
+#leg{position:absolute;left:10px;bottom:10px;background:rgba(22,22,22,.85);border:1px solid var(--bl);border-radius:0;padding:6px 9px;line-height:1.7}
+#cont{position:absolute;left:10px;top:10px;color:var(--m);line-height:1.6}
 #cont b{color:#fff;font-size:20px;font-weight:normal}
-#dica{position:absolute;pointer-events:none;background:rgba(13,20,38,.95);border:1px solid #35508f;border-radius:4px;padding:5px 8px;display:none;max-width:280px;line-height:1.4}
-#barra{height:3px;background:#3a7bd5;width:0;transition:width .4s}
-</style></head><body>
+#dica{position:absolute;pointer-events:none;background:rgba(22,22,22,.95);border:1px solid var(--b2);border-radius:0;padding:5px 8px;display:none;max-width:280px;line-height:1.4}
+#barra{height:3px;background:var(--realce);width:0;transition:width .4s}
+</style><style>/* main button */#bMap{background:var(--realce)!important;border-color:var(--realce)!important;color:var(--sobre)!important;font-weight:600}</style><link rel="stylesheet" href="/panel.css?9"></head><body>
 <div id="topo"><input id="np" placeholder="Map a new question (short answers work best). E.g.: What is the capital of Spain? Answer with one word." onkeydown="if(event.key=='Enter')mapear()">
 <button id="bMap" onclick="mapear()">Map</button><span id="passo" class="rot"></span></div>
 <div id="barra"></div>
 <div id="meio">
 <div id="tela"><canvas id="c"></canvas>
 <div id="cont"><b id="n">0</b> mapped points<br><span id="sub"></span></div>
-<div id="leg"><span class="bola" style="background:#4da3ff"></span>mapped &nbsp; <span class="bola" style="background:#ffa64d"></span>swap on &nbsp; <span class="bola" style="background:#8d96ab"></span>swap off<br>
+<div id="leg"><span class="bola" style="background:var(--realce)"></span>mapped &nbsp; <span class="bola" style="background:var(--realce)"></span>swap on &nbsp; <span class="bola" style="background:var(--m2)"></span>swap off<br>
 <span id="legG"></span><span class="rot">close = similar states · line = most similar neighbour · drag to move, scroll to zoom</span></div>
 <div id="dica"></div></div>
 <div id="lado"><h3>Point</h3><div class="rot">Click a point on the map to see the question and its neighbours, and to swap the answer.</div></div>
@@ -784,20 +793,20 @@ async function api(r,c){const o=c?{method:'POST',headers:{'Content-Type':'applic
 let cru='',P=[],sel=null,hov=null,Z=1,OX=0,OY=0,novo={},vistos=null,job={},T0=performance.now();
 const PALETA=['#5fe08a','#c58cff','#ffd35c','#ff7eb6','#5fd0ff','#ff9d5c'],GR={};
 function corGrupo(g){if(!(g in GR))GR[g]=PALETA[Object.keys(GR).length%PALETA.length];return GR[g]}
-const cor=p=>p.troca?(p.troca.ligada?'#ffa64d':'#8d96ab'):(p.grupo?corGrupo(p.grupo):'#4da3ff');
+const cor=p=>p.troca?(p.troca.ligada?'#f2a43a':'#6a665e'):(p.grupo?corGrupo(p.grupo):'#4da3ff');
 function tam(){const r=cv.parentElement.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;g.setTransform(d,0,0,d,0,0);cv._w=r.width;cv._h=r.height}
 function pos(p){const s=Math.min(cv._w,cv._h)*0.42*Z;return [cv._w/2+OX+p.xy[0]*s,cv._h/2+OY-p.xy[1]*s]}
 function desenha(){const w=cv._w,h=cv._h,t=(performance.now()-T0)/1000;g.clearRect(0,0,w,h);
- const gr=g.createRadialGradient(w/2,h/2,0,w/2,h/2,Math.max(w,h)*0.7);gr.addColorStop(0,'#101a36');gr.addColorStop(1,'#070b16');g.fillStyle=gr;g.fillRect(0,0,w,h);
+ const gr=g.createRadialGradient(w/2,h/2,0,w/2,h/2,Math.max(w,h)*0.7);gr.addColorStop(0,'#191919');gr.addColorStop(1,'#0d0d0d');g.fillStyle=gr;g.fillRect(0,0,w,h);
  const xy=P.map(pos);
  for(let i=0;i<P.length;i++)for(const [j,c] of P[i].viz.slice(0,3)){if(!xy[j])continue;const dest=sel!=null&&(i==sel||j==sel)||hov!=null&&(i==hov||j==hov);
-  g.strokeStyle=dest?'rgba(160,200,255,.85)':'rgba(90,130,220,'+Math.max(.06,(c-.7)*1.1).toFixed(2)+')';g.lineWidth=dest?1.6:1;g.beginPath();g.moveTo(xy[i][0],xy[i][1]);g.lineTo(xy[j][0],xy[j][1]);g.stroke()}
+  g.strokeStyle=dest?'rgba(203,200,193,.85)':'rgba(128,125,118,'+Math.max(.06,(c-.7)*1.1).toFixed(2)+')';g.lineWidth=dest?1.6:1;g.beginPath();g.moveTo(xy[i][0],xy[i][1]);g.lineTo(xy[j][0],xy[j][1]);g.stroke()}
  for(let i=0;i<P.length;i++){const p=P[i],[x,y]=xy[i],c=cor(p),r=(i==sel?9:i==hov?8:6)+(novo[p.id]?3*Math.abs(Math.sin(t*3)):0);
   const gl=g.createRadialGradient(x,y,0,x,y,r*4);gl.addColorStop(0,c+'aa');gl.addColorStop(1,c+'00');g.fillStyle=gl;g.beginPath();g.arc(x,y,r*4,0,7);g.fill();
   g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill();
   if(i==sel){g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(x,y,r+4+Math.sin(t*4),0,7);g.stroke()}
-  if(p.troca&&p.troca.ligada){g.strokeStyle='#ffa64d';g.lineWidth=1.5;g.beginPath();g.arc(x,y,r+3,0,7);g.stroke()}
-  g.fillStyle=i==sel||i==hov?'#fff':'rgba(223,230,245,.8)';g.font=(i==sel?'bold ':'')+'12px Tahoma';
+  if(p.troca&&p.troca.ligada){g.strokeStyle='#f2a43a';g.lineWidth=1.5;g.beginPath();g.arc(x,y,r+3,0,7);g.stroke()}
+  g.fillStyle=i==sel||i==hov?'#fff':'rgba(229,226,219,.8)';g.font=(i==sel?'bold ':'')+'12px Bahnschrift,Segoe UI,sans-serif';
   g.fillText(p.troca&&p.troca.ligada?p.resposta+' → '+p.troca.nova:(p.resposta||'?'),x+r+5,y+4)}
  requestAnimationFrame(desenha)}
 function acha(mx,my){let m=null,md=14;P.forEach((p,i)=>{const [x,y]=pos(p),d=Math.hypot(x-mx,y-my);if(d<md){md=d;m=i}});return m}
@@ -849,31 +858,31 @@ window.onresize=tam;tam();desenha();ver();setInterval(ver,2000);
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Tensor names - Live weights</title>
 <style>
-body{font:12px Tahoma,Verdana,sans-serif;background:#f0f0f0;color:#000;margin:8px}
-fieldset{border:1px solid #a0a0a0;margin:0 0 8px;padding:6px 8px;background:#f0f0f0}
+body{font:12px var(--fonte);background:var(--t);color:#000;margin:8px}
+fieldset{border:1px solid var(--m);margin:0 0 8px;padding:6px 8px;background:var(--t)}
 legend{padding:0 4px}
 table{border-collapse:collapse;background:#fff;width:100%}
-th,td{border:1px solid #c8c8c8;padding:4px 6px;text-align:left;vertical-align:top}
-th{background:#e4e4e4;font-weight:normal}
-button{font:12px Tahoma;padding:2px 10px;margin-right:4px}
-input[type=text]{font:12px Tahoma;box-sizing:border-box;padding:3px 4px;width:100%}
-.ok{color:#006400}.ruim{color:#b00000}.cinza{color:#666}
-.barra{height:14px;background:#fff;border:1px solid #a0a0a0;flex:1}
-.barra div{height:100%;background:#3a7bd5}
+th,td{border:1px solid var(--t);padding:4px 6px;text-align:left;vertical-align:top}
+th{background:var(--t);font-weight:normal}
+button{font:12px var(--fonte);padding:2px 10px;margin-right:4px}
+input[type=text]{font:12px var(--fonte);box-sizing:border-box;padding:3px 4px;width:100%}
+.ok{color:#006400}.ruim{color:#b00000}.cinza{color:var(--m2)}
+.barra{height:14px;background:#fff;border:1px solid var(--m);flex:1}
+.barra div{height:100%;background:var(--realce)}
 .linha{display:flex;gap:8px;align-items:center;margin:4px 0}
 .nome{font-size:13px;font-weight:bold}
-.tec{font:11px Consolas,monospace;color:#444}
-tr.sem td{background:#fafafa}
-.ev{background:#f7f9fd;font-size:11.5px}.ev td{border-color:#dde3ee}
+.tec{font:11px var(--mono);color:var(--b)}
+tr.sem td{background:var(--t)}
+.ev{background:var(--t);font-size:11.5px}.ev td{border-color:var(--t)}
 .dif{background:#fdeeee}
-a{color:#00c;cursor:pointer;text-decoration:underline}
+a{color:var(--b2);cursor:pointer;text-decoration:underline}
 
-.selo{display:inline-block;border-radius:4px;padding:1px 6px;background:#16213f;border:1px solid var(--b);color:var(--m)}
+.selo{display:inline-block;border-radius:0;padding:1px 6px;background:var(--bl);border:1px solid var(--b);color:var(--m)}
 .selo.colapso,.selo.menos{color:var(--er);border-color:var(--er)}.selo.mais{color:var(--ok);border-color:var(--ok)}
 .selo.colapso{font-weight:bold}
 </style>
 <link rel="stylesheet" href="/panel.css?5">
-</head><body>
+<style>/* main button */#bRegra{background:var(--realce)!important;border-color:var(--realce)!important;color:var(--sobre)!important;font-weight:600}</style></head><body>
 <fieldset><legend>Tensor and layer names</legend>
 <div class="linha"><button id="bRegra" onclick="medirRegras()">Measure and name by the rules</button><button hidden id="bTodos" onclick="rodar()">Let the model name the missing ones</button><button hidden id="bRef" onclick="rodar(null,1)">Redo all</button>
 <span id="resumo"></span><span class="barra"><div id="pct" style="width:0"></div></span></div>
@@ -938,12 +947,12 @@ ver();setInterval(ver,2000);
 <meta charset="utf-8">
 <title>Live weights</title>
 <style>
-:root { color-scheme:light; --f:#f0f0f0; --b:#a0a0a0; --bl:#d4d4d4; --t:#000; --m:#555; --sel:#0078d7; --ok:#0a7a22; --er:#c00000; }
+:root { color-scheme:light; --f:var(--t); --b:var(--m); --bl:var(--t); --t:#000; --m:var(--b2); --sel:var(--b2); --ok:#0a7a22; --er:#c00000; }
 * { box-sizing:border-box; }
 html,body { height:100%; margin:0; }
 body { background:var(--f); color:var(--t); font:12px/1.3 Tahoma,"Segoe UI",sans-serif; display:grid; grid-template-rows:auto 1fr auto; }
 input, select, textarea, button { font:12px Tahoma,"Segoe UI",sans-serif; color:#000; }
-.lista td, #grade td, #grade th { font-family:Consolas,"Courier New",monospace; font-size:12px; }
+.lista td, #grade td, #grade th { font-family:var(--mono); font-size:12px; }
 header { display:flex; gap:8px; align-items:center; padding:4px 8px; border-bottom:1px solid var(--b); }
 header .ico { width:26px; height:26px; border:2px solid #2a7a2a; background:#fff; display:grid; place-items:center; font-weight:bold; color:#2a7a2a; }
 header .proc { flex:1; min-width:0; text-align:center; border:1px solid var(--b); background:#fff; padding:3px 8px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
@@ -954,40 +963,40 @@ fieldset > legend span { font-weight:normal; color:var(--m); }
 .corpo { overflow:auto; min-height:0; flex:1; background:#fff; border-top:1px solid var(--bl); }
 .barra { display:flex; flex-wrap:wrap; gap:4px; align-items:center; padding:4px 6px; }
 .fraco { color:var(--m); }
-input, select, textarea { background:#fff; border:1px solid #7a7a7a; padding:2px 4px; }
+input, select, textarea { background:#fff; border:1px solid var(--m2); padding:2px 4px; }
 input[type=number] { width:80px; } input.c { width:58px; } input[type=checkbox] { margin:0; vertical-align:middle; }
-button { background:#e1e1e1; border:1px solid #adadad; padding:3px 10px; cursor:pointer; white-space:nowrap; }
-button:hover { background:#e5f1fb; border-color:var(--sel); } button:disabled { color:#999; cursor:default; background:#e1e1e1; border-color:#ccc; }
+button { background:var(--t); border:1px solid var(--m); padding:3px 10px; cursor:pointer; white-space:nowrap; }
+button:hover { background:var(--t); border-color:var(--sel); } button:disabled { color:var(--m); cursor:default; background:var(--t); border-color:var(--t); }
 button.aba.on { background:#fff; font-weight:bold; }
 table { border-collapse:collapse; width:100%; }
 th { position:sticky; top:0; background:var(--f); text-align:left; font-weight:normal; padding:2px 6px; border-right:1px solid var(--bl); border-bottom:1px solid var(--b); z-index:1; white-space:nowrap; }
 td { padding:1px 6px; white-space:nowrap; }
-tr.cl { cursor:pointer; } tr.cl:hover td { background:#e5f1fb; } tr.sel td { background:var(--sel) !important; color:#fff !important; } tr.sel td * { color:#fff !important; }
+tr.cl { cursor:pointer; } tr.cl:hover td { background:var(--t); } tr.sel td { background:var(--sel) !important; color:#fff !important; } tr.sel td * { color:#fff !important; }
 td.n, th.n { text-align:right; } .ed { color:var(--er); } .at { color:var(--ok); font-weight:bold; } tr.ativo td { background:#e3f6e6; }
-.tag { font:10.5px Tahoma; padding:0 4px; border:1px solid var(--bl); color:var(--m); margin-left:4px; background:#fff; }
+.tag { font:10.5px var(--fonte); padding:0 4px; border:1px solid var(--bl); color:var(--m); margin-left:4px; background:#fff; }
 #lista { grid-column:1; grid-row:1; } #visor { grid-column:2; grid-row:1; } #dir { grid-column:3; grid-row:1; display:grid; grid-template-rows:minmax(0,1fr) auto; gap:6px; min-height:0; }
 #tabela { grid-column:1 / span 2; grid-row:2; } #teste { grid-column:3; grid-row:2; }
-#tCorpo td { padding:2px 6px; border-bottom:1px solid #eee; }
+#tCorpo td { padding:2px 6px; border-bottom:1px solid var(--t); }
 #grade { border-collapse:separate; border-spacing:1px; width:100%; }
 #grade th { position:static; text-align:right; padding:1px 5px; background:none; border:0; color:var(--m); }
 #grade td { text-align:right; padding:2px 5px; border:1px solid transparent; cursor:pointer; }
 #grade td.mud { border-color:var(--er); color:var(--er); font-weight:bold; } #grade td.alvo { outline:2px solid var(--sel); }
 #grade td input { width:74px; padding:0 2px; text-align:right; }
 .inativo { opacity:.35; }
-#imgCx { position:relative; flex:1; min-height:60px; margin:0 6px; background:#101214; border:1px solid var(--b); overflow:hidden; }
+#imgCx { position:relative; flex:1; min-height:60px; margin:0 6px; background:var(--fundo); border:1px solid var(--b); overflow:hidden; }
 #iCv { position:absolute; inset:0; width:100%; height:100%; image-rendering:pixelated; cursor:crosshair; }
-#iSel { position:absolute; border:1px solid #fff; background:rgba(77,163,255,.3); pointer-events:none; display:none; }
-#aCv { width:calc(100% - 12px); margin:0 6px; height:84px; flex:none; image-rendering:pixelated; display:block; cursor:crosshair; background:#101214; border:1px solid var(--b); }
+#iSel { position:absolute; border:1px solid #fff; background:rgba(242,164,58,.3); pointer-events:none; display:none; }
+#aCv { width:calc(100% - 12px); margin:0 6px; height:84px; flex:none; image-rendering:pixelated; display:block; cursor:crosshair; background:var(--fundo); border:1px solid var(--b); }
 .est { color:var(--m); padding:3px 6px; } .est b { color:#000; font-weight:normal; }
 .chip { display:inline-block; padding:0 5px; margin:1px; border:1px solid #2f7a45; cursor:pointer; color:var(--ok); background:#fff; } .chip:hover { background:#e3f6e6; } .chip.aqui { background:#2f7a45; color:#fff; }
 footer { padding:3px 8px; border-top:1px solid var(--b); color:var(--m); min-height:22px; } footer.ok { color:var(--ok); } footer.er { color:var(--er); font-weight:bold; }
 textarea { width:100%; resize:vertical; flex:none; }
 #teste .barra > * { flex:none; }
-.resp { white-space:pre-wrap; background:#fff; border:1px solid #7a7a7a; padding:4px; min-height:34px; margin-top:2px; }
+.resp { white-space:pre-wrap; background:#fff; border:1px solid var(--m2); padding:4px; min-height:34px; margin-top:2px; }
 .rot { color:var(--m); margin-top:5px; }
 #fundo { position:fixed; inset:0; background:rgba(0,0,0,.35); display:none; z-index:10; align-items:center; justify-content:center; }
-#dlg { background:var(--f); border:1px solid #444; box-shadow:4px 4px 0 rgba(0,0,0,.3); width:min(1360px,96vw); max-height:94vh; display:flex; flex-direction:column; }
-#dlg h3 { margin:0; padding:5px 8px; background:var(--sel); color:#fff; font:bold 12px Tahoma; display:flex; justify-content:space-between; }
+#dlg { background:var(--f); border:1px solid var(--b); box-shadow:4px 4px 0 rgba(0,0,0,.3); width:min(1360px,96vw); max-height:94vh; display:flex; flex-direction:column; }
+#dlg h3 { margin:0; padding:5px 8px; background:var(--sel); color:#fff; font:bold 12px var(--fonte); display:flex; justify-content:space-between; }
 #dlg h3 a { color:#fff; cursor:pointer; padding:0 6px; }
 #dCorpo { padding:8px; overflow:auto; display:grid; grid-template-columns:330px minmax(0,1fr); gap:10px; }
 .passo { font-weight:bold; margin:8px 0 3px; } .passo:first-child { margin-top:0; }
@@ -999,7 +1008,7 @@ textarea { width:100%; resize:vertical; flex:none; }
 </style>
 <link rel="stylesheet" href="/panel.css?9">
 
-</head>
+<style>/* main button */#bEdit,button[onclick="operar()"]{background:var(--realce)!important;border-color:var(--realce)!important;color:var(--sobre)!important;font-weight:600}</style></head>
 <body class="editor">
 <header>
   <div class="proc"><span id="pMod">–</span> · <span id="pAch">–</span> editable tensors · <span id="pGb">–</span> GB · edited now: <b id="pEd" class="ed">0</b><span id="pPid" style="display:none"></span></div>
@@ -1261,7 +1270,7 @@ async function imagem() {
   const cv = $('iCv'), bin = atob(d.dados), c = cv.getContext('2d');
   cv.width = d.w; cv.height = d.h;
   const im = c.createImageData(d.w, d.h), px = im.data, dif = d.modo === 'diff', frc = d.modo === 'forca';
-  const RAMPA = [[6,10,20],[24,44,120],[36,120,190],[60,200,190],[255,211,92],[255,255,255]];
+  const RAMPA = [[13,13,13],[24,44,120],[36,120,190],[60,200,190],[255,211,92],[255,255,255]];
   const rampa = f => { const p = Math.min(0.9999, Math.max(0, f)) * (RAMPA.length - 1), i = Math.floor(p), u = p - i, A = RAMPA[i], Bc = RAMPA[i + 1]; return [A[0] + (Bc[0] - A[0]) * u, A[1] + (Bc[1] - A[1]) * u, A[2] + (Bc[2] - A[2]) * u]; };
   for (let i = 0; i < bin.length; i++) {
     let v = bin.charCodeAt(i); if (v > 127) v -= 256;
@@ -1423,8 +1432,8 @@ async function perguntar() {
 }
 function desenhaAtiv(aviso) {
   const cv = $('aCv'), c = cv.getContext('2d'), L = ativ ? ativ.mapa.length : 48, E = ativ ? ativ.mapa[0].length : 512, lw = cv.width / E, lh = cv.height / L;
-  c.fillStyle = '#060a14'; c.fillRect(0, 0, cv.width, cv.height);
-  c.fillStyle = 'rgba(143,163,207,.07)'; for (let y = 0; y < L; y += 2) c.fillRect(0, y * lh, cv.width, lh);
+  c.fillStyle = '#0d0d0d'; c.fillRect(0, 0, cv.width, cv.height);
+  c.fillStyle = 'rgba(144,141,134,.07)'; for (let y = 0; y < L; y += 2) c.fillRect(0, y * lh, cv.width, lh);
   let t = '<b>Activation of the last question:</b> ' + (aviso || 'ask a question in "Test on the model"');
   if (ativ) {
     let mx = 0, usados = 0; ativ.mapa.forEach(l => l.forEach(v => { if (v > mx) mx = v; if (v > 0) usados++; }));
@@ -1465,30 +1474,30 @@ tudo().catch(() => {}).then(() => { const p = localStorage.getItem('pedido_weigh
 <style>
 body{margin:14px}
 .linha{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
-.cartao{border:1px solid #1b2747;border-radius:10px;padding:14px 16px;margin-bottom:12px;background:#0d1730}
-.cartao.on{border-color:#ffa64d;box-shadow:0 0 0 1px rgba(255,166,77,.35)}
+.cartao{border:1px solid var(--bl);border-radius:0;padding:14px 16px;margin-bottom:12px;background:var(--caixa)}
+.cartao.on{border-color:var(--realce);box-shadow:0 0 0 1px rgba(242,164,58,.35)}
 .cartao h3{margin:0;font-size:16px;color:#fff;display:flex;align-items:center;gap:10px}
 .cartao h3 span{flex:1}
-.liga{position:relative;width:44px;height:24px;border-radius:12px;background:#24345c;border:0;padding:0;cursor:pointer;flex:none}
-.liga::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#8fa3cf;transition:left .15s}
-.liga.on{background:#ffa64d}.liga.on::after{left:23px;background:#fff}
+.liga{position:relative;width:44px;height:24px;border-radius:0;background:var(--b);border:0;padding:0;cursor:pointer;flex:none}
+.liga::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--m);transition:left .15s}
+.liga.on{background:var(--realce)}.liga.on::after{left:23px;background:#fff}
 .liga:disabled{opacity:.45;cursor:default}
 .corpo{display:grid;grid-template-columns:minmax(300px,1fr) minmax(420px,1.5fr);gap:18px;margin-top:12px;align-items:start}
 @media(max-width:900px){.corpo{grid-template-columns:1fr}}
-.num{font-size:26px;font-weight:600;color:#fff;font-family:system-ui,sans-serif !important}.num small{font-family:system-ui,sans-serif !important;font-size:13px;font-weight:400;color:#8fa3cf}
-.sim{color:#5fe08a}.nao{color:#ff7a7a}.meio{color:#ffd166}
+.num{font-size:26px;font-weight:600;color:#fff;font-family:var(--fonte) !important}.num small{font-family:var(--fonte) !important;font-size:13px;font-weight:400;color:var(--m)}
+.sim{color:var(--ok)}.nao{color:var(--er)}.meio{color:#ffd166}
 td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 td .cinza{display:block;font-size:12px}
-.bar{display:inline-block;vertical-align:middle;width:90px;height:8px;border-radius:4px;background:#0b1224;border:1px solid #1b2747;overflow:hidden;margin-right:8px}
+.bar{display:inline-block;vertical-align:middle;width:90px;height:8px;border-radius:0;background:var(--fundo);border:1px solid var(--bl);overflow:hidden;margin-right:8px}
 .bar i{display:block;height:100%}
 .arv{display:grid;grid-template-columns:auto repeat(48,minmax(0,1fr));gap:2px;align-items:center;font-size:12px}
-.arv .r{color:#8fa3cf;padding-right:8px;white-space:nowrap}
-.arv .c{height:14px;border-radius:2px}
-.arv .v{background:#2f9e62}.arv .p{background:transparent;border:1px dashed #c9743a;box-sizing:border-box}.arv .x{background:#111a30}
-.arv .e{color:#55668f;font-size:10px;text-align:center}
-.leg{display:flex;gap:14px;margin-top:8px;color:#8fa3cf;font-size:12px;flex-wrap:wrap}.leg i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-2px;margin-right:5px}
-#barra{height:8px;border-radius:5px;background:#0b1224;border:1px solid #1b2747;overflow:hidden;margin:6px 0 12px}
-#barra div{height:100%;width:0;background:linear-gradient(90deg,#3a7bd5,#5fd0ff)}
+.arv .r{color:var(--m);padding-right:8px;white-space:nowrap}
+.arv .c{height:14px;border-radius:0}
+.arv .v{background:#2f9e62}.arv .p{background:transparent;border:1px dashed #c9743a;box-sizing:border-box}.arv .x{background:var(--caixa)}
+.arv .e{color:var(--b2);font-size:10px;text-align:center}
+.leg{display:flex;gap:14px;margin-top:8px;color:var(--m);font-size:12px;flex-wrap:wrap}.leg i{display:inline-block;width:12px;height:12px;border-radius:0;vertical-align:-2px;margin-right:5px}
+#barra{height:8px;border-radius:0;background:var(--fundo);border:1px solid var(--bl);overflow:hidden;margin:6px 0 12px}
+#barra div{height:100%;width:0;background:var(--realce)}
 </style>
 <link rel="stylesheet" href="/panel.css?9">
 </head><body>
@@ -1506,9 +1515,9 @@ function linha(rot,ex,a,t){const c=cor(a,t);return '<tr><td>'+esc(rot)+(ex?' <sp
 function arvore(s,p){let h='<div class="arv"><div></div>';for(let c=0;c<48;c++)h+='<div class="e">'+(c%6==0?c:'')+'</div>';
  for(const [f,rot] of s.familias){const tem=s.tem[f]||[],cut=p.grade[f]||[];h+='<div class="r">'+esc(rot)+'</div>';
   for(let c=0;c<48;c++)h+='<div class="c '+(cut.includes(c)?'p':(tem.includes(c)?'v':'x'))+'" title="'+esc(rot)+', layer '+c+': '+(cut.includes(c)?'pruned':(tem.includes(c)?'kept':'does not exist in this layer'))+'"></div>'}
- return h+'</div><div class="leg"><span><i style="background:#2f9e62"></i>kept</span><span><i style="border:1px dashed #c9743a;box-sizing:border-box"></i>pruned</span><span><i style="background:#111a30"></i>does not exist in this layer</span><span>columns = layers 0 to 47</span></div>'}
+ return h+'</div><div class="leg"><span><i style="background:#2f9e62"></i>kept</span><span><i style="border:1px dashed #c9743a;box-sizing:border-box"></i>pruned</span><span><i style="background:#191919"></i>does not exist in this layer</span><span>columns = layers 0 to 47</span></div>'}
 function cartao(s,p,oc){const pct=Math.round(100*p.n/s.total);
- return '<div class="cartao '+(p.ligado?'on':'')+'"><h3><button class="liga '+(p.ligado?'on':'')+'" '+oc+' onclick="ligar(\''+p.id+'\','+(p.ligado?0:1)+')"></button><span>'+esc(p.nome)+'</span><span class="'+(p.ligado?'':'cinza')+'" style="flex:none;font-size:12px;font-weight:400;'+(p.ligado?'color:#ffa64d':'')+'">'+(p.ligado?'on':'off')+'</span></h3>'+
+ return '<div class="cartao '+(p.ligado?'on':'')+'"><h3><button class="liga '+(p.ligado?'on':'')+'" '+oc+' onclick="ligar(\''+p.id+'\','+(p.ligado?0:1)+')"></button><span>'+esc(p.nome)+'</span><span class="'+(p.ligado?'':'cinza')+'" style="flex:none;font-size:12px;font-weight:400;'+(p.ligado?'color:#f2a43a':'')+'">'+(p.ligado?'on':'off')+'</span></h3>'+
   '<div style="margin-top:8px">'+esc(p.faz)+'</div><div class="corpo"><div><div class="num">'+p.n+' <small>of '+s.total+' parts pruned ('+pct+'%)</small></div>'+
   '<div class="cinza" style="margin:10px 0 4px">New sums, never seen by the pruning</div><table>'+s.niveis.map(n=>linha(n[0]+'. '+n[1],n[2],p.novas[n[0]],20)).join('')+linha('General knowledge','capital, colour, animal',p.gerais,10)+'</table></div>'+
   '<div><div class="cinza" style="margin-bottom:6px">What was removed, by part type and layer</div>'+arvore(s,p)+'</div></div></div>'}
@@ -1537,28 +1546,28 @@ body{margin:14px}
 textarea{width:100%;box-sizing:border-box;min-height:190px;resize:vertical;margin-top:6px}
 input.n{width:80px}
 .conta{font-size:12px;margin-top:4px}
-.conta b{color:#dfe6f5}
-#barra{height:8px;border-radius:5px;background:#0b1224;border:1px solid #1b2747;overflow:hidden;margin-top:6px}
-#barra div{height:100%;width:0;background:linear-gradient(90deg,#3a7bd5,#5fd0ff)}
-.selo{display:inline-block;padding:6px 14px;border-radius:8px;font-size:17px;font-weight:700;letter-spacing:.3px}
-.selo.sim{background:rgba(70,200,120,.16);color:#5fe08a;border:1px solid rgba(70,200,120,.5)}
-.selo.nao{background:rgba(255,90,90,.14);color:#ff7a7a;border:1px solid rgba(255,90,90,.5)}
-.selo.meio{background:rgba(255,166,77,.14);color:#ffa64d;border:1px solid rgba(255,166,77,.5)}
+.conta b{color:var(--t)}
+#barra{height:8px;border-radius:0;background:var(--fundo);border:1px solid var(--bl);overflow:hidden;margin-top:6px}
+#barra div{height:100%;width:0;background:var(--realce)}
+.selo{display:inline-block;padding:6px 14px;border-radius:0;font-size:17px;font-weight:700;letter-spacing:.3px}
+.selo.sim{background:rgba(70,200,120,.16);color:var(--ok);border:1px solid rgba(70,200,120,.5)}
+.selo.nao{background:rgba(255,90,90,.14);color:var(--er);border:1px solid rgba(255,90,90,.5)}
+.selo.meio{background:rgba(242,164,58,.14);color:var(--realce);border:1px solid rgba(242,164,58,.5)}
 .placar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
-.placar > div{border:1px solid #1b2747;border-radius:10px;padding:10px 12px;background:#0d1730}
-.placar h5{margin:0 0 6px;font-size:13px;color:#8fa3cf;font-weight:500}
+.placar > div{border:1px solid var(--bl);border-radius:0;padding:10px 12px;background:var(--caixa)}
+.placar h5{margin:0 0 6px;font-size:13px;color:var(--m);font-weight:500}
 .placar .v{font-size:20px;font-weight:600;color:#fff}
-.placar .v.sim{color:#5fe08a}.placar .v.nao{color:#ff7a7a}
-.placar small{display:block;color:#8fa3cf;margin-top:2px}
+.placar .v.sim{color:var(--ok)}.placar .v.nao{color:var(--er)}
+.placar small{display:block;color:var(--m);margin-top:2px}
 .hist td{font-size:12.5px}
 </style>
 <link rel="stylesheet" href="/panel.css?9">
-</head><body>
+<style>/* main button */#bJ{background:var(--realce)!important;border-color:var(--realce)!important;color:var(--sobre)!important;font-weight:600}</style></head><body>
 <fieldset><legend>Approval of an edit</legend>
-<div class="cinza">Whoever creates the edit is not the one who approves it. The judge turns on only this edit on a clean model, measures it on questions that were not used in the fit and decides. From each list it sets aside 3 in every 10 as <b style="color:#dfe6f5">held-out</b>: they only run if training passes, run once and are then spent.</div>
+<div class="cinza">Whoever creates the edit is not the one who approves it. The judge turns on only this edit on a clean model, measures it on questions that were not used in the fit and decides. From each list it sets aside 3 in every 10 as <b style="color:var(--t)">held-out</b>: they only run if training passes, run once and are then spent.</div>
 <div class="linha"><label>Edit</label><select id="ed" onchange="troca()" style="min-width:320px"></select><span id="desc" class="cinza"></span></div>
 <div class="tres">
- <div><h4>Must change</h4><div class="cinza">Questions whose answer has to become <b id="esp" style="color:#ffa64d"></b>.</div><textarea id="alvo"></textarea><div class="conta cinza" id="c_alvo"></div></div>
+ <div><h4>Must change</h4><div class="cinza">Questions whose answer has to become <b id="esp" style="color:var(--realce)"></b>.</div><textarea id="alvo"></textarea><div class="conta cinza" id="c_alvo"></div></div>
  <div><h4>Similar ones that must not change</h4><div class="cinza">Neighbors of the target: same format, outside the edit.</div><textarea id="parecidas"></textarea><div class="conta cinza" id="c_parecidas"></div></div>
  <div><h4>General ones that must not change</h4><div class="cinza">Questions with no relation at all to the edit.</div><textarea id="gerais"></textarea><div class="conta cinza" id="c_gerais"></div></div>
 </div>
@@ -1583,7 +1592,7 @@ function corpo(){const c={chave:$('ed').value,meta:$('meta').value,queda:$('qued
 function poe(e){G.forEach(g=>$(g).value=e.listas[g].join('\n'));$('meta').value=e.meta;$('queda').value=e.queda;$('orc').value=e.orcamento;posto=e.chave+':'+e.versao}
 function contas(e){G.forEach(g=>{const c=e.contas[g];
   $('c_'+g).innerHTML='<b>'+c.treino+'</b> training · <b>'+c.reservadas+'</b> held-out'+(c.gastas?' · '+c.gastas+' spent':'')+(c.ajuste?' · <span class="ruim">'+c.ajuste+' discarded (used in the fit)</span>':'')});
- $('custo').innerHTML='questions to the model · this judgment uses <b style="color:'+(e.custo>e.orcamento?'#ff7a7a':'#dfe6f5')+'">'+e.custo+'</b>';
+ $('custo').innerHTML='questions to the model · this judgment uses <b style="color:'+(e.custo>e.orcamento?'#ff7a7a':'#e6e3dc')+'">'+e.custo+'</b>';
  $('esp').textContent='"'+e.esperado+'"';$('desc').textContent=e.tipo+': '+e.descricao}
 function grupo(t,r,g,p){if(!r)return '<small>did not run</small>';const x=r[g];if(x.pct==null)return '<small>no questions</small>';
  if(g=='alvo'){const ok=x.pct>=p.meta;return '<div class="v '+(ok?'sim':'nao')+'">'+x.ok+' of '+x.n+'</div><small>'+v(x.pct)+'% changed (goal '+v(p.meta)+'%)'+(x.ja?' · '+x.ja+' already answered the word':'')+'</small>'}
@@ -1596,7 +1605,7 @@ function veredito(e){const vs=e.vereditos;if(!vs.length)return 'No judgment yet.
  const fases=[['treino','Training, direct answer'],['amostragem','Training, with sampling (temperature 0.6)'],['reservado','Held-out (ran once; now spent)']];
  for(const [f,rot] of fases){if(f=='amostragem'&&!a.amostragem&&!a.falsas)continue;h+='<div class="cinza" style="margin-top:12px">'+rot+'</div><div class="placar">'+G.map(g=>'<div><h5>'+nomes[g]+'</h5>'+grupo(f,a[f],g,a)+'</div>').join('')+'</div>';
   if(f=='amostragem'&&a.falsas){const pior=Math.max(...a.falsas.map(x=>x.pct||0)),ok=pior<a.meta;h+='<div class="cinza" style="margin-top:12px">Fake edits (same row, same size, random direction)</div><div class="placar"><div style="grid-column:span 3"><h5>Must change, with each fake edit</h5><div class="v '+(ok?'sim':'nao')+'">'+a.falsas.map(x=>x.ok+' of '+x.n).join(' · ')+'</div><small>'+(ok?'A random change of the same size does not do what the edit does: the effect comes from the direction.':'A random change of the same size does the same: the effect does not come from the direction.')+'</small></div></div>'}}
- if(a.n_falhas)h+='<details open><summary style="cursor:pointer;color:#4da3ff">'+a.n_falhas+' questions outside the rule</summary><table><tr><th>Phase</th><th>List</th><th>Question</th><th>Original</th><th>With the edit</th></tr>'+
+ if(a.n_falhas)h+='<details open><summary style="cursor:pointer;color:#f2a43a">'+a.n_falhas+' questions outside the rule</summary><table><tr><th>Phase</th><th>List</th><th>Question</th><th>Original</th><th>With the edit</th></tr>'+
   a.falhas.map(l=>'<tr><td>'+(l.fase=='treino'?'training':'held-out')+'</td><td>'+nomes[l.grupo]+'</td><td>'+esc(l.pergunta)+'</td><td>'+esc(l.antes)+'</td><td class="ruim">'+esc(l.depois)+'</td></tr>').join('')+'</table></details>';
  if(vs.length>1)h+='<div class="cinza" style="margin-top:12px">Previous judgments</div><table class="hist">'+vs.slice(1).map(x=>'<tr><td>'+esc(x.quando)+'</td><td>'+esc(x.resultado)+'</td><td>target '+(x.treino?x.treino.alvo.ok+' of '+x.treino.alvo.n:'–')+' in training'+(x.reservado?', '+x.reservado.alvo.ok+' of '+x.reservado.alvo.n+' in held-out':'')+'</td></tr>').join('')+'</table>';
  return h}
@@ -1629,21 +1638,21 @@ ver();setInterval(ver,2000);
 body{margin:14px}
 .linha{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
 textarea{width:100%;box-sizing:border-box;min-height:130px;resize:vertical;margin-top:6px}
-.cartao{border:1px solid #1b2747;border-radius:10px;padding:14px 16px;margin-bottom:12px;background:#0d1730}
-.cartao.on{border-color:#ffa64d;box-shadow:0 0 0 1px rgba(255,166,77,.35)}
+.cartao{border:1px solid var(--bl);border-radius:0;padding:14px 16px;margin-bottom:12px;background:var(--caixa)}
+.cartao.on{border-color:var(--realce);box-shadow:0 0 0 1px rgba(242,164,58,.35)}
 .cartao h3{margin:0;font-size:16px;color:#fff;display:flex;align-items:center;gap:10px}
 .cartao h3 span{flex:1}
-.liga{position:relative;width:44px;height:24px;border-radius:12px;background:#24345c;border:0;padding:0;cursor:pointer;flex:none}
-.liga::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#8fa3cf;transition:left .15s}
-.liga.on{background:#ffa64d}.liga.on::after{left:23px;background:#fff}
+.liga{position:relative;width:44px;height:24px;border-radius:0;background:var(--b);border:0;padding:0;cursor:pointer;flex:none}
+.liga::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--m);transition:left .15s}
+.liga.on{background:var(--realce)}.liga.on::after{left:23px;background:#fff}
 .placar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
-.placar > div{border:1px solid #1b2747;border-radius:10px;padding:10px 12px;background:#0b1428}
-.placar h5{margin:0 0 6px;font-size:13px;color:#8fa3cf;font-weight:500}
+.placar > div{border:1px solid var(--bl);border-radius:0;padding:10px 12px;background:var(--fundo)}
+.placar h5{margin:0 0 6px;font-size:13px;color:var(--m);font-weight:500}
 .placar .v{font-size:22px;font-weight:600;color:#fff}
-.placar small{display:block;color:#8fa3cf;margin-top:2px}
-.sim{color:#5fe08a}.nao{color:#ff7a7a}
-#barra{height:8px;border-radius:5px;background:#0b1224;border:1px solid #1b2747;overflow:hidden;margin:6px 0 12px}
-#barra div{height:100%;width:0;background:linear-gradient(90deg,#3a7bd5,#5fd0ff)}
+.placar small{display:block;color:var(--m);margin-top:2px}
+.sim{color:var(--ok)}.nao{color:var(--er)}
+#barra{height:8px;border-radius:0;background:var(--fundo);border:1px solid var(--bl);overflow:hidden;margin:6px 0 12px}
+#barra div{height:100%;width:0;background:var(--realce)}
 td.n{text-align:right;font-variant-numeric:tabular-nums}
 </style>
 <link rel="stylesheet" href="/panel.css?9">
@@ -1662,7 +1671,7 @@ function braco(t,r,base,n){const d=base&&r.tokens!=null&&t!='Original model'?Mat
  return '<div><h5>'+t+'</h5><div class="v">'+m(r.tokens)+' tokens'+(d==null?'':' <span class="'+(d<0?'sim':'nao')+'" style="font-size:15px">'+(d>0?'+':'')+d+'%</span>')+'</div><small><span class="'+(r.certas==n?'sim':(base&&r.certas<base.certas?'nao':''))+'">'+r.certas+' of '+n+' correct</span>'+(r.limite?' · <span class="nao">'+r.limite+' hit the limit</span>':' · none hit the limit')+'</small></div>'}
 function cel(x){return x?'<td class="n">'+m(x.tokens)+(x.limite?' <span class="nao">(limit)</span>':'')+'</td><td class="'+(x.certo?'sim':'nao')+'">'+esc(x.ultimo||'–')+'</td>':'<td></td><td></td>'}
 function cartao(r,oc){const md=r.medida,ed=(md&&md.edicao&&Object.keys(md.edicao).length?md.edicao:r.edicao)||{};
- let h='<div class="cartao '+(r.ligada?'on':'')+'"><h3><button class="liga '+(r.ligada?'on':'')+'" '+oc+' onclick="ligar(\''+r.id+'\','+(r.ligada?0:1)+')"></button><span>'+esc(r.nome)+'</span><span class="'+(r.ligada?'':'cinza')+'" style="flex:none;font-size:12px;font-weight:400;'+(r.ligada?'color:#ffa64d':'')+'">'+(r.ligada?'on':'off')+'</span></h3>'+
+ let h='<div class="cartao '+(r.ligada?'on':'')+'"><h3><button class="liga '+(r.ligada?'on':'')+'" '+oc+' onclick="ligar(\''+r.id+'\','+(r.ligada?0:1)+')"></button><span>'+esc(r.nome)+'</span><span class="'+(r.ligada?'':'cinza')+'" style="flex:none;font-size:12px;font-weight:400;'+(r.ligada?'color:#f2a43a':'')+'">'+(r.ligada?'on':'off')+'</span></h3>'+
   '<div style="margin-top:8px">'+esc(r.faz)+'</div><div class="cinza" style="margin-top:4px">Source: '+esc(r.fonte)+' · changes '+r.alvos.map(esc).join(' and ')+'</div>';
  const ks=Object.keys(ed);if(ks.length)h+='<div class="cinza" style="margin-top:4px">Edit size: '+ks.map(k=>esc(k.replace('.ffn_down_shexp.weight','').replace('blk.','layer '))+' changed '+v(ed[k].mudou_pct)+'% ('+v(ed[k].sobra_pct)+'% of the direction left after quantization)').join(' · ')+'</div>';
  if(md){const s=md.resumo;h+='<div class="cinza" style="margin-top:12px">Measurement of '+esc(md.quando)+' · '+md.n+' questions, with thinking, up to '+m(md.limite)+' tokens each</div><div class="placar">'+braco('Original model',s.original,null,md.n)+braco('With the recipe',s.receita,s.original,md.n)+braco('Control: random direction',s.acaso,s.original,md.n)+'</div>'+
@@ -1690,24 +1699,24 @@ ver();setInterval(ver,2000);
 body{margin:14px}
 .linha{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
 textarea{width:100%;box-sizing:border-box;min-height:110px;resize:vertical;margin-top:6px}
-.num{display:inline-flex;width:22px;height:22px;border-radius:50%;background:#3a7bd5;color:#fff;align-items:center;justify-content:center;font-size:12px;font-weight:700;margin-right:6px}
+.num{display:inline-flex;width:22px;height:22px;border-radius:0;background:none;border:1px solid var(--b);color:var(--m);align-items:center;justify-content:center;font-size:12px;font-weight:700;margin-right:6px}
 .placar{display:flex;gap:26px;margin:10px 0;flex-wrap:wrap}
 .placar b{display:block;font-size:20px;color:#fff;font-weight:600}
-.sim{color:#5fe08a}.nao{color:#ff7a7a}.meio{color:#ffa64d}
-#barra{height:8px;border-radius:5px;background:#0b1224;border:1px solid #1b2747;overflow:hidden;margin:6px 0 12px}
-#barra div{height:100%;width:0;background:linear-gradient(90deg,#3a7bd5,#5fd0ff)}
+.sim{color:var(--ok)}.nao{color:var(--er)}.meio{color:var(--realce)}
+#barra{height:8px;border-radius:0;background:var(--fundo);border:1px solid var(--bl);overflow:hidden;margin:6px 0 12px}
+#barra div{height:100%;width:0;background:var(--realce)}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
-#cv{width:100%;display:block;border-radius:8px;background:#060a14;cursor:crosshair}
+#cv{width:100%;display:block;border-radius:0;background:var(--campo);cursor:crosshair}
 #dica{min-height:20px;margin:6px 0}
 .duas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
-.selo{display:inline-block;padding:2px 9px;border-radius:6px;font-size:12px;font-weight:600}
+.selo{display:inline-block;padding:2px 9px;border-radius:0;font-size:12px;font-weight:600}
 .selo.sim{background:rgba(70,200,120,.16);border:1px solid rgba(70,200,120,.5)}
 .selo.nao{background:rgba(255,90,90,.14);border:1px solid rgba(255,90,90,.5)}
-.selo.meio{background:rgba(143,163,207,.12);border:1px solid #2a3a63;color:#8fa3cf}
-details summary{cursor:pointer;color:#4da3ff}
+.selo.meio{background:rgba(144,141,134,.12);border:1px solid var(--b);color:var(--m)}
+details summary{cursor:pointer;color:var(--realce)}
 </style>
 <link rel="stylesheet" href="/panel.css?9">
-</head><body>
+<style>/* main button */#bBase,#bVar{background:var(--realce)!important;border-color:var(--realce)!important;color:var(--sobre)!important;font-weight:600}</style></head><body>
 <div class="linha" style="margin-top:0"><span id="passo" class="cinza">The working order: measure the intact model, scan the weights for candidates, test each candidate against a control and only then give it a name.</span></div>
 <div id="barra"><div id="pct"></div></div>
 <div class="duas">
@@ -1732,20 +1741,20 @@ const m=n=>Number(n).toLocaleString('en-US'),v=n=>String(n);
 async function api(r,c){const o=c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{};
  const x=await fetch('/api/'+r,o);const j=await x.json();if(!x.ok)throw new Error(j.erro||'error');return j}
 let S=null,ult='',posto=false,FAM=[],geo=null;
-const RAMPA=[[10,16,34],[24,44,120],[36,120,190],[60,200,190],[255,211,92],[255,255,255]];
+const RAMPA=[[13,13,13],[24,44,120],[36,120,190],[60,200,190],[255,211,92],[255,255,255]];
 function cor(f){const p=Math.min(.9999,Math.max(0,f))*(RAMPA.length-1),i=Math.floor(p),u=p-i,A=RAMPA[i],B=RAMPA[i+1];return 'rgb('+[0,1,2].map(k=>Math.round(A[k]+(B[k]-A[k])*u)).join(',')+')'}
 function vered(t){const c=t.veredito.startsWith('promising')?'sim':(t.veredito.startsWith('essential')?'nao':'meio');return '<span class="selo '+c+'">'+esc(t.veredito)+'</span>'}
 function mapa(){const vr=S.varredura,cv=$('cv');if(!vr){cv.height=10;return}
  FAM=Object.entries(vr.familias).filter(([f,x])=>x.camadas.length>=6).sort((a,b)=>(b[1].edit-a[1].edit)||a[0].localeCompare(b[0]));
  const W=cv.clientWidth,rot=230,ch=17,L=48,cw=(W-rot)/L;cv.width=W;cv.height=FAM.length*ch+20;geo={rot,ch,cw};
  const c=cv.getContext('2d');c.font='11px ui-monospace,Consolas,monospace';c.textBaseline='middle';
- for(let k=0;k<L;k+=4){c.fillStyle='#5f73a3';c.fillText(k,rot+k*cw+2,9)}
- FAM.forEach(([f,x],i)=>{const y=20+i*ch;c.fillStyle=x.edit?'#cfd9f2':'#5f73a3';c.fillText(f.replace('.weight',''),4,y+ch/2);
+ for(let k=0;k<L;k+=4){c.fillStyle='#6a665e';c.fillText(k,rot+k*cw+2,9)}
+ FAM.forEach(([f,x],i)=>{const y=20+i*ch;c.fillStyle=x.edit?'#e6e3dc':'#6a665e';c.fillText(f.replace('.weight',''),4,y+ch/2);
   for(const t of x.camadas){c.fillStyle=cor(Math.max(0,t.fora)/8);c.fillRect(rot+t.camada*cw,y+1,cw-1,ch-2);
-   const ts=S.testes[t.nome];if(ts){c.strokeStyle=ts.veredito.startsWith('promising')?'#5fe08a':(ts.veredito.startsWith('essential')?'#ff7a7a':'#8fa3cf');c.lineWidth=2;c.strokeRect(rot+t.camada*cw+1,y+2,cw-3,ch-4)}}})}
+   const ts=S.testes[t.nome];if(ts){c.strokeStyle=ts.veredito.startsWith('promising')?'#5fe08a':(ts.veredito.startsWith('essential')?'#ff7a7a':'#8f8b81');c.lineWidth=2;c.strokeRect(rot+t.camada*cw+1,y+2,cw-3,ch-4)}}})}
 function celula(e){if(!geo)return null;const r=$('cv').getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top-20;const i=Math.floor(y/geo.ch),k=Math.floor((x-geo.rot)/geo.cw);
  if(i<0||i>=FAM.length||k<0)return null;return FAM[i][1].camadas.find(t=>t.camada==k)||null}
-$('cv').onmousemove=e=>{const t=celula(e);$('dica').innerHTML=t?'<b style="color:#dfe6f5">'+esc(t.nome)+'</b> · the strongest direction carries '+v(t.conc)+'% of the matrix · '+(t.fora>0?v(t.fora)+' deviations above normal for the type':'within normal')+(t.rep!=null?' · similarity to the neighbour '+v(t.rep):'')+(t.edit?' · click to test':' · not editable live'):''};
+$('cv').onmousemove=e=>{const t=celula(e);$('dica').innerHTML=t?'<b style="color:#e6e3dc">'+esc(t.nome)+'</b> · the strongest direction carries '+v(t.conc)+'% of the matrix · '+(t.fora>0?v(t.fora)+' deviations above normal for the type':'within normal')+(t.rep!=null?' · similarity to the neighbour '+v(t.rep):'')+(t.edit?' · click to test':' · not editable live'):''};
 $('cv').onclick=e=>{const t=celula(e);if(t&&t.edit)testar(t.nome)};
 function desenha(){const oc=S.job.rodando?'disabled':'',b=S.base;
  if(b){const s=b.resumo,G=S.grupos||{},its=b.itens.slice().sort((a,c)=>(a.certo-c.certo)||((c.sobra||0)-(a.sobra||0))||(c.tokens-a.tokens));
@@ -1756,7 +1765,7 @@ function desenha(){const oc=S.job.rodando?'disabled':'',b=S.base;
    '<div style="max-height:330px;overflow:auto"><table><tr><th>Worst first</th><th>Correct</th><th>Answered</th><th class="n">Tokens</th><th>Already knew the answer</th><th class="n">Surplus</th></tr>'+its.map(x=>'<tr><td>'+esc(x.pergunta)+'</td><td>'+esc(x.gabarito)+'</td><td class="'+(x.certo?'sim':'nao')+'">'+esc(x.ultimo||'–')+(x.limite?' (limit)':'')+'</td><td class="n">'+m(x.tokens)+'</td><td>'+sabia(x)+'</td><td class="n">'+(x.sobra?m(x.sobra):'')+'</td></tr>').join('')+'</table></div>'}
  const ts=Object.entries(S.testes).sort((a,c)=>(c[1].veredito.startsWith('promising')-a[1].veredito.startsWith('promising'))||a[1].custo_pct-c[1].custo_pct);
  const pc=n=>(n>0?'+':'')+v(n)+'%';
- if(ts.length&&b)$('testes').innerHTML='<div class="cinza" style="margin-bottom:6px">Cost = tokens spent; a wrong answer counts as the whole cap. Measured on the most expensive baseline questions, against controls that change the tensor by the same amount.</div><table><tr><th>Name given by the AI</th><th>Where</th><th>Verdict</th><th class="n">Correct</th><th class="n">Cost</th><th class="n">Controls</th></tr>'+ts.map(([n,t])=>'<tr><td><b style="color:#dfe6f5">'+esc(t.nome||'(unnamed)')+'</b></td><td>'+esc(t.familia.replace('.weight',''))+'<br><span class="cinza">layer '+t.camada+' · tensor changed '+v(t.mudou_pct)+'%</span></td><td>'+vered(t)+'</td><td class="n">'+t.edicao.certas+' <span class="cinza">(was '+t.base.certas+' of '+t.n+')</span></td><td class="n '+(t.custo_pct<0?'sim':(t.custo_pct>0?'nao':''))+'">'+pc(t.custo_pct)+'</td><td class="n cinza">'+t.controles.map(c=>pc(c.custo_pct)+' · '+c.certas+' correct · changed '+v(c.mudou_pct)+'%').join('<br>')+'</td></tr>').join('')+'</table>';
+ if(ts.length&&b)$('testes').innerHTML='<div class="cinza" style="margin-bottom:6px">Cost = tokens spent; a wrong answer counts as the whole cap. Measured on the most expensive baseline questions, against controls that change the tensor by the same amount.</div><table><tr><th>Name given by the AI</th><th>Where</th><th>Verdict</th><th class="n">Correct</th><th class="n">Cost</th><th class="n">Controls</th></tr>'+ts.map(([n,t])=>'<tr><td><b style="color:#e6e3dc">'+esc(t.nome||'(unnamed)')+'</b></td><td>'+esc(t.familia.replace('.weight',''))+'<br><span class="cinza">layer '+t.camada+' · tensor changed '+v(t.mudou_pct)+'%</span></td><td>'+vered(t)+'</td><td class="n">'+t.edicao.certas+' <span class="cinza">(was '+t.base.certas+' of '+t.n+')</span></td><td class="n '+(t.custo_pct<0?'sim':(t.custo_pct>0?'nao':''))+'">'+pc(t.custo_pct)+'</td><td class="n cinza">'+t.controles.map(c=>pc(c.custo_pct)+' · '+c.certas+' correct · changed '+v(c.mudou_pct)+'%').join('<br>')+'</td></tr>').join('')+'</table>';
  const vr=S.varredura;$('vQ').textContent=vr?'· '+vr.matrizes+' matrices read on '+vr.quando:'';
  if(vr){const todos=[];for(const [f,x] of Object.entries(vr.familias))for(const t of x.camadas)if(t.edit)todos.push(t);
   todos.sort((a,c)=>c.fora-a.fora);
@@ -1785,26 +1794,26 @@ ver();setInterval(ver,2000);
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Targeted answer edit - Live weights</title>
 <style>
-body{font:12px Tahoma,Verdana,sans-serif;background:#f0f0f0;color:#000;margin:8px}
-fieldset{border:1px solid #a0a0a0;margin:0 0 8px;padding:6px 8px;background:#f0f0f0}
+body{font:12px var(--fonte);background:var(--t);color:#000;margin:8px}
+fieldset{border:1px solid var(--m);margin:0 0 8px;padding:6px 8px;background:var(--t)}
 legend{padding:0 4px}
 table{border-collapse:collapse;background:#fff;width:100%}
-th,td{border:1px solid #c8c8c8;padding:3px 6px;text-align:left;vertical-align:top}
-th{background:#e4e4e4;font-weight:normal}
-button{font:12px Tahoma;padding:2px 10px;margin-right:4px}
-input[type=text]{font:12px Tahoma;box-sizing:border-box;padding:3px 4px}
-.ok{color:#006400}.ruim{color:#b00000}.cinza{color:#666}
-.barra{height:14px;background:#fff;border:1px solid #a0a0a0;position:relative}
-.barra div{height:100%;background:#3a7bd5}
+th,td{border:1px solid var(--t);padding:3px 6px;text-align:left;vertical-align:top}
+th{background:var(--t);font-weight:normal}
+button{font:12px var(--fonte);padding:2px 10px;margin-right:4px}
+input[type=text]{font:12px var(--fonte);box-sizing:border-box;padding:3px 4px}
+.ok{color:#006400}.ruim{color:#b00000}.cinza{color:var(--m2)}
+.barra{height:14px;background:#fff;border:1px solid var(--m);position:relative}
+.barra div{height:100%;background:var(--realce)}
 .linha{display:flex;gap:8px;align-items:center;margin:4px 0}
 .grade{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 tr.mudou td{background:#fdeeee}
-tr.desl td{color:#888}
-.res{background:#fff;border:1px solid #c8c8c8;padding:6px;margin:4px 0;min-height:34px}
-a{color:#00008b}
+tr.desl td{color:var(--m)}
+.res{background:#fff;border:1px solid var(--t);padding:6px;margin:4px 0;min-height:34px}
+a{color:var(--b)}
 </style>
 <link rel="stylesheet" href="/panel.css?5">
-</head><body>
+<style>/* main button */#bCriar{background:var(--realce)!important;border-color:var(--realce)!important;color:var(--sobre)!important;font-weight:600}</style></head><body>
 <div class="linha"><b>Answer swap</b> <span class="cinza">pick a question, give the new answer, see what else changed</span>
 <span style="flex:1"></span></div>
 
@@ -1887,13 +1896,13 @@ ver();setInterval(ver,1500);
 .l{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#q{flex:1;min-width:220px;font-size:15px;padding:8px 11px}#m{max-width:330px;padding:8px}#ir{padding:8px 18px;font-weight:600}
 #st{color:var(--m);min-height:20px}#st.er{color:var(--er)}
 #tudo{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px}@media(max-width:860px){body{height:auto}#tudo{grid-template-columns:1fr}#cx{height:420px}}
-#esq{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}#cx{flex:1;min-height:260px;background:#070b16;border:1px solid var(--bl);border-radius:10px;position:relative}canvas{display:block;width:100%;height:100%}#cv{cursor:grab;touch-action:none;position:absolute;inset:0}
+#esq{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}#cx{flex:1;min-height:260px;background:var(--campo);border:1px solid var(--bl);border-radius:0;position:relative}canvas{display:block;width:100%;height:100%}#cv{cursor:grab;touch-action:none;position:absolute;inset:0}
 #vazio{position:absolute;inset:0;display:grid;place-items:center;color:var(--m);text-align:center;padding:30px;pointer-events:none}
-#toks{max-height:150px;overflow:auto;line-height:1.9}#toks b{font-weight:400;color:var(--m);margin-right:6px}#toks span{cursor:pointer;border-radius:4px;padding:2px 0;white-space:pre-wrap;border-bottom:2px solid transparent}#toks div:first-child{position:sticky;top:0;background:var(--fundo,#0b1228);max-height:58px;overflow:auto}#toks .nl{color:var(--m);cursor:default}#toks .nl:hover{background:none}#toks .p{color:#8ec5ff}#toks .r{color:#ffb27a}#toks span:hover{background:#1b2a50}#toks .on{background:#27408a;color:#fff;border-color:#fff}
-#info{overflow:auto;background:var(--caixa);border:1px solid var(--bl);border-radius:10px;padding:4px 14px 12px}#info h2{font-size:13px;margin:14px 0 6px;color:#fff}.c{color:var(--m)}
+#toks{max-height:150px;overflow:auto;line-height:1.9}#toks b{font-weight:400;color:var(--m);margin-right:6px}#toks span{cursor:pointer;border-radius:0;padding:2px 0;white-space:pre-wrap;border-bottom:2px solid transparent}#toks div:first-child{position:sticky;top:0;background:var(--fundo,var(--fundo));max-height:58px;overflow:auto}#toks .nl{color:var(--m);cursor:default}#toks .nl:hover{background:none}#toks .p{color:var(--realce)}#toks .r{color:#ffb27a}#toks span:hover{background:var(--bl)}#toks .on{background:var(--b2);color:#fff;border-color:#fff}
+#info{overflow:auto;background:var(--caixa);border:1px solid var(--bl);border-radius:0;padding:4px 14px 12px}#info h2{font-size:13px;margin:14px 0 6px;color:#fff}.c{color:var(--m)}
 .li{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--bl)}.li b{overflow-wrap:anywhere}.li button{padding:1px 8px;font-size:12px}#pal{font-size:21px;font-weight:600;color:#fff;overflow-wrap:anywhere}
-#cam{flex:1;min-width:120px;accent-color:#4da3ff}#gr{height:92px;cursor:pointer}#cg{height:92px;cursor:pointer;margin-top:8px}#cs.er,#ds.er{color:var(--er)}#bs.er{color:var(--er)}#bw{margin:8px 0 4px;line-height:2}#bw span{border-radius:4px;padding:2px 1px;white-space:pre-wrap;color:#ffb27a}#bw .no{color:var(--m)}#bw .on{background:#a33a3a;color:#fff}#bx{color:#fff}#dg{height:120px;cursor:pointer;margin-top:6px}#dw{margin:8px 0 4px;line-height:2}#dw span{cursor:pointer;border-radius:4px;padding:2px 1px;white-space:pre-wrap;color:#ffb27a}#dw .on{background:#27408a;color:#fff}#dw .no{color:var(--m);cursor:default}#dt{color:#fff}#cr .t,#bl .t{padding:5px 0;border-bottom:1px solid var(--bl);overflow-wrap:anywhere}#cr .t small,#bl .t small{display:block;color:var(--m)}
-</style></head><body>
+#cam{flex:1;min-width:120px;accent-color:var(--realce)}#gr{height:92px;cursor:pointer}#cg{height:92px;cursor:pointer;margin-top:8px}#cs.er,#ds.er{color:var(--er)}#bs.er{color:var(--er)}#bw{margin:8px 0 4px;line-height:2}#bw span{border-radius:0;padding:2px 1px;white-space:pre-wrap;color:#ffb27a}#bw .no{color:var(--m)}#bw .on{background:#a33a3a;color:#fff}#bx{color:#fff}#dg{height:120px;cursor:pointer;margin-top:6px}#dw{margin:8px 0 4px;line-height:2}#dw span{cursor:pointer;border-radius:0;padding:2px 1px;white-space:pre-wrap;color:#ffb27a}#dw .on{background:var(--b2);color:#fff}#dw .no{color:var(--m);cursor:default}#dt{color:#fff}#cr .t,#bl .t{padding:5px 0;border-bottom:1px solid var(--bl);overflow-wrap:anywhere}#cr .t small,#bl .t small{display:block;color:var(--m)}
+</style><style>/* main button */#ir{background:var(--realce)!important;border-color:var(--realce)!important;color:var(--sobre)!important;font-weight:600}</style></head><body>
 <div class="l"><input id="q" placeholder="Ask any question and watch its path inside the model" maxlength="2000"><select id="m" aria-label="Model"></select><button id="ir">Ask</button></div>
 <div id="st" role="status"></div>
 <div id="tudo"><div id="esq"><div id="cx"><canvas id="cv"></canvas><div id="vazio">Each word becomes a line that crosses the layers of the model, from input to output.<br>The lines appear while it answers.</div></div>
@@ -1949,19 +1958,19 @@ function des(agora,rapido){const[W,H]=tela(cv,c),ks=lista(),R=1-Math.exp(-Math.m
  const P=(L,p)=>{const q=pr(L,p,0,0,1);return[W/2+(q[0]-enq[1])*enq[0]*zoom,H/2-8+(q[1]-enq[2])*enq[0]*zoom]};
  const s=K[sel],oc=vis.filter(t=>t!=s);rapido=rapido&&!mexe&&fu.width==cv.width&&fu.height==cv.height;
  if(rapido){c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(fu,0,0);c.restore()}else{
- c.lineWidth=1;c.strokeStyle='#24345c';c.beginPath();const a=P(0,[0,0]),b=P(NC-1,[0,0]);c.moveTo(...a);c.lineTo(...b);c.stroke();
+ c.lineWidth=1;c.strokeStyle='#363636';c.beginPath();const a=P(0,[0,0]),b=P(NC-1,[0,0]);c.moveTo(...a);c.lineTo(...b);c.stroke();
  c.strokeStyle='#4da3ff';c.globalAlpha=.35;c.beginPath();[[1,1],[1,-1],[-1,-1],[-1,1],[1,1]].forEach((q,i)=>{const z=P(cam,[q[0]*ESC,q[1]*ESC]);i?c.lineTo(...z):c.moveTo(...z)});c.stroke();c.globalAlpha=1}
  let anda=false;const guarda=()=>{c.globalAlpha=1;fu.width=cv.width;fu.height=cv.height;fx.drawImage(cv,0,0)};if(!oc.length&&!rapido)guarda();for(const t of [...(rapido?[]:oc),...(vis.includes(s)?[s]:[])]){if(t==s&&!rapido&&oc.length)guarda();const on=t==s,cor=t.de=='resposta'||t.de=='inicio'?LA:AZ,q=t.v.map((p,L)=>P(L,p));let ate=on?cam:NC-1;
   if(on&&gota&&cam==NC-1){const u=Math.max(0,agora-gota)/450;if(u<1){ate=u*(NC-1);anda=true}else gota=null}
   c.strokeStyle=cor;c.lineWidth=on?3:1.2;c.globalAlpha=on?1:.32;c.lineJoin='round';c.beginPath();const f=Math.floor(ate);for(let L=0;L<=f;L++)L?c.lineTo(...q[L]):c.moveTo(...q[L]);
   let z=q[f];if(f<ate&&q[f+1]){const u=ate-f;z=[q[f][0]+(q[f+1][0]-q[f][0])*u,q[f][1]+(q[f+1][1]-q[f][1])*u];c.lineTo(...z)}c.stroke();
-  if(on){c.globalAlpha=1;c.fillStyle='#fff';c.beginPath();c.arc(z[0],z[1],6,0,7);c.fill();c.fillStyle=cor;c.beginPath();c.arc(z[0],z[1],4,0,7);c.fill();c.font='600 14px "Segoe UI",system-ui';const dir=z[0]>W-150;c.textAlign=dir?'right':'left';c.lineWidth=4;c.strokeStyle='#070b16';const tx=t.de=='inicio'?'start of the answer':ver1(t.peca);c.strokeText(tx,z[0]+(dir?-11:11),z[1]-8);c.fillStyle='#fff';c.fillText(tx,z[0]+(dir?-11:11),z[1]-8)}}
- c.globalAlpha=1;c.textAlign='center';c.font='12px "Segoe UI",system-ui';c.fillStyle='#8fa3cf';for(const L of [0,Math.round((NC-1)/3),Math.round((NC-1)*2/3),NC-1]){const q=P(L,[0,0]);c.fillText(L?(L==NC-1?'output':'layer '+L):'input',q[0],H-10);c.globalAlpha=.25;c.fillRect(q[0],H-24,1,-6);c.globalAlpha=1}
+  if(on){c.globalAlpha=1;c.fillStyle='#fff';c.beginPath();c.arc(z[0],z[1],6,0,7);c.fill();c.fillStyle=cor;c.beginPath();c.arc(z[0],z[1],4,0,7);c.fill();c.font='600 14px "Segoe UI",system-ui';const dir=z[0]>W-150;c.textAlign=dir?'right':'left';c.lineWidth=4;c.strokeStyle='#0d0d0d';const tx=t.de=='inicio'?'start of the answer':ver1(t.peca);c.strokeText(tx,z[0]+(dir?-11:11),z[1]-8);c.fillStyle='#fff';c.fillText(tx,z[0]+(dir?-11:11),z[1]-8)}}
+ c.globalAlpha=1;c.textAlign='center';c.font='12px "Segoe UI",system-ui';c.fillStyle='#8f8b81';for(const L of [0,Math.round((NC-1)/3),Math.round((NC-1)*2/3),NC-1]){const q=P(L,[0,0]);c.fillText(L?(L==NC-1?'output':'layer '+L):'input',q[0],H-10);c.globalAlpha=.25;c.fillRect(q[0],H-24,1,-6);c.globalAlpha=1}
  return mexe?2:anda?1:0}
 function quadro(t){requestAnimationFrame(quadro);if((suja||antes)&&cv.clientWidth){const r=!suja&&antes==1;suja=false;antes=des(t,r)}}requestAnimationFrame(quadro);
 new ResizeObserver(()=>{enq=null;suja=true;graf()}).observe($('cx'));
 // side column
-function graf(){const g=$('gr'),x=g.getContext('2d');if(!g.clientWidth)return;const[W,H]=tela(g,x),l=LE[sel];x.strokeStyle='#24345c';x.lineWidth=1;x.beginPath();x.moveTo(2,H-4);x.lineTo(W-2,H-4);x.moveTo(2,6);x.lineTo(W-2,6);x.stroke();
+function graf(){const g=$('gr'),x=g.getContext('2d');if(!g.clientWidth)return;const[W,H]=tela(g,x),l=LE[sel];x.strokeStyle='#363636';x.lineWidth=1;x.beginPath();x.moveTo(2,H-4);x.lineTo(W-2,H-4);x.moveTo(2,6);x.lineTo(W-2,6);x.stroke();
  if(!l){$('grc').textContent=K.length?'working it out…':'';return}const X=L=>4+L/(NC-1)*(W-8),Y=v=>H-4-v*(H-10);x.strokeStyle=LA;x.lineWidth=2;x.lineJoin='round';x.beginPath();l.fim.forEach((v,L)=>L?x.lineTo(X(L),Y(v)):x.moveTo(X(L),Y(v)));x.stroke();
  x.fillStyle='#fff';x.beginPath();x.arc(X(cam),Y(l.fim[cam]),4,0,7);x.fill();let k=NC-1;while(k>0&&l.pal[k-1][0]==l.pal[NC-1][0])k--;
  $('grc').textContent='“'+ver1(l.pal[NC-1][0])+'” becomes the top choice, and stays there, from layer '+k+' of '+(NC-1)+'.'}
@@ -1982,7 +1991,7 @@ let ar=null;cv.onpointerdown=e=>{ar=[e.clientX,e.clientY];cv.setPointerCapture(e
 // what the edit changed: the same sentence, with the edit and with the original
 let cpVez=0;const num=x=>(x*100).toLocaleString('en-US',{maximumSignificantDigits:2})+'%';
 function cpGraf(){const r=CP.res,g=$('cg'),x=g.getContext('2d');if(!r||!g.clientWidth)return;const[W,H]=tela(g,x),n=r.camadas.length,m=Math.max(...r.camadas,1e-12),l=(W-4)/n;
- r.camadas.forEach((v,L)=>{const h=r.primeira==null?0:v/m*(H-10);x.fillStyle=NC&&L==cam?'#fff':r.primeira!=null&&L>=r.primeira?LA:'#24345c';x.fillRect(2+L*l,H-2-Math.max(1,h),Math.max(1,l-1),Math.max(1,h))})}
+ r.camadas.forEach((v,L)=>{const h=r.primeira==null?0:v/m*(H-10);x.fillStyle=NC&&L==cam?'#fff':r.primeira!=null&&L>=r.primeira?LA:'#363636';x.fillRect(2+L*l,H-2-Math.max(1,h),Math.max(1,l-1),Math.max(1,h))})}
 function cpTexto(rot,t){const d=document.createElement('div'),s=document.createElement('small'),b=document.createElement('span');d.className='t';s.textContent=rot;b.textContent=t;b.setAttribute('data-nt','');d.append(s,b);return d}
 function cpPinta(){const r=CP.res,on=$('m').value=='principal'&&(CP.editados||CP.rodando||r);$('bC').hidden=!on;if(!on)return;
  $('cmp').textContent=CP.rodando?'Stop':'Compare with the original';$('cmp').disabled=!CP.rodando&&!CP.editados;
@@ -2018,9 +2027,9 @@ setInterval(()=>{if(cv.clientWidth&&(BK.rodando||cpVez%4==0))bkPuxa()},700);bkPu
 // what decided the word: attention and experts of each layer, for the chosen word (up) or for the second one (down)
 const pt=x=>(x>0?'+':'')+x.toLocaleString('en-US',{maximumFractionDigits:1,minimumFractionDigits:1}),dcAlvo=()=>{const P=DC.res?DC.res.palavras:[],b=P.map((w,i)=>i).filter(i=>P[i].quem);return dcW!=null&&P[dcW]&&P[dcW].quem?dcW:b.length?b.reduce((a,i)=>Math.abs(P[i].quem.vantagem)<Math.abs(P[a].quem.vantagem)?i:a):null};
 function dcGraf(){const i=dcAlvo(),g=$('dg'),x=g.getContext('2d');if(i==null||!g.clientWidth)return;const q=DC.res.palavras[i].quem,[W,H]=tela(g,x),n=q.toda.length,l=(W-4)/n;let a=0,b=0;
- const S=q.toda.map((t,L)=>{const p=q.atencao[L]==null?[[t,'#8a97b5']]:[[q.atencao[L],AZ],[t-q.atencao[L],LA]];let u=0,d=0;for(const[v]of p)v>0?u+=v:d-=v;a=Math.max(a,u);b=Math.max(b,d);return p}),k=(H-6)/Math.max(a+b,1e-9),z=3+a*k;
- if(NC==n){x.fillStyle='#1b2a50';x.fillRect(2+cam*l,0,l,H)}
- S.forEach((p,L)=>{let u=0,d=0;for(const[v,c]of p){const h=Math.abs(v)*k;x.fillStyle=c;x.fillRect(2+L*l,v>0?z-u-h:z+d,Math.max(1,l-1),h);v>0?u+=h:d+=h}});x.fillStyle='#4a5a80';x.fillRect(0,z,W,1)}
+ const S=q.toda.map((t,L)=>{const p=q.atencao[L]==null?[[t,'#6a665e']]:[[q.atencao[L],AZ],[t-q.atencao[L],LA]];let u=0,d=0;for(const[v]of p)v>0?u+=v:d-=v;a=Math.max(a,u);b=Math.max(b,d);return p}),k=(H-6)/Math.max(a+b,1e-9),z=3+a*k;
+ if(NC==n){x.fillStyle='#2a2a2a';x.fillRect(2+cam*l,0,l,H)}
+ S.forEach((p,L)=>{let u=0,d=0;for(const[v,c]of p){const h=Math.abs(v)*k;x.fillStyle=c;x.fillRect(2+L*l,v>0?z-u-h:z+d,Math.max(1,l-1),h);v>0?u+=h:d+=h}});x.fillStyle='#4a4a4a';x.fillRect(0,z,W,1)}
 function dcPinta(){const r=DC.res,on=$('m').value=='principal';$('bD').hidden=!on;if(!on)return;
  $('dec').textContent=DC.rodando?'Stop':'See what decided';$('ds').className=DC.erro?'er':'c';$('ds').textContent=DC.erro||(DC.rodando?DC.passo+(DC.pct?' '+DC.pct+'%':'')+'…':'');
  const i=dcAlvo();$('dr').hidden=i==null;if(i==null)return;
@@ -2045,13 +2054,13 @@ addEventListener('load',()=>{modelos().then(puxa);setInterval(()=>{if(cv.clientW
 .l{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#q{flex:1;min-width:220px;font-size:15px;padding:8px 11px}#f,#m{max-width:300px;padding:8px}#ir{padding:8px 18px;font-weight:600}
 #st{color:var(--m);min-height:20px}#st.er{color:var(--er)}
 #tudo{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px}@media(max-width:860px){body{height:auto}#tudo{grid-template-columns:1fr}#cx{height:420px;flex:none!important}}
-#esq{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}#cx{flex:1;min-height:260px;background:#070b16;border:1px solid var(--bl);border-radius:10px;position:relative;overflow:hidden}#cv{display:block;width:100%;height:100%;position:absolute;inset:0;cursor:grab;touch-action:none}#cv:active{cursor:grabbing}
+#esq{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}#cx{flex:1;min-height:260px;background:var(--campo);border:1px solid var(--bl);border-radius:0;position:relative;overflow:hidden}#cv{display:block;width:100%;height:100%;position:absolute;inset:0;cursor:grab;touch-action:none}#cv:active{cursor:grabbing}
 #vazio{position:absolute;left:0;right:0;top:10px;color:var(--m);text-align:center;pointer-events:none;padding:0 20px}
-#toks{max-height:150px;overflow:auto;line-height:1.9}#toks b{font-weight:400;color:var(--m);margin-right:6px}#toks span{cursor:pointer;border-radius:4px;padding:2px 0;white-space:pre-wrap}#toks div:first-child{position:sticky;top:0;background:var(--fundo,#0b1228);max-height:58px;overflow:auto}#toks .nl{color:var(--m);cursor:default}#toks .nl:hover{background:none}#toks .p{color:#8ec5ff}#toks .r{color:#ffb27a}#toks span:hover{background:#1b2a50}#toks .on{background:#27408a;color:#fff}
-#info{overflow:auto;background:var(--caixa);border:1px solid var(--bl);border-radius:10px;padding:4px 14px 12px}#info h2{font-size:13px;margin:14px 0 6px;color:#fff}.c{color:var(--m)}#pal{font-size:21px;font-weight:600;color:#fff;overflow-wrap:anywhere}
+#toks{max-height:150px;overflow:auto;line-height:1.9}#toks b{font-weight:400;color:var(--m);margin-right:6px}#toks span{cursor:pointer;border-radius:0;padding:2px 0;white-space:pre-wrap}#toks div:first-child{position:sticky;top:0;background:var(--fundo,var(--fundo));max-height:58px;overflow:auto}#toks .nl{color:var(--m);cursor:default}#toks .nl:hover{background:none}#toks .p{color:var(--realce)}#toks .r{color:#ffb27a}#toks span:hover{background:var(--bl)}#toks .on{background:var(--b2);color:#fff}
+#info{overflow:auto;background:var(--caixa);border:1px solid var(--bl);border-radius:0;padding:4px 14px 12px}#info h2{font-size:13px;margin:14px 0 6px;color:#fff}.c{color:var(--m)}#pal{font-size:21px;font-weight:600;color:#fff;overflow-wrap:anywhere}
 .li{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--bl)}.li button{padding:1px 8px;font-size:12px}
-#cam{flex:1;min-width:120px;accent-color:#4da3ff}
-</style></head><body>
+#cam{flex:1;min-width:120px;accent-color:var(--realce)}
+</style><style>/* main button */#ir{background:var(--realce)!important;border-color:var(--realce)!important;color:var(--sobre)!important;font-weight:600}</style></head><body>
 <div class="l"><input id="q" placeholder="Ask any question and watch its path over the tensors" maxlength="2000"><select id="m" aria-label="Model"></select><select id="f" aria-label="Tensor"></select><button id="ir">Ask</button></div>
 <div id="st" role="status"></div>
 <div id="tudo"><div id="esq"><div id="cx"><canvas id="cv"></canvas><div id="vazio"></div></div>
@@ -2140,11 +2149,11 @@ function des(){const r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if
   T.forEach((q,k)=>{const N=NU[k];if(!N||!q.p)return;const on=k==kf,z=P(k,q.p),mx=Math.max(1,...q.f);q.k.slice(0,16).forEach((i,j)=>{if(i>=N.n)return;const y=P(k,[N.P[3*i],N.P[3*i+1],N.P[3*i+2]]),o=q.f[j]/mx;
     if(on){c.globalAlpha=.15+.35*o;c.strokeStyle='#fff';c.lineWidth=1;c.beginPath();c.moveTo(...z);c.lineTo(...y);c.stroke()}
     c.globalAlpha=on?1:.25+.6*o;c.fillStyle='#ffe14d';c.beginPath();c.arc(y[0],y[1],on?2.5+3.5*o:1+.8*o,0,7);c.fill()})});
-  cam(s,'#070b16',6,.6);cam(s,cor,3,1,kf);const q=T[kf],p=q.p&&P(kf,q.p);
+  cam(s,'#0d0d0d',6,.6);cam(s,cor,3,1,kf);const q=T[kf],p=q.p&&P(kf,q.p);
   if(p){c.globalAlpha=1;c.fillStyle='#fff';c.beginPath();c.arc(...p,7,0,7);c.fill();c.fillStyle=cor;c.beginPath();c.arc(...p,5,0,7);c.fill();
-   c.font='600 15px "Segoe UI",system-ui';c.textAlign='center';c.lineWidth=4;c.strokeStyle='#070b16';const tx=s.de=='inicio'?'start of the answer':ver1(s.peca);c.strokeText(tx,p[0],p[1]-13);c.fillStyle='#fff';c.fillText(tx,p[0],p[1]-13)}}
+   c.font='600 15px "Segoe UI",system-ui';c.textAlign='center';c.lineWidth=4;c.strokeStyle='#0d0d0d';const tx=s.de=='inicio'?'start of the answer':ver1(s.peca);c.strokeText(tx,p[0],p[1]-13);c.fillStyle='#fff';c.fillText(tx,p[0],p[1]-13)}}
  c.globalAlpha=1;c.font='12px "Segoe UI",system-ui';c.textAlign='center';let ux=-99;const lim=F.w/2+34;
- CAM.forEach((L,k)=>{const q=GEO[k],on=k==kf;if(!on&&(Math.abs(q.x-F.x)<lim||q.x-ux<34))return;if(!on)ux=q.x;c.fillStyle=on?'#fff':'#8fa3cf';c.fillText(on?'layer '+L:L,q.x,H-12)});return mexe}
+ CAM.forEach((L,k)=>{const q=GEO[k],on=k==kf;if(!on&&(Math.abs(q.x-F.x)<lim||q.x-ux<34))return;if(!on)ux=q.x;c.fillStyle=on?'#fff':'#8f8b81';c.fillText(on?'layer '+L:L,q.x,H-12)});return mexe}
 function quadro(){requestAnimationFrame(quadro);if(suja&&cv.clientWidth)suja=des()}requestAnimationFrame(quadro);new ResizeObserver(()=>suja=true).observe($('cx'));
 // ---- side column
 function pinta(){suja=true;const s=K[sel],q=s&&TO[sel]&&TO[sel][kf],L=CAM[kf];$('nc').textContent=CAM.length?'layer '+L:'';
