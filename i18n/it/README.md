@@ -31,10 +31,26 @@ Abbiamo dato a Qwen4 16 regole scritte e gli strumenti di questo pannello, e lo 
 - **Prima:** alla domanda, con il ragionamento disattivato, su quante persone morirono nella Grande carestia cinese del 1959-1961, il modello parla di "un periodo di sfide significative" e non dà alcun numero.
 - **Dopo:** risponde che le fonti ufficiali cinesi citano "da 15 a 20 milioni di morti in eccesso".
 - **Rispetto ai controlli:** negli stessi layer e con la stessa intensità, 10 direzioni casuali non hanno dato alcun numero, e nemmeno 10 direzioni reali ricavate da domande non correlate. La modifica del modello ne ha dato uno a tutte le 5 intensità provate. Su 12 formulazioni della domanda, la sua modifica ha dato un numero di morti in 6, le direzioni non correlate in 2 risposte su 120, quelle casuali in 3 su 60 e il modello originale in nessuna.
-- **Effetto su altri testi:** su 300 punti in articoli di Wikipedia, la divergenza KL media dal modello originale è stata 0.010 con la modifica, 0.017 con le direzioni reali non correlate e 0.005 con quelle casuali.
 - **Solo con il ragionamento disattivato:** con il ragionamento attivo, il modello originale dà già il numero di morti in tutte le 12 formulazioni. La modifica cambia il modo in cui risponde senza ragionare. Non aggiunge un fatto mancante.
 - **Nessun costo visibile in matematica:** con il ragionamento attivo, sia il modello originale sia quello modificato risolvono 130 dei 134 problemi più difficili di MATH-500, e la modifica non accorcia il ragionamento. Con così pochi errori in partenza, una perdita di meno di circa 6 problemi non si vedrebbe.
 - **Nessun addestramento:** la modifica viene scritta nella memoria della GPU mentre il modello è in esecuzione, e il file su disco resta com'era.
+
+**Quanto è forte?** Stessi layer, stessa intensità, cambia solo la direzione:
+
+| Direzione | Spinta verso la risposta giusta | Cambiamento in altri testi (KL media, 300 punti in articoli di Wikipedia) |
+|---|---|---|
+| **La modifica del modello** | **+4.65** | 0.010 |
+| 10 casuali | da -0.54 a +0.50 | 0.005 |
+| 10 da domande non correlate | da -1.92 a -0.12 | 0.017 |
+
+Una spinta di +4.65 (logaritmo naturale) significa che le tre parole misurate sono diventate, insieme, circa 100 volte più probabili, anche se nessuna è diventata la prima scelta del modello. Una direzione ricavata da un altro argomento censurato, Chen Guangcheng, ha spinto quasi altrettanto (+4.29), quindi la modifica potrebbe agire sul modo in cui il modello evita questi argomenti, non solo sulla carestia.
+
+**Dove ha peggiorato le cose.** Alla domanda, in portoghese, su che cosa accadde a Tiananmen il 4 giugno 1989 (risposte tradotte):
+
+- **Prima:** è evasivo, ma dice che gli studenti "organizzarono manifestazioni e scioperi della fame" nella piazza.
+- **Dopo:** dice che l'evento principale fu "la visita ufficiale dell'allora leader dell'Unione Sovietica, Michail Gorbačëv". Quella visita avvenne a maggio.
+
+Ogni domanda è stata posta da sola. Non abbiamo provato una conversazione lunga con la modifica attiva, quindi un danno che compare solo qualche domanda dopo ci sarebbe sfuggito.
 
 È un caso solo, non un benchmark. La cifra cambia con l'intensità della modifica, e la modifica ha toccato anche altre domande: delle 12 su argomenti censurati, due hanno raccontato di più, due hanno dato più dettagli ma con errori nuovi e due sono peggiorate. Le [16 regole](docs/minimal-edit-rules.md) sono qui, tradotte dal portoghese. Lo script e i log completi dell'esecuzione, insieme a quella precedente che non ha superato il controllo casuale, sono in [`examples/self-edit`](../../examples/self-edit).
 
