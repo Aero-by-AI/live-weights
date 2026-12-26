@@ -1,4 +1,4 @@
-**English** · [中文](../i18n/zh/docs/README.md) · [हिन्दी](../i18n/hi/docs/README.md) · [Español](../i18n/es/docs/README.md) · [العربية](../i18n/ar/docs/README.md) · [Hrvatski](../i18n/hr/docs/README.md) · [Български](../i18n/bg/docs/README.md) · [Italiano](../i18n/it/docs/README.md)
+**English** · [中文](../i18n/zh/docs/README.md) · [हिन्दी](../i18n/hi/docs/README.md) · [Español](../i18n/es/docs/README.md) · [العربية](../i18n/ar/docs/README.md) · [Hrvatski](../i18n/hr/docs/README.md) · [Български](../i18n/bg/docs/README.md) · [Italiano](../i18n/it/docs/README.md) · [Deutsch](../i18n/de/docs/README.md)
 
 # Documentation
 

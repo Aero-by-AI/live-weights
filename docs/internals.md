@@ -1,4 +1,4 @@
-**English** · [中文](../i18n/zh/docs/internals.md) · [हिन्दी](../i18n/hi/docs/internals.md) · [Español](../i18n/es/docs/internals.md) · [العربية](../i18n/ar/docs/internals.md) · [Hrvatski](../i18n/hr/docs/internals.md) · [Български](../i18n/bg/docs/internals.md) · [Italiano](../i18n/it/docs/internals.md)
+**English** · [中文](../i18n/zh/docs/internals.md) · [हिन्दी](../i18n/hi/docs/internals.md) · [Español](../i18n/es/docs/internals.md) · [العربية](../i18n/ar/docs/internals.md) · [Hrvatski](../i18n/hr/docs/internals.md) · [Български](../i18n/bg/docs/internals.md) · [Italiano](../i18n/it/docs/internals.md) · [Deutsch](../i18n/de/docs/internals.md)
 
 # How it works
 

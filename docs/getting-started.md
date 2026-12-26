@@ -1,4 +1,4 @@
-**English** · [中文](../i18n/zh/docs/getting-started.md) · [हिन्दी](../i18n/hi/docs/getting-started.md) · [Español](../i18n/es/docs/getting-started.md) · [العربية](../i18n/ar/docs/getting-started.md) · [Hrvatski](../i18n/hr/docs/getting-started.md) · [Български](../i18n/bg/docs/getting-started.md) · [Italiano](../i18n/it/docs/getting-started.md)
+**English** · [中文](../i18n/zh/docs/getting-started.md) · [हिन्दी](../i18n/hi/docs/getting-started.md) · [Español](../i18n/es/docs/getting-started.md) · [العربية](../i18n/ar/docs/getting-started.md) · [Hrvatski](../i18n/hr/docs/getting-started.md) · [Български](../i18n/bg/docs/getting-started.md) · [Italiano](../i18n/it/docs/getting-started.md) · [Deutsch](../i18n/de/docs/getting-started.md)
 
 # Getting started
 

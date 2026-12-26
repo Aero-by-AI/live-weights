@@ -1,4 +1,4 @@
-**English** · [中文](../i18n/zh/docs/partial-load.md) · [हिन्दी](../i18n/hi/docs/partial-load.md) · [Español](../i18n/es/docs/partial-load.md) · [العربية](../i18n/ar/docs/partial-load.md) · [Hrvatski](../i18n/hr/docs/partial-load.md) · [Български](../i18n/bg/docs/partial-load.md) · [Italiano](../i18n/it/docs/partial-load.md)
+**English** · [中文](../i18n/zh/docs/partial-load.md) · [हिन्दी](../i18n/hi/docs/partial-load.md) · [Español](../i18n/es/docs/partial-load.md) · [العربية](../i18n/ar/docs/partial-load.md) · [Hrvatski](../i18n/hr/docs/partial-load.md) · [Български](../i18n/bg/docs/partial-load.md) · [Italiano](../i18n/it/docs/partial-load.md) · [Deutsch](../i18n/de/docs/partial-load.md)
 
 # Partial load
 

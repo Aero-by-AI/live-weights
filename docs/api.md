@@ -1,4 +1,4 @@
-**English** · [中文](../i18n/zh/docs/api.md) · [हिन्दी](../i18n/hi/docs/api.md) · [Español](../i18n/es/docs/api.md) · [العربية](../i18n/ar/docs/api.md) · [Hrvatski](../i18n/hr/docs/api.md) · [Български](../i18n/bg/docs/api.md) · [Italiano](../i18n/it/docs/api.md)
+**English** · [中文](../i18n/zh/docs/api.md) · [हिन्दी](../i18n/hi/docs/api.md) · [Español](../i18n/es/docs/api.md) · [العربية](../i18n/ar/docs/api.md) · [Hrvatski](../i18n/hr/docs/api.md) · [Български](../i18n/bg/docs/api.md) · [Italiano](../i18n/it/docs/api.md) · [Deutsch](../i18n/de/docs/api.md)
 
 # HTTP API, command line and MCP
 

@@ -1,4 +1,4 @@
-**English** · [中文](../i18n/zh/docs/tabs.md) · [हिन्दी](../i18n/hi/docs/tabs.md) · [Español](../i18n/es/docs/tabs.md) · [العربية](../i18n/ar/docs/tabs.md) · [Hrvatski](../i18n/hr/docs/tabs.md) · [Български](../i18n/bg/docs/tabs.md) · [Italiano](../i18n/it/docs/tabs.md)
+**English** · [中文](../i18n/zh/docs/tabs.md) · [हिन्दी](../i18n/hi/docs/tabs.md) · [Español](../i18n/es/docs/tabs.md) · [العربية](../i18n/ar/docs/tabs.md) · [Hrvatski](../i18n/hr/docs/tabs.md) · [Български](../i18n/bg/docs/tabs.md) · [Italiano](../i18n/it/docs/tabs.md) · [Deutsch](../i18n/de/docs/tabs.md)
 
 # The tabs
 

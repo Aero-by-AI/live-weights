@@ -1,4 +1,4 @@
-**English** · [中文](../i18n/zh/docs/development.md) · [हिन्दी](../i18n/hi/docs/development.md) · [Español](../i18n/es/docs/development.md) · [العربية](../i18n/ar/docs/development.md) · [Hrvatski](../i18n/hr/docs/development.md) · [Български](../i18n/bg/docs/development.md) · [Italiano](../i18n/it/docs/development.md)
+**English** · [中文](../i18n/zh/docs/development.md) · [हिन्दी](../i18n/hi/docs/development.md) · [Español](../i18n/es/docs/development.md) · [العربية](../i18n/ar/docs/development.md) · [Hrvatski](../i18n/hr/docs/development.md) · [Български](../i18n/bg/docs/development.md) · [Italiano](../i18n/it/docs/development.md) · [Deutsch](../i18n/de/docs/development.md)
 
 # Changing the code
 

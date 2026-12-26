@@ -1,4 +1,4 @@
-**English** · [中文](../i18n/zh/docs/troubleshooting.md) · [हिन्दी](../i18n/hi/docs/troubleshooting.md) · [Español](../i18n/es/docs/troubleshooting.md) · [العربية](../i18n/ar/docs/troubleshooting.md) · [Hrvatski](../i18n/hr/docs/troubleshooting.md) · [Български](../i18n/bg/docs/troubleshooting.md) · [Italiano](../i18n/it/docs/troubleshooting.md)
+**English** · [中文](../i18n/zh/docs/troubleshooting.md) · [हिन्दी](../i18n/hi/docs/troubleshooting.md) · [Español](../i18n/es/docs/troubleshooting.md) · [العربية](../i18n/ar/docs/troubleshooting.md) · [Hrvatski](../i18n/hr/docs/troubleshooting.md) · [Български](../i18n/bg/docs/troubleshooting.md) · [Italiano](../i18n/it/docs/troubleshooting.md) · [Deutsch](../i18n/de/docs/troubleshooting.md)
 
 # Troubleshooting
 
