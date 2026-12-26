@@ -213,6 +213,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 - مشروع [moe-scanner](https://github.com/Aero-by-AI/moe-scanner): انظر داخل كل خبير في نموذج GGUF من دون تحميله.
 - مشروع [model-inspection](https://github.com/Aero-by-AI/model-inspection): اقرأ كل ما يذكره ملف GGUF عن النموذج، وقارن بين ملفين.
 - مشروع [model-debugger](https://github.com/Aero-by-AI/model-debugger): أداة Debugger في مشروع مستقل، مع محرّك محاكى لتجربتها من دون GPU.
+- مشروع [partial-load](https://github.com/Aero-by-AI/partial-load): تبويب Partial load في مشروع مستقل، مع محرّك محاكى لتجربته من دون GPU.
 
 ## المجتمع
 
