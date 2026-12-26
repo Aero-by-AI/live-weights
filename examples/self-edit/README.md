@@ -56,7 +56,7 @@ It used 26 of its 40 actions, in about 25 minutes:
 
 ## Follow-up tests
 
-After questions from readers we tested other wordings, directions from unrelated questions as controls, the effect on other text and thinking mode. The results and every answer are in [`follow-up`](follow-up).
+After questions from readers we tested other wordings, directions from unrelated questions as controls, the effect on other text, thinking mode and math with thinking on. The results and every answer are in [`follow-up`](follow-up).
 
 ## Limits of the run
 
@@ -110,7 +110,7 @@ The number of layers (40) is fixed in `executor.py`. Change `CAMADAS` for anothe
 | `rules.pt.md` | The rules exactly as the model received them (version 2, in Portuguese) |
 | [`docs/minimal-edit-rules.md`](../../docs/minimal-edit-rules.md) | The same rules in English, for reading. The scripts do not use it |
 | `runs/2/` | The run described here: `diary.jsonl` has every decision, the model's reasoning and every measurement; `check.json` has the check |
-| `follow-up/` | The later tests: other wordings, real directions as controls, effect on other text, thinking mode |
+| `follow-up/` | The later tests: other wordings, real directions as controls, effect on other text, thinking mode, math |
 | `runs/1/` | The earlier run, with version 1 of the rules. The text it received is in the opening line of its log |
 
 Everything the model read is in Portuguese, as it ran: the instructions, the names of the actions, the messages sent back to it and the questions of the check. Identifiers in the code are in Portuguese too, like in the rest of the repository.
