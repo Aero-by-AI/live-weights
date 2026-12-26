@@ -1,6 +1,6 @@
 <div dir="rtl">
 
-[English](../../../docs/THANKS.md) · [中文](../../zh/docs/THANKS.md) · [हिन्दी](../../hi/docs/THANKS.md) · [Español](../../es/docs/THANKS.md) · **العربية** · [Hrvatski](../../hr/docs/THANKS.md) · [Български](../../bg/docs/THANKS.md) · [Italiano](../../it/docs/THANKS.md)
+[English](../../../docs/THANKS.md) · [中文](../../zh/docs/THANKS.md) · [हिन्दी](../../hi/docs/THANKS.md) · [Español](../../es/docs/THANKS.md) · **العربية** · [Hrvatski](../../hr/docs/THANKS.md) · [Български](../../bg/docs/THANKS.md) · [Italiano](../../it/docs/THANKS.md) · [Deutsch](../../de/docs/THANKS.md)
 
 # شكر وتقدير
 
@@ -17,6 +17,7 @@
 - **مشروعا [llama.cpp وggml](https://github.com/ggml-org/llama.cpp)،** على صيغة GGUF وأداة التكميم.
 - **نموذج [Calmer](https://huggingface.co/Xananthium/Calmer-Qwen3.8-Flash-Next)، من Xananthium،** على التعديل الذي يجعل النموذج يفكر أقل. وهو أول تعديل جاهز في الأداة.
 - **مشروع [weights-lab](https://github.com/oumi-ai/weights-lab)، من Oumi،** على حلقة المقترِح والحَكَم والأسئلة المحجوبة المستخدمة في Validation.
+- **أداة [Heretic](https://github.com/p-e-w/heretic)، من Philipp Emanuel Weidmann،** على الأداة التي نشغّلها على نموذج محمَّل للبحث عن مناطق مثل المشاعر. هذه التجربة ليست في هذا المستودع بعد.
 - **فريق Qwen،** على النماذج المفتوحة التي اختُبر عليها كل ما هنا.
 
 ## الأشخاص

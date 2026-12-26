@@ -1,6 +1,6 @@
 <div dir="rtl">
 
-[English](../../../docs/partial-load.md) · [中文](../../zh/docs/partial-load.md) · [हिन्दी](../../hi/docs/partial-load.md) · [Español](../../es/docs/partial-load.md) · **العربية** · [Hrvatski](../../hr/docs/partial-load.md) · [Български](../../bg/docs/partial-load.md) · [Italiano](../../it/docs/partial-load.md)
+[English](../../../docs/partial-load.md) · [中文](../../zh/docs/partial-load.md) · [हिन्दी](../../hi/docs/partial-load.md) · [Español](../../es/docs/partial-load.md) · **العربية** · [Hrvatski](../../hr/docs/partial-load.md) · [Български](../../bg/docs/partial-load.md) · [Italiano](../../it/docs/partial-load.md) · [Deutsch](../../de/docs/partial-load.md)
 
 # التحميل الجزئي
 
