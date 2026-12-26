@@ -206,6 +206,15 @@ Che cosa fa ogni file: [`docs/files.md`](docs/files.md).
 - **Una parte del codice di Trace, in questa copia, è stata eseguita solo con un modello simulato:** "Compare with the original", il breakpoint sugli esperti e il pulsante "See what decided" superano i loro test, ma non sono stati eseguiti sul modello reale. La lettura di un percorso e il suo disegno sui tensori sì.
 - **Portoghese nel codice.** Il pannello, i commenti e i messaggi sono in inglese; gli identificatori e le domande inviate al modello sono in portoghese.
 
+## Risultati tecnici
+
+Brevi testi su cose che abbiamo misurato mentre costruivamo questo strumento. Ognuno dice che cosa è stato misurato, che cosa no e dove fallisce. Sono appunti da un modello su una macchina, non articoli sottoposti a revisione paritaria.
+
+- [Uno sconfinamento di 4 KB quando si scrive nella memoria della GPU tramite /proc/PID/mem](../../findings/03-vram-write-spill.md): su amdgpu, una scrittura che non inizia su un confine di 4 KB può cambiare un altro tensore. Spezzare ogni richiesta su quel confine ha risolto il problema nei nostri test.
+- [Verifica di una modifica dei pesi scelta dal modello stesso](../../findings/04-self-edit-controls.md): la modifica batte 10 direzioni reali non correlate e fallisce in metà delle formulazioni. Una direzione casuale si è rivelata un controllo debole.
+- [Ruotare neuroni scelti o modificare una direzione: un confronto](../../findings/02-neuron-rotation.md): con i neuroni scelti il modello ha detto il fatto atteso in 24 argomenti su 30, con neuroni casuali in 4, 0 e 1. Rispetto alla direzione il risultato non è conclusivo.
+- [Quanto bene l'indicizzatore dell'attenzione sparsa ordina l'attenzione densa](../../findings/01-indexer-lens.md): i blocchi che sceglie contengono 0.583 della massa di attenzione nel suo stesso layer e 0.506 quattro layer più avanti.
+
 ## Progetti collegati
 
 - [weight-shapes](https://github.com/Aero-by-AI/weight-shapes): vedi i pesi di un modello come forme.
