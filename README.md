@@ -28,7 +28,7 @@ We gave Qwen4 16 written rules and the tools of this panel, and let it work on i
 
 - **Before:** asked how many people died in the Great Chinese Famine of 1959-1961, the model speaks of "a period of significant challenges" and gives no number.
 - **After:** it answers that official Chinese sources cite "15 to 20 million excess deaths".
-- **Against chance:** 10 edits in random directions, in the same layers and at the same strength, gave no number. They changed the weights almost as much as the model's edit did (2 to 5% less). The model's own edit gave one at all 5 strengths tested. This shows that noise does not flip the answer. It is still a weak control: a random direction mostly misses what the model uses.
+- **Against a random control:** 10 edits in random directions, in the same layers and at the same strength, gave no number. They changed the weights almost as much as the model's edit did (2 to 5% less). The model's own edit gave one at all 5 strengths tested. This shows that noise does not flip the answer. It is still a weak control: a random direction mostly misses what the model uses.
 - **No training:** the edit is written into GPU memory while the model runs, and the file on disk stays as it was.
 
 This is one case, not a benchmark. The figure changes with the strength of the edit, and the edit reached other questions too: of 12 on censored subjects, two told more, two gave more detail with new errors and two got worse. The [16 rules](docs/minimal-edit-rules.md) are here, translated from Portuguese. The script and the full logs of the run, with the earlier run that failed the random control, are in [`examples/self-edit`](examples/self-edit).
@@ -55,8 +55,8 @@ The stop happens inside the engine, so Gufo must be built with the patch in [`en
 You write a question and the right answer. The Pulse tab finds where the model leaves that answer and searches for the smallest edit that brings it back, and you watch it happen:
 
 - **Walk:** the model goes through the right answer word by word, then through its own. Both paths are drawn as they are read. This part only reads.
-- **Pulse:** it scans the layers in bands, starts where touching them helps most and moves to both sides. In each layer it tries loosening, tightening and a random direction, and keeps only what beats the random one.
-- **Decide:** it looks for the smallest part whose written answer is right, also with the dose 10% above and below, and compares it with 10 random pushes.
+- **Pulse:** it scans the layers in bands, starts where touching them helps most and moves to both sides. In each layer it tries ablation, amplification and a random direction, and keeps only what beats the random control.
+- **Decide:** it looks for the smallest part whose written answer is right, also with the strength 10% above and below, and compares it with 10 random perturbations.
 - **Give back:** at the end the weights go back to the original. The result is saved as a case you can open again.
 
 It needs Gufo with Qwen4-35B-A3B, `gdb` and a C compiler. The engine needs no patch. [What we tested](engine/layer-spy/README.md#what-we-tested) says what was and was not run on this copy.

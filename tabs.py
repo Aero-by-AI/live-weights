@@ -4054,10 +4054,10 @@ if __name__ == '__main__':
 """Pulse (24/12). You write the question and the right answer. The model walks the right answer word by word, and the chance of each word shows
 where it leaves the path: that is the work point. The pulse scans every layer in bands, starts in the band where touching helps most and in the
 ones that give at least half of it (the band where the paths are farthest apart can be the wrong one: measured on 24/12) and moves to both sides.
-In each layer it tries loosening, tightening and a random direction, and keeps only what beats the random one. Then it moves through the words,
+In each layer it tries ablation, amplification and a random direction, and keeps only what beats the random control. Then it moves through the words,
 back and forward, and repeats where the chance stayed low. At the end it takes out what is not needed: with the words that show the answer is
 right, it looks for the smallest part whose ANSWER is right and that holds the questions to check (the chance of the words does not tell whether
-it was solved: measured on 24/12); without them, it takes out what does not lower the chance. Then it compares with random edits and puts the
+it was solved: measured on 24/12); without them, it takes out what does not lower the chance. Then it compares with the random control and puts the
 weights back: nothing stays on. It can start from a saved edit: that edit stays on underneath the whole time, and "before" becomes the model with it.
 
 layer_reader.py reads (a separate process with a memory limit); this file writes, with the reservation and the ownership of the weights."""
@@ -4068,10 +4068,10 @@ pulse_ABA = 'Pulse'
 pulse_PASTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pulse')
 CASOS = os.path.join(pulse_PASTA, 'cases')
 pulse_FAMILIAS = ('attn_output', 'ssm_out', 'ffn_down_shexp')
-pulse_MARGEM = .1                                  # how much (in ln of the chance) a step has to win over the random one
+pulse_MARGEM = .1                                  # how much (in ln of the chance) a step has to win over the random control
 FAIXA = 4                                    # neighbouring layers edited together in the scan
-pulse_FOLGA = (.0001, .025, .1)                    # the chosen part has to be right also with the dose a little above and a little below
-SORTEIOS = 10                                # random pushes on the main question, after the search
+pulse_FOLGA = (.0001, .025, .1)                    # the chosen part has to be right also with the strength a little above and a little below
+SORTEIOS = 10                                # random perturbations on the main question, after the search
 CURTA, LONGA = 90, 600                       # no right or wrong word in the short reading: read the long one before deciding
 FALHAS = 3                                   # layers in a row with no gain until the pulse stops on that side
 FRACA, MUITO_FRACA = .2, .05
@@ -4261,7 +4261,7 @@ def _pecas(c):
 
 
 def _pulse_poe(c, vetor=None, forca=0):
-    """Always from the disk, with the starting edit underneath. forca > 0 loosens, < 0 tightens, 0 leaves only the start (or the original)."""
+    """Always from the disk, with the starting edit underneath. forca > 0 = ablation (1 erases the direction, 2 inverts it: reflection), < 0 = amplification, 0 leaves only the start (or the original)."""
     ds = BASE.get(c, []) + ([(vetor, forca)] if forca else [])
     r, f = ds[0] if len(ds) == 1 else (np.array([d for d, _ in ds]), np.array([x for _, x in ds]))
     with pulse_SRV.TRAVA:
@@ -4334,7 +4334,7 @@ def _pulso(L):
         return sum(L.pede('placar', nome='certa', palavras=alvos)['ln'])
 
     def testa(k, volta, nota):
-        """One layer: loosen, tighten and random, with what was already kept in place. Returns the new score."""
+        """One layer: ablation, amplification and the random control, with what was already kept in place. Returns the new score."""
         g = {}
         for nome, vet, f in (('afrouxar', V[k], dose), ('tensionar', V[k], -dose), ('acaso', acaso[k], dose)):
             _pulse_poe(k, vet, f)
@@ -4558,13 +4558,13 @@ def _pulso(L):
                 c['alvos'] = sorted(alvos)
                 c['placar'] = [round(sum(w['ln'] for w in c['palavras'] if w['i'] in alvos), 3), round(placar(), 3)]   # the same words in both
             for n, p in enumerate(todas):
-                pulse_JOB.update(passo='asking with the edit' if nome == 'depois' else 'asking with the random edit', pct=round(100 * n / len(todas)))
+                pulse_JOB.update(passo='asking with the edit' if nome == 'depois' else 'asking with the random control', pct=round(100 * n / len(todas)))
                 v, res[p][nome] = _avalia(c, p)
                 res[p].setdefault('ok', {})[nome] = v
-        if avalia:                       # if the start is on the edge, any push flips the answer: 4 of 20 in one case (measured on 24/12)
+        if avalia:                       # if the start is on the edge, any perturbation flips the answer: 4 of 20 in one case (measured on 24/12)
             n = acima = 0
             for x in range(SORTEIOS):
-                pulse_JOB.update(passo=f'random push {x + 1} of {SORTEIOS}', pct=round(100 * x / SORTEIOS))
+                pulse_JOB.update(passo=f'random perturbation {x + 1} of {SORTEIOS}', pct=round(100 * x / SORTEIOS))
                 outro = sorteio(3, x)
                 for k in ligadas:
                     _pulse_poe(k, outro[k], dose if ligadas[k] == 'afrouxar' else -dose)
@@ -4676,9 +4676,9 @@ def pulse_r_iniciar(_, q):
     try:
         dose = float(q.get('dose') or 2)
     except ValueError:
-        pv.fim('The dose is a number.')
+        pv.fim('The strength is a number.')
     if not .25 <= dose <= 3:
-        pv.fim('The dose goes from 0.25 to 3.')
+        pv.fim('The strength goes from 0.25 to 3.')
     conf, acerto, errou = [], {}, {}
     palavras = lambda t: [w for w in (x.strip().lower() for x in t.split(',')) if w][:12]
     if palavras(str(q.get('acerto') or '')):
@@ -4727,7 +4727,7 @@ def pulse_r_medir(_, q):
     c = json.load(open(_pulse_arq(_id(q), '.json'), encoding='utf-8'))
     cfgs = q.get('combinacoes') or []
     if not c.get('alvos') or not 0 < len(cfgs) <= 80 or any(not 0 <= int(k) < 200 or abs(float(f)) > 4 for x in cfgs for k, f in x['doses'].items()):
-        pv.fim('Case with no pulse, or combinations out of range (1 to 80, dose up to 4).')
+        pv.fim('Case with no pulse, or combinations out of range (1 to 80, strength up to 4).')
     pergs = [str(x)[:1500] for x in q.get('perguntas') or []][:14]
     return pv.iniciar(pulse_JOB, lambda: _pulse_medir(c, cfgs, pergs, max(8, min(600, int(q.get('tamanho') or 60)))), pulse_ABA, 'measuring combinations', PARAR.clear)
 

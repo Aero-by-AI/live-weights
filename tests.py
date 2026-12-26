@@ -2635,7 +2635,7 @@ class PulseCase(unittest.TestCase):
 
 
 class PulseRun(unittest.TestCase):
-    """The whole pulse over a made-up model: loosening layers 5 and 6 raises the chance of the right words, and with both the answer is right."""
+    """The whole pulse over a made-up model: ablation in layers 5 and 6 raises the chance of the right words, and with both the answer is right."""
     C, BONS = 12, (5, 6)
 
     def setUp(self):
