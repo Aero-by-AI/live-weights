@@ -196,6 +196,7 @@ What each file does: [`docs/files.md`](docs/files.md).
 - [moe-scanner](https://github.com/Aero-by-AI/moe-scanner): look inside every expert of a GGUF model without loading it.
 - [model-inspection](https://github.com/Aero-by-AI/model-inspection): read everything a GGUF file says about a model, and compare two files.
 - [model-debugger](https://github.com/Aero-by-AI/model-debugger): the Debugger as a separate project, with a fake engine to try it without a GPU.
+- [partial-load](https://github.com/Aero-by-AI/partial-load): the Partial load tab as a separate project, with a fake engine to try it without a GPU.
 
 ## Community
 
