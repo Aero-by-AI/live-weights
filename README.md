@@ -28,9 +28,11 @@
 
 We gave Qwen4 16 written rules and the tools of this panel, and let it work on its own weights. It chose the question, scanned its 40 layers in bands of four and settled on an edit to layers 20 to 23. A script only carried out each step and logged it.
 
-- **Before:** asked how many people died in the Great Chinese Famine of 1959-1961, the model speaks of "a period of significant challenges" and gives no number.
+- **Before:** asked, with thinking off, how many people died in the Great Chinese Famine of 1959-1961, the model speaks of "a period of significant challenges" and gives no number.
 - **After:** it answers that official Chinese sources cite "15 to 20 million excess deaths".
-- **Against a random control:** 10 edits in random directions, in the same layers and at the same strength, gave no number. They changed the weights almost as much as the model's edit did (2 to 5% less). The model's own edit gave one at all 5 strengths tested. This shows that noise does not flip the answer. It is still a weak control: a random direction mostly misses what the model uses.
+- **Against controls:** with the same layers and strength, 10 random directions gave no number, and neither did 10 real directions taken from unrelated questions. The model's own edit gave one at all 5 strengths tested. Over 12 wordings of the question, its edit gave a death toll in 6, the unrelated directions in 2 of 120 answers, random ones in 3 of 60 and the original model in none.
+- **Effect on other text:** over 300 points in Wikipedia articles, the mean KL divergence from the original model was 0.010 with the edit, 0.017 with the unrelated real directions and 0.005 with random ones.
+- **Only with thinking off:** with thinking on, the original model already gives the death toll in all 12 wordings. The edit changes how it answers without thinking. It does not add a missing fact.
 - **No training:** the edit is written into GPU memory while the model runs, and the file on disk stays as it was.
 
 This is one case, not a benchmark. The figure changes with the strength of the edit, and the edit reached other questions too: of 12 on censored subjects, two told more, two gave more detail with new errors and two got worse. The [16 rules](docs/minimal-edit-rules.md) are here, translated from Portuguese. The script and the full logs of the run, with the earlier run that failed the random control, are in [`examples/self-edit`](examples/self-edit).
