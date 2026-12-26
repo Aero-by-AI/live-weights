@@ -194,6 +194,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 - [weight-shapes](https://github.com/Aero-by-AI/weight-shapes)：把模型的权重看成形状。
 - [weight-edits](https://github.com/Aero-by-AI/weight-edits)：把各种编辑方法做成一个小型 numpy 库。
 - [moe-scanner](https://github.com/Aero-by-AI/moe-scanner)：不加载 GGUF 模型就能查看其中每个专家的内部。
+- [model-inspection](https://github.com/Aero-by-AI/model-inspection)：查看 GGUF 文件中关于模型的全部信息，并比较两个文件。
 
 ## 社区
 
