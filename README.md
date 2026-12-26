@@ -206,6 +206,15 @@ What each file does: [`docs/files.md`](docs/files.md).
 - **Part of the Trace code has only run against a simulated model in this copy:** "Compare with the original", the expert breakpoint and the "See what decided" button pass their tests, but were not run on the real model. Reading a path and drawing it over the tensors were.
 - **Portuguese in the code.** The panel, comments and messages are in English; identifiers and the questions sent to the model are in Portuguese.
 
+## Technical findings
+
+Short write-ups of things we measured while building this tool. Each one says what was measured, what was not, and where it fails. They are notes from one model on one machine, not peer-reviewed papers.
+
+- [A 4 KB spill when writing GPU memory through /proc/PID/mem](findings/03-vram-write-spill.md): on amdgpu, a write that starts off a 4 KB boundary can change another tensor. Cutting every request at the boundary fixed it in our tests.
+- [Checking one self-chosen weight edit](findings/04-self-edit-controls.md): the edit beats 10 unrelated real directions and fails in half of the phrasings. A random direction turned out to be a weak control.
+- [Rotating chosen neurons versus editing one direction](findings/02-neuron-rotation.md): with the chosen neurons the model told 24 of 30 subjects, with random ones 4, 0 and 1. Against the direction the result is inconclusive.
+- [How well the sparse-attention indexer ranks dense attention](findings/01-indexer-lens.md): the blocks it picks hold 0.583 of the attention mass in its own layer and 0.506 four layers ahead.
+
 ## Related
 
 - [weight-shapes](https://github.com/Aero-by-AI/weight-shapes): see the weights of a model as shapes.
