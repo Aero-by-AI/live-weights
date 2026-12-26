@@ -195,6 +195,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 - [weight-edits](https://github.com/Aero-by-AI/weight-edits): методите за редактиране като малка библиотека за numpy.
 - [moe-scanner](https://github.com/Aero-by-AI/moe-scanner): погледнете във всеки експерт на GGUF модел, без да го зареждате.
 - [model-inspection](https://github.com/Aero-by-AI/model-inspection): прочетете всичко, което един GGUF файл казва за модела, и сравнете два файла.
+- [model-debugger](https://github.com/Aero-by-AI/model-debugger): Debugger като отделен проект, със симулиран енджин, за да го пробвате без GPU.
 
 ## Общност
 
