@@ -1,3 +1,5 @@
+**English** · [中文](../i18n/zh/docs/files.md) · [हिन्दी](../i18n/hi/docs/files.md) · [Español](../i18n/es/docs/files.md) · [العربية](../i18n/ar/docs/files.md) · [Hrvatski](../i18n/hr/docs/files.md) · [Български](../i18n/bg/docs/files.md) · [Italiano](../i18n/it/docs/files.md)
+
 # What each file does
 
 Back to the [README](../README.md).

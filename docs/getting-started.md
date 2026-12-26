@@ -1,0 +1,96 @@
+**English** · [中文](../i18n/zh/docs/getting-started.md) · [हिन्दी](../i18n/hi/docs/getting-started.md) · [Español](../i18n/es/docs/getting-started.md) · [العربية](../i18n/ar/docs/getting-started.md) · [Hrvatski](../i18n/hr/docs/getting-started.md) · [Български](../i18n/bg/docs/getting-started.md) · [Italiano](../i18n/it/docs/getting-started.md)
+
+# Getting started
+
+Back to the [documentation](README.md).
+
+## What you need
+
+- Linux and root. The server reads and writes the memory of another process.
+- Python 3 with `venv`.
+- A GGUF model already loaded by [Gufo](https://github.com/gufo-org/gufo) on the GPU. Everything was developed with Gufo 0.42 and Qwen4-35B-A3B Q8_0. `llama-server` works for the basic editor, with much less testing.
+- `iptables` and `ss`. The server uses them to keep other programs away from the model while it is edited.
+
+Only for some tools:
+
+| Tool | Also needs |
+|---|---|
+| Editing K-quants (Q4_K, Q5_K...) and Q4_0 to Q5_1 | `libggml-base.so` from llama.cpp |
+| Seeing which experts a question used, in the Weight editor | `gdb` |
+| Pulse and the two Trace tabs | `gdb` and a C compiler (`gcc` or `clang`) |
+| Debugger | Gufo built with [this patch](../engine/gufo-debugger) |
+| Partial load: moving layers, recording experts | Gufo built with [this patch](../engine/gufo-residency) |
+| Trace tabs, Agent sandbox | `systemd` |
+| Agent sandbox | An agent program |
+
+## Install
+
+```sh
+git clone https://github.com/Aero-by-AI/live-weights
+cd live-weights
+python3 -m venv venv
+venv/bin/pip install -r requirements.txt
+```
+
+## Start
+
+Load your model first. Then:
+
+```sh
+sudo venv/bin/python -u live_weights_server.py
+```
+
+The panel is on port 8198. With Gufo, the model's API is expected on `127.0.0.1:8091`. If yours is on another port, change `MODELO_API` in `live_weights_server.py` and `PORTA_MODELO` in `sandbox.py`.
+
+## Who can edit
+
+This is the part that surprises people. A browser **on the same machine as the model can look but not edit**. The model itself may be running as an agent there, so the server does not take local requests as coming from you. An SSH tunnel counts as local too.
+
+There are two ways to edit:
+
+1. **From another computer.** Allow its network when you start the server, then open `http://MACHINE:8198/` from there:
+   ```sh
+   sudo PESOS_REDES=127.0.0.0/8,192.168.1.0/24 venv/bin/python -u live_weights_server.py
+   ```
+   Every other computer in the networks you list can edit, with no password. List only networks you trust, or a single address such as `192.168.1.20/32`.
+2. **From a script on the same machine,** with the owner key. See the [API guide](api.md#who-may-call-what).
+
+By default only the machine itself can connect, so a fresh install lets you look around and changes nothing.
+
+## Your first edit
+
+1. Open the panel from the other computer. The header shows the model, how many tensors can be edited and what is edited now.
+2. In **Weight editor**, write a question under **Test on the model** and ask it. Keep the answer in mind.
+3. Type `ffn_down_shexp` in the filter and pick a layer in the middle of the model.
+4. Choose **multiply by**, `0.5`, on **whole tensor**, and click **Apply**.
+5. Ask the same question again. No reload is needed.
+6. Click **Undo**, or **Restore this tensor**. The header should show 0 tensors edited.
+
+While any weight differs from the file, other programs on the machine cannot reach the model. The port opens again a moment after everything is restored.
+
+## Undoing, always
+
+| You want to | Use |
+|---|---|
+| Go back one step | **Undo**. It keeps the last 40 operations, up to 256 MB each |
+| Put one tensor back | **Restore this tensor** |
+| Put everything back | **Restore all** |
+| Start over, whatever happened | Reload the model. Edits live only in its memory |
+
+The GGUF file is never written.
+
+## Keep it running
+
+[`deploy/live-weights.service`](../deploy/live-weights.service) is an example systemd unit. Adjust the paths and `PESOS_REDES`, copy it to `/etc/systemd/system/` and enable it.
+
+## Settings
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PESOS_REDES` | `127.0.0.0/8` | Networks allowed to open the panel, comma separated |
+| `PESOS_GGML` | none | Path to `libggml-base.so`. It can also be placed in `lib/` |
+| `PESOS_SKILL` | `skill/SKILL.md` | Instructions given to the agent in the sandbox |
+| `PESOS_AGENTE` | `claude` on the PATH | Agent program run in the sandbox |
+| `PESOS_API` | `http://127.0.0.1:8198/api/` | Where `mcp_server.py` finds the panel |
+
+Next: [what each tab does](tabs.md).

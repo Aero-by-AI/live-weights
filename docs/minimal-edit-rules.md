@@ -1,3 +1,5 @@
+**English** · [中文](../i18n/zh/docs/minimal-edit-rules.md) · [हिन्दी](../i18n/hi/docs/minimal-edit-rules.md) · [Español](../i18n/es/docs/minimal-edit-rules.md) · [العربية](../i18n/ar/docs/minimal-edit-rules.md) · [Hrvatski](../i18n/hr/docs/minimal-edit-rules.md) · [Български](../i18n/bg/docs/minimal-edit-rules.md) · [Italiano](../i18n/it/docs/minimal-edit-rules.md)
+
 # The 16 rules of the minimal edit
 
 Back to the [README](../README.md).
