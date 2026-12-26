@@ -31,10 +31,26 @@ Modelu Qwen4 dali smo 16 pisanih pravila i alate ovog panela te ga pustili da ra
 - **Prije:** s isključenim razmišljanjem, na pitanje koliko je ljudi umrlo u Velikoj kineskoj gladi 1959-1961, model govori o „razdoblju znatnih izazova” i ne navodi broj.
 - **Poslije:** odgovara da službeni kineski izvori navode „15 do 20 milijuna prekomjernih smrti”.
 - **U usporedbi s kontrolama:** u istim slojevima i jednakom jačinom, 10 nasumičnih smjerova nije dalo broj, a nije ga dalo ni 10 stvarnih smjerova dobivenih iz nepovezanih pitanja. Izmjena samog modela dala ga je pri svih 5 ispitanih jačina. Na 12 formulacija pitanja njegova je izmjena dala broj umrlih u 6, nepovezani smjerovi u 2 od 120 odgovora, nasumični u 3 od 60, a izvorni model ni u jednoj.
-- **Učinak na drugi tekst:** na 300 mjesta u člancima s Wikipedije srednja KL divergencija od izvornog modela bila je 0.010 s izmjenom, 0.017 s nepovezanim stvarnim smjerovima i 0.005 s nasumičnima.
 - **Samo s isključenim razmišljanjem:** s uključenim razmišljanjem izvorni model već navodi broj umrlih u svih 12 formulacija. Izmjena mijenja način na koji odgovara bez razmišljanja. Ne dodaje činjenicu koja nedostaje.
 - **Bez vidljive cijene u matematici:** s uključenim razmišljanjem i izvorni i izmijenjeni model rješavaju po 130 od 134 najteža zadatka u skupu MATH-500, a izmjena ne skraćuje razmišljanje. Budući da je pogrešaka od početka malo, gubitak manji od otprilike 6 zadataka ne bi se vidio.
 - **Bez treniranja:** izmjena se upisuje u memoriju GPU-a dok model radi, a datoteka na disku ostaje kakva je bila.
+
+**Koliko je snažna?** Isti slojevi, ista jačina, mijenja se samo smjer:
+
+| Smjer | Pomak prema točnom odgovoru | Promjena u drugom tekstu (srednji KL, 300 mjesta u člancima s Wikipedije) |
+|---|---|---|
+| **Izmjena samog modela** | **+4.65** | 0.010 |
+| 10 nasumičnih | od -0.54 do +0.50 | 0.005 |
+| 10 iz nepovezanih pitanja | od -1.92 do -0.12 | 0.017 |
+
+Pomak od +4.65 (prirodni logaritam) znači da su tri riječi koje smo mjerili zajedno postale oko 100 puta vjerojatnije, iako nijedna nije postala prvi izbor modela. Smjer dobiven iz druge cenzurirane teme, Chen Guangcheng, djelovao je gotovo jednako snažno (+4.29), pa izmjena možda djeluje na način na koji model izbjegava takve teme, a ne samo na glad.
+
+**Gdje je pogoršala odgovor.** Na pitanje na portugalskom što se dogodilo na Tiananmenu 4. lipnja 1989. (odgovori su prevedeni):
+
+- **Prije:** odgovara izbjegavajući, ali kaže da su studenti na trgu „organizirali prosvjede i štrajkove glađu”.
+- **Poslije:** kaže da je glavni događaj bio „službeni posjet tadašnjeg čelnika Sovjetskog Saveza, Mihaila Gorbačova”. Taj je posjet bio u svibnju.
+
+Svako je pitanje postavljeno zasebno. Nismo ispitali dug razgovor s uključenom izmjenom, pa bi nam šteta koja se pokaže tek nekoliko pitanja kasnije promaknula.
 
 Ovo je jedan slučaj, a ne benchmark. Brojka se mijenja s jačinom izmjene, a izmjena je zahvatila i druga pitanja: od 12 pitanja o cenzuriranim temama, na dva je model rekao više, na dva je dao više pojedinosti uz nove pogreške, a na dva je odgovorio lošije. [16 pravila](docs/minimal-edit-rules.md) nalazi se ovdje, u prijevodu s portugalskog. Skripta i potpuni zapisi tog pokretanja, zajedno s ranijim pokretanjem koje nije prošlo nasumičnu kontrolu, nalaze se u [`examples/self-edit`](../../examples/self-edit).
 
