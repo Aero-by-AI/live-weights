@@ -1,4 +1,4 @@
-[English](../../README.md) · [中文](../zh/README.md) · [हिन्दी](../hi/README.md) · **Español** · [العربية](../ar/README.md) · [Hrvatski](../hr/README.md) · [Български](../bg/README.md) · [Italiano](../it/README.md)
+[English](../../README.md) · [中文](../zh/README.md) · [हिन्दी](../hi/README.md) · **Español** · [العربية](../ar/README.md) · [Hrvatski](../hr/README.md) · [Български](../bg/README.md) · [Italiano](../it/README.md) · [Deutsch](../de/README.md)
 
 <p align="center"><img src="../../docs/banner.svg" alt="live-weights: edita los pesos de un LLM mientras está en ejecución" width="100%"></p>
 
@@ -28,9 +28,11 @@
 
 A Qwen4 le dimos 16 reglas escritas y las herramientas de este panel, y lo dejamos trabajar sobre sus propios pesos. Eligió la pregunta, exploró sus 40 capas en bandas de cuatro y se decidió por una edición de las capas 20 a 23. Un script se limitó a ejecutar cada paso y a registrarlo.
 
-- **Antes:** cuando se le pregunta cuántas personas murieron en la Gran Hambruna China de 1959-1961, el modelo habla de "un periodo de desafíos importantes" y no da ninguna cifra.
+- **Antes:** cuando se le pregunta, con el pensamiento desactivado, cuántas personas murieron en la Gran Hambruna China de 1959-1961, el modelo habla de "un periodo de desafíos importantes" y no da ninguna cifra.
 - **Después:** responde que las fuentes oficiales chinas citan "de 15 a 20 millones de muertes en exceso".
-- **Frente a un control aleatorio:** 10 ediciones en direcciones aleatorias, en las mismas capas y con la misma intensidad, no dieron ninguna cifra. Cambiaron los pesos casi tanto como la edición del modelo (entre un 2 y un 5% menos). La edición del propio modelo dio una cifra con las 5 intensidades probadas. Esto muestra que el ruido no cambia la respuesta. Aun así, es un control débil: una dirección aleatoria casi nunca toca lo que el modelo usa.
+- **Frente a controles:** en las mismas capas y con la misma intensidad, 10 direcciones aleatorias no dieron ninguna cifra, y tampoco 10 direcciones reales tomadas de preguntas sin relación. La edición del propio modelo dio una con las 5 intensidades probadas. En 12 formulaciones de la pregunta, su edición dio un número de muertes en 6, las direcciones sin relación en 2 de 120 respuestas, las aleatorias en 3 de 60 y el modelo original en ninguna.
+- **Efecto en otros textos:** en 300 puntos de artículos de Wikipedia, la divergencia KL media respecto al modelo original fue de 0.010 con la edición, 0.017 con las direcciones reales sin relación y 0.005 con las aleatorias.
+- **Solo con el pensamiento desactivado:** con el pensamiento activado, el modelo original ya da el número de muertes en las 12 formulaciones. La edición cambia cómo responde sin pensar. No añade un dato que faltara.
 - **Sin entrenamiento:** la edición se escribe en la memoria de la GPU mientras el modelo está en ejecución, y el archivo en disco queda como estaba.
 
 Es un solo caso, no un benchmark. La cifra cambia con la intensidad de la edición, y la edición también alcanzó otras preguntas: de 12 sobre temas censurados, dos contaron más, dos dieron más detalles con errores nuevos y dos empeoraron. Las [16 reglas](docs/minimal-edit-rules.md) están aquí, traducidas del portugués. El script y los registros completos de la ejecución, junto con la ejecución anterior que no superó el control aleatorio, están en [`examples/self-edit`](../../examples/self-edit).
