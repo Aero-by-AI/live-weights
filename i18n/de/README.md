@@ -194,6 +194,7 @@ Was jede Datei tut: [`docs/files.md`](docs/files.md).
 - [weight-shapes](https://github.com/Aero-by-AI/weight-shapes): die Gewichte eines Modells als Formen sehen.
 - [weight-edits](https://github.com/Aero-by-AI/weight-edits): die Bearbeitungsmethoden als kleine numpy-Bibliothek.
 - [moe-scanner](https://github.com/Aero-by-AI/moe-scanner): in jeden Experten eines GGUF-Modells hineinsehen, ohne es zu laden.
+- [model-inspection](https://github.com/Aero-by-AI/model-inspection): alles lesen, was eine GGUF-Datei über ein Modell aussagt, und zwei Dateien vergleichen.
 
 ## Community
 
