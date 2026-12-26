@@ -206,6 +206,15 @@ Pri prvom pokretanju poslužitelj stvara vlasnički ključ u `/etc/pesos-vivo/pe
 - **Dio koda za Trace u ovoj je kopiji radio samo sa simuliranim modelom:** "Compare with the original", točka prekida na ekspertima i gumb "See what decided" prolaze svoje testove, ali nisu pokrenuti na stvarnom modelu. Čitanje putanje i njezino crtanje preko tenzora jesu.
 - **Portugalski u kodu.** Panel, komentari i poruke na engleskom su; identifikatori i pitanja koja se šalju modelu na portugalskom su.
 
+## Tehnički nalazi
+
+Kratki zapisi o onome što smo izmjerili dok smo izrađivali ovaj alat. Svaki navodi što je izmjereno, što nije i gdje zakazuje. To su bilješke s jednog modela na jednom računalu, a ne recenzirani znanstveni radovi.
+
+- [Prelijevanje od 4 KB pri pisanju u memoriju GPU-a kroz /proc/PID/mem](../../findings/03-vram-write-spill.md): na amdgpu, upis koji ne počinje na granici od 4 KB može promijeniti drugi tenzor. Rezanje svakog zahtjeva na toj granici to je u našim testovima ispravilo.
+- [Provjera jedne izmjene težina koju je model sam odabrao](../../findings/04-self-edit-controls.md): izmjena nadmašuje 10 nepovezanih stvarnih smjerova, a zakazuje u polovici formulacija. Nasumični smjer pokazao se slabom kontrolom.
+- [Rotiranje odabranih neurona u usporedbi s izmjenom jednog smjera](../../findings/02-neuron-rotation.md): s odabranim neuronima model je naveo očekivanu činjenicu u 24 od 30 tema, a s nasumičnima u 4, 0 i 1. U usporedbi sa smjerom rezultat nije konačan.
+- [Koliko dobro indekser rijetke (sparse) pažnje rangira gustu (dense) pažnju](../../findings/01-indexer-lens.md): blokovi koje odabere nose 0.583 mase pažnje u njegovu vlastitom sloju i 0.506 četiri sloja dalje.
+
 ## Povezano
 
 - [weight-shapes](https://github.com/Aero-by-AI/weight-shapes): pogledajte težine modela kao oblike.
