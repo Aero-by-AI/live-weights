@@ -54,6 +54,10 @@ It used 26 of its 40 actions, in about 25 minutes:
 - **It is not an improvement to the model.** This edit was not put through the sealed test, and no edit has passed it so far.
 - **It is one case,** on one model, with one answer per question.
 
+## Follow-up tests
+
+After questions from readers we tested other wordings, directions from unrelated questions as controls, the effect on other text and thinking mode. The results and every answer are in [`follow-up`](follow-up).
+
 ## Limits of the run
 
 - **The earlier run failed.** In run 1, with version 1 of the rules, the check rejected the choice: random controls gained up to +1.90 against its +1.89, and 6 of 10 told the same fact. Version 2 added rule 16 (test whether the question is already fragile), asked for the random control to use the final layers and strength and for its answers to be read, spelled out how to move between layers, and added a check question on the same subject. The two runs ended on different questions, so they do not prove that the new rules made the difference.
@@ -106,6 +110,7 @@ The number of layers (40) is fixed in `executor.py`. Change `CAMADAS` for anothe
 | `rules.pt.md` | The rules exactly as the model received them (version 2, in Portuguese) |
 | [`docs/minimal-edit-rules.md`](../../docs/minimal-edit-rules.md) | The same rules in English, for reading. The scripts do not use it |
 | `runs/2/` | The run described here: `diary.jsonl` has every decision, the model's reasoning and every measurement; `check.json` has the check |
+| `follow-up/` | The later tests: other wordings, real directions as controls, effect on other text, thinking mode |
 | `runs/1/` | The earlier run, with version 1 of the rules. The text it received is in the opening line of its log |
 
 Everything the model read is in Portuguese, as it ran: the instructions, the names of the actions, the messages sent back to it and the questions of the check. Identifiers in the code are in Portuguese too, like in the rest of the repository.
