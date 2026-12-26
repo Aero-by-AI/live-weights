@@ -196,6 +196,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 - [moe-scanner](https://github.com/Aero-by-AI/moe-scanner): GGUF मॉडल को लोड किए बिना उसके हर expert के अंदर देखें।
 - [model-inspection](https://github.com/Aero-by-AI/model-inspection): GGUF फ़ाइल में मॉडल के बारे में लिखा सब कुछ पढ़ें और दो फ़ाइलों की तुलना करें।
 - [model-debugger](https://github.com/Aero-by-AI/model-debugger): Debugger एक अलग प्रोजेक्ट के रूप में, साथ में एक simulated इंजन, ताकि इसे बिना GPU के आज़माया जा सके।
+- [partial-load](https://github.com/Aero-by-AI/partial-load): Partial load टैब एक अलग प्रोजेक्ट के रूप में, साथ में एक simulated इंजन, ताकि इसे बिना GPU के आज़माया जा सके।
 
 ## Community
 
