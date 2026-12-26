@@ -1,4 +1,4 @@
-[English](../../../docs/THANKS.md) · [中文](../../zh/docs/THANKS.md) · [हिन्दी](../../hi/docs/THANKS.md) · [Español](../../es/docs/THANKS.md) · [العربية](../../ar/docs/THANKS.md) · **Hrvatski** · [Български](../../bg/docs/THANKS.md) · [Italiano](../../it/docs/THANKS.md)
+[English](../../../docs/THANKS.md) · [中文](../../zh/docs/THANKS.md) · [हिन्दी](../../hi/docs/THANKS.md) · [Español](../../es/docs/THANKS.md) · [العربية](../../ar/docs/THANKS.md) · **Hrvatski** · [Български](../../bg/docs/THANKS.md) · [Italiano](../../it/docs/THANKS.md) · [Deutsch](../../de/docs/THANKS.md)
 
 # Zahvale
 
@@ -15,6 +15,7 @@ live-weights izrađuje [Aero-by-AI](https://github.com/Aero-by-AI). Oslanja se n
 - **[llama.cpp i ggml](https://github.com/ggml-org/llama.cpp),** za format GGUF i kvantizator.
 - **[Calmer](https://huggingface.co/Xananthium/Calmer-Qwen3.8-Flash-Next), autor Xananthium,** za izmjenu zbog koje model manje razmišlja. To je prva gotova izmjena.
 - **[weights-lab](https://github.com/oumi-ai/weights-lab), autor Oumi,** za petlju predlagatelja, suca i izdvojenih pitanja koja se koristi u kartici Validation.
+- **[Heretic](https://github.com/p-e-w/heretic), autor Philipp Emanuel Weidmann,** za alat koji pokrećemo na učitanom modelu kako bismo tražili područja poput emocija. Taj pokus još nije u ovom repozitoriju.
 - **Tim Qwen,** za otvorene modele na kojima je sve ovdje ispitano.
 
 ## Ljudi
