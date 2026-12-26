@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 412" width="1200" height="412" role="img" aria-label="The first true AI debugger">
+<rect width="1200" height="412" fill="#121212"/>
+<rect x="0.5" y="0.5" width="1199" height="411" fill="none" stroke="#2a2a2a"/>
+<rect x="56" y="40" width="8" height="8" fill="#4a4a4a"/>
+<rect x="67" y="40" width="8" height="8" fill="#4a4a4a"/>
+<rect x="78" y="40" width="8" height="8" fill="#4a4a4a"/>
+<rect x="56" y="51" width="8" height="8" fill="#4a4a4a"/>
+<rect x="67" y="51" width="8" height="8" fill="#f2a43a"/>
+<rect x="78" y="51" width="8" height="8" fill="#4a4a4a"/>
+<rect x="56" y="62" width="8" height="8" fill="#4a4a4a"/>
+<rect x="67" y="62" width="8" height="8" fill="#4a4a4a"/>
+<rect x="78" y="62" width="8" height="8" fill="#4a4a4a"/>
+<text x="100" y="64" font-family="'Cascadia Mono',Consolas,'SF Mono',Menlo,monospace" font-size="17" fill="#8f8b81">live-weights</text>
+<text x="56" y="205" font-family="Bahnschrift,'DIN Alternate','Segoe UI',Arial,sans-serif" font-size="150" font-weight="700" fill="#e6e3dc" textLength="1088" lengthAdjust="spacingAndGlyphs">THE FIRST TRUE</text>
+<text x="56" y="355" font-family="Bahnschrift,'DIN Alternate','Segoe UI',Arial,sans-serif" font-size="175" font-weight="700" fill="#f2a43a" textLength="1088" lengthAdjust="spacingAndGlyphs">AI DEBUGGER</text>
+</svg>
