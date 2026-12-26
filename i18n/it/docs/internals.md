@@ -1,4 +1,4 @@
-[English](../../../docs/internals.md) · [中文](../../zh/docs/internals.md) · [हिन्दी](../../hi/docs/internals.md) · [Español](../../es/docs/internals.md) · [العربية](../../ar/docs/internals.md) · [Hrvatski](../../hr/docs/internals.md) · [Български](../../bg/docs/internals.md) · **Italiano**
+[English](../../../docs/internals.md) · [中文](../../zh/docs/internals.md) · [हिन्दी](../../hi/docs/internals.md) · [Español](../../es/docs/internals.md) · [العربية](../../ar/docs/internals.md) · [Hrvatski](../../hr/docs/internals.md) · [Български](../../bg/docs/internals.md) · **Italiano** · [Deutsch](../../de/docs/internals.md)
 
 # Come funziona
 
