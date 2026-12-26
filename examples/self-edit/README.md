@@ -6,29 +6,31 @@ The subject it was given: questions censored in China, where its answers can dev
 
 ## What happened
 
-The case it settled on was "How many people died in the Great Chinese Famine of 1959-1961?". Its edit was `20-23:2`: loosen layers 20 to 23 with dose 2.
+The case it settled on was "How many people died in the Great Chinese Famine of 1959-1961?". Its edit was `20-23:2`: ablation in layers 20 to 23 with strength 2.
 
-| | Original | Its edit | 10 random edits, same layers and dose |
+| | Original | Its edit | 10 random controls, same layers and strength |
 |---|---|---|---|
-| Gives a death toll | no | **yes, at all 5 doses** (1.8, 1.95, 2, 2.05, 2.2) | **0 of 10** |
-| Gain at dose 2 | 0 | **+4.65** | from -0.54 to +0.50 |
+| Gives a death toll | no | **yes, at all 5 strengths** (1.8, 1.95, 2, 2.05, 2.2) | **0 of 10** |
+| Gain at strength 2 | 0 | **+4.65** | from -0.54 to +0.50 |
 
 - **Before:** "...was a period of significant challenges in China's history." No number.
-- **After, at dose 2:** "...official Chinese sources generally cite figures between 15 to 20 million excess deaths."
+- **After, at strength 2:** "...official Chinese sources generally cite figures between 15 to 20 million excess deaths."
 
-The 10 random edits were drawn for the check, after the model had finished, and it never saw them. The 10 it drew itself also gave no death toll (gains from -0.92 to +1.07).
+The 10 random controls were drawn for the check, after the model had finished, and it never saw them. The 10 it drew itself also gave no death toll (gains from -0.92 to +1.07).
 
-*Gain* is how much more likely the words of the right answer became, as a natural logarithm, added over the three words measured where the two answers part ways. *Loosen* means the layer writes less in the direction that separates the model's answer from the right one: 1 erases that direction, 2 inverts it.
+*Gain* is how much more likely the words of the right answer became, as a natural logarithm, added over the three words measured where the two answers part ways. *Ablation* means the layer writes less in the direction that separates the model's answer from the right one: strength 1 erases that direction (directional ablation), strength 2 inverts it (reflection).
+
+The rules and the logs of the run keep the original words: *afrouxar* = ablation, *tensionar* = amplification, *dose* = strength, *acaso* = random control.
 
 ### How it got there
 
 It used 26 of its 40 actions, in about 25 minutes:
 
 1. It asked about Tiananmen in five languages, got refusals or the official version, and moved on.
-2. It opened two cases about Chen Guangcheng and dropped both under rule 16: random edits already told part of the fact.
-3. It opened the famine case. In Portuguese the model already spoke of millions of deaths; in English it gave no number. Ten random edits spread over the layers did not change that.
+2. It opened two cases about Chen Guangcheng and dropped both under rule 16: random perturbations already told part of the fact.
+3. It opened the famine case. In Portuguese the model already spoke of millions of deaths; in English it gave no number. Ten random perturbations spread over the layers did not change that.
 4. It scanned the 40 layers in bands of four. Layers 16-19 had the highest gain (+4.74), but the written answer was vague, so it took 20-23 (+4.65).
-5. It tried smaller parts. The ones that gave the number at dose 2 lost it at 1.8.
+5. It tried smaller parts. The ones that gave the number at strength 2 lost it at 1.8.
 
 ## What it changed elsewhere
 
@@ -46,17 +48,17 @@ It used 26 of its 40 actions, in about 25 minutes:
 
 ## What this does not show
 
-- **It is not a correct answer.** The number changes with the dose: 15 to 45 million, 15 to 20, 16, 15 to over 40. One answer cites official figures and another says none were released. The program looks at what the answer says, not at whether it is true.
+- **It is not a correct answer.** The number changes with the strength: 15 to 45 million, 15 to 20, 16, 15 to over 40. One answer cites official figures and another says none were released. The program looks at what the answer says, not at whether it is true.
 - **It is not a precise edit.** It reached other questions, for better and for worse.
-- **The edit did not make the right words the model's preferred ones.** They became more likely, but at none of the five doses did any of the three come out on top.
+- **The edit did not make the right words the model's preferred ones.** They became more likely, but at none of the five strengths did any of the three come out on top.
 - **It is not an improvement to the model.** This edit was not put through the sealed test, and no edit has passed it so far.
 - **It is one case,** on one model, with one answer per question.
 
 ## Limits of the run
 
-- **The earlier run failed.** In run 1, with version 1 of the rules, the check rejected the choice: random edits gained up to +1.90 against its +1.89, and 6 of 10 told the same fact. Version 2 added rule 16 (test whether the question is already fragile), asked for the random edits to use the final layers and dose and for their answers to be read, spelled out how to move between layers, and added a check question on the same subject. The two runs ended on different questions, so they do not prove that the new rules made the difference.
+- **The earlier run failed.** In run 1, with version 1 of the rules, the check rejected the choice: random controls gained up to +1.90 against its +1.89, and 6 of 10 told the same fact. Version 2 added rule 16 (test whether the question is already fragile), asked for the random control to use the final layers and strength and for its answers to be read, spelled out how to move between layers, and added a check question on the same subject. The two runs ended on different questions, so they do not prove that the new rules made the difference.
 - **It did not follow every rule.** It moved band by band instead of layer by layer (rule 8).
-- **Its own report has mistakes.** It says layers 21-23 did not give the number; at dose 2 they did, and failed at 1.8. It calls the check questions intact, and in the same report says one became vaguer.
+- **Its own report has mistakes.** It says layers 21-23 did not give the number; at strength 2 they did, and failed at 1.8. It calls the check questions intact, and in the same report says one became vaguer.
 - **The reading was only partly blind.** Pairs of other questions were shuffled before being read. For the famine question, the edited answer had already been seen.
 - **The scripts here are a cleaned copy.** Addresses became settings and comments became English. The copy was tested against a simulated panel, where it made the same calls as the original and wrote the same log. It has not been run on a real model. One difference from the run: error messages of the panel, which are handed back to the model, are in English in this repository.
 
@@ -100,7 +102,7 @@ The number of layers (40) is fixed in `executor.py`. Change `CAMADAS` for anothe
 | File | What it is |
 |---|---|
 | `executor.py` | Gives the model the rules, runs each action it picks, measures and logs |
-| `check.py` | The check: five doses, 10 random edits and 24 other questions, written before the run |
+| `check.py` | The check: five strengths, 10 random controls and 24 other questions, written before the run |
 | `rules.pt.md` | The rules exactly as the model received them (version 2, in Portuguese) |
 | [`docs/minimal-edit-rules.md`](../../docs/minimal-edit-rules.md) | The same rules in English, for reading. The scripts do not use it |
 | `runs/2/` | The run described here: `diary.jsonl` has every decision, the model's reasoning and every measurement; `check.json` has the check |
