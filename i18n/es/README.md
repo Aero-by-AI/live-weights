@@ -206,6 +206,15 @@ Qué hace cada archivo: [`docs/files.md`](docs/files.md).
 - **Parte del código de Trace solo se ha ejecutado con un modelo simulado en esta copia:** "Compare with the original", el punto de interrupción por expertos y el botón "See what decided" pasan sus pruebas, pero no se ejecutaron con el modelo real. Leer un camino y dibujarlo sobre los tensores, sí.
 - **Portugués en el código.** El panel, los comentarios y los mensajes están en inglés; los identificadores y las preguntas que se envían al modelo están en portugués.
 
+## Hallazgos técnicos
+
+Textos breves sobre cosas que medimos mientras creábamos esta herramienta. Cada uno dice qué se midió, qué no y dónde falla. Son notas de un modelo en una máquina, no artículos revisados por pares.
+
+- [Un desbordamiento de 4 KB al escribir en la memoria de la GPU a través de /proc/PID/mem](../../findings/03-vram-write-spill.md): en amdgpu, una escritura que empieza fuera de un límite de 4 KB puede cambiar otro tensor. Cortar cada solicitud en ese límite lo corrigió en nuestras pruebas.
+- [Comprobación de una edición de pesos elegida por el propio modelo](../../findings/04-self-edit-controls.md): la edición supera a 10 direcciones reales sin relación y falla en la mitad de las formulaciones. Una dirección aleatoria resultó ser un control débil.
+- [Rotar neuronas elegidas frente a editar una dirección](../../findings/02-neuron-rotation.md): con las neuronas elegidas, el modelo dijo el dato esperado en 24 de 30 temas; con neuronas aleatorias, en 4, 0 y 1. Frente a la dirección, el resultado no es concluyente.
+- [Con qué acierto el indexador de la atención dispersa ordena la atención densa](../../findings/01-indexer-lens.md): los bloques que elige concentran 0.583 de la masa de atención en su propia capa y 0.506 cuatro capas más adelante.
+
 ## Proyectos relacionados
 
 - [weight-shapes](https://github.com/Aero-by-AI/weight-shapes): ve los pesos de un modelo como formas.
