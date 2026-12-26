@@ -1,4 +1,4 @@
-[English](../../../docs/README.md) · [中文](../../zh/docs/README.md) · **हिन्दी** · [Español](../../es/docs/README.md) · [العربية](../../ar/docs/README.md) · [Hrvatski](../../hr/docs/README.md) · [Български](../../bg/docs/README.md) · [Italiano](../../it/docs/README.md)
+[English](../../../docs/README.md) · [中文](../../zh/docs/README.md) · **हिन्दी** · [Español](../../es/docs/README.md) · [العربية](../../ar/docs/README.md) · [Hrvatski](../../hr/docs/README.md) · [Български](../../bg/docs/README.md) · [Italiano](../../it/docs/README.md) · [Deutsch](../../de/docs/README.md)
 
 # Documentation
 

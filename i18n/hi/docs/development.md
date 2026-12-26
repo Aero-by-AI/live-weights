@@ -1,4 +1,4 @@
-[English](../../../docs/development.md) · [中文](../../zh/docs/development.md) · **हिन्दी** · [Español](../../es/docs/development.md) · [العربية](../../ar/docs/development.md) · [Hrvatski](../../hr/docs/development.md) · [Български](../../bg/docs/development.md) · [Italiano](../../it/docs/development.md)
+[English](../../../docs/development.md) · [中文](../../zh/docs/development.md) · **हिन्दी** · [Español](../../es/docs/development.md) · [العربية](../../ar/docs/development.md) · [Hrvatski](../../hr/docs/development.md) · [Български](../../bg/docs/development.md) · [Italiano](../../it/docs/development.md) · [Deutsch](../../de/docs/development.md)
 
 # कोड बदलना
 

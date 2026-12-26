@@ -1,4 +1,4 @@
-[English](../../../docs/THANKS.md) · [中文](../../zh/docs/THANKS.md) · **हिन्दी** · [Español](../../es/docs/THANKS.md) · [العربية](../../ar/docs/THANKS.md) · [Hrvatski](../../hr/docs/THANKS.md) · [Български](../../bg/docs/THANKS.md) · [Italiano](../../it/docs/THANKS.md)
+[English](../../../docs/THANKS.md) · [中文](../../zh/docs/THANKS.md) · **हिन्दी** · [Español](../../es/docs/THANKS.md) · [العربية](../../ar/docs/THANKS.md) · [Hrvatski](../../hr/docs/THANKS.md) · [Български](../../bg/docs/THANKS.md) · [Italiano](../../it/docs/THANKS.md) · [Deutsch](../../de/docs/THANKS.md)
 
 # आभार
 
@@ -15,6 +15,7 @@ live-weights को [Aero-by-AI](https://github.com/Aero-by-AI) ने बना
 - **[llama.cpp और ggml](https://github.com/ggml-org/llama.cpp)** को, GGUF फ़ॉर्मैट और quantizer के लिए।
 - **[Calmer](https://huggingface.co/Xananthium/Calmer-Qwen3.8-Flash-Next) के लिए Xananthium** को, जिनके edit से मॉडल कम सोचता है। यही पहला preset है।
 - **[weights-lab](https://github.com/oumi-ai/weights-lab) के लिए Oumi** को, proposer, judge और held-out सवालों के उस loop के लिए जो Validation में इस्तेमाल होता है।
+- **[Heretic](https://github.com/p-e-w/heretic) के लिए Philipp Emanuel Weidmann** को, उस tool के लिए जिसे हम लोड किए हुए मॉडल पर चलाकर भावनाओं जैसे हिस्से ढूँढते हैं। वह प्रयोग अभी इस repository में नहीं है।
 - **Qwen टीम** को, उन open मॉडल के लिए जिन पर यहाँ सब कुछ test हुआ।
 
 ## लोग

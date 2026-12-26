@@ -1,4 +1,4 @@
-[English](../../../docs/troubleshooting.md) · [中文](../../zh/docs/troubleshooting.md) · **हिन्दी** · [Español](../../es/docs/troubleshooting.md) · [العربية](../../ar/docs/troubleshooting.md) · [Hrvatski](../../hr/docs/troubleshooting.md) · [Български](../../bg/docs/troubleshooting.md) · [Italiano](../../it/docs/troubleshooting.md)
+[English](../../../docs/troubleshooting.md) · [中文](../../zh/docs/troubleshooting.md) · **हिन्दी** · [Español](../../es/docs/troubleshooting.md) · [العربية](../../ar/docs/troubleshooting.md) · [Hrvatski](../../hr/docs/troubleshooting.md) · [Български](../../bg/docs/troubleshooting.md) · [Italiano](../../it/docs/troubleshooting.md) · [Deutsch](../../de/docs/troubleshooting.md)
 
 # Troubleshooting
 
