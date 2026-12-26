@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pesos_vivo: reads and edits the weights of the loaded model, directly in GPU memory.
+"""live_weights: reads and edits the weights of the loaded model, directly in GPU memory.
 
 The runtime (gufo) keeps each tensor in a GPU block mapped into its own process
 (/dev/dri/renderD128, rw-s). The bytes are the same as in the GGUF. This program matches

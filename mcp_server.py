@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """MCP 'pesos': the local AI reads its own weights and activations and measures itself. Nothing here leaves an edit switched on (desligar_e_ver restores by itself).
-Talks to the weights editor (pesos-vivo, 127.0.0.1:8198). No dependencies (stdio, line-delimited JSON-RPC)."""
+Talks to the live-weights server (live_weights_server.py, 127.0.0.1:8198). No dependencies (stdio, line-delimited JSON-RPC)."""
 import collections
 import json
 import os

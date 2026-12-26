@@ -23,7 +23,7 @@ from live_weights import ALFA, corrigir, holm, intervalo, mcnemar
 
 
 # ===== agent_sandbox (was entorno.py) =====
-"""Self-improvement environment (stages 1 to 3 of ENTORNO.md).
+"""Self-improvement environment, shown in the Agent sandbox tab.
 
 Stage 1: benchmark from seeded generators (the task and the expected answer come from a program), exact checker, critical suite.
 Stage 2: triage: applies a candidate (any weight edit), measures it against the champion on the same tasks and always restores.

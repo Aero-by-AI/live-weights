@@ -3,7 +3,7 @@
 
   cli.py TOOL [arguments]
 
-    longos           Runs the long entorno measurements in a queue: calibrate, measure, map of the 48 layers, rank,...
+    longos           Runs the long agent_sandbox measurements in a queue: calibrate, measure, map of the 48 layers, rank,...
     delta_sinal      Read-only: measures whether W_edited - W_original has a rank-1 direction on the residual axis...
     sonda_ativ       Read-only: which GPU blocks (other than the weights) change when the model answers? Are there...
 """
@@ -12,8 +12,8 @@ import sys
 
 # ===== longos (was longos.py) =====
 def longos():
-    # Runs the long entorno measurements in a queue: calibrate, measure, map of the 48 layers, rank, blind search and atlas.
-    # Usage (on the model's machine): K=$(sudo cat /etc/pesos-vivo/pesos-dono.chave) venv/bin/python -u longos.py [etapas...]
+    # Runs the long agent_sandbox measurements in a queue: calibrate, measure, map of the 48 layers, rank, blind search and atlas.
+    # Usage (on the model's machine): K=$(sudo cat /etc/pesos-vivo/pesos-dono.chave) venv/bin/python -u cli.py longos [etapas...]
     import json, os, sys, time, urllib.request, urllib.error
 
     API = 'http://127.0.0.1:8198/api/'

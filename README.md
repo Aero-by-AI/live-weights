@@ -85,28 +85,30 @@ Every tool is a tab of the same panel.
 |---|---|
 | **Weight editor** | See and change the numbers of a tensor: multiply, add, zero, add noise, copy a block, undo. Also shows which experts a question used. |
 | **Targeted answer edit** | Make the model say "House" where it said "Egg", and measure how many other answers moved. |
-| **Expert pruning** | Switch off whole pieces and keep each cut only while the sums stay exact. |
-| **Edit presets** | Apply published edits in one click, measured against the original and against a random direction. |
+| **Expert pruning** | Switch off whole pieces and keep each cut only while the sums stay exact. The profiles are not in the repository: [`experiments/pruning_search.py`](experiments/pruning_search.py) makes them for your model. |
+| **Edit presets** | Apply a published edit in one click, measured against the original and against a random direction. The one included is for the earlier model and does not fit Qwen4. |
 | **Steering directions** | Find a direction from examples and turn it into an on/off switch. |
 | **Pulse** | Watch the right answer and the model's answer cross the layers, and search for the smallest edit that joins them. |
-| **Outlier scan** | Scan the matrices for outliers and test edits on graded questions. |
+| **Outlier scan** | Scan the matrices for outliers and test each candidate on questions with a known answer. |
 | **State map** | See measured questions as points: similar internal states land close together. |
 | **Tensor names** | Give each type of tensor a name based on what breaks when it is zeroed. |
-| **Validation** | Put an edit through the judge: hidden questions, controls and a rule fixed in advance. |
+| **Validation** | Put an edit through the grader: held-out questions, fake edits as controls and a rule fixed in advance. |
 | **Persistent edits** | Re-apply chosen edits when the model reloads. Off by default. |
-| **Partial load** | Start from a nearly empty copy of the model and pull in only the weights you want. See the [guide](docs/partial-load.md). |
+| **Partial load** | Start from a sparse GGUF, a nearly empty copy of the model, and pull in only the weights you want. Move layers between VRAM and RAM. See the [guide](docs/partial-load.md). |
 | **Debugger** | Stop the model at a layer in the middle of a word, read and change its state, step one layer, go on. Needs a [patched engine](engine/gufo-debugger). |
 | **Activation trace** | Ask a question and follow each word through the layers: what the model would say if it stopped there, the experts it used, what decided the word. With an edit on, compare with the original. |
 | **Trace comparison** | The same paths drawn over the tensors of each layer. |
-| **Agent sandbox** | Let the model study and edit its own weights, in a cage with no network and no files. |
+| **Agent sandbox** | Let the model study and edit its own weights as an agent, with no network and no access to your files. |
 
 The Agent sandbox tab makes this a testbed for **recursive self-improvement**. The model proposes an edit to itself and forecasts the result; the edit is applied, measured and stored for the next attempt. Plain code decides whether anything improved. The model never grades itself.
 
 ## Where it stands
 
-- **One model, one machine.** Everything here runs on Qwen4-35B-A3B (Q8_0) with Gufo 0.42. The editor reaches 412 of its 882 tensors.
+- **One model, one machine.** We work on Qwen4-35B-A3B (Q8_0) with Gufo 0.42. The editor reaches 412 of its 882 tensors.
+- **Used on Qwen4 so far:** Weight editor, Pulse, both Trace tabs, Outlier scan and Tensor names, and the Debugger on a cut-down copy.
+- **Not run on Qwen4 yet:** Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load and the Agent sandbox. They were built and measured on an earlier model, Qwen3.8-Flash-Next (48 layers, 512 experts per layer).
 - **No edit has yet produced an improvement that survived the sealed test.** What works today is looking inside a running model, changing it and testing an idea right away.
-- **Earlier measurements** were made on a previous model: the answer swap in [`examples/answer-swap`](examples/answer-swap) and the arithmetic pruning search in [`experiments/pruning_search.py`](experiments/pruning_search.py).
+- **Also from the earlier model:** the measurements in [`examples/answer-swap`](examples/answer-swap) and in [`engine/gufo-residency`](engine/gufo-residency).
 
 ## Quick start
 
@@ -143,8 +145,8 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 <details>
 <summary><b>Letting the model edit itself, or connecting an agent</b></summary>
 
-- **In the cage:** open the **Agent sandbox** tab, calibrate the tasks, prepare the sealed set, run the controls and start a session. The cage uses `systemd-run`, `iptables` and an agent CLI that talks to the local model.
-- **Outside the cage:** register `mcp_server.py` as a stdio MCP server. There, an agent can only read and measure; edits are refused.
+- **In the sandbox:** open the **Agent sandbox** tab, calibrate the tasks, prepare the sealed set, run the controls and start a conversation. The screen calls the sandbox the *cage*. It uses `systemd-run`, `iptables` and an agent CLI that talks to the local model.
+- **Outside the sandbox:** register `mcp_server.py` as a stdio MCP server. There, an agent can only read and measure; edits are refused.
 </details>
 
 <details>
@@ -154,15 +156,15 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 |---|---|---|
 | `PESOS_REDES` | `127.0.0.0/8` | Networks allowed to reach the panel, comma separated |
 | `PESOS_GGML` | (none) | Path to `libggml-base.so`; it can also be placed in `lib/` |
-| `PESOS_SKILL` | `skill/SKILL.md` | Skill file copied into the cage |
-| `PESOS_AGENTE` | `claude` on the PATH | Agent program run inside the cage |
+| `PESOS_SKILL` | `skill/SKILL.md` | Skill file copied into the sandbox |
+| `PESOS_AGENTE` | `claude` on the PATH | Agent program run inside the sandbox |
 
 On first start the server creates an owner key in `/etc/pesos-vivo/pesos-dono.chave`, readable only by root. Routes that leave an edit switched on require it. [`deploy/live-weights.service`](deploy/live-weights.service) is an example systemd unit.
 </details>
 
 ## How it works
 
-<p align="center"><img src="docs/how-it-works.svg" alt="Diagram: the running model, the live-weights server, the panel, the GGUF file, the cage and the judge" width="100%"></p>
+<p align="center"><img src="docs/how-it-works.svg" alt="Diagram: the running model, the live-weights server, the panel, the GGUF file, the sandbox and the grader" width="100%"></p>
 
 1. The server finds the model's process and matches the tensors of the GGUF file to their addresses in GPU memory.
 2. It reads and writes those addresses through `/proc/<pid>/mem`, while the model keeps answering.
@@ -176,7 +178,7 @@ What each file does: [`docs/files.md`](docs/files.md).
 - **The engine matters.** It must keep the weights in GPU memory mapped into its own process. If `llama-server` reads the file through mmap, click **Make editable** first.
 - **The architecture matters.** The expert, router and layer tools assume the development model: a mixture-of-experts model served by Gufo.
 - **An effect belongs to the questions you measured.** It does not name "the expert responsible for a skill", nor predict the quality of another GGUF format.
-- **Partial load needs a patched engine** to move layers between VRAM and RAM and to record expert use. The patch is in [`engine/gufo-residency`](engine/gufo-residency).
+- **Partial load needs a patched engine** to move layers between VRAM and RAM and to record expert use. The patch in [`engine/gufo-residency`](engine/gufo-residency) is for Gufo 0.37.0 and Qwen3.8-Flash-Next. There is none for Qwen4 yet.
 - **The Debugger needs a patched engine too:** the patch in [`engine/gufo-debugger`](engine/gufo-debugger), for Gufo 0.42.0 and Qwen4-35B-A3B, without MTP.
 - **Pulse reads only Qwen4 on Gufo,** and gets its addresses from the engine's symbols. A build with stripped symbols, or another engine, will not work.
 - **The Trace tabs read the same engine as Pulse:** Gufo 0.42.0 with Qwen4-35B-A3B; anything else is refused. The engine is not patched, so each step is repeated until every layer is caught: slower than a normal answer (16 pieces of text took about 5 s in our run). A word the model finds very unlikely may stay unread, and the page says so.
