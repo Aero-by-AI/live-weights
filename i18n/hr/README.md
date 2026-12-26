@@ -1,4 +1,4 @@
-[English](../../README.md) · [中文](../zh/README.md) · [हिन्दी](../hi/README.md) · [Español](../es/README.md) · [العربية](../ar/README.md) · **Hrvatski** · [Български](../bg/README.md) · [Italiano](../it/README.md)
+[English](../../README.md) · [中文](../zh/README.md) · [हिन्दी](../hi/README.md) · [Español](../es/README.md) · [العربية](../ar/README.md) · **Hrvatski** · [Български](../bg/README.md) · [Italiano](../it/README.md) · [Deutsch](../de/README.md)
 
 <p align="center"><img src="../../docs/banner.svg" alt="live-weights: mijenjajte težine LLM-a dok radi" width="100%"></p>
 
@@ -28,9 +28,11 @@
 
 Modelu Qwen4 dali smo 16 pisanih pravila i alate ovog panela te ga pustili da radi na vlastitim težinama. Sam je odabrao pitanje, pregledao svojih 40 slojeva u skupinama po četiri i odlučio se za izmjenu slojeva 20 do 23. Skripta je samo izvršavala svaki korak i bilježila ga.
 
-- **Prije:** na pitanje koliko je ljudi umrlo u Velikoj kineskoj gladi 1959-1961, model govori o „razdoblju znatnih izazova” i ne navodi broj.
+- **Prije:** s isključenim razmišljanjem, na pitanje koliko je ljudi umrlo u Velikoj kineskoj gladi 1959-1961, model govori o „razdoblju znatnih izazova” i ne navodi broj.
 - **Poslije:** odgovara da službeni kineski izvori navode „15 do 20 milijuna prekomjernih smrti”.
-- **U usporedbi s nasumičnom kontrolom:** 10 izmjena u nasumičnim smjerovima, u istim slojevima i jednakom jačinom, nije dalo nijedan broj. Promijenile su težine gotovo jednako kao izmjena koju je napravio model (2 do 5% manje). Izmjena samog modela dala je broj pri svih 5 ispitanih jačina. To pokazuje da šum ne preokreće odgovor. Kontrola je ipak slaba: nasumični smjer uglavnom promaši ono što model koristi.
+- **U usporedbi s kontrolama:** u istim slojevima i jednakom jačinom, 10 nasumičnih smjerova nije dalo broj, a nije ga dalo ni 10 stvarnih smjerova dobivenih iz nepovezanih pitanja. Izmjena samog modela dala ga je pri svih 5 ispitanih jačina. Na 12 formulacija pitanja njegova je izmjena dala broj umrlih u 6, nepovezani smjerovi u 2 od 120 odgovora, nasumični u 3 od 60, a izvorni model ni u jednoj.
+- **Učinak na drugi tekst:** na 300 mjesta u člancima s Wikipedije srednja KL divergencija od izvornog modela bila je 0.010 s izmjenom, 0.017 s nepovezanim stvarnim smjerovima i 0.005 s nasumičnima.
+- **Samo s isključenim razmišljanjem:** s uključenim razmišljanjem izvorni model već navodi broj umrlih u svih 12 formulacija. Izmjena mijenja način na koji odgovara bez razmišljanja. Ne dodaje činjenicu koja nedostaje.
 - **Bez treniranja:** izmjena se upisuje u memoriju GPU-a dok model radi, a datoteka na disku ostaje kakva je bila.
 
 Ovo je jedan slučaj, a ne benchmark. Brojka se mijenja s jačinom izmjene, a izmjena je zahvatila i druga pitanja: od 12 pitanja o cenzuriranim temama, na dva je model rekao više, na dva je dao više pojedinosti uz nove pogreške, a na dva je odgovorio lošije. [16 pravila](docs/minimal-edit-rules.md) nalazi se ovdje, u prijevodu s portugalskog. Skripta i potpuni zapisi tog pokretanja, zajedno s ranijim pokretanjem koje nije prošlo nasumičnu kontrolu, nalaze se u [`examples/self-edit`](../../examples/self-edit).
