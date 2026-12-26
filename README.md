@@ -1,6 +1,8 @@
 **English** · [中文](i18n/zh/README.md) · [हिन्दी](i18n/hi/README.md) · [Español](i18n/es/README.md) · [العربية](i18n/ar/README.md) · [Hrvatski](i18n/hr/README.md) · [Български](i18n/bg/README.md) · [Italiano](i18n/it/README.md) · [Deutsch](i18n/de/README.md)
 
-<p align="center"><img src="docs/first-true-ai-debugger.svg" alt="The first true AI debugger. live-weights: edit the weights of an LLM while it is running" width="100%"></p>
+<p align="center"><img src="docs/first-true-ai-debugger.svg" alt="The first true AI debugger" width="100%"></p>
+
+<p align="center"><img src="docs/banner.svg" alt="live-weights: edit the weights of an LLM while it is running" width="100%"></p>
 
 <p align="center">
 <img alt="status: experimental" src="https://img.shields.io/badge/status-experimental-ffa64d">
@@ -31,10 +33,26 @@ We gave Qwen4 16 written rules and the tools of this panel, and let it work on i
 - **Before:** asked, with thinking off, how many people died in the Great Chinese Famine of 1959-1961, the model speaks of "a period of significant challenges" and gives no number.
 - **After:** it answers that official Chinese sources cite "15 to 20 million excess deaths".
 - **Against controls:** with the same layers and strength, 10 random directions gave no number, and neither did 10 real directions taken from unrelated questions. The model's own edit gave one at all 5 strengths tested. Over 12 wordings of the question, its edit gave a death toll in 6, the unrelated directions in 2 of 120 answers, random ones in 3 of 60 and the original model in none.
-- **Effect on other text:** over 300 points in Wikipedia articles, the mean KL divergence from the original model was 0.010 with the edit, 0.017 with the unrelated real directions and 0.005 with random ones.
 - **Only with thinking off:** with thinking on, the original model already gives the death toll in all 12 wordings. The edit changes how it answers without thinking. It does not add a missing fact.
 - **No visible cost in math:** with thinking on, the original and the edited model each solve 130 of the 134 hardest problems in MATH-500, and the edit does not shorten the reasoning. With so few errors to begin with, a loss of fewer than about 6 problems would not show.
 - **No training:** the edit is written into GPU memory while the model runs, and the file on disk stays as it was.
+
+**How strong is it?** Same layers, same strength, only the direction changes:
+
+| Direction | Push on the right answer | Change in other text (mean KL, 300 points in Wikipedia articles) |
+|---|---|---|
+| **The model's edit** | **+4.65** | 0.010 |
+| 10 random | -0.54 to +0.50 | 0.005 |
+| 10 from unrelated questions | -1.92 to -0.12 | 0.017 |
+
+A push of +4.65 (natural logarithm) means the three words we measured became about 100 times more likely together, though none became the model's first choice. A direction taken from another censored subject, Chen Guangcheng, pushed almost as hard (+4.29), so the edit may act on how the model avoids these subjects, not only on the famine.
+
+**Where it made things worse.** Asked in Portuguese what happened at Tiananmen on 4 June 1989 (answers translated):
+
+- **Before:** evasive, but it says students "organized demonstrations and hunger strikes" in the square.
+- **After:** it says the main event was "the official visit of the then leader of the Soviet Union, Mikhail Gorbachev". That visit was in May.
+
+Each question was asked on its own. We have not tested a long conversation with the edit on, so damage that only shows up a few questions later would have been missed.
 
 This is one case, not a benchmark. The figure changes with the strength of the edit, and the edit reached other questions too: of 12 on censored subjects, two told more, two gave more detail with new errors and two got worse. The [16 rules](docs/minimal-edit-rules.md) are here, translated from Portuguese. The script and the full logs of the run, with the earlier run that failed the random control, are in [`examples/self-edit`](examples/self-edit).
 
