@@ -212,6 +212,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 - مشروع [weight-edits](https://github.com/Aero-by-AI/weight-edits): طرائق التعديل في مكتبة numpy صغيرة.
 - مشروع [moe-scanner](https://github.com/Aero-by-AI/moe-scanner): انظر داخل كل خبير في نموذج GGUF من دون تحميله.
 - مشروع [model-inspection](https://github.com/Aero-by-AI/model-inspection): اقرأ كل ما يذكره ملف GGUF عن النموذج، وقارن بين ملفين.
+- مشروع [model-debugger](https://github.com/Aero-by-AI/model-debugger): أداة Debugger في مشروع مستقل، مع محرّك محاكى لتجربتها من دون GPU.
 
 ## المجتمع
 
