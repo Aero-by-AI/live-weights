@@ -2,6 +2,8 @@
 
 A small, complete use of the editor: make the running model answer one question differently, by changing a single row of one matrix in memory, and then measure what else that change touched.
 
+This is the method behind the **Targeted answer edit** tab. The run below was made on an earlier model, Qwen3.8-Flash-Next, and has not been repeated on Qwen4.
+
 ## The demonstration
 
 The model is asked "What does the hen lay?" and told to answer in one word. It says "Egg". After the edit it says "House".
@@ -39,7 +41,7 @@ After the test the weights were restored and all 28 answers matched the ones fro
 
 ## Why the simple edit spreads
 
-Right before the model writes its answer, its internal state is a vector of 2,560 numbers. The states of the 20 questions turned out to be very similar to each other: 0.80 on average, on a scale where 1 means identical. Most of that state says "I am about to answer with one word"; only a small part says which word.
+Right before the model writes its answer, its internal state is a vector of 2,560 numbers (in this model). The states of the 20 questions turned out to be very similar to each other: 0.80 on average, on a scale where 1 means identical. Most of that state says "I am about to answer with one word"; only a small part says which word.
 
 The simple edit pushes the new word along the whole state of the question, shared part included, so every similar question gets pushed too. The clean edit pushes only along the part that belongs to that one question: it is built to have the full effect on its own question and exactly zero effect on the states of the other 19.
 
@@ -80,4 +82,4 @@ sudo -E ../../venv/bin/python questionnaire.py 3
 - Eight controls is a small sample for "no side effects".
 - This changes what the model says for one prompt. It is not an improvement to the model and was not put through the sealed test.
 - The model stays unavailable to other programs while the test runs, and other programs would see wrong tokens if they used it while the probe rows are borrowed.
-- Tested on one model and one runtime. The questions in `questionnaire.py` and the answers in `results.json` are in Portuguese, as the test was run; the list of single-token words in `questionnaire.py` depends on the tokenizer.
+- Tested on one model, Qwen3.8-Flash-Next, and one engine, Gufo. The questions in `questionnaire.py` and the answers in `results.json` are in Portuguese, as the test was run; the list of single-token words in `questionnaire.py` depends on the tokenizer.
