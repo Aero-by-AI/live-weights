@@ -194,6 +194,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 - [weight-shapes](https://github.com/Aero-by-AI/weight-shapes): मॉडल के weights को आकृतियों के रूप में देखें।
 - [weight-edits](https://github.com/Aero-by-AI/weight-edits): edit करने के तरीक़े, एक छोटी numpy library के रूप में।
 - [moe-scanner](https://github.com/Aero-by-AI/moe-scanner): GGUF मॉडल को लोड किए बिना उसके हर expert के अंदर देखें।
+- [model-inspection](https://github.com/Aero-by-AI/model-inspection): GGUF फ़ाइल में मॉडल के बारे में लिखा सब कुछ पढ़ें और दो फ़ाइलों की तुलना करें।
 
 ## Community
 
