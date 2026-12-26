@@ -1,4 +1,4 @@
-[English](../../../docs/THANKS.md) · [中文](../../zh/docs/THANKS.md) · [हिन्दी](../../hi/docs/THANKS.md) · [Español](../../es/docs/THANKS.md) · [العربية](../../ar/docs/THANKS.md) · [Hrvatski](../../hr/docs/THANKS.md) · **Български** · [Italiano](../../it/docs/THANKS.md)
+[English](../../../docs/THANKS.md) · [中文](../../zh/docs/THANKS.md) · [हिन्दी](../../hi/docs/THANKS.md) · [Español](../../es/docs/THANKS.md) · [العربية](../../ar/docs/THANKS.md) · [Hrvatski](../../hr/docs/THANKS.md) · **Български** · [Italiano](../../it/docs/THANKS.md) · [Deutsch](../../de/docs/THANKS.md)
 
 # Благодарности
 
@@ -15,6 +15,7 @@ live-weights се прави от [Aero-by-AI](https://github.com/Aero-by-AI). �
 - **[llama.cpp и ggml](https://github.com/ggml-org/llama.cpp),** за формата GGUF и за квантизатора.
 - **[Calmer](https://huggingface.co/Xananthium/Calmer-Qwen3.8-Flash-Next), от Xananthium,** за редакцията, която кара модела да мисли по-малко. Това е първата готова редакция.
 - **[weights-lab](https://github.com/oumi-ai/weights-lab), от Oumi,** за цикъла от предлагащ, съдия и заделени въпроси, използван във Validation.
+- **[Heretic](https://github.com/p-e-w/heretic), от Philipp Emanuel Weidmann,** за инструмента, който пускаме върху зареден модел, за да търсим области като емоциите. Този експеримент все още не е в това хранилище.
 - **Екипът на Qwen,** за отворените модели, на които е тествано всичко тук.
 
 ## Хора
