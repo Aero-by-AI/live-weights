@@ -177,6 +177,12 @@ def ler_gguf(caminho):
 
 # ---------- process memory ----------
 
+def ate_a_pagina(end, falta):
+    """How much fits in one request: up to the next 4 KB boundary, and from there on pieces that start on it.
+    amdgpu copies 4 KB at a time straight from the address asked for, without checking whether the block of video memory ends halfway: what goes past the end lands in the neighboring tensor."""
+    return min(falta, -end % 4096 or 64 << 20)
+
+
 class Memoria:
     proibido = ()   # ranges that are the GGUF file mapped shared: writing there could change the file
 
@@ -186,7 +192,7 @@ class Memoria:
     def ler(self, end, n):
         partes, lido = [], 0
         while lido < n:
-            b = os.pread(self.fd, min(n - lido, 64 << 20), end + lido)
+            b = os.pread(self.fd, ate_a_pagina(end + lido, n - lido), end + lido)
             if not b:
                 raise OSError(f'short read at {end + lido:#x}')
             partes.append(b)
@@ -204,7 +210,7 @@ class Memoria:
         feito = 0
         dados = memoryview(dados)
         while feito < len(dados):
-            feito += os.pwrite(self.fd, dados[feito:feito + (64 << 20)], end + feito)
+            feito += os.pwrite(self.fd, dados[feito:feito + ate_a_pagina(end + feito, len(dados) - feito)], end + feito)
 
 
 def mapas_gpu(pid):

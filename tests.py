@@ -127,6 +127,39 @@ class ModeloFalso:
 
 
 class Testes(unittest.TestCase):
+    def test_gravacao_nao_passa_do_bloco(self):
+        """Imitates amdgpu: two blocks out of order, and each 4 KB request copied in a straight line from its first byte."""
+        B = 4 * 4096
+        fisica, onde = bytearray(3 * B), {0: 0, 1: 2 * B}                                      # block 1 of the tensor is not the next one: the neighbor lives there
+        def pedacos(end, n):
+            while n:
+                k = min(n, 4096)
+                if k == 4096:
+                    yield onde[end // B] + end % B, k                                           # the defect: does not see the end of the block
+                else:
+                    a = min(k, B - end % B)
+                    yield onde[end // B] + end % B, a
+                    if k > a:
+                        yield onde[end // B + 1], k - a
+                end, n = end + k, n - k
+        def pwrite(fd, d, end):
+            q = 0
+            for p, k in pedacos(end, len(d)):
+                fisica[p:p + k] = d[q:q + k]
+                q += k
+            return q
+        m = pv.Memoria.__new__(pv.Memoria)
+        m.fd = -1
+        with patch.object(pv.os, 'pwrite', pwrite), patch.object(pv.os, 'pread', lambda fd, n, end: b''.join(fisica[p:p + k] for p, k in pedacos(end, n))):
+            for ini, n in ((0, 2 * B), (100, 2 * B - 100), (B - 3096, 4096), (B - 5000, 9001), (B - 10, 20), (B - 1, 4097), (7, 3)):
+                fisica[:] = b'v' * len(fisica)
+                d = bytes(i % 251 for i in range(n))
+                m.gravar(ini, d)
+                self.assertEqual(fisica[B:2 * B], b'v' * B, ('the neighbor changed', ini, n))
+                peca = fisica[:B] + fisica[2 * B:]
+                self.assertEqual(bytes(peca), b'v' * ini + d + b'v' * (2 * B - ini - n), (ini, n))
+                self.assertEqual(m.ler(ini, n), d)
+
     def test_estatistica(self):
         for perdas, ganhos, p in [(0,0,1), (5,0,.0625), (1,7,.0703125), (2,2,1)]:
             self.assertEqual(measurements.mcnemar(perdas, ganhos), p)
