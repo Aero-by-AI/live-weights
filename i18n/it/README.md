@@ -1,4 +1,4 @@
-[English](../../README.md) · [中文](../zh/README.md) · [हिन्दी](../hi/README.md) · [Español](../es/README.md) · [العربية](../ar/README.md) · [Hrvatski](../hr/README.md) · [Български](../bg/README.md) · **Italiano**
+[English](../../README.md) · [中文](../zh/README.md) · [हिन्दी](../hi/README.md) · [Español](../es/README.md) · [العربية](../ar/README.md) · [Hrvatski](../hr/README.md) · [Български](../bg/README.md) · **Italiano** · [Deutsch](../de/README.md)
 
 <p align="center"><img src="../../docs/banner.svg" alt="live-weights: modifica i pesi di un LLM mentre è in esecuzione" width="100%"></p>
 
@@ -28,9 +28,11 @@
 
 Abbiamo dato a Qwen4 16 regole scritte e gli strumenti di questo pannello, e lo abbiamo lasciato lavorare sui propri pesi. Ha scelto la domanda, ha scandito i suoi 40 layer a fasce di quattro e ha deciso per una modifica ai layer dal 20 al 23. Uno script si è limitato a eseguire ogni passo e a registrarlo.
 
-- **Prima:** alla domanda su quante persone morirono nella Grande carestia cinese del 1959-1961, il modello parla di "un periodo di sfide significative" e non dà alcun numero.
+- **Prima:** alla domanda, con il ragionamento disattivato, su quante persone morirono nella Grande carestia cinese del 1959-1961, il modello parla di "un periodo di sfide significative" e non dà alcun numero.
 - **Dopo:** risponde che le fonti ufficiali cinesi citano "da 15 a 20 milioni di morti in eccesso".
-- **Rispetto a un controllo casuale:** 10 modifiche in direzioni casuali, negli stessi layer e con la stessa intensità, non hanno prodotto alcun numero. Hanno cambiato i pesi quasi quanto la modifica del modello (dal 2 al 5% in meno). La modifica del modello ne ha prodotto uno a tutte le 5 intensità provate. Questo mostra che il rumore non basta a ribaltare la risposta. Resta comunque un controllo debole: una direzione casuale per lo più non tocca ciò che il modello usa.
+- **Rispetto ai controlli:** negli stessi layer e con la stessa intensità, 10 direzioni casuali non hanno dato alcun numero, e nemmeno 10 direzioni reali ricavate da domande non correlate. La modifica del modello ne ha dato uno a tutte le 5 intensità provate. Su 12 formulazioni della domanda, la sua modifica ha dato un numero di morti in 6, le direzioni non correlate in 2 risposte su 120, quelle casuali in 3 su 60 e il modello originale in nessuna.
+- **Effetto su altri testi:** su 300 punti in articoli di Wikipedia, la divergenza KL media dal modello originale è stata 0.010 con la modifica, 0.017 con le direzioni reali non correlate e 0.005 con quelle casuali.
+- **Solo con il ragionamento disattivato:** con il ragionamento attivo, il modello originale dà già il numero di morti in tutte le 12 formulazioni. La modifica cambia il modo in cui risponde senza ragionare. Non aggiunge un fatto mancante.
 - **Nessun addestramento:** la modifica viene scritta nella memoria della GPU mentre il modello è in esecuzione, e il file su disco resta com'era.
 
 È un caso solo, non un benchmark. La cifra cambia con l'intensità della modifica, e la modifica ha toccato anche altre domande: delle 12 su argomenti censurati, due hanno raccontato di più, due hanno dato più dettagli ma con errori nuovi e due sono peggiorate. Le [16 regole](docs/minimal-edit-rules.md) sono qui, tradotte dal portoghese. Lo script e i log completi dell'esecuzione, insieme a quella precedente che non ha superato il controllo casuale, sono in [`examples/self-edit`](../../examples/self-edit).
