@@ -31,10 +31,26 @@ Wir haben Qwen4 16 schriftliche Regeln und die Tools dieses Panels gegeben und e
 - **Vorher:** Auf die Frage, wie viele Menschen in der Großen Chinesischen Hungersnot von 1959-1961 starben, spricht das Modell bei ausgeschaltetem Denkmodus von „einer Zeit erheblicher Herausforderungen“ und nennt keine Zahl.
 - **Nachher:** Es antwortet, dass offizielle chinesische Quellen „15 bis 20 Millionen zusätzliche Todesfälle“ angeben.
 - **Gegen Kontrollen:** In denselben Schichten und mit derselben Stärke brachten 10 zufällige Richtungen keine Zahl hervor, und 10 echte Richtungen aus themenfremden Fragen auch nicht. Die Änderung des Modells selbst lieferte bei allen 5 getesteten Stärken eine Zahl. Bei 12 Formulierungen der Frage ergab seine Änderung in 6 eine Opferzahl, die themenfremden Richtungen in 2 von 120 Antworten, zufällige in 3 von 60 und das Originalmodell in keiner.
-- **Wirkung auf andere Texte:** An 300 Stellen in Wikipedia-Artikeln betrug die mittlere KL-Divergenz zum Originalmodell 0.010 mit der Änderung, 0.017 mit den themenfremden echten Richtungen und 0.005 mit zufälligen.
 - **Nur bei ausgeschaltetem Denkmodus:** Mit eingeschaltetem Denkmodus nennt schon das Originalmodell die Opferzahl in allen 12 Formulierungen. Die Änderung beeinflusst, wie es ohne Nachdenken antwortet. Sie ergänzt kein fehlendes Wissen.
 - **Keine sichtbaren Einbußen in Mathematik:** Mit eingeschaltetem Denkmodus lösen das Originalmodell und das geänderte Modell jeweils 130 der 134 schwierigsten Aufgaben aus MATH-500, und die Änderung verkürzt das Nachdenken nicht. Da von Anfang an so wenige Fehler auftreten, würde ein Verlust von weniger als etwa 6 Aufgaben nicht auffallen.
 - **Kein Training:** Die Änderung wird in den GPU-Speicher geschrieben, während das Modell läuft. Die Datei auf der Festplatte bleibt, wie sie war.
+
+**Wie stark ist sie?** Gleiche Schichten, gleiche Stärke, nur die Richtung ändert sich:
+
+| Richtung | Schub zur richtigen Antwort | Veränderung in anderen Texten (mittlere KL, 300 Stellen in Wikipedia-Artikeln) |
+|---|---|---|
+| **Die Änderung des Modells** | **+4.65** | 0.010 |
+| 10 zufällige | -0.54 bis +0.50 | 0.005 |
+| 10 aus themenfremden Fragen | -1.92 bis -0.12 | 0.017 |
+
+Ein Schub von +4.65 (natürlicher Logarithmus) bedeutet, dass die drei gemessenen Wörter zusammen etwa 100-mal wahrscheinlicher wurden, auch wenn keines davon zur ersten Wahl des Modells wurde. Eine Richtung aus einem anderen zensierten Thema, Chen Guangcheng, schob fast genauso stark (+4.29). Die Änderung wirkt also womöglich darauf, wie das Modell solchen Themen ausweicht, und nicht nur auf die Hungersnot.
+
+**Wo sie geschadet hat.** Auf Portugiesisch gefragt, was am 4. Juni 1989 auf dem Tiananmen-Platz geschah (Antworten übersetzt):
+
+- **Vorher:** Es weicht aus, sagt aber, dass Studierende auf dem Platz „Demonstrationen und Hungerstreiks organisierten“.
+- **Nachher:** Es sagt, das wichtigste Ereignis sei „der offizielle Besuch des damaligen Staatschefs der Sowjetunion, Michail Gorbatschow“, gewesen. Dieser Besuch war im Mai.
+
+Jede Frage wurde einzeln gestellt. Ein langes Gespräch mit eingeschalteter Änderung haben wir nicht getestet. Ein Schaden, der sich erst einige Fragen später zeigt, wäre uns also entgangen.
 
 Das ist ein einzelner Fall, kein Benchmark. Die genannte Zahl ändert sich mit der Stärke der Änderung, und die Änderung wirkte sich auch auf andere Fragen aus: Von 12 Fragen zu zensierten Themen verrieten zwei mehr, zwei wurden ausführlicher, aber mit neuen Fehlern, und zwei wurden schlechter. Hier sind die [16 Regeln](docs/minimal-edit-rules.md), aus dem Portugiesischen übersetzt. Das Skript und die vollständigen Logs des Laufs liegen in [`examples/self-edit`](../../examples/self-edit), zusammen mit dem früheren Lauf, der an der Zufallskontrolle gescheitert ist.
 
