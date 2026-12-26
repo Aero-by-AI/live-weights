@@ -1,4 +1,4 @@
-"""Search for the pruning profiles used by poda.py. Mixers first; cuts directly with the hard sums as the criterion, then goes deeper for the easy ones (nested profiles).
+"""Search for the pruning profiles used by the Expert pruning tab (expert_pruning, in tabs.py). Mixers first; cuts directly with the hard sums as the criterion, then goes deeper for the easy ones (nested profiles).
 
 Usage: python3 pruning_search.py OWNER_KEY   (the owner key is in /etc/pesos-vivo/pesos-dono.chave). Writes corte2.json next to this script.
 The questions sent to the model are kept in Portuguese on purpose: the measurements depend on the exact wording."""
@@ -90,7 +90,7 @@ try:
     def confere(rot):
         d = {"n": len(cortes), "cortes": list(cortes), "novas": {L: conta(HO[L]) for L in HO}, "gerais": gerais()}
         EST["perfis"][rot] = d; diz("PROFILE", rot, "cuts", len(cortes), "new sums (out of 20)", d["novas"], "general", d["gerais"])
-    # these labels are the keys of poda.NOMES: keep both sides identical
+    # these labels are the keys of NOMES in the expert_pruning section of tabs.py: keep both sides identical
     for rot, ate in (("ate nivel 5", 5), ("ate nivel 3", 3), ("so nivel 1", 1)):
         EST["fase"] = "cutting: " + rot
         itens = [x for k in range(ate, 0, -1) for x in TR[k]]             # hardest first (a failure shows up early)
