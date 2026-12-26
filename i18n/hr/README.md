@@ -196,6 +196,7 @@ Pri prvom pokretanju poslužitelj stvara vlasnički ključ u `/etc/pesos-vivo/pe
 - [moe-scanner](https://github.com/Aero-by-AI/moe-scanner): zavirite u svakog eksperta GGUF modela bez učitavanja.
 - [model-inspection](https://github.com/Aero-by-AI/model-inspection): pročitajte sve što GGUF datoteka govori o modelu i usporedite dvije datoteke.
 - [model-debugger](https://github.com/Aero-by-AI/model-debugger): Debugger kao zaseban projekt, s lažnim pogonom za isprobavanje bez GPU-a.
+- [partial-load](https://github.com/Aero-by-AI/partial-load): kartica Partial load kao zaseban projekt, s lažnim pogonom za isprobavanje bez GPU-a.
 
 ## Zajednica
 
