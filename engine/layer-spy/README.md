@@ -1,6 +1,6 @@
 # Layer spy
 
-Reads the state of each layer of a running model from outside, on a stock [Gufo](https://github.com/gufo-org/gufo) 0.42 with Qwen4-35B-A3B. No patch and no restart: it only reads memory. The **Pulse** tab uses it through `layer_reader.py`.
+Reads the state of each layer of a running model from outside, on a stock [Gufo](https://github.com/gufo-org/gufo) 0.42 with Qwen4-35B-A3B. No patch and no restart: it only reads memory. The **Pulse** tab uses it through `layer_reader.py`, and the two **Trace** tabs through `trace/leitor.py`.
 
 1. Once per load of the model, `gdb` attaches for about a second and prints three addresses: where the engine writes the state at the end of a layer, and where the router leaves the chosen experts and their weights.
 2. `layer_spy` watches those addresses through `/proc/PID/mem` while a request runs and copies the state of each layer as it goes by.
