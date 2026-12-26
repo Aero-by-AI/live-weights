@@ -194,6 +194,7 @@ Pri prvom pokretanju poslužitelj stvara vlasnički ključ u `/etc/pesos-vivo/pe
 - [weight-shapes](https://github.com/Aero-by-AI/weight-shapes): pogledajte težine modela kao oblike.
 - [weight-edits](https://github.com/Aero-by-AI/weight-edits): metode izmjene kao mala numpy biblioteka.
 - [moe-scanner](https://github.com/Aero-by-AI/moe-scanner): zavirite u svakog eksperta GGUF modela bez učitavanja.
+- [model-inspection](https://github.com/Aero-by-AI/model-inspection): pročitajte sve što GGUF datoteka govori o modelu i usporedite dvije datoteke.
 
 ## Zajednica
 
