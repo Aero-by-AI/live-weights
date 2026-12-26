@@ -1,4 +1,4 @@
-[English](../../../docs/files.md) · [中文](../../zh/docs/files.md) · [हिन्दी](../../hi/docs/files.md) · **Español** · [العربية](../../ar/docs/files.md) · [Hrvatski](../../hr/docs/files.md) · [Български](../../bg/docs/files.md) · [Italiano](../../it/docs/files.md)
+[English](../../../docs/files.md) · [中文](../../zh/docs/files.md) · [हिन्दी](../../hi/docs/files.md) · **Español** · [العربية](../../ar/docs/files.md) · [Hrvatski](../../hr/docs/files.md) · [Български](../../bg/docs/files.md) · [Italiano](../../it/docs/files.md) · [Deutsch](../../de/docs/files.md)
 
 # Qué hace cada archivo
 

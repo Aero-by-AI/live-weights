@@ -1,4 +1,4 @@
-[English](../../../docs/THANKS.md) · [中文](../../zh/docs/THANKS.md) · [हिन्दी](../../hi/docs/THANKS.md) · **Español** · [العربية](../../ar/docs/THANKS.md) · [Hrvatski](../../hr/docs/THANKS.md) · [Български](../../bg/docs/THANKS.md) · [Italiano](../../it/docs/THANKS.md)
+[English](../../../docs/THANKS.md) · [中文](../../zh/docs/THANKS.md) · [हिन्दी](../../hi/docs/THANKS.md) · **Español** · [العربية](../../ar/docs/THANKS.md) · [Hrvatski](../../hr/docs/THANKS.md) · [Български](../../bg/docs/THANKS.md) · [Italiano](../../it/docs/THANKS.md) · [Deutsch](../../de/docs/THANKS.md)
 
 # Agradecimientos
 
@@ -15,6 +15,7 @@ live-weights es obra de [Aero-by-AI](https://github.com/Aero-by-AI). Se apoya en
 - **[llama.cpp y ggml](https://github.com/ggml-org/llama.cpp),** por el formato GGUF y el cuantizador.
 - **[Calmer](https://huggingface.co/Xananthium/Calmer-Qwen3.8-Flash-Next), de Xananthium,** por la edición que hace que un modelo piense menos. Es el primer preset.
 - **[weights-lab](https://github.com/oumi-ai/weights-lab), de Oumi,** por el ciclo de proponente, juez y preguntas reservadas que se usa en Validation.
+- **[Heretic](https://github.com/p-e-w/heretic), de Philipp Emanuel Weidmann,** por la herramienta que ejecutamos sobre un modelo cargado para buscar regiones como las emociones. Ese experimento aún no está en este repositorio.
 - **El equipo de Qwen,** por los modelos abiertos con los que se probó todo lo que hay aquí.
 
 ## Personas

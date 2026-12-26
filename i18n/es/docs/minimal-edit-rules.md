@@ -1,4 +1,4 @@
-[English](../../../docs/minimal-edit-rules.md) · [中文](../../zh/docs/minimal-edit-rules.md) · [हिन्दी](../../hi/docs/minimal-edit-rules.md) · **Español** · [العربية](../../ar/docs/minimal-edit-rules.md) · [Hrvatski](../../hr/docs/minimal-edit-rules.md) · [Български](../../bg/docs/minimal-edit-rules.md) · [Italiano](../../it/docs/minimal-edit-rules.md)
+[English](../../../docs/minimal-edit-rules.md) · [中文](../../zh/docs/minimal-edit-rules.md) · [हिन्दी](../../hi/docs/minimal-edit-rules.md) · **Español** · [العربية](../../ar/docs/minimal-edit-rules.md) · [Hrvatski](../../hr/docs/minimal-edit-rules.md) · [Български](../../bg/docs/minimal-edit-rules.md) · [Italiano](../../it/docs/minimal-edit-rules.md) · [Deutsch](../../de/docs/minimal-edit-rules.md)
 
 # Las 16 reglas de la edición mínima
 
