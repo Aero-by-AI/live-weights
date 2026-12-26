@@ -1,0 +1,34 @@
+[English](../../../docs/files.md) · [中文](../../zh/docs/files.md) · [हिन्दी](../../hi/docs/files.md) · [Español](../../es/docs/files.md) · [العربية](../../ar/docs/files.md) · **Hrvatski** · [Български](../../bg/docs/files.md) · [Italiano](../../it/docs/files.md)
+
+# Što radi koja datoteka
+
+Natrag na [README](../README.md).
+
+Kod se sastoji od nekoliko velikih datoteka podijeljenih na odjeljke. Svaki odjeljak počinje zaglavljem, pa je alat lako pronaći: potražite `# ===== answer_edit` u `tabs.py` ili `TAB answer_edit` u `panel.html`. Identifikatori kartica, rute API-ja i mape s podacima koriste iste nazive. Funkcije na početku nose naziv alata (`answer_edit_ligar`, `steering_ligar`); ostatak identifikatora je na portugalskom.
+
+| Datoteka | Što radi |
+|---|---|
+| `live_weights.py` | Jezgra. Pronalazi proces modela, povezuje svaki tenzor iz GGUF datoteke s njegovim blokom u memoriji mapiranoj na GPU, čita, piše, ponovno kvantizira i vraća izvorno. Tu su i dijelovi koje dijele svi alati: provjera odgovora i statistika (McNemar, Holm, intervali), jedinstvena rezervacija težina (jedan posao odjednom, a poruka o odbijanju kaže tko ih koristi i otkad) te evidencija o tome koja je kartica izmijenila koji tenzor i koje retke |
+| `live_weights_server.py` | Web-poslužitelj na portu 8198 i vlastite rute uređivača: popis tenzora, tablica vrijednosti, pretrage, spremljene izmjene, smjerovi, eksperti koje je koristilo zadnje pitanje |
+| `panel.html` | Sve stranice u jednoj datoteci: najprije panel s karticama, zatim po jedan odjeljak za svaku karticu pod `<!-- ===== TAB name`. Poslužitelj izrezuje odjeljak koji kartica zatraži; izmjena datoteke vrijedi od sljedećeg zahtjeva |
+| `panel.css` | Zajednička tema |
+| `measurements.py` | Mjerenje. `agent_sandbox`: generirani zadaci s poznatim odgovorima, kalibracija, ispitivanje predložene izmjene (na zaslonu *triage*), dnevnik koji piše samo kod. `medida`: uparena usporedba i kontinuirana ocjena iz log-vjerojatnosti tokena. `conhecer`: alati kojima model pregledava sam sebe (sažeci, spektri, router, pretraga pojmova). `caminho`: preskakanje sloja ili smanjenje ranga matrice, mjereno u odnosu na izvornik na istim pitanjima. `grader`: običnim kodom odlučuje je li izmjena išta poboljšala (zapečaćeni skup pitanja, kontrole, predviđanja bodovana Brierovom ocjenom, pamćenje svakog pokušaja, unaprijed utvrđeno pravilo prihvaćanja). `regras`: nazivi tenzora po pravilima |
+| `tabs.py` | Kartice. `answer_edit`: mijenja odgovor na jedno pitanje. `steering`: smjer pronađen iz primjera i pretvoren u prekidač. `state_map`: gdje završi svako izmjereno pitanje. `tensor_names`: nazivi tenzora iz mjerenja, a ne iz nagađanja. `validation`: odobrava ili odbija jednu izmjenu, na pitanjima koja nisu korištena za njezinu izradu. `presets`: gotove izmjene iz tuđeg rada, svaka izmjerena u odnosu na nasumičnu kontrolu. `outlier_scan`: polazna vrijednost, razmišljanje potrošeno nakon što je odgovor već poznat, pregled svake 2D matrice u potrazi za stršećim vrijednostima. `expert_pruning`: profili obrezivanja koji se uključuju i isključuju. `persistent_edits`: ponovno primjenjuje odabrane izmjene kad se model iznova učita (prema zadanim postavkama isključeno). `partial_load` i `expert_usage`: slojevi između VRAM-a i RAM-a, snimke korištenja eksperata i njihova analiza, rijetke (sparse) GGUF kopije. `pulse`: vodi točan odgovor i odgovor samog modela kroz slojeve, a zatim traži najmanju izmjenu koja donosi točan. `debugger`: zaustavlja model na sloju pomoću enginea sa zakrpom, pokazuje i mijenja njegovo stanje, pomiče se korak po korak, nastavlja i vodi dnevnik. `trace`: put svake riječi kroz slojeve i preko tenzora, usporedba izmjene s izvornikom, točka prekida na ekspertima, što je odlučilo o riječi |
+| `layer_reader.py` | Čitač iza kartice Pulse, u zasebnom procesu s ograničenjem memorije: vjerojatnost svake riječi, stanje svakog sloja, smjer između dva odgovora i crtanje obiju putanja. Samo čita |
+| `trace/trabalhador.py` | Proces iza kartica Trace: postavlja pitanje token po token i šalje stanje svakog sloja. Engine čita kroz `layer_reader.py` |
+| `trace/leitor.py` | `layer_reader.py` i ono što kartice Trace trebaju iz gotovog odgovora: eksperti svakog sloja, cijelo stanje, što je svaki sloj pridonio riječi |
+| `trace/toque.py` | Gdje riječ dodiruje svaki tenzor, prema vlastitoj aritmetici modela |
+| `trace/preparar.py` | Crta tenzore kao oblake točaka, u pozadini, za karticu Trace comparison |
+| `sandbox.py`, `sandbox_worker.py` | Sandbox (u porukama *cage*, kavez): model radi na sebi kao agent bez mreže i bez pristupa vašim datotekama, kroz pristupnik koji provodi ograničenja potrošnje i prije svake izmjene traži hipotezu i predviđanje. Tu su i vlasnički ključ te zatvaranje porta modela dok se težina mijenja. `sandbox_worker.py` je dio koji radi unutar sandboxa |
+| `mcp_server.py` | MCP poslužitelj (stdio) koji alate stavlja na raspolaganje agentu |
+| `skill/SKILL.md` | Postupak koji agent slijedi |
+| `cli.py` | Jednokratne mjerne skripte iz rada na ranijem modelu (48 slojeva), kao podnaredbe. `longos`: red dugih mjerenja. `delta_sinal`: razlikuje li se izmijenjeni tenzor od izvornika duž jednog smjera. `sonda_ativ`: koji se blokovi na GPU-u mijenjaju kad model odgovara |
+| `tests.py` | Svi testovi. Potreban im je Linux, ali ne i model, GPU ili root. `venv/bin/python tests.py` pokreće sve grupe; `tests.py unificacao`, `tests.py partial_load`, `tests.py debugger`, `tests.py pulse`, `tests.py trace` ili `tests.py regras` pokreće jednu |
+| `experiments/pruning_search.py` | Traženje profila obrezivanja: dijelova koje aritmetika ne koristi. Zapisuje `experiments/corte2.json`, koji je potreban kartici Expert pruning, a nije uključen u repozitorij |
+| `deploy/live-weights.service` | Primjer jedinice za systemd |
+| `engine/gufo-residency/` | Zakrpa za premještanje slojeva i snimanje korištenja eksperata, za Gufo 0.37.0 i Qwen3.8-Flash-Next, s vlastitim README-om, primjerom opterećenja i analizom u obliku naredbe |
+| `engine/gufo-debugger/` | Zakrpa za točke prekida na slojevima, za Gufo 0.42.0 i Qwen4-35B-A3B, s vlastitim README-om, protokolom, testovima prihvatljivosti, skriptom koja izrezuje probni model i simuliranim engineom |
+| `engine/layer-spy/` | Mali program u C-u koji kopira stanje svakog sloja iz enginea koji radi. Samo čita, bez zakrpe. Izgrađuje se pri prvoj upotrebi. Koriste ga kartice Pulse i Trace |
+| `docs/minimal-edit-rules.md` | 16 pravila koja je Qwen4 dobio prije mijenjanja vlastitih težina |
+| `examples/self-edit/` | Pokretanje u kojem je model odabrao izmjenu vlastitih težina: skripta, pravila onako kako ih je model dobio, provjera i potpuni zapisi dvaju pokretanja |
+| `examples/answer-swap/` | Razrađeni primjer: čitanje konačnog skrivenog stanja pitanja i zamjena njegova odgovora. Pokrenuto na ranijem modelu |
