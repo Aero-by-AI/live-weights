@@ -206,6 +206,15 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 - **इस copy में Trace कोड का एक हिस्सा सिर्फ़ simulated मॉडल पर चला है:** "Compare with the original", expert breakpoint और "See what decided" बटन अपने tests पास करते हैं, पर असली मॉडल पर नहीं चलाए गए। रास्ता पढ़ना और उसे tensor के ऊपर बनाना असली मॉडल पर चलाया गया है।
 - **कोड में पुर्तगाली।** पैनल, comments और messages अंग्रेज़ी में हैं; identifiers और मॉडल को भेजे जाने वाले सवाल पुर्तगाली में हैं।
 
+## तकनीकी निष्कर्ष
+
+यह tool बनाते हुए हमने जो चीज़ें मापीं, उन पर छोटे लेख। हर लेख बताता है कि क्या मापा गया, क्या नहीं मापा गया और बात कहाँ फ़ेल होती है। ये एक मशीन पर एक मॉडल से मिले नोट्स हैं, peer-reviewed papers नहीं।
+
+- [/proc/PID/mem से GPU मेमोरी में लिखते समय 4 KB का spill](../../findings/03-vram-write-spill.md): amdgpu पर, जो write 4 KB की boundary से हटकर शुरू होता है, वह किसी दूसरे tensor को बदल सकता है। हर request को boundary पर काटने से हमारे tests में यह ठीक हो गया।
+- [मॉडल के खुद चुने हुए एक weight edit की जाँच](../../findings/04-self-edit-controls.md): यह edit 10 असंबंधित असली दिशाओं से बेहतर निकलता है, और सवाल के आधे रूपों में फ़ेल होता है। Random दिशा एक कमज़ोर control निकली।
+- [चुने हुए neurons को घुमाना बनाम एक दिशा को edit करना](../../findings/02-neuron-rotation.md): चुने हुए neurons घुमाने पर मॉडल ने 30 में से 24 विषयों पर अपेक्षित तथ्य बताया, random neurons घुमाने पर 4, 0 और 1 पर। दिशा वाले edit के मुक़ाबले नतीजा अनिर्णायक है।
+- [Sparse attention का indexer, dense attention की ranking कितनी अच्छी करता है](../../findings/01-indexer-lens.md): इसके चुने हुए blocks में इसकी अपनी लेयर के attention mass का 0.583 हिस्सा है, और चार लेयर आगे 0.506।
+
 ## इनसे जुड़े प्रोजेक्ट
 
 - [weight-shapes](https://github.com/Aero-by-AI/weight-shapes): मॉडल के weights को आकृतियों के रूप में देखें।
