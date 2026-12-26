@@ -11,6 +11,10 @@ you can:
 Both are controlled through small text files in one directory. Without
 `GUFO_RESIDENCY_DIR` the server behaves as before.
 
+The **Partial load** tab of the panel uses the same files: see its
+[guide](../../docs/partial-load.md). The rest of the project has moved on to
+Qwen4-35B-A3B with Gufo 0.42; this patch has not been ported there.
+
 | File | What it is |
 | --- | --- |
 | `gufo-residency-trace.patch` | The engine changes |
@@ -195,6 +199,7 @@ back took 4.4 s. An answer during which they went out and back ran at
 25.5 tok/s instead of 37.2, with the same text.
 
 These numbers are from the version before the trace could be switched at run
-time. The trace itself has only been tested on a cut-down model with 4 layers
-and 32 experts: 140.4 tok/s without it, 138.4 with it, same answers. How
-concentrated the full model's routing is has not been measured yet.
+time. The cost of the trace has only been measured on a cut-down model with 4
+layers and 32 experts: 140.4 tok/s without it, 138.4 with it, same answers. On
+the full model it has recorded seven requests, two of them at once. That is too
+few to say how concentrated its routing is.
