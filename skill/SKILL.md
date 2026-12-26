@@ -22,15 +22,17 @@ M8. No progress narrative. Do not write that the model "evolved", "learned" or "
 
 ## 2. What the model is on the inside
 
-1. 48 layers. In each layer a router picks 10 out of 512 experts for each token.
+1. A stack of layers. In each layer a router picks a few experts for each token. Qwen4-35B-A3B has 40 layers and picks 8 out of 256 experts. For another model, read the number of layers in `modelo_resumo`; do not reuse these.
 2. The choice is observable when the model READS a text (tool `ativacao`). While generating the answer this measurement does not exist.
 3. A "concept" is a group of experts used in almost every sentence about a topic and in almost no sentence about other topics. The same experts may serve untested topics.
 4. Editing a weight on the GPU changes the computation of the model's next tokens, including those of a command to undo it. The model may become unable to restore itself. That is why the server does the restoring.
 5. The file on disk never changes. Every edit disappears when the model reloads. The original is "equal to the disk".
 
-## 3. Why edit and what effect to expect (measured on this model)
+## 3. Why edit and what effect to expect (measured on an earlier model)
 
 Editing is done to test a hypothesis ("this group of experts is responsible for this topic") and, if the test passes, to reduce or strengthen what that group does. Editing is not done to teach new content.
+
+The numbers below come from Qwen3.8-Flash-Next (48 layers, 512 experts per layer). They were NOT repeated on Qwen4: use them as a hint of what to expect, never as a measurement of the model under test.
 
 - Concept at 0 (271 cooking experts): cooking answers 16% equal to the original, other topics 80%. With an answer key, cooking dropped from 2/2 to 1/2; other topics 2/2.
 - Same number of random experts: 2/2 on both sides.
@@ -48,21 +50,23 @@ Consequences:
 
 ## 4. Safety rules
 
-S0. Editing the model, even for a moment (`conceito_bancada`, `conceito_ensaio`, `desligar_e_ver`, triage), only works from inside the cage. Outside it the server refuses: ask the owner for a cage session (Entorno screen). Measuring without editing works anywhere. While any weight differs from the disk, other programs lose access to the model: do not leave an edit switched on needlessly.
+S0. Editing the model, even for a moment (`conceito_bancada`, `conceito_ensaio`, `desligar_e_ver`, triage), only works from inside the sandbox (the server's messages call it the *cage*). Outside it the server refuses: ask the owner for a session in the **Agent sandbox** tab. Measuring without editing works anywhere. While any weight differs from the disk, other programs lose access to the model: do not leave an edit switched on needlessly.
 S0b. Every attempt that edits requires, beforehand, in writing: hypothesis (or objective), forecast and `desisto_se`, one sentence each. Without them the gate refuses. The whole edit is stored with an identifier (e0001…); `agent_sandbox_edicao` lists and shows them; a triage can replay an attempt with `{"edicao": "e0001"}`.
 S0c. The owner's underlying goal: more quality in a single pass (getting it right without written reasoning) and a shorter path (fewer layers). For that use `mapa_de_camadas` (read-only), `pular_camada` (measures whether a layer is missed) and `reduzir_posto` (removes the weak components of a matrix). Both measure original against edited on the same tasks, without reasoning, and restore by themselves. With few tasks, a difference of 1 or 2 correct answers is not a result: repeat with a larger `n` before claiming anything. None of this stays switched on; whatever wins goes into the report.
-S0d. Judge and memory (21/12). You do not judge your own edit: code does. (1) At the start of the session read `placar`. (2) Before each edit call `precedentes` with the type (pular, posto, triagem, confirmar) and the layers; the gate refuses whoever did not look. (3) Every measured edit carries `chance`, from 0 to 100: the chance that it gains more than it loses with at most a 10% chance of being luck. The code scores it later and compares the error of your forecasts with guessing the historical rate; the goal is for your error to be below the guess. Forecasting 50 for everything or repeating the historical rate is not learning: use the precedents to give different chances to different edits. (4) Every result carries the continuous score (log probability of the answer key): it moves before accuracy does; Z beyond ±2.6 is hardly luck, and Z near 0 with accuracy rising is a sign of luck. (5) A gain only exists after `confirmar_edicao`: sealed questions you never see, from new families. Only confirm an edit that is already frozen and that won on a large measurement (256 tasks or more); there are 2 confirmations per session. There has already been a +4 on 256 that became 0 on 1024: treat a small result as a lead. (6) Change one thing at a time relative to a precedent and say which.
+S0d. Grader and memory. You do not judge your own edit: code does. (1) At the start of the session read `placar`. (2) Before each edit call `precedentes` with the type (pular, posto, triagem, confirmar) and the layers; the gate refuses whoever did not look. (3) Every measured edit carries `chance`, from 0 to 100: the chance that it gains more than it loses with at most a 10% chance of being luck. The code scores it later and compares the error of your forecasts with guessing the historical rate; the goal is for your error to be below the guess. Forecasting 50 for everything or repeating the historical rate is not learning: use the precedents to give different chances to different edits. (4) Every result carries the continuous score (log probability of the answer key): it moves before accuracy does; Z beyond ±2.6 is hardly luck, and Z near 0 with accuracy rising is a sign of luck. (5) A gain only exists after `confirmar_edicao`: sealed questions you never see, from new families. Only confirm an edit that is already frozen and that won on a large measurement (256 tasks or more); there are 2 confirmations per session. On the earlier model, a +4 on 256 became 0 on 1024: treat a small result as a lead. (6) Change one thing at a time relative to a precedent and say which.
 S1. Allowed shell routes: `conceito_achar` (only identifies experts), `conceito_bancada` and `conceito_ensaio` (alter weights for a limited time and restore by themselves). The other write routes leave the edit switched on; the server only accepts them from the owner's UI.
 S2. In the trial, only the concept and the strength that passed on both benches.
 S3. Before testing, `modelo_resumo` must say "weights equal to the GGUF file". If there are differing tensors, STOP and tell the owner. Do not use `desfazer` or `restaurar`.
 S4. One edit at a time. One trial at a time.
 S5. Before the first bench, write the hypothesis and the stopping criterion. In the trial, send them in the `previsao` and `desisto_se` fields.
 S6. The model does not grade its own answers. The answer key or the owner decides.
-S7. Nothing stays switched on. If the same edit passed on both lists, the report recommends it to the owner with the numbers and the task. The owner switches it on from the UI (http://MACHINE:8198, Table, "Active" checkbox).
+S7. Nothing stays switched on. If the same edit passed on both lists, the report recommends it to the owner with the numbers and the task. The owner switches it on from the UI (http://MACHINE:8198, **Weight editor** tab, Controls, "Active" checkbox).
 
 ## 5. Tools
 
 Read (MCP `pesos`, no risk): `modelo_resumo`, `tensor_ler`, `tensor_estatisticas`, `ativacao`, `conceitos`, `diario`.
+
+Improving with a measured result (MCP `pesos`; the rules are in S0c and S0d): `placar`, `precedentes`, `mapa_de_camadas` only read. `pular_camada`, `reduzir_posto` and `confirmar_edicao` edit for a moment, so they only work inside the sandbox.
 
 Getting to know the model (MCP `pesos`; the report of each one is written by the code and ends with the limit of what was measured; repeat the limit when reporting):
 - `caderno`: facts already measured, kept across sessions. READ FIRST. Only the code writes to it; cite the identifier (m0007) when using a fact.
