@@ -1,4 +1,4 @@
-[English](../../../docs/THANKS.md) · **中文** · [हिन्दी](../../hi/docs/THANKS.md) · [Español](../../es/docs/THANKS.md) · [العربية](../../ar/docs/THANKS.md) · [Hrvatski](../../hr/docs/THANKS.md) · [Български](../../bg/docs/THANKS.md) · [Italiano](../../it/docs/THANKS.md)
+[English](../../../docs/THANKS.md) · **中文** · [हिन्दी](../../hi/docs/THANKS.md) · [Español](../../es/docs/THANKS.md) · [العربية](../../ar/docs/THANKS.md) · [Hrvatski](../../hr/docs/THANKS.md) · [Български](../../bg/docs/THANKS.md) · [Italiano](../../it/docs/THANKS.md) · [Deutsch](../../de/docs/THANKS.md)
 
 # 致谢
 
@@ -15,6 +15,7 @@ live-weights 由 [Aero-by-AI](https://github.com/Aero-by-AI) 开发。它建立�
 - **[llama.cpp 和 ggml](https://github.com/ggml-org/llama.cpp)，** 感谢其 GGUF 格式和量化器。
 - **[Calmer](https://huggingface.co/Xananthium/Calmer-Qwen3.8-Flash-Next)，作者 Xananthium，** 感谢其让模型少思考的编辑。它是第一个预设。
 - **[weights-lab](https://github.com/oumi-ai/weights-lab)，作者 Oumi，** 感谢其由提议者、评判者和留出题组成的循环，Validation 用的就是它。
+- **[Heretic](https://github.com/p-e-w/heretic)，作者 Philipp Emanuel Weidmann，** 感谢这个工具：我们在已加载的模型上运行它，寻找情绪之类的区域。这项实验还没有放进本仓库。
 - **Qwen 团队，** 感谢他们的开放模型，这里的一切都是在这些模型上测试的。
 
 ## 人

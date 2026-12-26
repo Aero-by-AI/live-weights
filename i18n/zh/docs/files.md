@@ -1,4 +1,4 @@
-[English](../../../docs/files.md) · **中文** · [हिन्दी](../../hi/docs/files.md) · [Español](../../es/docs/files.md) · [العربية](../../ar/docs/files.md) · [Hrvatski](../../hr/docs/files.md) · [Български](../../bg/docs/files.md) · [Italiano](../../it/docs/files.md)
+[English](../../../docs/files.md) · **中文** · [हिन्दी](../../hi/docs/files.md) · [Español](../../es/docs/files.md) · [العربية](../../ar/docs/files.md) · [Hrvatski](../../hr/docs/files.md) · [Български](../../bg/docs/files.md) · [Italiano](../../it/docs/files.md) · [Deutsch](../../de/docs/files.md)
 
 # 每个文件的作用
 

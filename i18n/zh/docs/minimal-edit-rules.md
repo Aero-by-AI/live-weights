@@ -1,4 +1,4 @@
-[English](../../../docs/minimal-edit-rules.md) · **中文** · [हिन्दी](../../hi/docs/minimal-edit-rules.md) · [Español](../../es/docs/minimal-edit-rules.md) · [العربية](../../ar/docs/minimal-edit-rules.md) · [Hrvatski](../../hr/docs/minimal-edit-rules.md) · [Български](../../bg/docs/minimal-edit-rules.md) · [Italiano](../../it/docs/minimal-edit-rules.md)
+[English](../../../docs/minimal-edit-rules.md) · **中文** · [हिन्दी](../../hi/docs/minimal-edit-rules.md) · [Español](../../es/docs/minimal-edit-rules.md) · [العربية](../../ar/docs/minimal-edit-rules.md) · [Hrvatski](../../hr/docs/minimal-edit-rules.md) · [Български](../../bg/docs/minimal-edit-rules.md) · [Italiano](../../it/docs/minimal-edit-rules.md) · [Deutsch](../../de/docs/minimal-edit-rules.md)
 
 # 最小编辑的 16 条规则
 

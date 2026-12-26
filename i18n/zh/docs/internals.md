@@ -1,4 +1,4 @@
-[English](../../../docs/internals.md) · **中文** · [हिन्दी](../../hi/docs/internals.md) · [Español](../../es/docs/internals.md) · [العربية](../../ar/docs/internals.md) · [Hrvatski](../../hr/docs/internals.md) · [Български](../../bg/docs/internals.md) · [Italiano](../../it/docs/internals.md)
+[English](../../../docs/internals.md) · **中文** · [हिन्दी](../../hi/docs/internals.md) · [Español](../../es/docs/internals.md) · [العربية](../../ar/docs/internals.md) · [Hrvatski](../../hr/docs/internals.md) · [Български](../../bg/docs/internals.md) · [Italiano](../../it/docs/internals.md) · [Deutsch](../../de/docs/internals.md)
 
 # 工作原理
 
