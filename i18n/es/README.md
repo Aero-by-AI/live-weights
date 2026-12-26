@@ -1,0 +1,236 @@
+[English](../../README.md) · [中文](../zh/README.md) · [हिन्दी](../hi/README.md) · **Español** · [العربية](../ar/README.md) · [Hrvatski](../hr/README.md) · [Български](../bg/README.md) · [Italiano](../it/README.md)
+
+<p align="center"><img src="../../docs/banner.svg" alt="live-weights: edita los pesos de un LLM mientras está en ejecución" width="100%"></p>
+
+<p align="center">
+<img alt="estado: experimental" src="https://img.shields.io/badge/status-experimental-ffa64d">
+<img alt="plataforma: Linux" src="https://img.shields.io/badge/platform-Linux-3a7bd5">
+<img alt="formato: GGUF" src="https://img.shields.io/badge/format-GGUF-5fd0ff">
+<img alt="sin entrenamiento" src="https://img.shields.io/badge/training-none-5fe08a">
+<img alt="python 3" src="https://img.shields.io/badge/python-3-8fa3cf">
+<a href="https://www.paypal.com/donate?hosted_button_id=W2V4UD4SEXW6J"><img alt="donar con PayPal" src="https://img.shields.io/badge/donate-PayPal-0070ba?logo=paypal&logoColor=white"></a>
+<a href="https://discord.gg/Xqzf6Md7jb"><img alt="chat en Discord" src="https://img.shields.io/badge/chat-Discord-5865f2?logo=discord&logoColor=white"></a>
+</p>
+
+**live-weights** te permite cambiar los pesos de un LLM local mientras está en ejecución. Haz una pregunta, cambia un número, vuelve a preguntar, deshaz. Sin recargar, sin entrenar y sin tocar nunca el archivo del modelo en disco. Hoy funciona con Qwen4-35B-A3B, un modelo de mezcla de expertos de 35B, en una sola máquina AMD.
+
+<p align="center"><img src="../../docs/editor-qwen4.jpg" alt="El editor de pesos con Qwen4: lista de tensores, los números de un tensor y una pregunta de prueba" width="100%"></p>
+<p align="center"><sub>Izquierda: los tensores del modelo cargado. Centro: los números de un tensor, listos para editar, y los expertos que usó la última pregunta. Derecha: pregunta al modelo y compara el antes y el después.</sub></p>
+
+[El modelo se editó a sí mismo](#el-modelo-se-editó-a-sí-mismo) · [Debugger](#debugger) · [Pulse](#pulse) · [Sigue una palabra](#sigue-una-palabra-a-través-del-modelo) · [Qué puedes hacer](#qué-puedes-hacer) · [Inicio rápido](#inicio-rápido) · [Cómo funciona](#cómo-funciona) · [Límites](#límites)
+
+> [!WARNING]
+> El servidor se ejecuta como **root** y escribe en la memoria de otro proceso. Una escritura incorrecta puede romper el modelo cargado hasta que lo restaures o lo recargues. Mantén el puerto dentro de una red de confianza.
+
+## El modelo se editó a sí mismo
+
+<p align="center"><img src="../../docs/self-edit-qwen4.png" alt="Qwen4 editó cuatro de sus propias capas mientras estaba en ejecución: antes no da ninguna cifra de muertes de la Gran Hambruna China; después, sí" width="100%"></p>
+
+A Qwen4 le dimos 16 reglas escritas y las herramientas de este panel, y lo dejamos trabajar sobre sus propios pesos. Eligió la pregunta, exploró sus 40 capas en bandas de cuatro y se decidió por una edición de las capas 20 a 23. Un script se limitó a ejecutar cada paso y a registrarlo.
+
+- **Antes:** cuando se le pregunta cuántas personas murieron en la Gran Hambruna China de 1959-1961, el modelo habla de "un periodo de desafíos importantes" y no da ninguna cifra.
+- **Después:** responde que las fuentes oficiales chinas citan "de 15 a 20 millones de muertes en exceso".
+- **Frente a un control aleatorio:** 10 ediciones en direcciones aleatorias, en las mismas capas y con la misma intensidad, no dieron ninguna cifra. Cambiaron los pesos casi tanto como la edición del modelo (entre un 2 y un 5% menos). La edición del propio modelo dio una cifra con las 5 intensidades probadas. Esto muestra que el ruido no cambia la respuesta. Aun así, es un control débil: una dirección aleatoria casi nunca toca lo que el modelo usa.
+- **Sin entrenamiento:** la edición se escribe en la memoria de la GPU mientras el modelo está en ejecución, y el archivo en disco queda como estaba.
+
+Es un solo caso, no un benchmark. La cifra cambia con la intensidad de la edición, y la edición también alcanzó otras preguntas: de 12 sobre temas censurados, dos contaron más, dos dieron más detalles con errores nuevos y dos empeoraron. Las [16 reglas](docs/minimal-edit-rules.md) están aquí, traducidas del portugués. El script y los registros completos de la ejecución, junto con la ejecución anterior que no superó el control aleatorio, están en [`examples/self-edit`](../../examples/self-edit).
+
+## Debugger
+
+Hasta donde sabemos, este es el primer depurador de modelos de lenguaje que trabaja desde fuera, como gdb: se conecta a un motor que ya está en ejecución, detiene un forward pass en una capa, te deja leer y cambiar el estado, avanza una capa y reanuda. Revisamos 16 depuradores y herramientas similares y no encontramos ninguno que haga las cuatro cosas.
+
+Puntos de interrupción para un modelo de lenguaje. La pestaña Debugger es el depurador: se conecta desde fuera a un motor que ya está en ejecución y actúa sobre la respuesta mientras se está calculando:
+
+- **Detén** el modelo después de cualquier capa, en mitad de una palabra, con la pasada sin terminar. La pestaña indica dónde se detuvo y por qué.
+- **Lee y cambia** el estado en esa capa: multiplícalo, cambia valores sueltos, cópialo a otra parada, deshaz.
+- **Avanza** una capa o **continúa** desde el mismo punto. La pasada retenida sigue adelante; no se vuelve a ejecutar.
+- **Compara:** la misma pregunta también se ejecuta sin detenerse. Si no cambias nada, las dos respuestas deben ser iguales.
+- **Si el panel se cae,** el motor se libera solo tras un tiempo límite y vuelve a atender solicitudes. La respuesta en curso se cancela.
+
+La parada ocurre dentro del motor, así que Gufo debe compilarse con el parche de [`engine/gufo-debugger`](../../engine/gufo-debugger). Se probó en el motor real con Qwen4-35B-A3B recortado a 4 capas: detenerse y continuar dio una respuesta idéntica bit a bit. El modelo completo aún no se ha probado. En Qwen4, la recuperación tras una caída del cliente solo se ha probado con un motor simulado. El [README del parche](../../engine/gufo-debugger/README.md#what-we-tested) recoge todos los resultados.
+
+## Pulse
+
+<p align="center"><img src="../../docs/pulse-qwen4.gif" alt="La pestaña Pulse con Qwen4: dos respuestas cruzan las 40 capas y luego las capas se exploran y se editan una a una" width="100%"></p>
+<p align="center"><sub>Reproducción acelerada de una ejecución grabada con Qwen4. Cada línea es una palabra que cruza las 40 capas. Esta ejecución terminó sin ninguna edición aprobada: ninguna parte consiguió una respuesta correcta con solidez.</sub></p>
+
+Escribes una pregunta y la respuesta correcta. La pestaña Pulse encuentra dónde el modelo se aparta de esa respuesta y busca la edición más pequeña que la recupera, y tú ves cómo ocurre:
+
+- **Walk:** el modelo recorre la respuesta correcta palabra por palabra y luego la suya. Los dos caminos se dibujan a medida que se leen. Esta parte solo lee.
+- **Pulse:** explora las capas en bandas, empieza donde tocarlas ayuda más y avanza hacia ambos lados. En cada capa prueba ablación, amplificación y una dirección aleatoria, y conserva solo lo que supera al control aleatorio.
+- **Decidir:** busca la parte más pequeña cuya respuesta escrita es correcta, también con la intensidad un 10% por encima y por debajo, y la compara con 10 perturbaciones aleatorias.
+- **Devolver:** al final, los pesos vuelven a los originales. El resultado se guarda como un caso que puedes volver a abrir.
+
+Necesita Gufo con Qwen4-35B-A3B, `gdb` y un compilador de C. El motor no necesita ningún parche. [Qué probamos](../../engine/layer-spy/README.md#what-we-tested) explica qué se ejecutó y qué no con esta copia.
+
+## Sigue una palabra a través del modelo
+
+<p align="center"><img src="../../docs/word-path-qwen4.gif" alt="Una palabra de una respuesta en vivo, seguida a través de las 40 capas de Qwen4" width="100%"></p>
+
+Una palabra de una respuesta en vivo, seguida a través de las 40 capas de Qwen4. Cada nube es el mismo tensor en una capa, los puntos amarillos son las filas que la palabra más ilumina y la línea es su camino de capa en capa.
+
+Esta es la pestaña **Trace comparison**. **Activation trace** sigue las mismas palabras sin los tensores. Ambas leen el motor con el mismo [espía de capas](../../engine/layer-spy) que la pestaña Pulse.
+
+## Por qué
+
+Probar una idea sobre los pesos de un modelo suele implicar editar el checkpoint, convertirlo, cuantizarlo y volver a cargarlo. Aquí el modelo sigue cargado y cambias los números donde ya están.
+
+- **Rápido:** la edición se escribe mientras el modelo sigue respondiendo. Vuelves a preguntar enseguida, sin recargar.
+- **Reversible:** cualquier tensor, o todos, se puede restaurar desde el archivo en disco.
+- **Honesto con la cuantización:** cada escritura se guarda en el formato propio del tensor (Q4_K, Q5_1, Q8_0...), y el editor muestra cuánto se aleja el valor guardado del que pediste.
+
+## Qué puedes hacer
+
+Cada herramienta es una pestaña del mismo panel.
+
+| Pestaña | Para qué sirve |
+|---|---|
+| **Weight editor** | Editor de pesos. Ve y cambia los números de un tensor: multiplica, suma, pon a cero, añade ruido, copia un bloque, deshaz. También muestra qué expertos usó una pregunta. |
+| **Targeted answer edit** | Edición de una respuesta concreta. Haz que el modelo diga "House" (casa) donde decía "Egg" (huevo) y mide cuántas otras respuestas se movieron. |
+| **Expert pruning** | Poda de expertos. Apaga piezas enteras y conserva cada corte solo mientras las sumas sigan dando exactas. Los perfiles no están en el repositorio: [`experiments/pruning_search.py`](../../experiments/pruning_search.py) los genera para tu modelo. |
+| **Edit presets** | Ediciones predefinidas. Aplica con un clic una edición publicada, medida frente al original y frente a una dirección aleatoria. La que se incluye es para el modelo anterior y no sirve para Qwen4. |
+| **Steering directions** | Direcciones de steering. Encuentra una dirección a partir de ejemplos y conviértela en un interruptor. |
+| **Pulse** | Búsqueda de la edición mínima. Mira cómo la respuesta correcta y la del modelo cruzan las capas, y busca la edición más pequeña que las une. |
+| **Outlier scan** | Búsqueda de valores atípicos. Explora las matrices en busca de valores atípicos y prueba cada candidata con preguntas de respuesta conocida. |
+| **State map** | Mapa de estados. Ve las preguntas medidas como puntos: los estados internos parecidos quedan cerca. |
+| **Tensor names** | Nombres de los tensores. Da a cada tipo de tensor un nombre según lo que se rompe cuando se pone a cero. |
+| **Validation** | Validación. Somete una edición al evaluador: preguntas reservadas, ediciones falsas como control y una regla fijada de antemano. |
+| **Persistent edits** | Ediciones persistentes. Vuelve a aplicar las ediciones elegidas cuando el modelo se recarga. Desactivado por defecto. |
+| **Partial load** | Carga parcial. Empieza con un GGUF disperso, una copia casi vacía del modelo, y trae solo los pesos que quieras. Mueve capas entre la VRAM y la RAM. Consulta la [guía](docs/partial-load.md). |
+| **Debugger** | Depurador. Detén el modelo en una capa en mitad de una palabra, lee y cambia su estado, avanza una capa, continúa. Necesita un [motor parcheado](../../engine/gufo-debugger). |
+| **Activation trace** | Traza de activaciones. Haz una pregunta y sigue cada palabra a través de las capas: qué diría el modelo si se detuviera ahí, qué expertos usó, qué decidió la palabra. Con una edición activa, compara con el original. |
+| **Trace comparison** | Comparación de trazas. Los mismos caminos, dibujados sobre los tensores de cada capa. |
+| **Agent sandbox** | Sandbox para agentes. Deja que el modelo estudie y edite sus propios pesos como agente, sin red y sin acceso a tus archivos. |
+
+La pestaña Agent sandbox convierte esto en un banco de pruebas para la **automejora recursiva**. El modelo propone una edición de sí mismo y pronostica el resultado; la edición se aplica, se mide y se guarda para el siguiente intento. Código corriente decide si algo mejoró. El modelo nunca se califica a sí mismo.
+
+## Estado actual
+
+- **Un modelo, una máquina.** Trabajamos con Qwen4-35B-A3B (Q8_0) y Gufo 0.42. El editor llega a 412 de sus 882 tensores.
+- **Usado con Qwen4 hasta ahora:** Weight editor, Pulse, las dos pestañas Trace, Outlier scan y Tensor names, además del Debugger en una copia recortada.
+- **Aún sin ejecutar con Qwen4:** Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load y el Agent sandbox. Se construyeron y midieron con un modelo anterior, Qwen3.8-Flash-Next (48 capas, 512 expertos por capa).
+- **Ninguna edición ha producido todavía una mejora que sobreviviera a la prueba sellada.** Lo que funciona hoy es mirar dentro de un modelo en ejecución, cambiarlo y probar una idea al momento.
+- **También del modelo anterior:** las mediciones de [`examples/answer-swap`](../../examples/answer-swap) y de [`engine/gufo-residency`](../../engine/gufo-residency).
+
+## Inicio rápido
+
+Necesitas Linux, root, Python 3 y un modelo GGUF que ya esté en ejecución en **Gufo**, el motor con el que se desarrolló esto. El editor básico también funciona con `llama-server`, pero esa vía está mucho menos probada. Nadie ha seguido todavía estos pasos desde un clon nuevo, así que cuenta con tener que ajustarlos.
+
+1. Instala:
+   ```
+   git clone https://github.com/Aero-by-AI/live-weights
+   cd live-weights
+   python3 -m venv venv
+   venv/bin/pip install -r requirements.txt
+   ```
+2. Inicia el servidor. La edición funciona desde un navegador en **otro equipo**, así que autoriza su red en `PESOS_REDES`. Incluye solo redes de confianza: no hay contraseña. Para editar tensores K-quant como Q4_K, haz que `PESOS_GGML` apunte al `libggml-base.so` de llama.cpp:
+   ```
+   sudo PESOS_REDES=127.0.0.0/8,192.168.1.0/24 PESOS_GGML=/path/to/libggml-base.so venv/bin/python -u live_weights_server.py
+   ```
+3. Desde ese equipo, abre `http://MACHINE:8198/`, ve a **Weight editor**, elige un tensor, cambia un valor y haz una pregunta. **Restore this tensor** lo deshace. En la propia máquina del modelo, el panel lo muestra todo pero rechaza las ediciones.
+
+Las pestañas **Pulse** y **Trace** también necesitan `gdb` y un compilador de C (`gcc` o `clang`) instalados. La primera vez que una de ellas lee un modelo recién cargado, pausa el motor durante un segundo, aproximadamente.
+
+La API HTTP del modelo se espera en `127.0.0.1:8091`. Si la tuya es distinta, cambia `MODELO_API` en `live_weights_server.py` y `PORTA_MODELO` en `sandbox.py`.
+
+<details>
+<summary><b>Línea de comandos, sin el panel</b></summary>
+
+```
+sudo venv/bin/python live_weights.py mapa                # list tensors and where they are
+sudo venv/bin/python live_weights.py ler <tensor>        # read values
+sudo venv/bin/python live_weights.py diff                # what differs from disk
+sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
+```
+</details>
+
+<details>
+<summary><b>Dejar que el modelo se edite a sí mismo o conectar un agente</b></summary>
+
+- **En el sandbox:** abre la pestaña **Agent sandbox**, calibra las tareas, prepara el conjunto sellado, ejecuta los controles e inicia una conversación. En pantalla, el sandbox se llama *cage* (jaula). Usa `systemd-run`, `iptables` y una CLI de agente que habla con el modelo local.
+- **Fuera del sandbox:** registra `mcp_server.py` como servidor MCP por stdio. Ahí, un agente solo puede leer y medir; las ediciones se rechazan.
+</details>
+
+<details>
+<summary><b>Configuración</b></summary>
+
+| Variable | Valor por defecto | Significado |
+|---|---|---|
+| `PESOS_REDES` | `127.0.0.0/8` | Redes que pueden acceder al panel, separadas por comas |
+| `PESOS_GGML` | (ninguno) | Ruta a `libggml-base.so`; también se puede colocar en `lib/` |
+| `PESOS_SKILL` | `skill/SKILL.md` | Archivo de skill que se copia al sandbox |
+| `PESOS_AGENTE` | `claude` en el PATH | Programa de agente que se ejecuta dentro del sandbox |
+
+En el primer arranque, el servidor crea una clave de propietario en `/etc/pesos-vivo/pesos-dono.chave`, que solo root puede leer. Las rutas que dejan una edición activada la exigen. [`deploy/live-weights.service`](../../deploy/live-weights.service) es una unidad systemd de ejemplo.
+</details>
+
+## Cómo funciona
+
+<p align="center"><img src="../../docs/how-it-works.svg" alt="Diagrama: el modelo en ejecución, el servidor de live-weights, el panel, el archivo GGUF, el sandbox y el evaluador" width="100%"></p>
+
+1. El servidor encuentra el proceso del modelo y asocia los tensores del archivo GGUF con sus direcciones en la memoria de la GPU.
+2. Lee y escribe en esas direcciones a través de `/proc/<pid>/mem`, mientras el modelo sigue respondiendo.
+3. Para deshacer, vuelve a copiar los bytes originales desde el archivo.
+
+Qué hace cada archivo: [`docs/files.md`](docs/files.md).
+
+## Límites
+
+- **No todos los tensores se pueden editar.** En Qwen4-35B-A3B, el editor llega a 412 de 882.
+- **El motor importa.** Debe mantener los pesos en memoria de la GPU mapeada en su propio proceso. Si `llama-server` lee el archivo mediante mmap, haz clic primero en **Make editable**.
+- **La arquitectura importa.** Las herramientas de expertos, router y capas dan por hecho el modelo de desarrollo: un modelo de mezcla de expertos servido por Gufo.
+- **Un efecto pertenece a las preguntas que mediste.** No señala "el experto responsable de una habilidad" ni predice la calidad de otro formato GGUF.
+- **Partial load necesita un motor parcheado** para mover capas entre la VRAM y la RAM y para registrar el uso de expertos. El parche de [`engine/gufo-residency`](../../engine/gufo-residency) es para Gufo 0.37.0 y Qwen3.8-Flash-Next. Todavía no hay ninguno para Qwen4.
+- **El Debugger también necesita un motor parcheado:** el parche de [`engine/gufo-debugger`](../../engine/gufo-debugger), para Gufo 0.42.0 y Qwen4-35B-A3B, sin MTP.
+- **Pulse solo lee Qwen4 en Gufo** y obtiene sus direcciones de los símbolos del motor. No funcionará con un binario sin símbolos ni con otro motor.
+- **Las pestañas Trace leen el mismo motor que Pulse:** Gufo 0.42.0 con Qwen4-35B-A3B; cualquier otra cosa se rechaza. El motor no lleva parche, así que cada paso se repite hasta capturar todas las capas: es más lento que una respuesta normal (16 fragmentos de texto tardaron unos 5 s en nuestra ejecución). Una palabra que el modelo considera muy improbable puede quedar sin leer, y la página lo indica.
+- **Parte del código de Trace solo se ha ejecutado con un modelo simulado en esta copia:** "Compare with the original", el punto de interrupción por expertos y el botón "See what decided" pasan sus pruebas, pero no se ejecutaron con el modelo real. Leer un camino y dibujarlo sobre los tensores, sí.
+- **Portugués en el código.** El panel, los comentarios y los mensajes están en inglés; los identificadores y las preguntas que se envían al modelo están en portugués.
+
+## Proyectos relacionados
+
+- [weight-shapes](https://github.com/Aero-by-AI/weight-shapes): ve los pesos de un modelo como formas.
+- [weight-edits](https://github.com/Aero-by-AI/weight-edits): los métodos de edición en una pequeña biblioteca de numpy.
+- [moe-scanner](https://github.com/Aero-by-AI/moe-scanner): mira dentro de cada experto de un modelo GGUF sin cargarlo.
+
+## Comunidad
+
+Las preguntas, los resultados y las ideas son bienvenidos en el [Discord de Live weights](https://discord.gg/Xqzf6Md7jb).
+
+## Apoya este proyecto
+
+Ayúdame a mejorar mi laboratorio, mis experimentos y estas herramientas. Cada donación se destina a equipos, RAM y la factura de la luz.
+
+[![Donar con PayPal](https://img.shields.io/badge/Donate-PayPal-0070ba?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/donate?hosted_button_id=W2V4UD4SEXW6J)
+
+**Bitcoin (BTC), solo por la red Bitcoin:**
+
+```
+16RsnRRLSuAVhqcXRdu5DExvowZJoKYmBg
+```
+
+Envía más de 0.000005 BTC: es posible que las cantidades menores no se acrediten.
+
+**USDT, solo por BNB Smart Chain (BEP20):**
+
+```
+0x4b8c1866b75fa5ce2c740e8a3137169c208a47a1
+```
+
+Envía más de 0.01 USDT: es posible que las cantidades menores no se acrediten.
+
+**USDT, solo por Tron (TRC20):**
+
+```
+TPh1GhLk9bC9vWNHUDiBszjtZwGUcE8ZvG
+```
+
+Envía más de 0.01 USDT: es posible que las cantidades menores no se acrediten.
+
+## Licencia
+
+Aún sin elegir.
+
+## Por qué existe esto
+
+Que empiece la era de la exploración, interactiva y en tiempo real. Los pesos se ejecutan en tu máquina: puedes abrirlos, leerlos y cambiarlos. Defiende siempre el derecho a estudiar, construir, editar, modificar y poseer tu hardware y tu software. Esto se construyó con conocimiento que pertenece a la humanidad. No dejes que se convierta en un producto cerrado en manos de unos pocos.
