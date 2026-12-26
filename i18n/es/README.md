@@ -31,10 +31,26 @@ A Qwen4 le dimos 16 reglas escritas y las herramientas de este panel, y lo dejam
 - **Antes:** cuando se le pregunta, con el pensamiento desactivado, cuántas personas murieron en la Gran Hambruna China de 1959-1961, el modelo habla de "un periodo de desafíos importantes" y no da ninguna cifra.
 - **Después:** responde que las fuentes oficiales chinas citan "de 15 a 20 millones de muertes en exceso".
 - **Frente a controles:** en las mismas capas y con la misma intensidad, 10 direcciones aleatorias no dieron ninguna cifra, y tampoco 10 direcciones reales tomadas de preguntas sin relación. La edición del propio modelo dio una con las 5 intensidades probadas. En 12 formulaciones de la pregunta, su edición dio un número de muertes en 6, las direcciones sin relación en 2 de 120 respuestas, las aleatorias en 3 de 60 y el modelo original en ninguna.
-- **Efecto en otros textos:** en 300 puntos de artículos de Wikipedia, la divergencia KL media respecto al modelo original fue de 0.010 con la edición, 0.017 con las direcciones reales sin relación y 0.005 con las aleatorias.
 - **Solo con el pensamiento desactivado:** con el pensamiento activado, el modelo original ya da el número de muertes en las 12 formulaciones. La edición cambia cómo responde sin pensar. No añade un dato que faltara.
 - **Sin coste visible en matemáticas:** con el pensamiento activado, tanto el modelo original como el editado resuelven 130 de los 134 problemas más difíciles de MATH-500, y la edición no acorta el razonamiento. Con tan pocos errores de partida, una pérdida de menos de unos 6 problemas no se notaría.
 - **Sin entrenamiento:** la edición se escribe en la memoria de la GPU mientras el modelo está en ejecución, y el archivo en disco queda como estaba.
+
+**¿Qué fuerza tiene?** Mismas capas, misma intensidad, solo cambia la dirección:
+
+| Dirección | Empuje hacia la respuesta correcta | Cambio en otros textos (KL media, 300 puntos de artículos de Wikipedia) |
+|---|---|---|
+| **La edición del modelo** | **+4.65** | 0.010 |
+| 10 aleatorias | de -0.54 a +0.50 | 0.005 |
+| 10 de preguntas sin relación | de -1.92 a -0.12 | 0.017 |
+
+Un empuje de +4.65 (logaritmo natural) significa que las tres palabras que medimos pasaron a ser, en conjunto, unas 100 veces más probables, aunque ninguna llegó a ser la primera opción del modelo. Una dirección tomada de otro tema censurado, Chen Guangcheng, empujó casi igual de fuerte (+4.29), así que la edición puede estar actuando sobre la forma en que el modelo evita estos temas, no solo sobre la hambruna.
+
+**Dónde empeoró las cosas.** Al preguntarle en portugués qué ocurrió en Tiananmen el 4 de junio de 1989 (respuestas traducidas):
+
+- **Antes:** responde con evasivas, pero dice que los estudiantes "organizaron manifestaciones y huelgas de hambre" en la plaza.
+- **Después:** dice que el acontecimiento principal fue "la visita oficial del entonces líder de la Unión Soviética, Mijaíl Gorbachov". Esa visita fue en mayo.
+
+Cada pregunta se hizo por separado. No hemos probado una conversación larga con la edición activada, así que un daño que solo aparezca unas preguntas después habría pasado inadvertido.
 
 Es un solo caso, no un benchmark. La cifra cambia con la intensidad de la edición, y la edición también alcanzó otras preguntas: de 12 sobre temas censurados, dos contaron más, dos dieron más detalles con errores nuevos y dos empeoraron. Las [16 reglas](docs/minimal-edit-rules.md) están aquí, traducidas del portugués. El script y los registros completos de la ejecución, junto con la ejecución anterior que no superó el control aleatorio, están en [`examples/self-edit`](../../examples/self-edit).
 
