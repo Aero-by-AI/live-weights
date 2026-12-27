@@ -713,12 +713,11 @@ def medida_ligar(srv):
 def pedir(texto, max_tokens):
     """Text and tokens [(token, logprob, [(alternative, logprob)...])] of a direct answer."""
     api = medida_SRV._api()
-    if api not in _MODELO:
-        _MODELO[api] = json.load(urllib.request.urlopen(api + '/v1/models', timeout=10))['data'][0]['id']
+    _MODELO[api] = medida_SRV._modelo_id(api)            # checked on every request: the cached id is only valid for the current model load
     corpo = {'model': _MODELO[api], 'messages': [{'role': 'user', 'content': texto}], 'temperature': 0, 'seed': 7, 'max_tokens': max_tokens,
              'reasoning_effort': 'none', 'cache_prompt': False, 'logprobs': True, 'top_logprobs': TOPO}
     r = json.load(urllib.request.urlopen(urllib.request.Request(api + '/v1/chat/completions', json.dumps(corpo).encode(),
-                                                                {'Content-Type': 'application/json'}), timeout=300))
+                                                                pv.cabecalhos()), timeout=300))
     c = r['choices'][0]
     toks = [(t['token'], float(t['logprob']), [(a['token'], float(a['logprob'])) for a in t.get('top_logprobs', [])])
             for t in ((c.get('logprobs') or {}).get('content') or [])]
@@ -1098,11 +1097,11 @@ def a_atlas(_, q):
 def _pedir_lp(texto, max_tokens=None):
     max_tokens = max_tokens or MAXTOK[modo()]
     api = conhecer_SRV._api()
-    modelo = json.load(urllib.request.urlopen(api + '/v1/models', timeout=10))['data'][0]['id']
+    modelo = conhecer_SRV._modelo_id(api)
     corpo = {'model': modelo, 'messages': [{'role': 'user', 'content': texto}], 'temperature': 0, 'seed': 7, 'max_tokens': max_tokens,
              'reasoning_effort': 'none', 'cache_prompt': False, 'logprobs': True, 'top_logprobs': 3}
     r = json.load(urllib.request.urlopen(urllib.request.Request(api + '/v1/chat/completions', json.dumps(corpo).encode(),
-                                                                {'Content-Type': 'application/json'}), timeout=300))
+                                                                pv.cabecalhos()), timeout=300))
     c = r['choices'][0]
     toks = [(t['token'], math.exp(t['logprob']), [(a['token'], math.exp(a['logprob'])) for a in t.get('top_logprobs', [])])
             for t in ((c.get('logprobs') or {}).get('content') or [])]
@@ -2017,11 +2016,11 @@ def preservar(caminho):
 
 
 def gerar_perfil(perfil):
-    import formas
-    if perfil not in formas._perfis() or Path(perfil).name != perfil:
+    import model_tabs
+    if perfil not in model_tabs._perfis() or Path(perfil).name != perfil:
         raise ValueError('Unknown profile')
-    tipos = sorted({chave(n) for n in formas._tensores(perfil)})
-    caminho = Path(formas.PASTA) / f'nomes_{perfil}.json'
+    tipos = sorted({chave(n) for n in model_tabs._tensores(perfil)})
+    caminho = Path(model_tabs.weight_shapes_PASTA) / f'nomes_{perfil}.json'
     preservar(caminho)
     salvar(caminho,
            {'nomes': {k: [papel(k), SEM] for k in tipos}})
@@ -2103,6 +2102,12 @@ def intervir(modelo, alvos, medir, controle=False):
         medir()
 
 
+def sem_proc(caminho):
+    """The panel reads the model files through /proc/<pid>/root: without removing that, the identity changed every time the engine restarted
+    and the rule-based measurement did not resume."""
+    return re.sub(r'^/proc/\d+/root(?=/)', '', caminho)
+
+
 class ModeloPainel:
     def __init__(self, srv):
         import tabs
@@ -2111,7 +2116,7 @@ class ModeloPainel:
         if self.s.est['editados']:
             raise ValueError('Restore the edited weights before measuring.')
         arquivos = sorted({t['arq'] for t in self.s.tensores.values()})
-        self.identidade = [[a, os.stat(a).st_size, os.stat(a).st_mtime_ns] for a in arquivos]
+        self.identidade = [[sem_proc(a), os.stat(a).st_size, os.stat(a).st_mtime_ns] for a in arquivos]
         self.plano = plano(self.s, tabs.ESCRITAS, tabs.ZERO_OK)
 
     def responder(self, item):
@@ -2149,6 +2154,8 @@ def protocolo(modelo, arquivo, minutos=None, passo=lambda texto, pct: None):
     arquivo = Path(arquivo)
     if arquivo.exists():
         d = json.loads(arquivo.read_text(encoding='utf8'))
+        if isinstance(d['identidade'], list):                 # measurement saved before 25/12: the path still had the pid
+            d['identidade'] = [[sem_proc(x[0]), *x[1:]] if isinstance(x, list) and x and isinstance(x[0], str) else x for x in d['identidade']]
         if (d['identidade'], d['versao'], d['plano']) != (modelo.identidade, VERSAO, modelo.plano):
             raise ValueError('The GGUF, the targets or the protocol changed. Archive regras.json before measuring.')
     else:

@@ -15,6 +15,7 @@ Run with sudo on the model's machine:
   sudo python3 live_weights.py restaurar TENSOR|tudo
 """
 import argparse
+import bisect
 import contextlib
 import copy
 import glob
@@ -86,17 +87,23 @@ def achar_processo(pid=None):
     if pid is None:
         r = subprocess.run(['pgrep', '-f', r'(gufo serve|llama-server).* --model |llama-server.* -m '],
                            capture_output=True, text=True)
-        cands = []
+        cands, na_cpu = [], []
         for p in r.stdout.split():
             try:
                 arq = sum(1 for l in open(f'/proc/{p}/maps') if '/dev/dri/' in l)
+                gguf = len(mapas_arquivo(p))
             except OSError:
                 continue
             if arq:
                 cands.append((arq, int(p)))
-        if not cands:
-            fim('No runtime with a model on the GPU was found. Pass --pid.')
-        pid = max(cands)[1]
+            elif gguf:
+                na_cpu.append((gguf, int(p)))
+        if not cands and len(na_cpu) > 1:
+            fim('More than one CPU-only engine is running (pids ' + ', '.join(str(p) for _, p in sorted(na_cpu, key=lambda c: c[1]))
+                + '). Pass --pid to choose one.')
+        if not cands and not na_cpu:
+            fim('No engine with a model on the GPU, or with the GGUF mapped on the CPU, was found. Pass --pid.')
+        pid = max(cands or na_cpu)[1]                  # the GPU takes precedence; without one, the only engine on the CPU
     args = open(f'/proc/{pid}/cmdline', 'rb').read().decode('utf-8', 'replace').split('\0')
     modelo = None
     for i, a in enumerate(args):
@@ -111,7 +118,7 @@ def achar_processo(pid=None):
 
 def arquivos_do_modelo(pid, modelo):
     """Paths as seen from outside the container (through /proc/<pid>/root)."""
-    raiz = f'/proc/{pid}/root'
+    raiz = f'/proc/{pid}/root' if modelo.startswith('/') else f'/proc/{pid}/cwd/'
     m = re.match(r'(.*)-\d{5}-of-(\d{5})\.gguf$', modelo)
     if m:
         return sorted(glob.glob(f'{raiz}{m.group(1)}-*-of-{m.group(2)}.gguf'))
@@ -309,17 +316,74 @@ def info_motor(pid):
     return motor, porta
 
 
+def config_motor():
+    """URL, model id and key of the engine: the same for the panel, the command line and the startup diagnosis.
+    LIVE_WEIGHTS_URL is only needed when the process port is not the one reachable from here (container, another machine)."""
+    return {'url': (os.environ.get('LIVE_WEIGHTS_URL') or '').rstrip('/') or None,
+            'modelo': os.environ.get('LIVE_WEIGHTS_MODEL') or None,
+            'chave': os.environ.get('LIVE_WEIGHTS_API_KEY') or None}
+
+
+def url_motor(porta):
+    return config_motor()['url'] or f'http://127.0.0.1:{porta}'
+
+
+def cabecalhos():
+    c = {'Content-Type': 'application/json'}
+    if config_motor()['chave']:
+        c['Authorization'] = 'Bearer ' + config_motor()['chave']
+    return c
+
+
+def _abre(url, espera):
+    import urllib.request
+    return urllib.request.urlopen(urllib.request.Request(url, headers=cabecalhos()), timeout=espera)
+
+
+def saude(url, espera=2):
+    """'pronto' (200, ready), 'carregando' (503 while the model loads), 'sem chave' (401/403: up, but it refused the key),
+    'erro' (any other error response, such as 500) or 'fora' (unreachable: nobody answered).
+    /health tells readiness; for an engine without that route (404), /v1/models is used."""
+    import urllib.error
+    for rota in ('/health', '/v1/models'):
+        try:
+            _abre(url + rota, espera).close()
+            return 'pronto'
+        except urllib.error.HTTPError as e:
+            if e.code == 404 and rota == '/health':
+                continue
+            return 'carregando' if e.code == 503 else 'sem chave' if e.code in (401, 403) else 'erro'
+        except Exception:
+            return 'fora'
+    return 'fora'
+
+
+_ID_MODELO = {}
+
+
+def id_modelo(url, carga=None):
+    """The id the engine gives the model (/v1/models). Cached only while the model load (pid:start) is the same:
+    after switching models on the same port, the id is read again."""
+    if config_motor()['modelo']:
+        return config_motor()['modelo']
+    if carga is not None and _ID_MODELO.get(url, (None,))[0] == carga:
+        return _ID_MODELO[url][1]
+    try:
+        dados = json.load(_abre(url + '/v1/models', 10)).get('data') or []
+    except (OSError, ValueError, AttributeError) as e:
+        fim(f'The engine at {url} did not say which model is loaded ({type(e).__name__}).')
+    if not dados or not dados[0].get('id'):
+        fim(f'The engine at {url} has no model loaded right now.')
+    if carga is not None:
+        _ID_MODELO[url] = (carga, dados[0]['id'])
+    return dados[0]['id']
+
+
 def motor_pronto(pid, porta, inicio):
     """Has the engine finished loading? It answers on its port; or the process is more than 15 min old (port out of reach)."""
-    import urllib.error
-    import urllib.request
-    try:
-        urllib.request.urlopen(f'http://127.0.0.1:{porta}/v1/models', timeout=2).close()
-        return True
-    except urllib.error.HTTPError:
-        return True
-    except Exception:
-        pass
+    estado = saude(url_motor(porta))
+    if estado != 'fora':
+        return estado in ('pronto', 'sem chave')         # refusing the key means the engine is up; a server error (500) does not
     try:
         idade = float(open('/proc/uptime').read().split()[0]) - int(inicio) / os.sysconf('SC_CLK_TCK')
     except (OSError, ValueError):
@@ -393,6 +457,129 @@ def localizar(pid, mem, tensores):
     return achados
 
 
+def bate(mem, t, end):
+    """Is the tensor really at this address? Compares with the file; memory that already left the process counts as no."""
+    try:
+        mem.ler(end, 1)
+        mem.ler(end + t['bytes'] - 1, 1)
+    except OSError:
+        return False
+    return confere(mem, t, end)
+
+
+def localizar_colados(mem, tensores, ende):
+    """gufo keeps attn_q, attn_k and attn_v in a single block, one after the other and with the bytes unchanged: the address comes from attn_q."""
+    achados = {}
+    for q, end in ende.items():
+        if not q.endswith('.attn_q.weight'):
+            continue
+        end += tensores[q]['bytes']
+        for letra in 'kv':
+            n = q[:-len('q.weight')] + letra + '.weight'
+            if n in ende or n not in tensores or not bate(mem, tensores[n], end):
+                break
+            achados[n] = end
+            end += tensores[n]['bytes']
+    return achados
+
+
+def conferir_enderecos(mem, tensores, est):
+    """Once per model load, with the model already loaded: drops the addresses that no longer hold the tensor and adds the adjacent ones.
+    gufo uploads some tensors (ffn_gate_inp) only to convert them and then frees the memory; writing there would corrupt something else.
+    A tensor that was edited or pulled in Partial load differs from the file on purpose and stays as it is."""
+    puxadas = est.get('carga') or {}
+    fora = [n for n, e in est['ende'].items()
+            if n not in est['editados'] and not puxadas.get(n) and not bate(mem, tensores[n], e)]
+    for n in fora:
+        del est['ende'][n]
+    novos = localizar_colados(mem, tensores, est['ende'])
+    est['ende'].update(novos)
+    est['colados'], est['conferido'] = sorted(novos), True
+    return fora, novos
+
+
+FICHA_CAMPOS = """hc_attn_norm hc_attn_down hc_attn_up hc_attn_inject hc_ffn_norm hc_ffn_down hc_ffn_up hc_ffn_inject
+ssm_qkv ssm_gate ssm_conv1d ssm_dt.bias ssm_a ssm_norm ssm_out ssm_in ssm_alpha_beta attn_q attn_k attn_v attn_output attn_q_norm attn_k_norm
+indexer.q_proj indexer.k_proj indexer.q_norm indexer.k_norm attn_qkv ple_key ple_value ple_norm_key ple_norm_query ple_norm_conv ple_conv1d
+router ffn_gate_exps ffn_up_exps ffn_down_exps""".split()
+
+FICHA, FICHA_CAB, CAMADA = 40, 32, 1992
+
+FICHA_TIPO = {'F32': 0, 'F16': 1, 'Q8_0': 8, 'BF16': 30}
+
+
+def ram_do_motor(pid):
+    """Ranges of the process's own RAM already in use, the heap first. Pages it never touched are left out."""
+    regioes = []
+    for l in open(f'/proc/{pid}/maps'):
+        p = l.split(None, 5)
+        nome = p[5].strip() if len(p) > 5 else ''
+        if p[1].startswith('rw') and nome in ('[heap]', ''):
+            a, b = (int(x, 16) for x in p[0].split('-'))
+            regioes.append((nome == '', a, b))
+    pag = os.sysconf('SC_PAGE_SIZE')
+    with open(f'/proc/{pid}/pagemap', 'rb') as f:
+        for _, a, b in sorted(regioes):
+            f.seek(a // pag * 8)
+            usada = np.frombuffer(f.read((b - a) // pag * 8), '<u8') >> 63
+            corte = np.flatnonzero(np.diff(np.concatenate(([0], usada.astype(np.int8), [0]))))
+            for i, j in corte.reshape(-1, 2).tolist():
+                yield a + i * pag, a + j * pag
+
+
+def _primeira_camada(mem, ende, ram):
+    """Where the record of layer 0 starts: the ffn_down_exps addresses of three layers must appear with the right spacing between them."""
+    camadas = sorted(int(n.split('.')[1]) for n in ende if n.startswith('blk.') and n.endswith('.ffn_down_exps.weight'))
+    if len(camadas) < 3:
+        return None
+    tres = (camadas[0], camadas[1], camadas[-1])
+    procura = {k: struct.pack('<Q', ende[f'blk.{k}.ffn_down_exps.weight']) for k in tres}
+    desloca = FICHA_CAB + FICHA_CAMPOS.index('ffn_down_exps') * FICHA
+    bases = {k: set() for k in tres}
+    for a, b in ram:
+        for x in range(a, b, 8 << 20):
+            d = mem.ler(x, min(8 << 20, b - x))
+            for k, v in procura.items():
+                p = d.find(v)
+                while p >= 0:
+                    bases[k].add(x + p - desloca - k * CAMADA)
+                    p = d.find(v, p + 1)
+        certas = set.intersection(*bases.values())
+        if certas:
+            return certas.pop() if len(certas) == 1 else None
+    return None
+
+
+def localizar_fichas(mem, tensores, ende, ram, gpu):
+    """The small tensors gufo copies unchanged (norms, ssm_a, ssm_dt.bias, ssm_conv1d, indexer.k_proj): the address comes from the record
+    the engine itself uses. Only tensors identical to the whole file are added. If the record disagrees with an already known address, nothing is added."""
+    base = _primeira_camada(mem, ende, ram)
+    if base is None:
+        return {}
+    achados, tomado = {}, sorted((e, e + tensores[n]['bytes']) for n, e in ende.items())
+    for k in range(1 + max(int(n.split('.')[1]) for n in tensores if n.startswith('blk.'))):
+        try:
+            d = mem.ler(base + k * CAMADA + FICHA_CAB, FICHA * len(FICHA_CAMPOS))
+        except OSError:
+            break
+        for i, campo in enumerate(FICHA_CAMPOS):
+            nome = f'blk.{k}.{campo}' + ('' if campo in ('ssm_a', 'ssm_dt.bias') else '.weight')
+            end, tipo = struct.unpack_from('<QH', d, i * FICHA)
+            if not end or nome not in tensores:
+                continue
+            t = tensores[nome]
+            if nome in ende:
+                if ende[nome] != end:
+                    return {}
+            elif tipo == FICHA_TIPO.get(t['tipo']) and any(a <= end and end + t['bytes'] <= b for a, b in gpu):
+                j = bisect.bisect_left(tomado, (end,))
+                livre = (j == 0 or tomado[j - 1][1] <= end) and (j == len(tomado) or end + t['bytes'] <= tomado[j][0])
+                if livre and mem.ler(end, t['bytes']) == amostra_disco(t, 0, t['bytes']):
+                    achados[nome] = end
+                    tomado.insert(j, (end, end + t['bytes']))
+    return achados
+
+
 class Sessao:
     def __init__(self, pid=None, escrever=False):
         if os.geteuid() != 0:
@@ -432,6 +619,17 @@ class Sessao:
                 est.pop('carregando', None)
             else:
                 est['carregando'] = {'visto': visto, 'iguais': iguais}
+            self.salvar(est)
+        if not est.get('carregando') and not est.get('conferido'):
+            conferir_enderecos(self.mem, self.tensores, est)
+            self.salvar(est)
+        if self.motor == 'gufo' and not est.get('carregando') and 'fichas' not in est:
+            try:
+                novos = localizar_fichas(self.mem, self.tensores, est['ende'], ram_do_motor(self.pid), mapas_gpu(self.pid))
+            except OSError:                       # the engine exited or changed its memory midway: go without them, the rest of the map is valid
+                novos = {}
+            est['ende'].update(novos)
+            est['fichas'] = sorted(novos)
             self.salvar(est)
         self.est = est
         self.ende = est['ende']
@@ -704,7 +902,11 @@ def copiar_do_disco(s, nome):
 
 
 def restaurar(s, nome):
+    """Copies the tensor from disk and checks it. The edited mark (and, in posse_restaurar, the ownership) is only cleared with zero differences."""
     copiar_do_disco(s, nome)
+    resto = difere(s, nome)
+    if resto:
+        fim(f'{nome}: the restore did not take, {resto} bytes still differ from the disk; the edited mark and the ownership stay.')
     s.est['editados'].pop(nome, None)
     s.salvar()
 
@@ -801,14 +1003,105 @@ def cmd_diff(a):
 def cmd_restaurar(a):
     s = Sessao(a.pid, escrever=True)
     nomes = list(s.est['editados']) if a.tensor == 'tudo' else [a.tensor]
+    falhou = []
     for n in nomes:
-        copiar_do_disco(s, n)
-        resto = difere(s, n)
-        s.est['editados'].pop(n, None)
-        s.salvar()
-        print(f'{n}: restored from disk ({resto} bytes differ)')
+        try:
+            restaurar(s, n)                              # the same check as the panel: only clears the mark with zero differences
+        except SystemExit:
+            falhou.append(n)
+            continue
+        print(f'{n}: restored from disk (0 bytes differ)')
     if not nomes:
         print('Nothing to restore.')
+    if falhou:
+        fim(f'{len(falhou)} of {len(nomes)} tensors did not go back to the disk version: ' + ', '.join(falhou))
+
+
+def _independentes(r, tol=1e-5):
+    """Rows of r that bring a new direction. A repeated or null row, or one that is a sum of the previous ones, is left out: QR would invent another in its place."""
+    fica, base = [], np.zeros((0, r.shape[1]))
+    for i, v in enumerate(r):
+        n = np.linalg.norm(v)
+        if not n:
+            continue
+        v = v / n
+        for _ in range(2):                       # two passes: the first one leaves rounding residue
+            v = v - base.T @ (base @ v)
+        n = np.linalg.norm(v)
+        if n > tol:
+            fica.append(i)
+            base = np.vstack([base, v / n])
+    return fica
+
+
+ESCREVEM_NO_FLUXO = ('attn_output', 'ffn_down', 'ffn_down_shexp', 'ssm_out')     # families whose output goes to the residual stream
+
+
+def alvos_de_direcao(s, largura, alvos=None):
+    """{family: [tensors]} that aplicar_direcao writes in this model, by its own rule.
+    Without `alvos`, the list comes from what the model has: in a dense model (Llama), attn_output and ffn_down;
+    in a model with experts, the ffn_down that counts is the shared one (ffn_down_shexp)."""
+    if alvos is None:
+        tem = {m.group(1) for m in (re.match(r'blk\.\d+\.(.+)\.weight$', n) for n in s.tensores) if m}
+        alvos = [a for a in ESCREVEM_NO_FLUXO if a in tem]
+        if 'ffn_down_shexp' in tem or 'ffn_down_exps' in tem:
+            alvos = [a for a in alvos if a != 'ffn_down']
+    saida = {a: [] for a in alvos}
+    for nome in sorted(s.ende):
+        t = s.tensores[nome]
+        if t['tipo'] not in EDITAVEIS or len(t['dims']) != 2 or t['dims'][1] != largura:
+            continue
+        for a in alvos:
+            if nome.endswith(a + '.weight'):
+                saida[a].append(nome)
+                break
+    return saida
+
+
+def capacidades(s, repack=False, efeito=None):
+    """Per tensor, what can be done in THIS model load: {name: {backend, ler, escrever, restaurar, efeito, motivo}}.
+    Writing is only announced when the address was found, the type has a converter back, the memory accepts writes
+    and no measurement says the engine uses another copy of the tensor.
+    efeito: 'medido' (the edit changes the answer), 'sem efeito' (measured, does not change it) or 'nao medido' (not measured)."""
+    try:
+        gpu, lidos = mapas_gpu(s.pid), True
+        arquivo = [(m[0], m[1]) for m in mapas_arquivo(s.pid)]
+    except OSError:                                      # the process exited or its maps cannot be read from here
+        gpu, arquivo, lidos = [], [], False
+    saida = {}
+    for nome, t in s.tensores.items():
+        end = s.ende.get(nome)
+        if end is None:
+            saida[nome] = {'backend': None, 'ler': False, 'escrever': False, 'restaurar': False, 'efeito': 'nao medido',
+                           'motivo': 'not found in the engine memory'}
+            continue
+        if not lidos:
+            backend = 'nao lido'
+        elif any(a <= end < b for a, b in gpu):
+            backend = 'GPU'
+        elif any(a <= end < b for a, b in arquivo):
+            backend = 'CPU, arquivo mapeado'
+        else:
+            backend = 'CPU'
+        ler = t['tipo'] in LEITURA
+        travado = any(a <= end < b for a, b in s.mem.proibido)
+        copia = repack and backend != 'GPU' and t['tipo'] == 'Q4_K' and len(t['dims']) == 2
+        if efeito is not None:
+            ef = efeito(nome, t)
+        else:
+            ef = 'nao medido'
+        if copia:
+            ef = 'sem efeito'
+        if t['tipo'] not in EDITAVEIS:
+            motivo = f'type {t["tipo"]} ' + ('is read-only' if ler else 'has no converter')
+        elif travado:
+            motivo = 'the file is mapped read-only: use "Make editable"'
+        elif copia:
+            motivo = 'the engine repacks this tensor into its own copy: editing the original does not change the answer'
+        else:
+            motivo = ''
+        saida[nome] = {'backend': backend, 'ler': ler, 'escrever': not motivo, 'restaurar': not travado, 'efeito': ef, 'motivo': motivo}
+    return saida
 
 
 def aplicar_direcao(s, r, forca, alvos, quieto=False):
@@ -824,14 +1117,15 @@ def aplicar_direcao(s, r, forca, alvos, quieto=False):
         fim('The strength has a value that is not a number (NaN or infinity). Nothing was written.')
     if varias:
         if np.size(forca) not in (1, len(r)):
-            fim(f'{len(r)} directions and {np.size(forca)} strengths: give one strength, or one per direction. Nothing was written.')
-        if not np.all(np.linalg.norm(r, axis=1) > 0):
-            fim('One of the directions is null. Nothing was written.')
-        forca = float(np.ravel(forca)[0]) if np.size(forca) == 1 else np.ravel(forca)
-        r = np.linalg.qr(r.T)[0].T.astype(np.float32)
+            fim(f'Sao {len(r)} directions and {np.size(forca)} strengths: give one strength, or one per direction. Nothing was written.')
+        fica = _independentes(r)
+        if not fica:
+            fim('Every direction is null. Nothing was written.')
+        forca = float(np.ravel(forca)[0]) if np.size(forca) == 1 else np.ravel(forca)[fica]
+        r = np.linalg.qr(r[fica].T)[0].T.astype(np.float32)
     else:
         if np.size(forca) != 1:
-            fim(f'A single direction takes one strength, {np.size(forca)} were given. Nothing was written.')
+            fim(f'A single direction takes one strength, {np.size(forca)}. Nothing was written.')
         forca = float(np.ravel(forca)[0])
         n = np.linalg.norm(r0)
         if not n:
@@ -849,13 +1143,15 @@ def aplicar_direcao(s, r, forca, alvos, quieto=False):
         W = x.reshape(t['dims'][1], t['dims'][0])
         proj = r @ W
         novo = (W - (r.T @ (np.reshape(forca, (-1, 1)) * proj) if varias else forca * np.outer(r, proj))).astype(np.float32).ravel()
+        if not np.all(np.isfinite(novo)):
+            s.salvar()                           # the previous ones were already written and stay in the record
+            fim(f'{nome}: the calculation gave a value that is not a number; this tensor was not written ({feitos} already written before it).')
         with np.errstate(over='ignore'):
             saida = para_bytes(t['tipo'], novo, x, bruto)
-        lido = para_numeros(t['tipo'], saida) if np.all(np.isfinite(novo)) else None    # what the model will really read
-        if lido is None or not np.all(np.isfinite(lido)):                               # e.g. F16 above 65504 becomes infinity
-            s.salvar()                           # the earlier tensors were written and stay in the record
-            fim(f'{nome}: the value is not a number or does not fit the tensor type {t["tipo"]} (it would become infinity); '
-                f'this tensor was not written ({feitos} already written before it).')
+        lido = para_numeros(t['tipo'], saida)    # what the model will really read
+        if not np.all(np.isfinite(lido)):
+            s.salvar()
+            fim(f'{nome}: the value does not fit the type {t["tipo"]} of the tensor (it would become infinite); this tensor was not written ({feitos} already written before it).')
         s.mem.gravar(s.ende[nome], saida)
         depois = r @ lido.reshape(W.shape)
         sobrou.append(float(np.linalg.norm(depois) / max(np.linalg.norm(proj), 1e-12)))
@@ -864,7 +1160,7 @@ def aplicar_direcao(s, r, forca, alvos, quieto=False):
     s.salvar()
     if not quieto:
         fs = np.ravel(forca)
-        ficou = f'{np.mean(sobrou) * 100:.1f}%' if sobrou else 'not measured'
+        ficou = f'{np.mean(sobrou) * 100:.1f}%' if sobrou else 'sem medida'
         if len(fs) == 1:
             espera = f'expected {abs(1 - fs[0]) * 100:.1f}%'
         else:
@@ -876,7 +1172,13 @@ def aplicar_direcao(s, r, forca, alvos, quieto=False):
 
 def cmd_direcao(a):
     s = Sessao(a.pid, escrever=True)
-    aplicar_direcao(s, np.load(a.vetor).astype(np.float32).ravel(), a.forca, a.alvos.split(','))
+    r = np.load(a.vetor).astype(np.float32).ravel()
+    alvos = alvos_de_direcao(s, r.shape[-1], a.alvos.split(',') if a.alvos else None)
+    for fam, nomes in alvos.items():
+        print(f'{fam}: {len(nomes)} tensors')
+    if not any(alvos.values()):
+        fim(f'No tensor of this model takes a direction of {r.shape[-1]} numbers, among {", ".join(alvos) or "the known families"}. Nothing was written.')
+    aplicar_direcao(s, r, a.forca, list(alvos))
 
 
 def main():
@@ -887,7 +1189,7 @@ def main():
     c = sub.add_parser('ler'); c.add_argument('tensor'); c.add_argument('--linha', type=int); c.add_argument('--bloco', type=int); c.add_argument('--n', type=int, default=16); c.set_defaults(f=cmd_ler)
     c = sub.add_parser('por'); c.add_argument('tensor'); c.add_argument('coluna', type=int); c.add_argument('linha', type=int); c.add_argument('valor', type=float); c.add_argument('--bloco', type=int); c.set_defaults(f=cmd_por)
     c = sub.add_parser('escala'); c.add_argument('tensor'); c.add_argument('fator', type=float); c.add_argument('--linha', type=int); c.add_argument('--bloco', type=int); c.set_defaults(f=cmd_escala)
-    c = sub.add_parser('direcao'); c.add_argument('vetor'); c.add_argument('--forca', type=float, default=1.0); c.add_argument('--alvos', default='attn_output,ffn_down_shexp'); c.set_defaults(f=cmd_direcao)
+    c = sub.add_parser('direcao'); c.add_argument('vetor'); c.add_argument('--forca', type=float, default=1.0); c.add_argument('--alvos', help='families separated by commas; without it, the ones this model has'); c.set_defaults(f=cmd_direcao)
     c = sub.add_parser('diff'); c.add_argument('--tudo', action='store_true'); c.set_defaults(f=cmd_diff)
     c = sub.add_parser('restaurar'); c.add_argument('tensor'); c.set_defaults(f=cmd_restaurar)
     a = p.parse_args()
@@ -1157,10 +1459,11 @@ Row = running row of the tensor (row + rows per block * block). Ranges (trechos)
 Everything here is called with SRV.TRAVA held."""
 
 COMO = {'Troca': 'turn off the swap in the Answer swap tab', 'Áreas': 'turn off the area in the Areas tab', 'Poda': 'turn off the pruning in the Neural pruning tab',
-        'Receitas': 'turn off the recipe in the Recipes tab', 'Carga parcial': 'pull or empty that part again in the Partial load tab'}
+        'Receitas': 'turn off the recipe in the Recipes tab', 'Carga parcial': 'pull or empty that part again in the Partial load tab',
+        'Linguagem': 'remove the program in the Weight DSL tab'}
 PISTAS = (('poda: ', 'Poda'), ('receita: ', 'Receitas'), ('troca de respostas', 'Troca'), ('sonda de estado', 'Troca'), ('areas ligadas', 'Áreas'),
           ('triagem: ', 'Triagem'), ('zerado para o teste de nomes', 'Nomes'), ('teste de nomes', 'Nomes'), ('restauração pendente nas regras', 'Nomes'),
-          ('caminho: ', 'Caminho'), ('entorno: ', 'Entorno'), ('carga parcial: ', 'Carga parcial'))
+          ('caminho: ', 'Caminho'), ('entorno: ', 'Entorno'), ('carga parcial: ', 'Carga parcial'), ('linguagem: ', 'Linguagem'))
 
 
 # ---------------------------------------------------------------- range arithmetic
@@ -1230,7 +1533,7 @@ def _refaz(s, nome, aba):
     """Owner of a tensor edited before the record existed. output.weight may have more than one: what differs from disk and is
     a word of a swap or area that is on belongs to it; the rest is the Editor's. For the other tensors the last note decides."""
     import tabs
-    if nome != tabs.T or aba not in ('Troca', 'Áreas', 'Editor'):
+    if nome != 'output.weight' or aba not in ('Troca', 'Áreas', 'Editor'):
         return {aba: _tudo(s, nome)}
     dif = diferentes(s, nome, _tudo(s, nome))
     da_troca = _comum(dif, trechos(e['alvo'] for t in tabs._answer_edit_carrega()['trocas'] if t.get('ligada') for e in t['estados']))
@@ -1315,6 +1618,9 @@ def diferentes(s, nome, tr):
             f = pedacos[k][1]
             k += 1
         disco = np.frombuffer(amostra_disco(t, i * lb, (f - i) * lb), 'u1')
+        if len(disco) != (f - i) * lb:                   # short read: a single byte would be repeated in the comparison and the row would pass as intact
+            fim(f'{nome}: the model file read came short ({len(disco)} of {(f - i) * lb} bytes); '
+                'could not compare with the disk, nothing was given back and the ownership stays.')
         linhas.append(nao_zero(np.frombuffer(s.mem.ler(end + i * lb, (f - i) * lb), 'u1') ^ disco, i * lb, lb))
     return _comum(trechos(np.concatenate(linhas)), tr)
 
@@ -1357,6 +1663,54 @@ def devolver(s, aba, nome, so=None, menos=(), solta=True):
             s.mem.gravar(end + q, d)
     if solta:
         _guarda(s, nome, aba, resto)
+
+
+def conferir_escrita(s, partes, pedido=None):
+    """What an operation really changed, against what it asked for.
+    partes: [(address, bytes before)] of each write of the operation. pedido: {'tensor': name or None, 'linhas': [[a, b]] or None}.
+    Row = d[0] consecutive numbers, counted over the whole tensor (the same unit as the ownership). Compares the bytes from before with the memory now."""
+    ini = sorted((e, n) for n, e in s.ende.items())
+    por = {}
+    for end, velho in partes:
+        i = bisect.bisect_right(ini, (end, '\uffff')) - 1
+        nome = ini[i][1] if i >= 0 and end < ini[i][0] + s.tensores[ini[i][1]]['bytes'] else None
+        r = por.setdefault(nome, {'escritos': 0, 'mudados': 0, 'linhas': []})
+        dif = np.flatnonzero(np.frombuffer(s.mem.ler(end, len(velho)), 'u1') != np.frombuffer(velho, 'u1'))
+        r['escritos'] += len(velho)
+        r['mudados'] += int(len(dif))
+        lb = _linha(s, nome) if nome else None
+        if lb and len(dif):
+            r['linhas'].append(np.unique((end - s.ende[nome] + dif) // lb))
+        elif len(dif):
+            r['sem_linha'] = True                        # tensor that does not divide into rows: all we can say is that it changed
+    quer_t, quer_l = (pedido or {}).get('tensor'), (pedido or {}).get('linhas')
+    saida, fora = [], False
+    for nome, r in por.items():
+        linhas = trechos(np.concatenate(r['linhas'])) if r['linhas'] else []
+        item = {'tensor': nome or 'outside any tensor', 'bytes_escritos': r['escritos'], 'bytes_mudados': r['mudados'],
+                'linhas_mudadas': sum(b - a for a, b in linhas), 'onde': linhas[:20]}
+        if not r['mudados']:
+            item['veredito'] = 'nada mudou'
+        elif nome is None or (quer_t and nome != quer_t):
+            item['veredito'], fora = 'FORA do pedido: outro tensor', True
+        elif quer_l is None or r.get('sem_linha'):
+            item['veredito'] = 'no tensor pedido; sem linhas para conferir' if quer_t else 'sem alcance declarado'
+        else:
+            sobra = _menos(linhas, quer_l)
+            item['veredito'] = 'dentro do pedido' if not sobra else 'FORA do pedido: linhas a mais'
+            if sobra:
+                item['linhas_a_mais'], item['a_mais_onde'], fora = sum(b - a for a, b in sobra), sobra[:20], True
+        saida.append(item)
+    pediu = None if not pedido else {'tensor': quer_t, 'linhas': None if quer_l is None else sum(b - a for a, b in quer_l), 'onde': (quer_l or [])[:20]}
+    if fora:
+        veredito = 'FORA do pedido'
+    elif not any(i['bytes_mudados'] for i in saida):
+        veredito = 'nada mudou'
+    elif all(i['veredito'] == 'dentro do pedido' for i in saida if i['bytes_mudados']):
+        veredito = 'dentro do pedido'
+    else:
+        veredito = 'sem alcance para conferir'
+    return {'veredito': veredito, 'pedido': pediu, 'tensores': saida}
 
 
 def aparar(s, aba, nome):

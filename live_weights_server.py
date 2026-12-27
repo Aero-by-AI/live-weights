@@ -37,18 +37,30 @@ MAX_BUSCA = 2_000_000
 EDICOES = os.path.join(AQUI, 'edicoes')
 HIST, OP = [], {'atual': None}
 MAX_OP, MAX_HIST = 256 << 20, 768 << 20
-try:
-    EFEITO = {k: v['efeito'] for k, v in json.load(open(os.path.join(AQUI, 'efeito_familias.json'))).items()}
-except Exception:
-    EFEITO = {}
+
+
+class _Efeito:
+    '''Which tensor types the engine obeys, measured on the loaded model (Effect test tab). Never the measurement of another model.'''
+    def get(self, familia, padrao=None):
+        return model_tabs._fe_tabela().get(familia, padrao)
+
+
+EFEITO = _Efeito()
 
 
 def _gancho(end, n):
     """Before each GPU write, saves the old bytes for Undo."""
+    if SES.get('saiu') is not None:
+        pv.fim(f'The chosen engine (pid {SES["saiu"]}) has exited. The panel now shows another engine: '
+               'choose the engine again before editing. Nothing was written.')
     op = OP['atual']
-    if op is None or op['estourou']:
+    if op is None:
+        return
+    if op['estourou']:
+        op['ends'].append(end)                       # without the bytes, but with the location: if it breaks midway, the tensor can still be marked
         return
     if op['bytes'] + n > MAX_OP:
+        op['ends'] = [e for e, _ in op['partes']] + [end]
         op['estourou'], op['partes'] = True, []
         return
     op['partes'].append((end, SES['s'].mem.ler(end, n)))
@@ -74,18 +86,99 @@ def _descreve(nome, q):
     return nome
 
 
+def _pedido(s, nome, q):
+    """The scope the operation declares, in tensor rows, for the write check. None = cannot tell."""
+    try:
+        alvo = q.get('destino') or q.get('t')
+        if nome not in ('por', 'op', 'linha_vetor') or alvo not in s.tensores:
+            return {'tensor': alvo if nome in ('copiar',) and alvo in s.tensores else None, 'linhas': None}
+        t = s.tensores[alvo]
+        d = t['dims'] + [1] * (3 - len(t['dims']))
+        if nome == 'por':
+            return {'tensor': alvo, 'linhas': _trecho(t, int(q['linha']), int(q.get('bloco', 0)))}
+        if nome == 'linha_vetor':
+            itens = q.get('itens') or [{'linha': q['linha']}]
+            return {'tensor': alvo, 'linhas': pv._junta([], [x for it in itens for x in _trecho(t, int(it['linha']), int(it.get('bloco', 0)))])}
+        alcance = q.get('alcance', 'linha')
+        if alcance == 'linha':
+            return {'tensor': alvo, 'linhas': _trecho(t, int(q['linha']), int(q.get('bloco', 0)))}
+        if alcance == 'bloco':
+            return {'tensor': alvo, 'linhas': _trecho(t, None, int(q.get('bloco', 0)))}
+        if alcance == 'tensor':
+            return {'tensor': alvo, 'linhas': [[0, t['n'] // d[0]]]}
+        if alcance == 'regiao':
+            _, _, _, l0, l1, bloco = _regiao(t, q)
+            return {'tensor': alvo, 'linhas': [[d[1] * bloco + l0, d[1] * bloco + l1]]}
+        if alcance == 'achados' and BUSCA.get('t') == alvo and BUSCA.get('idx') is not None:
+            return {'tensor': alvo, 'linhas': pv.trechos(BUSCA['idx'] // d[0])}
+    except (KeyError, ValueError, TypeError, SystemExit):
+        pass
+    return None
+
+
+def a_conferir_escrita(s, q):
+    """Read only. "I asked to edit one row: what really changed?" By default the last operation in the history (n=0); n=1 is the one before.
+    Compares the bytes saved before the operation with the memory now: check right after it, before another edit in the same place."""
+    n = int(q.get('n', 0))
+    if not 0 <= n < len(HIST):
+        pv.fim('There is no operation in the history to check.' if not HIST else f'The history has {len(HIST)} operations: n goes from 0 to {len(HIST) - 1}.')
+    op = HIST[len(HIST) - 1 - n]
+    base = {'operacao': op['desc'], 'hora': op['hora'], 'depois_dela': n}
+    if op['estourou']:
+        return dict(base, veredito='sem bytes guardados', aviso='the operation touched more than 256 MB and did not keep the previous bytes: use the comparison with the disk')
+    return dict(base, **pv.conferir_escrita(s, op['partes'], op.get('pedido')))
+
+
+def _com_conferencia(s, nome, o, r):
+    """The response to an Editor edit already carries what really changed against what was asked. Never makes the edit fail."""
+    if nome not in ('por', 'op', 'linha_vetor') or not isinstance(r, dict):
+        return r
+    try:
+        if not o.mexeu:
+            c = {'veredito': 'nada mudou', 'pedido': None, 'tensores': []}
+        elif o.op['estourou'] or o.op['bytes'] > (64 << 20):
+            c = {'veredito': 'nao conferido', 'aviso': 'operation larger than 64 MB: check it with the conferir_escrita route'}
+        else:
+            c = pv.conferir_escrita(s, o.op['partes'], o.op.get('pedido'))
+    except (Exception, SystemExit) as e:
+        c = {'veredito': 'nao conferido', 'aviso': f'{type(e).__name__}: {getattr(e, "msg", e)}'[:200]}
+    return dict(r, conferencia=c)
+
+
 class Operacao:
     def __init__(self, s, nome, q):
         self.s, self.desc, self.peca = s, _descreve(nome, q), q.get('destino') or q.get('t')
+        self.pedido = _pedido(s, nome, q)                 # taken before the operation starts (the search may change later)
 
     def __enter__(self):
-        OP['atual'] = {'desc': self.desc, 'partes': [], 'bytes': 0, 'estourou': False, 'hora': time.strftime('%H:%M:%S'), 'posse': copy.deepcopy(pv.livro(self.s))}
+        OP['atual'] = {'desc': self.desc, 'partes': [], 'ends': [], 'bytes': 0, 'estourou': False, 'hora': time.strftime('%H:%M:%S'), 'posse': copy.deepcopy(pv.livro(self.s)),
+                       'pedido': self.pedido}
+
+    def _interrompida(self, op):
+        """Broke after writing: a tensor left different from the disk is now listed as edited, so Undo and Restore can reach it."""
+        op['desc'] += ' (interrompida)'
+        s, pecas = self.s, []
+        try:
+            ini = sorted((e, n) for n, e in s.ende.items())
+            for n in sorted({_tensor_do_endereco(s, e, ini) for e in op['ends'] + [e for e, _ in op['partes']]} - {None}):
+                if pv.difere(s, n):
+                    s.marcar(n, 'interrompida: ' + self.desc)
+                    pv.aparar(s, 'Editor', n)
+                    pecas.append(n)
+        except (Exception, SystemExit) as e:          # the engine exited midway: the error that counts is the one from the operation
+            pecas.append(f'not checked ({type(e).__name__})')
+        _diario(evento='operacao interrompida', operacao=self.desc, pecas=pecas)
 
     def __exit__(self, tipo, *_):
         op, OP['atual'] = OP['atual'], None
+        mexeu = bool(op['partes'] or op['estourou'])
+        self.op, self.mexeu = op, mexeu
+        if tipo is not None and mexeu:
+            self._interrompida(op)
+        op.pop('ends')
         if tipo is not None and pv.de(self.s, 'Editor', self.peca):
             pv.aparar(self.s, 'Editor', self.peca)            # refused halfway: a row that never got to change does not stay taken
-        if tipo is None and (op['partes'] or op['estourou']):
+        if mexeu:                                             # also the one that broke midway: without this, what was already written could not be undone
             # row that belonged to another tab and still does: the operation did not touch it, it only came along in the copy; undo does not bring it back
             depois = pv.livro(self.s)
             op['alheio'] = {n: {a: copy.deepcopy(pv._comum(tr, depois.get(n, {}).get(a, []))) for a, tr in d.items() if a != 'Editor'} for n, d in op['posse'].items()}
@@ -95,8 +188,8 @@ class Operacao:
         return False
 
 
-def _tensor_do_endereco(s, end):
-    ini = sorted((e, n) for n, e in s.ende.items())
+def _tensor_do_endereco(s, end, ini=None):
+    ini = ini or sorted((e, n) for n, e in s.ende.items())
     i = bisect.bisect_right(ini, (end, '\uffff')) - 1
     if i >= 0 and end < ini[i][0] + s.tensores[ini[i][1]]['bytes']:
         return ini[i][1]
@@ -121,19 +214,26 @@ def _trecho(t, linha=None, bloco=None):
 def a_desfazer(s, q):
     if not HIST:
         pv.fim('Nothing to undo.')
-    op = HIST.pop()
+    op = HIST[-1]                                # only leaves the history after being put back and saved: if it fails midway, it can be repeated
     if op['estourou']:
+        HIST.pop()
         pv.fim(f'"{op["desc"]}" touched more than 256 MB and keeps no undo. Use Restore.')
     nomes, donos = set(), pv.livro(s)
-    for end, velho in reversed(op['partes']):
-        n = _tensor_do_endereco(s, end)
-        if not n:
-            s.mem.gravar(end, velho)
-            continue
-        nomes.add(n)
-        livre = _fora_dos_outros(s, n, end - s.ende[n], len(velho), op['alheio'].get(n, {}))
-        for a, b in _fora_dos_outros(s, n, end - s.ende[n], len(velho), donos.get(n, {}), livre):
-            s.mem.gravar(s.ende[n] + a, velho[a - (end - s.ende[n]):b - (end - s.ende[n])])
+    partes = list(reversed(op['partes']))
+    for k, (end, velho) in enumerate(partes):
+        try:
+            n = _tensor_do_endereco(s, end)
+            if not n:
+                s.mem.gravar(end, velho)
+                continue
+            nomes.add(n)
+            livre = _fora_dos_outros(s, n, end - s.ende[n], len(velho), op['alheio'].get(n, {}))
+            for a, b in _fora_dos_outros(s, n, end - s.ende[n], len(velho), donos.get(n, {}), livre):
+                s.mem.gravar(s.ende[n] + a, velho[a - (end - s.ende[n]):b - (end - s.ende[n])])
+        except OSError as e:                     # putting the old bytes back again does no harm: the entry stays whole so it can be repeated
+            op['falta'] = len(partes) - k
+            pv.fim(f'The undo of "{op["desc"]}" stopped at a write failure ({type(e).__name__}): {op["falta"]} of {len(partes)} '
+                   'chunks are missing. The operation stays in the history: repeat the Undo.')
     for n in nomes:
         if pv.difere(s, n) == 0:
             s.est['editados'].pop(n, None)
@@ -143,6 +243,8 @@ def a_desfazer(s, q):
             pv.repor(s, n, {a: tr for a, tr in ((a, pv._menos(tr, alheio.get(a, []))) for a, tr in op['posse'].get(n, {}).items()) if tr})
     pv.livro(s)
     s.salvar()
+    op.pop('falta', None)
+    HIST[:] = [o for o in HIST if o is not op]
     return {'desfeito': op['desc'], 'tensores': len(nomes)}
 
 
@@ -335,7 +437,8 @@ def sessao():
     except (OSError, SystemExit):
         if SES.get('pid') is None:
             raise
-        SES['pid'] = None            # the chosen process exited: fall back to the main one
+        SES['saiu'] = SES['pid']     # the chosen process exited: fall back to the main one
+        SES['pid'] = None
         pid, modelo, inicio = pv.achar_processo()
     s = SES['s']
     if (s is None or s.pid != pid or s.inicio != inicio
@@ -368,6 +471,7 @@ def a_processos(s, q):
 
 def a_processo(s, q):
     SES['pid'], SES['s'] = int(q['pid']), None
+    SES.pop('saiu', None)
     n = sessao()
     return {'pid': n.pid, 'achados': len(n.ende)}
 
@@ -378,8 +482,30 @@ def a_tornar_editavel(s, q):
     return {'mapas': n}
 
 
+def _efeito(s):
+    """For pv.capacidades: what has already been measured about whether editing this tensor changes the answer."""
+    if s.motor != 'gufo':
+        return None
+    return lambda nome, t: {True: 'medido', False: 'sem efeito'}.get(EFEITO.get(re.sub(r'^blk\.\d+\.', '', nome)), 'nao medido')
+
+
+def a_capacidades(s, q):
+    """What this engine, in this model load, allows for each tensor (or only for those in `t`)."""
+    cap = pv.capacidades(s, _repack(s), _efeito(s))
+    so = q.get('t')
+    so = [so] if isinstance(so, str) else so
+    if so:
+        cap = {n: cap[n] for n in so if n in cap}
+    conta = {}
+    for c in cap.values():
+        chave = (c['backend'] or 'nao achado') + (', escreve' if c['escrever'] else ', so le' if c['ler'] else ', fechado')
+        conta[chave] = conta.get(chave, 0) + 1
+    return {'motor': s.motor, 'carga': f'{s.pid}:{s.inicio}', 'resumo': conta, 'tensores': cap}
+
+
 def a_estado(s, q):
     return {'pid': s.pid, 'motor': s.motor, 'porta': s.porta, 'so_leitura': bool(s.mem.proibido), 'repack': _repack(s),
+            'carga': f'{s.pid}:{s.inicio}', 'saiu': SES.get('saiu'),
             'modelo': os.path.basename(s.modelo), 'tensores': len(s.tensores), 'achados': len(s.ende),
             'gb': round(sum(s.tensores[n]['bytes'] for n in s.ende) / 2**30, 1),
             'editados': [{'nome': n, 'notas': v} for n, v in s.est['editados'].items()],
@@ -388,12 +514,15 @@ def a_estado(s, q):
 
 def a_tensores(s, q):
     rep = _repack(s)
+    cap = pv.capacidades(s, rep, _efeito(s))
     saida = []
     for n, t in s.tensores.items():
+        c = cap[n]
         saida.append([n, t['tipo'], t['dims'], t['bytes'], f'{s.ende[n]:X}' if n in s.ende else None,
                       t['tipo'] in pv.EDITAVEIS, t['tipo'] in pv.LEITURA, n in s.est['editados'],
                       EFEITO.get(re.sub(r'^blk\.\d+\.', '', n)) if s.motor == 'gufo' else
-                      (False if rep and t['tipo'] == 'Q4_K' and len(t['dims']) == 2 else None)])
+                      (False if rep and t['tipo'] == 'Q4_K' and len(t['dims']) == 2 else None),
+                      [c['backend'], c['escrever'], c['efeito'], c['motivo']]])
     return {'tensores': saida}
 
 
@@ -482,7 +611,12 @@ def _relato_depois(s, nome, r, f):
 def a_op(s, q):
     nome, op, v = q['t'], q['op'], float(q.get('v', 0))
     alcance = q.get('alcance', 'linha')
-    sem = int(q.get('semente') or int.from_bytes(os.urandom(4), 'little')) if op == 'ruido' else None
+    if alcance not in ('linha', 'bloco', 'tensor', 'achados', 'regiao'):         # before taking ownership or writing: an unknown scope would fall back to the whole tensor
+        pv.fim(f'alcance desconhecido: {alcance}. Nothing was written.')
+    if op not in ('escala', 'fixar', 'somar', 'ruido'):
+        pv.fim(f'unknown operation: {op}. Nothing was written.')
+    dada = q.get('semente')
+    sem = (int.from_bytes(os.urandom(4), 'little') if dada is None or dada == '' else int(dada)) if op == 'ruido' else None      # seed 0 is a valid seed
     _funcao_ = lambda o, x: _funcao(o, x, sem)
     t0 = time.time()
     if alcance == 'achados':
@@ -510,7 +644,7 @@ def a_op(s, q):
         _, _, m = pv.percorrer(s, nome, linha, bloco, _funcao_(op, v))
         onde = {'linha': f'row {linha} block {bloco}', 'bloco': f'block {bloco}', 'tensor': 'whole tensor'}[alcance]
     if m:
-        s.marcar(nome, f'{op} {v:g} on {onde}')
+        s.marcar(nome, f'{op} {v:g} in {onde}')
     else:
         pv.aparar(s, 'Editor', nome)
     try:
@@ -752,12 +886,16 @@ def a_direcoes(s, q):
 
 
 def a_direcao(s, q):
-    r = np.load(os.path.join(AQUI, os.path.basename(q['arquivo']))).astype(np.float32).ravel()
+    r = np.load(os.path.join(AQUI, os.path.basename(q['arquivo']))).astype(np.float32)
+    r = r if r.ndim == 2 and len(r) > 1 else r.ravel()
     forca = float(q['forca'])
-    alvos = q.get('alvos') or ['attn_output', 'ffn_down_shexp', 'ssm_out']
+    familias = pv.alvos_de_direcao(s, r.shape[-1], q.get('alvos') or None)
+    alvos = list(familias)
     t0 = time.time()
-    pecas = [n for n in s.ende if any(n.endswith(a + '.weight') for a in alvos) and s.tensores[n]['tipo'] in pv.EDITAVEIS
-             and len(s.tensores[n]['dims']) == 2 and s.tensores[n]['dims'][1] == len(r)]          # the same ones aplicar_direcao writes
+    pecas = [n for nomes in familias.values() for n in nomes]                                          # the same ones aplicar_direcao writes
+    if not pecas:
+        pv.fim(f'No tensor of this model takes a direction of {r.shape[-1]} numbers, among '
+               f'{", ".join(alvos) or "the known families"}. Nothing was written.')
     for nome in pecas:
         pv.exigir(s, 'Editor', nome)
     n, sobra = pv.aplicar_direcao(s, r, forca, alvos, quieto=True)
@@ -769,7 +907,17 @@ def a_direcao(s, q):
                 s.est['editados'].pop(nome)
         pv.livro(s)
         s.salvar()
-    return {'tensores': n, 'sobra': float(np.mean(sobra)) if sobra else None, 'seg': round(time.time() - t0, 2)}
+    return {'tensores': n, 'sobra': float(np.mean(sobra)) if sobra else None, 'seg': round(time.time() - t0, 2),
+            'familias': {a: len(v) for a, v in familias.items()}}
+
+
+def a_direcao_alvos(s, q):
+    """Before applying: which families and which tensors the direction will write in this model."""
+    r = np.load(os.path.join(AQUI, os.path.basename(q['arquivo'])), mmap_mode='r')
+    largura = int(r.shape[-1])
+    familias = pv.alvos_de_direcao(s, largura, q.get('alvos') or None)
+    return {'largura': largura, 'tensores': sum(len(v) for v in familias.values()),
+            'familias': [{'familia': a, 'tensores': len(v), 'nomes': v} for a, v in familias.items()]}
 
 
 GDB_ROTA = """set pagination off
@@ -788,15 +936,33 @@ continue
 
 def _api():
     s = SES['s']
-    return f'http://127.0.0.1:{s.porta}' if s is not None and s.motor != 'gufo' else MODELO_API
+    return pv.url_motor(s.porta) if s is not None and s.motor != 'gufo' else pv.config_motor()['url'] or MODELO_API
 
 
-def _pedir(texto, max_tokens):
-    modelo = json.load(urllib.request.urlopen(_api() + '/v1/models', timeout=10))['data'][0]['id']
+def _modelo_id(api=None):
+    """The model id of this model load. Cached only while the panel's engine is the same process."""
+    s = SES['s']
+    return pv.id_modelo(api or _api(), f'{s.pid}:{s.inicio}' if s is not None else None)
+
+
+def _alvo():
+    """(pid, start, engine, port) of the panel's engine, without opening its memory."""
+    try:
+        pid, _, inicio = pv.achar_processo(SES.get('pid'))
+    except (OSError, SystemExit):
+        if SES.get('pid') is None:
+            raise
+        pid, _, inicio = pv.achar_processo()
+    return (pid, inicio) + tuple(pv.info_motor(pid))
+
+
+def _pedir(texto, max_tokens, api=None, carga=None):
+    api = api or _api()
+    modelo = pv.id_modelo(api) if carga and carga.startswith('url:') else pv.id_modelo(api, carga) if carga else _modelo_id(api)
     corpo = {'model': modelo, 'messages': [{'role': 'user', 'content': texto}], 'temperature': 0, 'seed': 7,
              'max_tokens': max_tokens, 'reasoning_effort': 'none', 'cache_prompt': False}
-    r = urllib.request.urlopen(urllib.request.Request(_api() + '/v1/chat/completions', json.dumps(corpo).encode(),
-                                                      {'Content-Type': 'application/json'}), timeout=300)
+    r = urllib.request.urlopen(urllib.request.Request(api + '/v1/chat/completions', json.dumps(corpo).encode(),
+                                                      pv.cabecalhos()), timeout=300)
     return json.load(r)
 
 
@@ -880,6 +1046,21 @@ def capturar(pid, rota, pedir):
 
 
 def a_perguntar(_, q):
+    try:
+        pid, inicio, motor, porta = _alvo()
+    except (OSError, SystemExit):
+        api = pv.config_motor()['url']
+        if not api:
+            raise
+        t0 = time.time()                                 # URL-only engine (another machine, container): there is no local process to find
+        d = _pedir(q['texto'], int(q.get('max_tokens', 160)), api, 'url:' + api)
+        return {'resposta': d['choices'][0]['message'].get('content') or '', 'seg': round(time.time() - t0, 1), 'ativ': None,
+                'aviso': 'engine reached only by URL: without a local process, there is no activation map and no editing'}
+    if motor != 'gufo':                                  # the chat only needs the engine port: it does not open its memory
+        t0 = time.time()
+        d = _pedir(q['texto'], int(q.get('max_tokens', 160)), pv.url_motor(porta), f'{pid}:{inicio}')
+        return {'resposta': d['choices'][0]['message'].get('content') or '', 'seg': round(time.time() - t0, 1), 'ativ': None,
+                'aviso': 'the activation map only exists on gufo (expert model)'}
     with TRAVA:
         s = sessao()
         rota = achar_rota(s) if s.motor == 'gufo' else None
@@ -1281,7 +1462,7 @@ def a_reserva(_, q):
 
 
 ROTAS = {'reserva': a_reserva, 'linha_vetor': a_linha_vetor, 'estado': a_estado, 'tensores': a_tensores, 'ler': a_ler, 'por': a_por, 'op': a_op, 'buscar': a_buscar,
-         'restaurar': a_restaurar, 'direcoes': a_direcoes, 'direcao': a_direcao, 'perguntar': a_perguntar,
+         'restaurar': a_restaurar, 'direcoes': a_direcoes, 'direcao': a_direcao, 'direcao_alvos': a_direcao_alvos, 'capacidades': a_capacidades, 'conferir_escrita': a_conferir_escrita, 'perguntar': a_perguntar,
          'desfazer': a_desfazer, 'imagem': a_imagem, 'copiar': a_copiar, 'edicoes': a_edicoes, 'salvar': a_salvar,
          'carregar': a_carregar, 'apagar_edicao': a_apagar_edicao, 'conceitos': a_conceitos, 'conceito': a_conceito,
          'conceito_achar': a_conceito_achar, 'conceito_apagar': a_conceito_apagar, 'conceito_forca': a_conceito_forca,
@@ -1301,6 +1482,7 @@ SEM_TRAVA = {'perguntar', 'conceito_achar', 'conceito_forca', 'conceito_bancada'
 import measurements
 import sandbox
 import tabs
+import model_tabs
 ROTAS.update(measurements.grader_rotas())
 ROTAS.update(measurements.agent_sandbox_rotas())
 ROTAS.update(measurements.conhecer_rotas())
@@ -1319,7 +1501,28 @@ ROTAS.update(tabs.partial_load_rotas())
 ROTAS.update(tabs.pulse_rotas())
 ROTAS.update(tabs.debugger_rotas())
 ROTAS.update(tabs.trace_rotas())
-SEM_TRAVA |= set(measurements.agent_sandbox_rotas()) | set(measurements.conhecer_rotas()) | set(sandbox.rotas()) | set(measurements.caminho_rotas()) | set(measurements.grader_rotas())
+ROTAS.update(tabs.model_inspection_rotas())
+ROTAS.update(model_tabs.weight_shapes_rotas())
+ROTAS.update(model_tabs.moe_scanner_aba_rotas())
+ROTAS.update(model_tabs.visuals_rotas())
+ROTAS.update(model_tabs.method_tools_rotas())
+ROTAS.update(model_tabs.edit_tools_rotas())
+ROTAS.update(model_tabs.fix_answer_rotas())
+ROTAS.update(model_tabs.damage_map_rotas())
+ROTAS.update(model_tabs.diff_repair_rotas())
+ROTAS.update(model_tabs.part_cards_rotas())
+ROTAS.update(model_tabs.attention_heads_rotas())
+ROTAS.update(model_tabs.creativity_rotas())
+ROTAS.update(model_tabs.family_effect_rotas())
+ROTAS.update(model_tabs.subject_map_rotas())
+ROTAS.update(model_tabs.circuit_maker_rotas())
+ROTAS.update(model_tabs.layer_translator_rotas())
+ROTAS.update(model_tabs.ple_reader_rotas())
+ROTAS.update(model_tabs.token_experts_rotas())
+ROTAS.update(model_tabs.layer_twins_rotas())
+ROTAS.update(model_tabs.retention_map_rotas())
+ROTAS.update(model_tabs.model_manual_rotas())
+SEM_TRAVA |= set(measurements.agent_sandbox_rotas()) | set(measurements.conhecer_rotas()) | set(sandbox.rotas()) | set(measurements.caminho_rotas()) | set(measurements.grader_rotas()) | set(model_tabs.moe_scanner_aba_rotas()) | set(model_tabs.visuals_rotas())
 
 
 def executa(nome, q):
@@ -1330,8 +1533,10 @@ def executa(nome, q):
             pv.exigir_livre()
         ses = sessao()
         if nome in COM_HIST:
-            with Operacao(ses, nome, q):
-                return ROTAS[nome](ses, q)
+            o = Operacao(ses, nome, q)
+            with o:
+                r = ROTAS[nome](ses, q)
+            return _com_conferencia(ses, nome, o, r)
         return ROTAS[nome](ses, q)
 
 
@@ -1349,12 +1554,21 @@ def _pagina(nome):
     return _PAGINAS['partes'][nome]
 
 
+NOVAS = {'moe_scanner', 'weight_shapes', 'model_inspection', 'answer_grid', 'expert_board', 'word_circuit', 'layer_tracks', 'edit_timeline',
+         'tensor_map', 'word_set', 'coord_tokens', 'effect_test', 'edit_pair', 'edit_bisect', 'fix_answer', 'damage_map',
+         'diff_repair', 'part_cards', 'attention_heads', 'creativity', 'model_manual', 'retention_map', 'layer_twins', 'token_experts',
+         'ple_reader', 'layer_translator', 'circuit_maker', 'edit_dose', 'layer_restore', 'subjects'}      # tabs served from panel.html by their own name
+
+
 class Pedido(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
     def _envia(self, codigo, corpo, tipo='application/json'):
         dados = corpo if isinstance(corpo, bytes) else json.dumps(corpo).encode()
+        if tipo == 'text/html' and urlparse(self.path).path not in ('/', '/index.html'):      # every tab gets the shared focus
+            i = dados.rfind(b'</body>')
+            dados = dados[:i] + b'<script src="/bindings.js"></script>' + dados[i:] if i >= 0 else dados
         self.send_response(codigo)
         self.send_header('Content-Type', tipo + '; charset=utf-8')
         self.send_header('Content-Length', str(len(dados)))
@@ -1370,6 +1584,10 @@ class Pedido(BaseHTTPRequestHandler):
             return self._envia(200, _pagina('panel.html'), 'text/html')
         if u.path == '/panel.css':
             return self._envia(200, open(os.path.join(AQUI, 'panel.css'), 'rb').read(), 'text/css')
+        if u.path == '/bindings.js':
+            return self._envia(200, open(os.path.join(AQUI, 'bindings.js'), 'rb').read(), 'text/javascript')
+        if u.path[1:] in NOVAS:
+            return self._envia(200, _pagina(u.path[1:] + '.html'), 'text/html')
         if u.path in ('/weight_editor', '/state_map', '/tensor_names', '/steering'):
             return self._envia(200, _pagina({'/weight_editor': 'weight_editor.html', '/state_map': 'state_map.html', '/tensor_names': 'tensor_names.html', '/steering': 'steering.html'}[u.path]), 'text/html')
         if u.path == '/persistent_edits':
@@ -1446,4 +1664,23 @@ if __name__ == '__main__':
     tabs.pulse_ligar(sys.modules[__name__])
     tabs.debugger_ligar(sys.modules[__name__])
     tabs.trace_ligar(sys.modules[__name__])
+    tabs.model_inspection_ligar(sys.modules[__name__])
+    model_tabs.weight_shapes_ligar(sys.modules[__name__])
+    model_tabs.method_tools_ligar(sys.modules[__name__])
+    model_tabs.edit_tools_ligar(sys.modules[__name__])
+    model_tabs.fix_answer_ligar(sys.modules[__name__])
+    model_tabs.damage_map_ligar(sys.modules[__name__])
+    model_tabs.diff_repair_ligar(sys.modules[__name__])
+    model_tabs.part_cards_ligar(sys.modules[__name__])
+    model_tabs.attention_heads_ligar(sys.modules[__name__])
+    model_tabs.creativity_ligar(sys.modules[__name__])
+    model_tabs.family_effect_ligar(sys.modules[__name__])
+    model_tabs.subject_map_ligar(sys.modules[__name__])
+    model_tabs.circuit_maker_ligar(sys.modules[__name__])
+    model_tabs.layer_translator_ligar(sys.modules[__name__])
+    model_tabs.ple_reader_ligar(sys.modules[__name__])
+    model_tabs.token_experts_ligar(sys.modules[__name__])
+    model_tabs.layer_twins_ligar(sys.modules[__name__])
+    model_tabs.retention_map_ligar(sys.modules[__name__])
+    model_tabs.model_manual_ligar(sys.modules[__name__])
     ThreadingHTTPServer(('0.0.0.0', PORTA), Pedido).serve_forever()

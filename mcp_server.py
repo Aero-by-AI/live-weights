@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """MCP 'pesos': the local AI reads its own weights and activations and measures itself. Nothing here leaves an edit switched on (desligar_e_ver restores by itself).
-Talks to the live-weights server (live_weights_server.py, 127.0.0.1:8198). No dependencies (stdio, line-delimited JSON-RPC)."""
+Talks to the live-weights server (live_weights_server.py, 127.0.0.1:8198). No dependencies (stdio, line-delimited JSON-RPC).
+painel and nomes read the state of the panel tabs; read-only and only outside the sandbox."""
 import collections
 import json
 import os
@@ -171,6 +172,233 @@ def confirmar_edicao(edicao, hipotese='', previsao='', desisto_se='', chance=Non
     return api('grader_confirmar', {k: v for k, v in dict(edicao=edicao, hipotese=hipotese, previsao=previsao, desisto_se=desisto_se, chance=chance).items() if v not in (None, '')})['texto']
 
 
+# ---------------------------------------------------------------- panel tabs (read-only, without using the model)
+# Each function returns (one-line summary, detail lines, the tab's job). The judges' question lists do not leave here: only counts.
+# Fixed values the server stores in Portuguese, in English for display only.
+_EN = {'aprovada': 'approved', 'reprovada no treino': 'rejected in training', 'reprovada com amostragem': 'rejected with sampling',
+       'reprovada: edicao ao acaso faz o mesmo': 'rejected: a random edit does the same', 'reprovada nas reservadas': 'rejected on the held-out questions',
+       'passou no treino, sem reservadas': 'passed training, no held-out questions',
+       'Sem teste neste modelo': 'No test on this model', 'Teste incompleto': 'Incomplete test', 'Só triagem': 'Screening only', 'Inconclusivo': 'Inconclusive',
+       'Variação pequena': 'Small change', 'Menos acertos': 'Fewer correct', 'Mais acertos': 'More correct', 'Colapso': 'Collapse',
+       'baixa': 'low', 'media': 'medium', 'média': 'medium', 'alta': 'high', 'humano': 'human', 'direto': 'direct answer', 'raciocinio': 'reasoning'}
+
+
+def _en(v):
+    return _EN.get(v, v)
+
+
+def _sn(v):
+    return 'ON' if v else 'off'
+
+
+def _job(j):
+    j = j or {}
+    if j.get('rodando'):
+        return f"job running: {j.get('passo') or j.get('oque') or j.get('nome') or 'unnamed'}" + (f" ({j['pct']}%)" if j.get('pct') else '')
+    return f"error in the last job: {j['erro']}" if j.get('erro') else ''
+
+
+def _gb(b):
+    return f'{(b or 0) / 2**30:.1f}'
+
+
+def _p_troca():
+    d = api('answer_edit_estado')
+    ts, bat = d.get('trocas', []), d.get('bateria', [])
+    det = [f"{t.get('id')} [{_sn(t.get('ligada'))}] {t.get('pergunta')!r}: {t.get('original')} -> {t.get('nova')} | answers now: {t.get('agora')}" for t in ts]
+    det.append(f"control set: {len(bat)} questions, {sum(1 for b in bat if b.get('mudou'))} with an answer different from the baseline"
+               + (' | model port CLOSED to the other services' if d.get('porta_fechada') else ''))
+    return f"answer edits: {len(ts)}, on: {sum(1 for t in ts if t.get('ligada'))}", det, d.get('job')
+
+
+def _p_areas():
+    d = api('steering_estado')
+    ars, det = d.get('areas', []), []
+    for a in ars:
+        m = a.get('medidas') or {}
+        det.append(f"{a.get('id')} [{_sn(a.get('ligada'))}] {a.get('nome')}: inside = {a.get('dentro')!r}, outside = {a.get('fora')!r}, pushed word {a.get('alvo_txt')!r}"
+                   + (f" | {m.get('pares')} pairs measured, boundary {m.get('fronteira')}, effect inside minimum {m.get('dentro_min')} and mean {m.get('dentro_media')}, outside maximum {m.get('fora_max')}" if m else ' | not measured')
+                   + ('' if a.get('pronta') else ' | NOT READY'))
+    return f"areas: {len(ars)}, on: {sum(1 for a in ars if a.get('ligada'))}", det, d.get('job')
+
+
+def _p_mapa():
+    d = api('state_map_estado')
+    ps = d.get('pontos', [])
+    g = collections.Counter(p.get('grupo') or 'no group' for p in ps)
+    return f"{len(ps)} questions measured in {len(g)} groups, mean similarity between states {d.get('media')}", [f'{k}: {n} questions' for k, n in g.most_common(24)], d.get('job')
+
+
+def _p_aprovacao():
+    d = api('validation_estado')
+
+    def lado(x):
+        a, p, g = x.get('alvo') or {}, x.get('parecidas') or {}, x.get('gerais') or {}
+        return f"target {a.get('ok')}/{a.get('n')}, similar that changed {p.get('mudaram')}/{p.get('n')}, general that changed {g.get('mudaram')}/{g.get('n')}"
+    es, det, ok = d.get('edicoes', []), [], 0
+    for e in es:
+        v = (e.get('vereditos') or [None])[0]
+        ok += 1 if v and v.get('resultado') == 'aprovada' else 0
+        det.append(f"{e.get('chave')} ({e.get('tipo')}: {e.get('nome')}) | goal {e.get('meta')}%, maximum drop {e.get('queda')}%, questions spent {e.get('custo')} of {e.get('orcamento')} | "
+                   + (f"last judgment {v.get('quando')}: {str(_en(v.get('resultado'))).upper()} | training: {lado(v.get('treino') or {})} | held-out: {lado(v.get('reservado') or {})}" if v else 'never judged'))
+    return f"edits under validation: {len(es)}, approved in the last judgment: {ok}", det, d.get('job')
+
+
+def _p_receitas():
+    d = api('presets_estado')
+    rs, det = d.get('receitas', []), []
+    for r in rs:
+        m = r.get('medida') or {}
+        its = m.get('itens') or []
+
+        def braco(k):
+            return f"{sum((i.get(k) or {}).get('tokens') or 0 for i in its)} tokens and {sum(1 for i in its if (i.get(k) or {}).get('certo'))}/{len(its)} correct"
+        det.append(f"{r.get('id')} [{_sn(r.get('ligada'))}] {r.get('nome')}: {r.get('faz')} | source: {r.get('fonte')} | tensors: {', '.join(r.get('alvos') or [])}"
+                   + (f" | measured {m.get('quando')}: original {braco('original')}; preset {braco('receita')}; random edit {braco('acaso')}" if its else ' | not measured'))
+    return f"presets: {len(rs)}, on: {sum(1 for r in rs if r.get('ligada'))}", det, d.get('job')
+
+
+def _p_triagem():
+    d = api('outlier_scan_estado')
+    b, v, det = d.get('base') or {}, d.get('varredura') or {}, []
+    r = b.get('resumo') or {}
+    res = (f"baseline {b.get('quando')}: {r.get('certas')}/{r.get('n')} correct, {r.get('tokens')} tokens ({r.get('pensou')} of reasoning, {r.get('sobra')} after already having the answer), {r.get('limite')} at the limit of {b.get('limite')}"
+           if r else 'no baseline')
+    mats = sorted((c for fam in (v.get('familias') or {}).values() for c in fam.get('camadas') or []), key=lambda c: -(c.get('conc') or 0))
+    if mats:
+        det.append(f"scan {v.get('quando')} over {v.get('matrizes')} matrices (without using the model); highest concentration in a single direction (%): " + ', '.join(f"{c.get('nome')} {c.get('conc')}" for c in mats[:10]))
+    for nome, t in (d.get('testes') or {}).items():
+        det.append(f"test {nome} ({t.get('quando')}): {t.get('veredito')} | cost {t.get('custo_pct')}% against random controls {', '.join(str(c.get('custo_pct')) for c in t.get('controles') or [])}% | lost {t.get('perdeu')}, gained {t.get('ganhou')} in {t.get('n')} questions")
+    return res, det, d.get('job')
+
+
+def _p_poda():
+    d = api('expert_pruning_estado')
+    ps, det = d.get('perfis', []), []
+    for p in ps:
+        nv = p.get('novas') or {}
+        det.append(f"{p.get('id')} [{_sn(p.get('ligado'))}] {p.get('nome')}: {p.get('n')} tensors zeroed | new sums correct out of 20, levels {', '.join(sorted(nv))}: {' '.join(str(nv[k]) for k in sorted(nv))} | general knowledge {p.get('gerais')}/10 | "
+                   + '; '.join(f"{fam} in layers {','.join(map(str, cs))}" for fam, cs in (p.get('grade') or {}).items()))
+    if d.get('niveis'):
+        det.append('sum levels: ' + '; '.join(f'{x[0]} = {x[1]} (e.g. {x[2]})' for x in d['niveis']))
+    return f"{len(ps)} profiles taken from {d.get('total')} tensors tested on {d.get('medido')}; on now: {d.get('ligado') or 'none'} ({d.get('podadas')} tensors zeroed)", det, d.get('job')
+
+
+def _p_injecao():
+    d = api('persistent_edits_estado')
+    its, u = d.get('itens', []), d.get('ultima') or {}
+    det = [f"{i.get('id')} [{'selected' if i.get('marcado') else 'not selected'}] {i.get('grupo')}: {i.get('nome')}" for i in its]
+    if u:
+        det.append(f"last injection {u.get('quando')}: {u.get('motivo')}")
+    det.append(f"model: {(d.get('vivo') or {}).get('estado')} | model load seen at {d.get('carga_quando')}")
+    return f"{_sn(d.get('ligada'))}; selected to be reapplied at each model load: {', '.join(str(i.get('id')) for i in its if i.get('marcado')) or 'none'}", det, d.get('job')
+
+
+def _p_pulso():
+    d = api('pulse_estado')
+    cs = d.get('casos', [])
+    return f"stored cases: {len(cs)}", [f"{c.get('id')} ({c.get('quando')}): {c.get('pergunta')!r} | pulse {'measured' if c.get('pulso') else 'not measured'} | adjustment {'done' if c.get('ajuste') else 'not done'}" for c in cs], d.get('job')
+
+
+def _p_carga():
+    d = api('partial_load_estado')
+    v, r = d.get('vram') or [0, 0], d.get('ram') or [0, 0]
+    det = [f"measurement {m.get('hora')}: {m.get('camadas')} layers on the GPU, {m.get('toks')} tokens per second over {m.get('tokens')} tokens, VRAM {_gb(m.get('vram'))} GB, RAM {_gb(m.get('ram'))} GB" for m in d.get('medidas') or []]
+    det += [f"expert usage trace {t.get('nome')}: {t.get('registros')} records, recorded {t.get('quando')}, analyzed {t.get('analise') or 'no'}" for t in d.get('rastros') or []]
+    det.append(f"usage recording: {'ON' if d.get('gravacao') else 'off'} | large tensors outside the GPU: {d.get('cegas')}")
+    for k in ('criar', 'analise'):
+        if _job(d.get(k)):
+            det.append(_job(d.get(k)))
+    return (f"VRAM used {_gb(v[0])} of {_gb(v[1])} GB | RAM free {_gb(r[0])} of {_gb(r[1])} GB | skeleton (model with part of its layers outside the GPU): {'ON' if d.get('esqueleto') else 'no'}"
+            + (f" | error: {d['erro']}" if d.get('erro') else '')), det, d.get('job')
+
+
+def _p_escaneador():
+    d = api('moe_scanner_estado')
+    ms = d.get('modelos', [])
+    det = [f"{m.get('nome')} ({m.get('gb')} GB): " + (f"scanned on {m.get('quando')}, {len(m.get('camadas') or [])} layers, {m.get('esp')} experts per layer" if m.get('quando') else 'never scanned') + (f", missing {m.get('falta')}" if m.get('falta') else '') for m in ms]
+    return f"models in the list: {len(ms)}, scanned: {sum(1 for m in ms if m.get('quando'))}", det, d.get('job')
+
+
+def _p_agua():
+    d, ms = api('trace_estado'), api('trace_modelos')
+    return (f"question in progress: {d.get('pergunta')!r}" if d.get('rodando') else 'idle') + (f" | error: {d['erro']}" if d.get('erro') else ''), \
+        ['models this tab opens: ' + '; '.join(f"{m.get('nome')} ({m.get('nota')})" for m in ms.get('modelos') or [])], None
+
+
+def _p_entorno():
+    d = api('agent_sandbox_estado')
+    det = [f"{x.get('id')} ({x.get('nome')}): " + (f"level {x.get('nivel')}, accuracy per level {', '.join(f'{k}={v}' for k, v in sorted(x['curva'].items()))}, {'within the useful range' if x.get('na_faixa') else 'outside the useful range'}" if x.get('curva') else 'no curve measured')
+           for x in d.get('dominios') or []]
+    det.append(f"stored screenings: {len(d.get('triagens') or [])} | critical suite: {'passed' if (d.get('critica') or {}).get('passou') else 'NOT passed'}")
+    t = d.get('tarefa') or {}
+    return f"benchmark {'frozen' if d.get('congelada') else 'NOT frozen'} in mode {_en(d.get('modo'))}; champion: {d.get('campeao')}", det, {'rodando': t.get('rodando'), 'passo': t.get('nome'), 'erro': t.get('erro')}
+
+
+def _p_gaiola():
+    d = api('sandbox_estado')
+    s, j = d.get('sessao') or {}, d.get('janela') or {}
+    return ((f"session {s.get('id')} running: {s.get('tarefa')}" if s.get('rodando') else 'no session')
+            + ' | exclusive reservation ' + (f"CLOSED ({j.get('motivo')}): only the panel talks to the model" if j.get('fechada') else 'open')), [f"stored messages: {d.get('total')}"], None
+
+
+ABAS = collections.OrderedDict([
+    ('answer_edit', (_p_troca, 'Targeted answer edit')), ('steering', (_p_areas, 'Steering directions')), ('state_map', (_p_mapa, 'State map')),
+    ('validation', (_p_aprovacao, 'Validation')), ('presets', (_p_receitas, 'Edit presets')), ('outlier_scan', (_p_triagem, 'Outlier scan')), ('expert_pruning', (_p_poda, 'Expert pruning')),
+    ('persistent_edits', (_p_injecao, 'Persistent edits')), ('pulse', (_p_pulso, 'Pulse')),
+    ('partial_load', (_p_carga, 'Partial load')), ('moe_scanner', (_p_escaneador, 'MoE scanner')), ('trace', (_p_agua, 'Activation trace')), ('agent_sandbox', (_p_entorno, 'Agent sandbox')),
+    ('sandbox', (_p_gaiola, 'Sandbox'))])
+_APELIDO = {'prova': 'validation', 'trocas': 'answer_edit', 'area': 'steering', 'receita': 'presets', 'poda neural': 'expert_pruning', 'carga parcial': 'partial_load', 'troca de respostas': 'answer_edit'}
+
+
+def _liso(s):
+    return str(s or '').strip().lower().translate(str.maketrans('áàãâéêíóõôúç', 'aaaaeeiooouc'))
+
+
+def painel(aba='', **_):
+    aba = _liso(aba)
+    aba = _APELIDO.get(aba, aba)
+    if aba:
+        if aba not in ABAS:
+            raise RuntimeError(f"unknown tab: {aba}. Tabs: {', '.join(ABAS)}")
+        fn, titulo = ABAS[aba]
+        res, det, job = fn()
+        return '\n'.join([f'{titulo}: {res}'] + det + ([_job(job)] if _job(job) else []))
+    linhas = []
+    for k, (fn, titulo) in ABAS.items():
+        try:
+            res, _d, job = fn()
+            linhas.append(f'{k} ({titulo}): {res}' + (' | ' + _job(job) if _job(job) else ''))
+        except Exception as e:
+            linhas.append(f'{k} ({titulo}): not read ({e})')
+    linhas.append('Detail of one tab: painel(aba=<name on the left>). Read-only: nothing here switches an edit on or off.')
+    return '\n'.join(linhas)
+
+
+def nomes(peca='', camada=None, **_):
+    d = api('tensor_names_estado')
+    ls, cs = d.get('linhas') or [], d.get('linhas_camadas') or {}
+    if camada not in (None, ''):
+        c = cs.get(str(int(camada)))
+        if not c:
+            return f'layer {camada}: no stored measurement'
+        return (f"{c.get('papel')} | measured effect: {_en(c.get('efeito'))} ({'confirmed' if c.get('confirmado') else 'not confirmed'}, certainty {_en(c.get('certeza'))}, given by {_en(c.get('por'))} on {c.get('quando')})\n{c.get('faz')}")
+    if peca:
+        p = re.sub(r'^blk\.\d+\.', '', _liso(peca))
+        ach = [l for l in ls if l.get('chave', '').lower() in (p, p + '.weight')] or [l for l in ls if p in l.get('chave', '').lower() or p in _liso(l.get('papel'))]
+        if not ach:
+            return f'no tensor matches "{peca}". Without arguments the tool lists all of them.'
+        return '\n'.join(f"{l.get('chave')} | {l.get('tipo')} | shape {l.get('dims')} | {l.get('onde')}\n  role: {l.get('papel')}\n  measured effect: {_en(l.get('efeito'))} (certainty {_en(l.get('certeza'))}, given by {_en(l.get('por'))} on {l.get('quando')})\n  {l.get('faz')}"
+                         + ('' if l.get('testavel') else '\n  no test: the tensor is not readable in GPU memory') for l in ach[:8])
+    r = d.get('regras') or {}
+    linhas = [f"rules: {r.get('confirmadas')} effects confirmed; measurement noise {r.get('ruido')}", 'tensors (name without blk.N | role | measured effect):']
+    linhas += [f"  {l.get('chave')} | {l.get('papel')} | {_en(l.get('efeito'))}" for l in ls]
+    linhas.append('layers (number: role | measured effect):')
+    linhas += [f"  {k}: {cs[k].get('papel')} | {_en(cs[k].get('efeito'))}" for k in sorted(cs, key=int)]
+    linhas.append('The role comes from a fixed dictionary keyed by the technical name. The effect comes from a test (zero the tensor and count correct answers item by item); "Incomplete test" and "Screening only" are unfinished measurements, not results.')
+    return '\n'.join(linhas)
+
+
 S = lambda **p: {'type': 'object', 'properties': p, 'required': [k for k, v in p.items() if v.pop('obrigatorio', False)]}
 FERRAMENTAS = {
     'modelo_resumo': (modelo_resumo, 'Summary of the weights of the model loaded now (the same model that runs this session): model, layers, tensor families (type, shape, count), what is edited and the mapped concepts. Start here.', S()),
@@ -206,14 +434,21 @@ FERRAMENTAS = {
     'conceitos': (conceitos, 'Concepts already mapped in the model\'s weights (topic -> experts). Without nome: list. With nome: experts per layer and the measured bench result.',
                   S(nome={'type': 'string'})),
 }
+# The sandbox gate only forwards its own closed list (and the tab states hold what the model in the sandbox must not see): there these two do not appear.
+if 'PESOS_API' not in os.environ:
+    FERRAMENTAS['painel'] = (painel, 'State of the tabs of the weights panel: what each one holds, what is switched on in the weights now and whether a job is running. Without aba: one line per tab. With aba (' + ', '.join(ABAS) + '): the detail with the stored measurements. Read-only; does not use the model and does not switch anything on or off.',
+                             S(aba={'type': 'string'}))
+    FERRAMENTAS['nomes'] = (nomes, 'Role and measured effect of each tensor type and of each model layer. The role comes from a fixed dictionary; the effect comes from a test run by code (zero the tensor and count correct answers). Without arguments: list of all. peca = tensor name or part of it (e.g. ffn_down_shexp); camada = layer number. Read-only; does not use the model.',
+                            S(peca={'type': 'string'}, camada={'type': 'integer'}))
 
 
 def responde(msg):
     metodo, ident = msg.get('method'), msg.get('id')
     if metodo == 'initialize':
         return {'protocolVersion': msg.get('params', {}).get('protocolVersion', '2024-11-05'), 'capabilities': {'tools': {}},
-                'serverInfo': {'name': 'pesos', 'version': '1.0'},
-                'instructions': 'Reading and measuring the running local model. No tool leaves an edit switched on. Start with caderno. Use the outputs as measurements; the model\'s self-report is not a measurement; each report states the limit of what was measured.'}
+                'serverInfo': {'name': 'pesos', 'version': '1.1'},
+                'instructions': 'Reading and measuring the running local model. No tool leaves an edit switched on. Start with caderno. Use the outputs as measurements; the model\'s self-report is not a measurement; each report states the limit of what was measured.'
+                                + (' painel shows what each panel tab holds and what is switched on in the weights; nomes gives the role and the measured effect of each tensor and layer.' if 'painel' in FERRAMENTAS else '')}
     if metodo == 'tools/list':
         return {'tools': [{'name': n, 'description': d, 'inputSchema': s} for n, (_, d, s) in FERRAMENTAS.items()]}
     if metodo == 'tools/call':

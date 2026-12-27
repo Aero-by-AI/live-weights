@@ -33,6 +33,7 @@ import live_weights as pv
 import measurements
 import sandbox
 import tabs
+import model_tabs
 import live_weights_server as srv
 
 
@@ -3688,6 +3689,4672 @@ class VerificarRestauracao(teste_unificacao_Base):
 
 
 GRUPOS['restore_check'] = ({'Base': teste_unificacao_Base, 'VerificarRestauracao': VerificarRestauracao}, dict(warnings='ignore'))
+
+
+# ===== tabs added on Dec 27 =====
+class Inspecao(unittest.TestCase):
+    """Model inspection: each part comes from the GGUF header; the word number is the one it has in the model."""
+    CRUAS = ['download', 'Ġdownload', 'Ċ', '\\', 'n', 'âĢ', '<|fim|>', '12', '1', '/Download', '[sobra]', '</think>']
+    TIPOS = [1, 1, 1, 1, 1, 1, 3, 1, 1, 1, 5, 4]
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+        self.gg = self.gguf('m.gguf', 'gpt2', self.CRUAS, self.TIPOS)
+        self.ms = [{'id': self.gg, 'nome': 'm', 'gb': .1, 'tam': 5}]
+        falso = types.SimpleNamespace(SEM_TRAVA=set(), SO_DONO=set(), model_tabs=types.SimpleNamespace(_modelos=lambda: self.ms, _especialistas=lambda a: self.esp, _lidas=lambda: self.lidas))
+        self.esp, self.lidas = 0, {}
+        for p in (patch.object(tabs, 'model_inspection_SRV', falso), patch.object(tabs, 'model_inspection_PASTA', os.path.join(self.dir, 'v')), patch.object(pv, 'fim', teste_unificacao_Base.fim),
+                  patch.dict(tabs.INSP_LISTA, chave=None, itens=[]), patch.dict(tabs.model_inspection_JOB, rodando=False, feitos=0, erros=[], parou=False, proc=None)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def gguf(self, nome, modelo, cruas, tipos=None, a=None, b=None, embd=None):
+        from gguf import GGMLQuantizationType, GGUFWriter, quants as gguf_quants
+        arq = os.path.join(self.dir, nome)
+        w = GGUFWriter(arq, 'llama')
+        w.add_tokenizer_model(modelo)
+        w.add_token_list(cruas)
+        if tipos:
+            w.add_token_types(tipos)
+            w.add_token_merges(['d o', 'Ġ do', 'Ċ Ċ'])
+            w.add_eos_token_id(6)
+            w.add_uint32('llama.ple.image_token_id', 4)
+            w.add_chat_template('{% if x %}\n<b>{{ x }}</b>')
+        w.add_block_count(3)
+        w.add_array('llama.camadas', [1, 2, 3])
+        w.add_float32('llama.sem_numero', float('nan'))
+        w.add_tensor('blk.0.a.weight', np.zeros((4, 64), np.float32) if a is None else a)
+        w.add_tensor('blk.0.b.weight', gguf_quants.quantize(np.zeros((4, 64), np.float32) if b is None else b, GGMLQuantizationType.Q8_0), raw_dtype=GGMLQuantizationType.Q8_0)
+        if embd is not None:
+            w.add_tensor('token_embd.weight', embd)
+        w.write_header_to_file()
+        w.write_kv_data_to_file()
+        w.write_tensors_to_file()
+        w.close()
+        return arq
+
+    def extrai(self, arq=None, nome='m'):
+        with contextlib.redirect_stdout(io.StringIO()) as s:
+            tabs._insp_extrai(arq or self.gg, nome)
+        x = json.loads(s.getvalue())
+        tabs._insp_grava(tabs._insp_arq(nome, 'index'), json.dumps(dict(x, tam=5, seg=1, quando='')))
+        return x['palavras']
+
+    def numeros(self, **q):
+        return [x[0] for x in tabs.model_inspection_r_lista(None, {'modelo': 'm', 'parte': 'vocabulario', **q})['itens']]
+
+    def test_numero_forma_crua_legivel_e_tipo(self):
+        self.assertEqual(self.extrai(), len(self.CRUAS))
+        v = json.load(open(os.path.join(self.dir, 'v', 'm', 'vocabulary.json'), encoding='utf-8'))
+        self.assertEqual([p[0] for p in v], list(range(len(self.CRUAS))))
+        self.assertEqual([p[1] for p in v], self.CRUAS)
+        self.assertEqual([p[2] for p in v][:5], ['download', ' download', '\n', '\\', 'n'])
+        self.assertEqual((v[6][3], v[10][3], v[0][3]), ('controle', 'sem uso', 'normal'))
+
+    def test_texto_para_abrir_fora(self):
+        self.extrai()
+        linhas = open(os.path.join(self.dir, 'v', 'm', 'vocabulary.tsv'), encoding='utf-8').read().split('\n')
+        self.assertEqual(linhas[:4], ['0\tdownload\tnormal', '1\t␣download\tnormal', '2\t\\n\tnormal', '3\t\\\\\tnormal'])
+        self.assertEqual(len(linhas) - 1, len(self.CRUAS))
+        self.assertEqual(tabs._insp_visivel('a\u200bb\t'), 'a\\u{200B}b\\t')
+
+    def test_tokenizador_sem_tabela_de_bytes_e_sem_tipos(self):
+        self.assertEqual(self.extrai(self.gguf('s.gguf', 'llama', ['▁ola', '<0x0A>', 'Ġ']), 's'), 3)
+        v = json.load(open(os.path.join(self.dir, 'v', 's', 'vocabulary.json'), encoding='utf-8'))
+        self.assertEqual([p[2:] for p in v], [[' ola', ''], ['\n', ''], ['Ġ', '']])
+
+    def test_busca(self):
+        self.extrai()
+        self.assertEqual(self.numeros(busca='download'), [0, 1, 9])
+        self.assertEqual(self.numeros(busca='␣download'), [1])
+        self.assertEqual(self.numeros(busca='1'), [1, 7, 8])              # number 1 first, then the ones with 1 in the text
+        self.assertEqual(self.numeros(busca='9'), [9])
+        self.assertEqual(self.numeros(busca='nada disso'), [])
+
+    def test_paginas(self):
+        self.extrai()
+        with patch.object(tabs, 'POR_PAGINA', 4):
+            self.assertEqual(self.numeros(pagina=2), [4, 5, 6, 7])
+            r = tabs.model_inspection_r_lista(None, {'modelo': 'm', 'parte': 'vocabulario', 'pagina': 99})
+        self.assertEqual((r['pagina'], r['paginas'], r['total'], [x[0] for x in r['itens']]), (3, 3, 12, [8, 9, 10, 11]))
+
+    def parte(self, p, nome='m'):
+        return tabs.model_inspection_r_parte(None, {'modelo': nome, 'parte': p})['dados']
+
+    def test_ficha_na_ordem_do_arquivo(self):
+        self.extrai()
+        d = self.parte('ficha')
+        c = {x['chave']: x for x in d['chaves']}
+        from gguf import GGUFReader
+        self.assertEqual(list(c), list(GGUFReader(self.gg).fields))
+        self.assertEqual((c['llama.block_count']['valor'], c['llama.camadas']['valor'], c['llama.sem_numero']['valor']), (3, [1, 2, 3], 'nan'))
+        self.assertEqual((c['tokenizer.chat_template']['letras'], 'valor' in c['tokenizer.chat_template']), (len('{% if x %}\n<b>{{ x }}</b>'), False))
+        with patch.object(tabs, 'LISTA_CURTA', 2):
+            self.extrai()
+            c = {x['chave']: x for x in self.parte('ficha')['chaves']}
+        self.assertEqual((c['llama.camadas']['itens'], 'valor' in c['llama.camadas']), (3, False))
+        self.assertEqual(dict(d['resumo']), {'Arquitetura': 'llama', 'Camadas': 3})
+
+    def test_conversa_inteira_sem_executar(self):
+        self.extrai()
+        self.assertEqual(self.parte('conversa'), {'tokenizer.chat_template': '{% if x %}\n<b>{{ x }}</b>'})
+
+    def test_palavras_especiais_e_papel(self):
+        self.extrai()
+        self.assertEqual([(p[0], p[3], p[4]) for p in self.parte('especiais')],
+                         [(4, 'normal', ['llama.ple.image_token_id']), (6, 'controle', ['fim da resposta']), (11, 'acrescentada', ['pensamento: fecha'])])
+
+    def test_juncoes_na_ordem(self):
+        self.extrai()
+        r = tabs.model_inspection_r_lista(None, {'modelo': 'm', 'parte': 'juncoes'})
+        self.assertEqual([x[:4] for x in r['itens']], [[0, 'd', 'o', 'do'], [1, ' ', 'do', ' do'], [2, '\n', '\n', '\n\n']])
+        self.assertEqual([x[0] for x in tabs.model_inspection_r_lista(None, {'modelo': 'm', 'parte': 'juncoes', 'busca': 'do'})['itens']], [0, 1])
+
+    def test_tipo_que_a_biblioteca_nao_conhece(self):
+        with patch.object(tabs.pv, 'ler_gguf', lambda a: {'x': {'dims': [64], 'tipo': '42', 'bytes': 18, 'n': 64}, 'y': {'dims': [1], 'tipo': '99', 'bytes': 4, 'n': 1}}):
+            d = tabs._insp_tensores(self.gg)
+        self.assertEqual([x[0] for x in d['tipos']], ['Q2_0', '99'])
+
+    def test_tensores_com_formato_real(self):
+        self.extrai()
+        d = self.parte('tensores')
+        self.assertEqual(d['tensores'], [['blk.0.a.weight', [64, 4], 'F32', 1024], ['blk.0.b.weight', [64, 4], 'Q8_0', 272]])
+        self.assertEqual(d['tipos'], [['F32', 1, 256, 1024], ['Q8_0', 1, 256, 272]])
+
+    def roda(self, funcao, *args):
+        with contextlib.redirect_stdout(io.StringIO()) as s:
+            getattr(tabs, funcao)(*args)
+        return s.getvalue().strip().split('\n')[-1]
+
+    def test_vizinhas_pelo_cosseno(self):
+        X = np.random.default_rng(3).standard_normal((len(self.CRUAS), 32)).astype(np.float32)
+        X[5] = 7 * X[1]                                 # mesma direcao, outro tamanho
+        X[8] = 0
+        arq = self.gguf('v.gguf', 'gpt2', self.CRUAS, self.TIPOS, embd=X)
+        Y = X / np.maximum(np.linalg.norm(X, axis=1), 1e-12)[:, None]
+        certo = [int(i) for i in np.argsort(-(Y @ Y[1]), kind='stable') if i != 1]
+        with patch.object(tabs, '_insp_pedacos', lambda n, d: ((i, min(n, i + 5)) for i in range(0, n, 5))):
+            r = json.loads(self.roda('_insp_vizinhos', arq, '1'))
+        self.assertEqual([n for n, _ in r['itens']], certo)
+        self.assertEqual(r['itens'][0], [5, 1.0])
+        with self.assertRaises(SystemExit):
+            tabs._insp_vizinhos(self.gg, '1')            # without token_embd
+
+    def test_palavra_por_numero_ou_texto_exato(self):
+        self.extrai()
+        self.assertEqual([tabs._insp_palavra('m', t)[0] for t in ('1', 'download', '␣download', ' download', '\\n', '9')], [1, 0, 1, 1, 2, 9])
+        for t in ('', 'down', '999'):
+            self.assertRaises(SystemExit, tabs._insp_palavra, 'm', t)
+
+    def test_comparar(self):
+        rng = np.random.default_rng(5)
+        a, b = (rng.standard_normal((4, 64)).astype(np.float32) for _ in range(2))
+        um = self.gguf('um.gguf', 'gpt2', self.CRUAS, self.TIPOS, a=a, b=b)
+        dois = self.gguf('dois.gguf', 'gpt2', self.CRUAS[:-1] + ['x'], self.TIPOS, a=a * 1.5, b=b, embd=a)
+        saida = os.path.join(self.dir, 'c.json')
+        self.roda('_insp_compara', um, um, saida)
+        self.assertEqual([x[1:3] for x in json.load(open(saida))['itens']], [['igual', 0.0]] * 2)
+        self.roda('_insp_compara', um, dois, saida)
+        r = {x[0]: x for x in json.load(open(saida))['itens']}
+        self.assertEqual(r['blk.0.a.weight'][1], 'diferente')
+        self.assertAlmostEqual(r['blk.0.a.weight'][2], 50, places=3)
+        self.assertEqual((r['blk.0.b.weight'][1], r['token_embd.weight'][1:]), ('igual', ['só no segundo', None, '', 'F32']))
+        self.ms = [{'id': um, 'nome': 'um', 'gb': 1, 'tam': 5}, {'id': dois, 'nome': 'dois', 'gb': 1, 'tam': 5}]
+        self.extrai(um, 'um'), self.extrai(dois, 'dois')
+        q = {'modelo': 'um', 'outro': 'dois'}
+        self.assertEqual(tabs.model_inspection_r_comparacao(None, q), {'falta': True})
+        tabs._insp_grava(os.path.join(self.dir, 'v', 'um', 'compare', 'dois.json'), json.dumps(dict(json.load(open(saida)), tams=[5, 5])))
+        r = tabs.model_inspection_r_comparacao(None, q)
+        self.assertEqual((r['itens'][0][0], r['resumo']['igual'], r['resumo']['diferente'], r['resumo']['só no segundo']), ('blk.0.a.weight', 1, 1, 1))
+        self.assertEqual((r['conversa'], r['palavras']['total'], r['palavras']['itens'][0][0]), ('', 1, 11))
+        self.assertEqual([x[0] for x in r['ficha']], ['GGUF.tensor_count', 'tokenizer.ggml.tokens'])
+        self.assertEqual(r['juncoes'], 0)
+
+    def test_comparar_tipo_que_nao_abre(self):
+        t = lambda arq, tipo, dims: {'arq': arq, 'pos': 0, 'dims': dims, 'n': 64, 'tipo': tipo, 'bytes': 18}
+        arqs = []
+        for k in b'ab':
+            arqs.append(os.path.join(self.dir, chr(k)))
+            open(arqs[-1], 'wb').write(bytes([k]) * 300)
+        x, y = arqs
+        self.assertEqual(tabs._insp_diferenca(t(x, 'Q2_0', [64]), t(y, 'Q2_0', [64])), ['não leio este tipo', None])
+        self.assertEqual(tabs._insp_diferenca(t(x, 'Q2_0', [64]), t(x, 'Q2_0', [64])), ['igual', 0.0])
+        self.assertEqual(tabs._insp_diferenca(t(x, 'F32', [64]), t(y, 'F32', [32, 2])), ['formato diferente', None])
+
+    def test_o_que_cada_especialista_escreve(self):
+        self.extrai()
+        pede = lambda **q: tabs.model_inspection_r_especialistas(None, {'modelo': 'm', **q})
+        self.assertEqual(pede(), {'falta': 'especialistas'})
+        self.esp = 2
+        self.assertEqual(pede(), {'falta': 'leitura'})
+        pasta = os.path.join(self.dir, 'lida')
+        os.makedirs(pasta)
+        pos, neg = np.full((2, 3, 20), 3), np.full((2, 3, 20), 4)
+        pos[1, 2, 11], neg[0, 0, 0], neg[0, 1, 12] = 6, 6, 6      # the 13th on one side falls outside the cut
+        np.savez(os.path.join(pasta, 'lexico_07.npz'), pos=pos, neg=neg)
+        np.savez(os.path.join(pasta, 'roteador.npz'), camadas=np.array([7]), viz=np.array([[1, 0]]), cos=np.array([[.5, .5]]))
+        self.lidas = {os.path.realpath(self.gg): (pasta, {'camadas': [7]})}
+        r = pede(camada=7, direcao=3)
+        self.assertEqual((r['itens'][1][0], r['itens'][1][1][11], r['itens'][1][3]), (1, [6, '<|fim|>', '<|fim|>'], [0, .5]))
+        self.assertEqual(tabs.model_inspection_r_escrevem(None, {'modelo': 'm', 'palavra': '6'})['itens'], [[7, 0, 1, 'B', 1], [7, 1, 3, 'A', 12]])
+        for q in ({'camada': 8}, {'direcao': 4}, {'camada': 'x'}):
+            self.assertRaises(SystemExit, pede, **q)
+
+    def test_extrai_com_tipo_de_peso_desconhecido(self):
+        nome = b'blk.0.a.weight'
+        b = bytearray(open(self.gg, 'rb').read())
+        k = b.index(nome) + len(nome) + 4 + 16           # after the name: how many dimensions and the two dimensions
+        self.assertEqual(int.from_bytes(b[k:k + 4], 'little'), 0)
+        b[k:k + 4] = (42).to_bytes(4, 'little')
+        open(self.gg, 'wb').write(b)
+        self.assertEqual(self.extrai(), len(self.CRUAS))
+        self.assertEqual([x[2] for x in self.parte('tensores')['tensores']], ['Q2_0', 'Q8_0'])
+
+    def test_medidas_so_mostra_o_que_ja_existe(self):
+        self.extrai()
+        forma = os.path.join(self.dir, 'a.npz')
+        mt = tabs.model_inspection_SRV.model_tabs
+        mt.__dict__.update(_serve=lambda t: len(t['dims']) == 2, _weight_shapes_arq=lambda t: forma if t['tipo'] == 'F32' else forma + 'x', _perfis=dict, _FILHOS={},
+                           _andamento=lambda: {'rodando': False})
+        pede = lambda: tabs.model_inspection_r_medidas(None, {'modelo': 'm'})
+        with patch.object(tabs, '_insp_varredura', lambda m: {'blk.0.b.weight': -7.5}):
+            self.assertEqual((pede()['medidas'], pede()['total'], len(pede()['matrizes'])), (0, 2, 1))
+            np.savez(forma, el=np.array([.5, .5, 0]), aq=np.log([1, 2, 3, 4, 8]))
+            r = pede()
+        self.assertEqual((r['medidas'], r['rodando'], r['especialistas']), (1, False, False))
+        self.assertEqual(r['matrizes'], [{'nome': 'blk.0.b.weight', 'fora': -7.5}, {'nome': 'blk.0.a.weight', 'fora': None, 'direcoes': 2.0, 'de': 4, 'primeira': 50.0, 'extremo': 8.0}])
+
+    def test_uma_leitura_por_vez(self):
+        tabs._insp_pega('extrair', 'm', 1)
+        self.assertRaises(SystemExit, tabs._insp_pega, 'comparar', 'm', 0)
+
+    def test_so_modelo_da_lista(self):
+        for nome in ('', '../m', self.gg, 'outro'):
+            self.assertRaises(SystemExit, tabs.model_inspection_r_extrair, None, {'modelo': nome})
+            self.assertRaises(SystemExit, tabs.model_inspection_r_lista, None, {'modelo': nome, 'parte': 'vocabulario'})
+            self.assertRaises(SystemExit, tabs.model_inspection_r_parte, None, {'modelo': nome, 'parte': 'ficha'})
+        self.extrai()
+        for parte in (None, '', '../index', 'card'):
+            self.assertRaises(SystemExit, tabs.model_inspection_r_parte, None, {'modelo': 'm', 'parte': parte})
+
+    def test_extrai_em_outro_processo_e_a_lista_mostra_o_total(self):
+        self.ms.append({'id': os.path.join(self.dir, 'x', 'm.gguf'), 'nome': 'm', 'gb': .1, 'tam': 6})       # same name, a file that does not open
+        a, b = tabs._insp_modelos()
+        roda = subprocess.run
+        def run(c, **k):                                                    # the other process writes to the test folder
+            return roda([*c[:3], sys.executable, '-B', '-c', f'import sys, tabs; tabs.model_inspection_PASTA = {tabs.model_inspection_PASTA!r}; tabs._insp_extrai(*sys.argv[1:])', *c[-2:]], **k)
+        with patch.object(subprocess, 'run', run):
+            tabs._insp_roda(list(tabs._insp_modelos().items()))
+        e = tabs.model_inspection_r_estado(None, {})
+        self.assertEqual({m['id']: m['palavras'] for m in e['modelos']}, {a: 12, b: None})
+        self.assertEqual((len(e['job']['erros']), e['job']['feitos'], e['job']['rodando']), (1, 2, False))
+        self.ms[0]['tam'] = 7                                               # the model file changed
+        self.assertEqual({m['palavras'] for m in tabs.model_inspection_r_estado(None, {})['modelos']}, {None})
+
+
+class PulsoKL(unittest.TestCase):
+    """The Measure KL button, without a model: what it turns on, what it compares, what it stores and what it puts back."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+        self.V = np.eye(4, 8, dtype=np.float32)
+        np.save(os.path.join(self.dir, '20260101-000000.npy'), self.V * 3)                   # the stored direction does not need to have length 1
+        json.dump([{'texto': t} for t in 'abc'], open(os.path.join(self.dir, 't.json'), 'w'))
+        self.s = SimpleNamespace(modelo='m.gguf', tensores={f'blk.{k}.x.weight': {'dims': [8, 8]} for k in range(4)}, est={'editados': {}})
+        self.ligado, self.pedidos, self.voltou, self.diario = {}, [], [], []
+        caso = {'id': '20260101-000000', 'dose': 2, 'fim': {'quando': 'x'}, 'ajuste': [{'camada': 1, 'modo': 'afrouxar', 'pecas': []}, {'camada': 2, 'modo': 'tensionar', 'pecas': []}]}
+        srv = SimpleNamespace(TRAVA=threading.Lock(), sessao=lambda: self.s, _api=lambda: 'http://x', _diario=lambda **k: self.diario.append(k))
+
+        def poe(k, vetor=None, forca=0):
+            self.ligado.pop(k, None)
+            self.s.est['editados'].pop(f'blk.{k}.x.weight', None)
+            if forca:
+                self.ligado[k] = (vetor, forca)
+                self.s.est['editados'][f'blk.{k}.x.weight'] = ['x']
+
+        def proxima(modelo, texto):
+            """Original: a at 70%. With the adjustment: a at 50% and, in text c, the most likely word becomes b. Random direction: a at 65%."""
+            self.pedidos.append((texto, {k: f for k, (_, f) in self.ligado.items()}))
+            if not self.ligado:
+                p = {'a': .7, 'b': .2}
+            elif all(np.allclose(v, self.V[k]) for k, (v, _) in self.ligado.items()):
+                p = {'a': .3, 'b': .6} if texto == 'c' else {'a': .5, 'b': .4}
+            else:
+                p = {'a': .65, 'b': .25}
+            return {w: math.log(x) for w, x in p.items()}
+
+        def devolve(nomes):
+            self.voltou.append(list(nomes))
+            self.ligado.clear()
+            self.s.est['editados'].clear()
+
+        for p in (patch.object(tabs, 'CASOS', self.dir), patch.object(tabs, 'CASO', caso), patch.object(tabs, 'BASE', {}), patch.object(tabs, 'pulse_SRV', srv),
+                  patch.object(tabs, 'KL_TEXTOS', os.path.join(self.dir, 't.json')), patch.object(tabs, 'KL_GUARDA', os.path.join(self.dir, 'g.json')),
+                  patch.object(tabs, '_pecas', lambda k: [f'blk.{k}.x.weight'] if k < 4 else []), patch.object(tabs, '_pulse_poe', poe), patch.object(tabs, '_kl_proxima', proxima),
+                  patch.object(tabs, '_pulse_liga', lambda L: ['n']), patch.object(tabs, '_devolve', devolve), patch.dict(tabs.pulse_JOB, rodando=True, pct=0),
+                  patch.object(tabs.urllib.request, 'urlopen', lambda *a, **k: io.BytesIO(b'{"data": [{"id": "m"}]}'))):
+            p.start()
+            self.addCleanup(p.stop)
+        tabs.PARAR.clear()
+        self.addCleanup(tabs.PARAR.clear)
+
+    def kl(self, p, q):
+        return sum(x * math.log(x / y) for x, y in zip(p + [1 - sum(p)], q + [1 - sum(q)]))
+
+    def test_mede_o_ajuste_e_o_controle_e_devolve(self):
+        tabs._pulse_kl()
+        K = tabs.CASO['kl']
+        o, e = [.7, .2], [.5, .4]
+        self.assertAlmostEqual(K['ajuste'][0], (2 * self.kl(o, e) + self.kl(o, [.3, .6])) / 3, places=4)
+        self.assertEqual((K['ajuste'][1], K['pontos'], K['de'], len(K['acaso'])), (.3333, 3, 10, 10))
+        self.assertAlmostEqual(K['acaso'][0][0], self.kl(o, [.65, .25]), places=4)
+        self.assertEqual(K['acaso'][0][1], 0)
+        self.assertEqual(self.pedidos[0], ('a', {}))                                          # the original is measured with everything in place
+        self.assertEqual(self.pedidos[3][1], {1: 2, 2: -2})                                   # ablation with the strength, amplification with it negative
+        self.assertEqual((len(self.pedidos), self.voltou, self.ligado), (3 * 12, [['n']], {}))
+        self.assertEqual(json.load(open(os.path.join(self.dir, '20260101-000000.json')))['kl'], K)
+        self.assertEqual(self.diario[0]['evento'], 'pulso_kl')
+
+    def test_original_e_controle_medidos_uma_vez_so(self):
+        tabs._pulse_kl()
+        antes, K = len(self.pedidos), tabs.CASO['kl']
+        tabs._pulse_kl()
+        self.assertEqual((len(self.pedidos) - antes, tabs.CASO['kl']['ajuste'], tabs.CASO['kl']['acaso']), (3, K['ajuste'], K['acaso']))
+        tabs.CASO['dose'] = 1                                                                 # outra forca: controle novo, original o mesmo
+        antes = len(self.pedidos)
+        tabs._pulse_kl()
+        self.assertEqual(len(self.pedidos) - antes, 3 * 11)
+
+    def test_parar_devolve_e_guarda_o_que_ja_mediu(self):
+        certo = tabs._kl_proxima
+
+        def para_no_meio(modelo, texto):
+            if len(self.pedidos) == 3 * 4 + 1:                                                # in the middle of the third control
+                tabs.PARAR.set()
+            return certo(modelo, texto)
+        with patch.object(tabs, '_kl_proxima', para_no_meio):
+            tabs._pulse_kl()
+        self.assertEqual((len(tabs.CASO['kl']['acaso']), self.voltou, self.ligado), (2, [['n']], {}))
+        tabs.PARAR.set()                                                                      # stopped before measuring the adjustment: the previous KL stays
+        tabs._pulse_kl()
+        self.assertEqual(len(tabs.CASO['kl']['acaso']), 2)
+
+    def test_recusa_ajuste_de_outro_modelo_e_caso_sem_ajuste(self):
+        with patch.object(pv, 'iniciar', lambda job, fn, quem, oque, antes: 'foi'):
+            self.assertEqual(tabs.pulse_r_kl(None, {'id': '20260101-000000'}), 'foi')
+            self.assertRaises(SystemExit, tabs.pulse_r_kl, None, {'id': '20260102-000000'})
+            tabs.CASO['ajuste'] = []
+            self.assertRaises(SystemExit, tabs.pulse_r_kl, None, {'id': '20260101-000000'})
+        tabs.CASO['ajuste'] = [{'camada': 9, 'modo': 'afrouxar', 'pecas': []}]                # layer the loaded model does not have
+        self.assertRaises(SystemExit, tabs._pulse_kl)
+        tabs.CASO['ajuste'] = [{'camada': 1, 'modo': 'afrouxar', 'pecas': []}]
+        self.s.tensores['blk.1.x.weight']['dims'] = [8, 16]                                   # direction of another size
+        self.assertRaises(SystemExit, tabs._pulse_kl)
+        self.assertEqual((self.pedidos, self.voltou), ([], []))
+
+    def test_ajuste_que_nao_entrou_nao_e_medido(self):
+        with patch.object(tabs, '_pulse_poe', lambda k, vetor=None, forca=0: None):
+            self.assertRaises(RuntimeError, tabs._pulse_kl)
+        self.assertEqual((len(self.pedidos), self.voltou, 'kl' in tabs.CASO), (3, [['n']], False))
+
+
+class Visuais(unittest.TestCase):
+    """Tracks per layer and Timeline: the math that crosses the measurements and the log summary."""
+
+    def test_medidas_que_andam_juntas(self):
+        import model_tabs as m
+        r = np.random.default_rng(3)
+        x, ruido = r.normal(size=40), r.normal(size=40)
+        t = [m._vis_trilha(i, g, i, 'trace', dict(enumerate(v)), 40) for i, g, v in (('a', 'A', x), ('b', 'B', x * 2 + ruido * .1), ('c', 'C', ruido), ('d', 'A', x))]
+        c = m._vis_cruza(t)
+        junto = {l[0]: l for l in c['a']}
+        self.assertNotIn('d', junto)                          # the same group is not compared
+        self.assertTrue(junto['b'][3] and junto['b'][1] > .9)
+        self.assertFalse(junto['c'][3])
+
+    def test_camada_vizinha_parecida_vale_menos_pontos(self):
+        import model_tabs as m
+        r = np.random.default_rng(1)
+        a, b = np.cumsum(r.normal(size=40)), np.cumsum(r.normal(size=40))
+        liso, solto = m._vis_par(a, b), m._vis_par(r.normal(size=40), r.normal(size=40))
+        self.assertLess(liso[1], 20)
+        self.assertGreater(solto[1], 25)
+        self.assertIsNone(m._vis_par([1.0] * 5 + [None] * 35, list(range(40))))
+
+    def test_zerada_conta_os_dois_lotes(self):
+        import model_tabs as m
+        por = {c: {'teste': {l: {'total': {'original': 20, 'atual': 20 - int(c)}, 'assuntos': {'datas': {'original': 2, 'atual': 1}}} for l in 'AB'}} for c in '012'}
+        t = m._vis_zeradas(por, 3)
+        self.assertEqual([x['id'] for x in t], ['zera.total'])      # a subject with fewer than 10 hits is left out
+        self.assertEqual(t[0]['v'], [0, 5, 10])
+
+    def test_diario_em_levas_e_leitura_do_que_cresceu(self):
+        import model_tabs as m
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        arq = os.path.join(d, 'diario.jsonl')
+        lin = lambda s, e, **k: json.dumps({'quando': f'26/12/2026 10:{s // 60:02d}:{s % 60:02d}', 'evento': e, **k}) + '\n'
+        with open(arq, 'w') as f:
+            f.write(lin(0, 'janela: fechada') + lin(1, 'manual: por', pedido={'t': 'blk.3.ffn_down_exps.weight'}) + lin(5, 'manual: por', pedido={'t': 'blk.4.attn_output.weight'})
+                    + lin(90, 'manual: por', pedido={'t': 'blk.3.attn_output.weight'}) + lin(100, 'janela: reaberta') + 'lixo\n')
+        with patch.dict(m._VIS_DIA, marca=None, linhas=[]):
+            r = m._vis_tempo(m._vis_diario(arq))
+            self.assertEqual([b['n'] for b in r['blocos']], [2, 1])
+            self.assertEqual(r['blocos'][0]['cam'], {3: 1, 4: 1})
+            self.assertEqual([round(b - a) for a, b in r['portas']], [100])
+            with open(arq, 'a') as f:
+                f.write(lin(200, 'pulso', ajuste=[[7, 2]]) + '{"quando": "26/12')       # a ultima linha ainda esta sendo escrita
+            r = m._vis_tempo(m._vis_diario(arq))
+            self.assertEqual([(b['faixa'], b['n']) for b in r['blocos']], [('mao', 2), ('mao', 1), ('pulse', 1)])
+            self.assertEqual(r['blocos'][2]['cam'], {7: 1})
+
+    def test_paginas_no_painel(self):
+        t = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'panel.html'), encoding='utf-8').read()
+        for a in ('answer_grid', 'expert_board', 'word_circuit', 'layer_tracks', 'edit_timeline'):
+            self.assertEqual(t.count(f'<!-- ===== TAB {a} (page {a}.html) ===== -->\n'), 1)
+            self.assertIn(f"'/{a}']", t)
+
+
+class PalavrasNaNuvem(unittest.TestCase):
+    """Shapes: in the input table and in the output table the point is the word with the same number in the vocabulary extracted by Model inspection."""
+    PALAVRAS = ['download', '␣download', '\\n', '/Download', 'rei', '␣rei', 'reino', '12', '1', '␣a␣b']
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+        n = len(self.PALAVRAS)
+        self.ms = {'m': {'id': '/modelos/m-00001-of-00003.gguf', 'nome': 'm', 'tam': 5}, 'outro': {'id': '/modelos/outro.gguf', 'nome': 'outro', 'tam': 7},
+                   'solto': {'id': '/modelos/solto.gguf', 'nome': 'solto', 'tam': 9}}
+        self.extraidas = {'m': n}
+        self.ts = {'token_embd.weight': {'dims': [16, n], 'arq': '/modelos/m-00002-of-00003.gguf'}, 'output.weight': {'dims': [16, n], 'arq': '/modelos/m-00003-of-00003.gguf'},
+                   'blk.0.attn_q.weight': {'dims': [16, n], 'arq': '/modelos/m-00002-of-00003.gguf'}, 'de_fora.weight': {'dims': [16, n], 'arq': '/modelos/ninguem.gguf'}}
+        os.makedirs(os.path.join(self.dir, 'm'))
+        with open(os.path.join(self.dir, 'm', 'vocabulary.tsv'), 'w', encoding='utf-8', newline='\n') as f:
+            f.write(''.join(f'{i}\t{p}\t{"controle" if i == 2 else "normal"}\n' for i, p in enumerate(self.PALAVRAS)))
+        for p in (patch.object(tabs, '_insp_modelos', lambda: self.ms), patch.object(tabs, '_insp_indice', lambda nome, m: {'palavras': self.extraidas[nome]} if nome in self.extraidas else {}),
+                  patch.object(tabs, 'model_inspection_PASTA', self.dir), patch.object(model_tabs, '_tensores', lambda p='': self.ts), patch.object(model_tabs, '_serve', lambda t: True),
+                  patch.object(model_tabs, '_qual', lambda p: p), patch.object(pv, 'fim', teste_unificacao_Base.fim), patch.dict(model_tabs._VOCAB, chave=None)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def pede(self, **q):
+        return model_tabs.r_palavras(None, {'t': 'token_embd.weight', **q})
+
+    def recusa(self, trecho, **q):
+        with self.assertRaises(SystemExit) as e:
+            self.pede(**q)
+        self.assertIn(trecho, e.exception.msg)
+
+    def test_so_as_duas_tabelas_de_palavras_ligam(self):
+        liga = lambda n: model_tabs._vocab_liga(n, self.ts[n])
+        self.assertEqual(liga('token_embd.weight'), {'tabela': 'entrada', 'modelo': 'm', 'pronto': True})
+        self.assertEqual(liga('output.weight'), {'tabela': 'saida', 'modelo': 'm', 'pronto': True})       # another part of the same split file
+        self.assertIsNone(liga('blk.0.attn_q.weight'))                                                   # same size, but the point is a direction
+        self.assertIsNone(model_tabs._vocab_liga('token_embd.weight', self.ts['de_fora.weight']))        # file outside the Model inspection list
+        self.recusa('não são palavras', t='blk.0.attn_q.weight', ids=[0])
+
+    def test_vocabulario_de_outro_tamanho_nao_liga(self):
+        self.extraidas['m'] = len(self.PALAVRAS) + 1
+        self.assertIsNone(model_tabs._vocab_liga('token_embd.weight', self.ts['token_embd.weight']))
+        self.recusa('não são palavras', ids=[0])
+
+    def test_sem_extrair_diz_onde_extrair(self):
+        self.extraidas.clear()
+        self.assertEqual(model_tabs._vocab_liga('token_embd.weight', self.ts['token_embd.weight']), {'tabela': 'entrada', 'modelo': 'm', 'pronto': False})
+        self.recusa('Inspeção do modelo', ids=[0])
+
+    def test_numero_da_linha_e_o_numero_da_palavra(self):
+        self.assertEqual(self.pede(ids=[3, 0, 2])['palavras'], [[3, '/Download', 'normal'], [0, 'download', 'normal'], [2, '\\n', 'controle']])
+        self.assertEqual(self.pede(t='output.weight', ids=[9])['palavras'], [[9, '␣a␣b', 'normal']])
+        for ruim in ([len(self.PALAVRAS)], [-1], ['3'], [True], [], 3, list(range(201))):
+            with self.assertRaises(SystemExit, msg=ruim):
+                self.pede(ids=ruim)
+
+    def test_busca_por_texto_e_por_numero(self):
+        ids = lambda b: self.pede(busca=b)['ids']
+        self.assertEqual(ids('download'), [0, 1, 3])            # the equal ones (with and without a leading space), then the one that contains it
+        self.assertEqual(ids('DOWNLOAD'), [0, 1, 3])
+        self.assertEqual(ids('rei'), [4, 5, 6])
+        self.assertEqual(ids(' rei'), [5])                      # leading space typed: only the form with a space
+        self.assertEqual(ids('a b'), [9])
+        self.assertEqual(ids('1'), [1, 8, 7])                   # word number 1, the word "1", the one that contains 1
+        self.assertEqual(ids('12'), [7])
+        self.assertEqual(ids('zzz'), [])
+        r = self.pede(busca='rei')
+        self.assertEqual((r['achados'], r['itens']), (3, [[4, 'rei', 'normal'], [5, '␣rei', 'normal'], [6, 'reino', 'normal']]))
+        self.recusa('Escreva', busca='  ')
+
+    def test_lista_e_acesos_tem_teto(self):
+        with patch.object(model_tabs, 'PALAVRAS_LISTA', 2), patch.object(model_tabs, 'PALAVRAS_ACESAS', 3):
+            r = self.pede(busca='o')
+        self.assertEqual((r['achados'], len(r['itens']), len(r['ids'])), (4, 2, 3))
+
+    def test_arquivo_fora_do_formato_nao_vira_palavra_errada(self):
+        with open(os.path.join(self.dir, 'm', 'vocabulary.tsv'), 'w', encoding='utf-8', newline='\n') as f:
+            f.write(''.join(f'{i + 1}\t{p}\tnormal\n' for i, p in enumerate(self.PALAVRAS)))
+        self.recusa('fora do formato', ids=[0])
+
+    def test_modelo_da_inspecao_abre_o_perfil_dele(self):
+        perfis = {'p1': {'arquivos': ['/modelos/m-00002-of-00003.gguf', '/modelos/m-00003-of-00003.gguf']}, 'p2': {'arquivos': ['/modelos/x.gguf']}}
+        with patch.object(model_tabs, '_perfis', lambda: perfis), patch.object(model_tabs, '_carregado', lambda: ['/modelos/outro.gguf']):
+            self.assertEqual(model_tabs.r_palavras(None, {'modelo': 'm'}), {'perfil': 'p1', 'tensor': 'token_embd.weight'})
+            self.assertEqual(model_tabs.r_palavras(None, {'modelo': 'outro'})['perfil'], '')              # the loaded one, without a profile
+            for nome, trecho in (('solto', 'não tem perfil'), ('nenhum', 'não está na lista')):
+                with self.assertRaises(SystemExit) as e:
+                    model_tabs.r_palavras(None, {'modelo': nome})
+                self.assertIn(trecho, e.exception.msg)
+
+    def test_a_nuvem_diz_se_os_pontos_sao_palavras(self):
+        import numpy as np
+        n = len(self.PALAVRAS)
+        z = {'pl': np.zeros((n, 3), np.int16), 'pc': np.zeros((16, 3), np.int16), 'el': np.array([1., 0, 0], np.float32), 'ec': np.array([1., 0, 0], np.float32),
+             'li': np.zeros(0, np.int32), 'lv': np.zeros((0, 3), np.float32), 'ci': np.zeros(0, np.int32), 'cv': np.zeros((0, 3), np.float32), 'seg': np.float32(0)}
+        with patch.object(model_tabs, '_pega', lambda nome, perfil='': (dict(self.ts[nome], tipo='F32'), z, True)):
+            self.assertEqual(model_tabs.r_ver(None, {'t': 'token_embd.weight'})['palavras'], {'tabela': 'entrada', 'modelo': 'm', 'pronto': True})
+            self.assertEqual(model_tabs.r_ver(None, {'t': 'output.weight', 'lado': 'colunas'})['palavras']['tabela'], 'saida')
+            self.assertIsNone(model_tabs.r_ver(None, {'t': 'blk.0.attn_q.weight'})['palavras'])
+
+
+class PulsoNaNuvem(unittest.TestCase):
+    """Shapes: in the tensors the pulse touches, lights up the columns that hold more of the case direction than of random directions."""
+    CAMADAS, LARGURA, COLUNAS = 3, 256, 64
+
+    def setUp(self):
+        import numpy as np
+        self.np = np
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+        g = np.random.default_rng(5)
+        self.V = g.standard_normal((self.CAMADAS, self.LARGURA)).astype(np.float32)
+        self.V /= np.linalg.norm(self.V, axis=1, keepdims=True)
+        self.W = g.standard_normal((self.LARGURA, self.COLUNAS)).astype(np.float32)
+        self.W[:, 7] = 30 * self.V[1] + .2 * self.W[:, 7]              # column 7 writes towards the model's side, in layer 1
+        self.W[:, 20] = -50 * self.V[1] + .2 * self.W[:, 20]           # column 20 writes towards the side of the right answer
+        self.caso('20261225-100000', self.V, camadas=[{'volta': 0, 'camada': 1, 'fica': True, 'afrouxar': 1.5, 'tensionar': -1.25, 'acaso': -.5}, {'volta': 1, 'camada': 1, 'fica': False, 'afrouxar': 9}])
+        self.caso('20261224-100000', g.standard_normal((48, 2560)).astype(np.float32))        # from another model: another number of layers and another size
+        self.ts = {f'blk.{k}.{f}.weight': {'dims': [self.COLUNAS, self.LARGURA]} for k in range(self.CAMADAS) for f in ('ffn_down_shexp', 'attn_q')}
+        for p in (patch.object(tabs, 'CASOS', self.dir), patch.object(model_tabs, '_tensores', lambda p='': self.ts), patch.object(model_tabs, '_serve', lambda t: True),
+                  patch.object(model_tabs, '_qual', lambda p: p), patch.object(model_tabs, '_matriz', lambda t: self.W), patch.object(pv, 'fim', teste_unificacao_Base.fim)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def caso(self, i, V, **mais):
+        self.np.save(os.path.join(self.dir, i + '.npy'), V)
+        with open(os.path.join(self.dir, i + '.json'), 'w', encoding='utf-8') as f:
+            json.dump(dict({'id': i, 'quando': '25/12 10:00', 'pergunta': 'Quantos?', 'ponto': 1, 'palavras': [{'i': 0, 'p': 'A', 'quer': 'A'}, {'i': 1, 'p': ' Dem', 'quer': ' The'}]}, **mais), f)
+
+    def pede(self, **q):
+        return model_tabs.r_pulso(None, {'t': 'blk.1.ffn_down_shexp.weight', **q})
+
+    def test_so_as_pecas_que_o_pulso_mexe(self):
+        self.assertEqual(model_tabs._pulso_camada('blk.12.ssm_out.weight'), 12)
+        self.assertEqual(model_tabs._pulso_camada('blk.3.attn_output.weight'), 3)
+        for n in ('blk.1.attn_q.weight', 'token_embd.weight', 'output.weight', 'blk.1.ffn_down_shexp.bias'):
+            self.assertIsNone(model_tabs._pulso_camada(n), n)
+        with self.assertRaises(SystemExit) as e:
+            self.pede(t='blk.1.attn_q.weight')
+        self.assertIn('não mexe', e.exception.msg)
+
+    def test_lista_so_os_casos_deste_modelo(self):
+        r = self.pede()
+        self.assertEqual((r['camada'], [c['id'] for c in r['casos']]), (1, ['20261225-100000']))
+        c = r['casos'][0]
+        self.assertEqual((c['certa'], c['modelo'], c['pergunta']), ('␣Dem', '␣The', 'Quantos?'))
+        self.assertEqual(c['testes'], {'pulsos': 1, 'medidas': 2, 'passou': 1, 'efeito': 'dividido', 'afrouxar': [1.5, 9.0], 'tensionar': [-1.25, -1.25], 'acaso': [-.5, -.5]})
+        self.assertEqual(self.pede(t='blk.0.ffn_down_shexp.weight')['casos'][0]['testes'], {'pulsos': 1, 'medidas': 0, 'passou': 0, 'efeito': None})      # layer the pulse did not measure
+
+    def test_teste_novo_do_pulso_entra_sozinho(self):
+        """Another pulse on the same case (same direction) adds to the layer's measurements, with nothing else needed: the case file only has to appear on disk."""
+        self.caso('20261225-120000', self.V, camadas=[{'volta': 0, 'camada': 1, 'fica': True, 'afrouxar': 2., 'tensionar': 0., 'acaso': .25}])
+        self.caso('20261225-140000', self.V)                                                            # the same path, still without a pulse: shows what the others measured
+        outra = self.np.random.default_rng(8).standard_normal(self.V.shape).astype(self.np.float32)
+        self.caso('20261225-130000', outra, camadas=[{'volta': 0, 'camada': 1, 'fica': False, 'afrouxar': -3.}])      # another question: another direction, not mixed
+        t = {c['id']: c['testes'] for c in self.pede()['casos']}
+        junto = {'pulsos': 2, 'medidas': 3, 'passou': 2, 'efeito': 'sim', 'afrouxar': [1.5, 9.0], 'tensionar': [-1.25, 0.0], 'acaso': [-.5, .25]}
+        self.assertEqual((t['20261225-100000'], t['20261225-120000'], t['20261225-140000']), (junto, junto, junto))
+        self.assertEqual(t['20261225-130000'], {'pulsos': 1, 'medidas': 1, 'passou': 0, 'efeito': 'nao', 'afrouxar': [-3.0, -3.0]})
+        self.assertEqual(self.pede(caso='20261225-120000')['caso']['testes'], junto)
+
+    def test_caso_sem_pulso_diz_que_nao_tem(self):
+        self.caso('20261225-150000', self.np.random.default_rng(3).standard_normal(self.V.shape).astype(self.np.float32))
+        t = {c['id']: c['testes'] for c in self.pede()['casos']}
+        self.assertEqual(t['20261225-150000'], {'pulsos': 0, 'medidas': 0, 'passou': 0, 'efeito': None})
+
+    def test_acende_as_colunas_da_direcao_com_o_sinal(self):
+        r = self.pede(caso='20261225-100000')
+        self.assertEqual([j for j, _ in r['ids']], [20, 7])                                             # a mais forte primeiro
+        self.assertEqual((r['acima'], r['modelo'], r['certa'], r['pontos'], r['sorteios']), (2, 1, 1, self.COLUNAS, model_tabs.PULSO_SORTEIOS))
+        cos = dict(r['ids'])
+        self.assertGreater(cos[7], .9)
+        self.assertLess(cos[20], -.9)
+        self.assertLess(r['limite'], .5)
+        self.assertAlmostEqual(r['maior'], abs(cos[20]), places=3)
+
+    def test_a_medida_de_todos_os_pontos_vai_para_o_eixo(self):
+        """The screen puts the measurement on the horizontal axis: it needs the cosine of every column, lit or not, in tenths of a thousandth."""
+        r = self.pede(caso='20261225-100000')
+        cos, _ = model_tabs._pulso_conta(self.W, self.V[1])
+        self.assertEqual(len(r['cos']), self.COLUNAS)
+        self.assertEqual(r['cos'], [int(round(float(v) * 10000)) for v in cos])
+        self.assertGreater(r['cos'][7], 9000)
+        self.assertLess(r['cos'][20], -9000)
+        self.assertEqual({j: v for j, v in r['ids']}, {j: round(r['cos'][j] / 10000, 4) for j, _ in r['ids']})
+        self.assertGreaterEqual(model_tabs.PULSO_SORTEIOS, 200)
+
+    def test_o_cosseno_e_a_parte_que_o_pulso_tira(self):
+        """The same math as aplicar_direcao with strength 1: what leaves each column, as a fraction of its length."""
+        np, r = self.np, self.V[1].astype(self.np.float64)
+        cos, _ = model_tabs._pulso_conta(self.W, r)
+        depois = self.W - np.outer(r, r @ self.W)
+        saiu = np.linalg.norm(self.W - depois, axis=0) / np.linalg.norm(self.W, axis=0)
+        np.testing.assert_allclose(np.abs(cos), saiu, rtol=1e-5)
+
+    def test_direcao_de_outra_camada_nao_acende(self):
+        self.assertEqual(self.pede(t='blk.0.ffn_down_shexp.weight', caso='20261225-100000')['ids'], [])
+        self.assertEqual(self.pede(t='blk.2.ffn_down_shexp.weight', caso='20261225-100000')['acima'], 0)
+
+    def test_o_limite_e_o_maior_valor_do_sorteio(self):
+        np = self.np
+        cos, limite = model_tabs._pulso_conta(self.W, self.V[0], sorteios=4, semente=9)
+        S = np.random.default_rng(9).standard_normal((4, self.LARGURA))
+        S /= np.linalg.norm(S, axis=1, keepdims=True)
+        self.assertAlmostEqual(limite, float(np.abs(S @ self.W / np.linalg.norm(self.W, axis=0)).max()), places=6)
+        self.assertEqual(model_tabs._pulso_conta(self.W, self.V[0])[1], model_tabs._pulso_conta(self.W, self.V[2])[1])     # does not depend on the case
+
+    def test_caso_desconhecido_ou_sem_direcao(self):
+        for caso, trecho in (('20261224-100000', 'não é deste modelo'), ('20260101-000000', 'não é deste modelo')):
+            with self.assertRaises(SystemExit) as e:
+                self.pede(caso=caso)
+            self.assertIn(trecho, e.exception.msg)
+        V = self.V.copy()
+        V[1] = 0
+        self.caso('20261225-110000', V)
+        with self.assertRaises(SystemExit) as e:
+            self.pede(caso='20261225-110000')
+        self.assertIn('não tem direção', e.exception.msg)
+
+    def test_a_nuvem_diz_se_aceita_os_casos(self):
+        np = self.np
+        z = {'pl': np.zeros((self.LARGURA, 3), np.int16), 'pc': np.zeros((self.COLUNAS, 3), np.int16), 'el': np.array([1., 0, 0], np.float32), 'ec': np.array([1., 0, 0], np.float32),
+             'li': np.zeros(0, np.int32), 'lv': np.zeros((0, 3), np.float32), 'ci': np.zeros(0, np.int32), 'cv': np.zeros((0, 3), np.float32), 'seg': np.float32(0)}
+        with patch.object(model_tabs, '_pega', lambda nome, perfil='': (dict(self.ts[nome], tipo='F32', arq='/x.gguf'), z, True)), patch.object(model_tabs, '_vocab_liga', lambda n, t: None):
+            self.assertTrue(model_tabs.r_ver(None, {'t': 'blk.1.ffn_down_shexp.weight', 'lado': 'colunas'})['pulso'])
+            self.assertFalse(model_tabs.r_ver(None, {'t': 'blk.1.attn_q.weight'})['pulso'])
+
+
+class Metodos(teste_unificacao_Base):
+    """The six method tabs, without a model: an "engine" that answers from what is in the fake memory."""
+    FAM, N = 'attn_output', 8
+
+    def setUp(self):
+        super().setUp()
+        self.m = model_tabs
+        s, rng, partes, pos = self.s, np.random.default_rng(4), [], 0
+        s.tensores, s.ende = {}, {}
+        for c in range(self.N):
+            for f, tipo in ((self.FAM, 'Q8_0'), ('ssm_out', 'F32')):
+                n = 32 * 12
+                if tipo == 'Q8_0':
+                    b = np.zeros(n // 32, pv.Q8)
+                    b['d'], b['q'] = .01, rng.integers(-127, 128, (n // 32, 32))
+                else:
+                    b = rng.standard_normal(n).astype('<f4')
+                nome, b = f'blk.{c}.{f}.weight', b.tobytes()
+                s.tensores[nome] = {'dims': [32, 12], 'tipo': tipo, 'arq': s.modelo, 'pos': pos, 'bytes': len(b), 'n': n}
+                s.ende[nome] = pos
+                pos += len(b)
+                partes.append(b)
+        s.tensores['blk.0.ffn_gate_inp.weight'] = {'dims': [4, 4], 'tipo': 'F32', 'arq': s.modelo, 'pos': 0, 'bytes': 64, 'n': 16}
+        s.tensores['blk.0.hc_attn_down_inject.weight'] = dict(s.tensores['blk.0.ffn_gate_inp.weight'], tipo='Q8_0')
+        s.tensores['per_layer_token_embd.weight'] = dict(s.tensores['blk.0.ffn_gate_inp.weight'], tipo='IQ4_NL')
+        s.disco = b''.join(partes)
+        open(s.modelo, 'wb').write(s.disco)
+        s.mem.b[:] = s.disco
+        s.est.update(ende=s.ende, editados={}, posse={})
+        self.regra, self.vezes, self.quebra = {}, 0, None
+        for alvo, k, v in ((self.m, 'method_tools_SRV', srv), (self.m, 'MT_PASTA', self.pasta + '/mt'), (self.m, 'MT_EVITAR', self.pasta + '/evitar.json'), (self.m, 'MT_PAUSA', 0), (self.m, 'MT_RESPIRO', 0),
+                           (tabs, 'pulse_SRV', srv), (tabs, 'CASOS', self.pasta + '/casos'), (srv, 'EDICOES', self.pasta + '/edicoes')):
+            p = patch.object(alvo, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+        os.makedirs(self.pasta + '/casos')
+        for f in self.m.MT_NOMES:
+            self.m.MT_RES[f] = {}
+            self.m.MT_JOB[f].update(rodando=False, passo='', pct=0, erro='', fim='')
+
+    def nome(self, c, f=None):
+        return f'blk.{c}.{f or self.FAM}.weight'
+
+    def mexida(self, n):
+        t, e = self.s.tensores[n], self.s.ende[n]
+        return bytes(self.s.mem.b[e:e + t['bytes']]) != self.s.disco[t['pos']:t['pos'] + t['bytes']]
+
+    def pedir(self, texto, n):
+        """The answer is "ouro" when the text's rule holds for the set of touched tensors; otherwise "chumbo"."""
+        self.vezes += 1
+        if self.quebra and self.vezes > self.quebra:
+            raise OSError('o motor caiu')
+        ed = {x for x in self.s.ende if self.mexida(x)}
+        r = self.regra[texto](ed)
+        r = r if isinstance(r, str) else 'ouro' if r else 'chumbo'
+        lp = -float(len(ed & self.leves)) / 10 if hasattr(self, 'leves') else 0.
+        return r, [(r, lp, [(r, lp)])]
+
+    def roda(self, f, q):
+        getattr(self.m, f + '_r_iniciar')(None, q)
+        self.espera()
+        return self.m.MT_RES[f]
+
+    def limpo(self):
+        self.assertTrue(self.s.igual() and not self.s.est['editados'] and not os.path.exists(measurements._arq('andamento.json')))
+
+    # ---- effect test
+    def test_efeito_separa_a_peca_das_irmas_e_devolve(self):
+        a, z = self.nome(2), iter(range(99))
+        self.regra = {'da peca': lambda ed: a in ed, 'de qualquer': bool, 'cega': lambda ed: False, 'instavel': lambda ed: f'x{next(z)}'}
+        self.leves = {a}
+        R = self.roda('effect_test', {'pecas': [a], 'vezes': '0', 'sorteio': 3, 'perguntas': 'da peca | ouro\nde qualquer\ncega\ninstavel'})
+        self.assertEqual(self.m.MT_JOB['effect_test']['erro'], '')
+        v = R['veredito']
+        self.assertEqual((v['firmes'], v['cegas'], v['voltou'], R['bytes_fora']), ([0, 1, 2], [], 3, 0))     # the blind one changed only the chance
+        p = v['pecas'][0]
+        self.assertEqual((p['texto'], p['chance'], p['irmas'], p['frase'], p['ganhou'], p['perdeu']), (2, 1, [1, 1, 1], 'mais', 1, 0))
+        irmas = [e['nome'] for e in R['estados'] if e['tipo'] == 'sorteio']
+        self.assertTrue(len(set(irmas)) == 3 and a not in irmas and all(self.FAM in n for n in irmas))
+        self.limpo()
+        self.assertEqual(self.m._mt_estado('effect_test')['guardados'], [R['id']])
+
+    def test_efeito_que_nao_muda_nada(self):
+        self.regra = {'p': lambda ed: False}
+        R = self.roda('effect_test', {'pecas': [self.nome(1, 'ssm_out')], 'vezes': '0,5'.replace(',', '.'), 'sorteio': 0, 'perguntas': 'p'})
+        self.assertEqual((R['veredito']['pecas'][0]['frase'], R['veredito']['cegas']), ('nada', [0]))
+
+    def test_motor_cai_no_meio_e_os_pesos_voltam(self):
+        self.regra, self.quebra = {'p': bool}, 2
+        R = self.roda('effect_test', {'pecas': [self.nome(2)], 'vezes': 0, 'sorteio': 0, 'perguntas': 'p'})
+        self.assertIn('o motor caiu', self.m.MT_JOB['effect_test']['erro'])
+        self.assertEqual(len(R['estados']), 2)
+        self.assertEqual(len(self.le(self.m._mt_arq('effect_test', R['id']))['estados']), 2)                 # what was already measured stays stored
+        self.limpo()
+
+    def test_parar_devolve(self):
+        def regra(ed):
+            if ed:
+                self.m.MT_PARA.set()
+            return False
+        self.regra = {'p': regra, 'q': bool}
+        R = self.roda('effect_test', {'pecas': [self.nome(2), self.nome(3)], 'vezes': 0, 'sorteio': 0, 'perguntas': 'p\nq'})
+        self.assertTrue(R['parada'] and self.m.MT_JOB['effect_test']['erro'] == '' and len(R['estados']) == 2)
+        self.limpo()
+
+    def test_lista_de_evitar_e_recusas(self):
+        self.poe(self.m.MT_EVITAR, {self.nome(c): 'cai' for c in range(self.N) if c not in (2, 5)})
+        self.regra = {'p': bool}
+        R = self.roda('effect_test', {'pecas': [self.nome(2)], 'vezes': 0, 'sorteio': 3, 'perguntas': 'p'})
+        self.assertEqual([e['nome'] for e in R['estados'] if e['tipo'] == 'sorteio'], [self.nome(5)])
+        self.roda('effect_test', {'pecas': [self.nome(3)], 'vezes': 0, 'sorteio': 0, 'perguntas': 'p'})
+        self.assertIn('lista de evitar', self.m.MT_JOB['effect_test']['erro'])
+        self.limpo()
+        for q, t in (({'pecas': []}, '1 a 6'), ({'pecas': [self.nome(2)]}, 'uma pergunta'), ({'pecas': [self.nome(2)], 'perguntas': 'p', 'vezes': '1'}, 'multiplicador'), ({'pecas': ['nada'], 'perguntas': 'p'}, 'does not exist')):
+            self.recusa(lambda: self.m.effect_test_r_iniciar(None, q), t)
+        self.assertIsNone(pv.DONO)
+
+    def test_nao_entra_por_cima_de_edicao(self):
+        self.regra = {'p': bool}
+        self.s.mem.gravar(self.s.ende[self.nome(4)], b'\1' * 8)
+        self.s.marcar(self.nome(4), 'escala')
+        self.roda('effect_test', {'pecas': [self.nome(2)], 'vezes': 0, 'sorteio': 0, 'perguntas': 'p'})
+        self.assertIn('Restore first', self.m.MT_JOB['effect_test']['erro'])
+        self.assertTrue(self.mexida(self.nome(4)) and not self.mexida(self.nome(2)))
+
+    def test_escala_igual_a_do_editor(self):
+        for n in (self.nome(1), self.nome(1, 'ssm_out')):
+            t = self.s.tensores[n]
+            pv.percorrer(self.s, n, None, None, lambda x: x * .5)
+            self.assertEqual(bytes(self.s.mem.b[self.s.ende[n]:self.s.ende[n] + t['bytes']]), self.m._mt_escala(t, .5))
+
+    # ---- edicoes guardadas
+    def salva(self, nome, muda):
+        """Stores through the Weight editor an edit {tensor: {(row, column): value}} and goes back to the original."""
+        for n, xs in muda.items():
+            t, e = self.s.tensores[n], self.s.ende[n]
+            bruto = bytes(self.s.mem.b[e:e + t['bytes']])
+            x = pv.para_numeros(t['tipo'], bruto)
+            y = x.copy()
+            for (l, c), v in xs.items():
+                y[l * 32 + c] = v
+            self.s.mem.gravar(e, pv.para_bytes(t['tipo'], y, x, bruto))
+            self.s.marcar(n, 'por')
+        srv.a_salvar(self.s, {'nome': nome})
+        for n in muda:
+            pv.posse_restaurar(self.s, n)
+        self.limpo()
+
+    def test_edicao_guardada_volta_igual_e_por_blocos(self):
+        n = self.nome(3)
+        self.salva('a', {n: {(0, 0): 3., (1, 0): 3.}})
+        self.salva('b', {n: {(1, 5): 9., (2, 0): 9.}})
+        srv.a_carregar(self.s, {'nome': 'a'})
+        t, e = self.s.tensores[n], self.s.ende[n]
+        com_a = bytes(self.s.mem.b[e:e + t['bytes']])
+        pv.posse_restaurar(self.s, n)
+        A, B, d = self.m._mt_abre(self.s, 'salva:a')[n], self.m._mt_abre(self.s, 'salva:b')[n], pv.amostra_disco(t, 0, t['bytes'])
+        self.assertEqual(A(d), com_a)
+        b = [np.frombuffer(x, 'u1').reshape(-1, 34) for x in (d, A(d), B(d), B(A(d)), A(B(d)))]
+        self.assertTrue((b[3][0] == b[1][0]).all() and (b[3][1:3] == b[2][1:3]).all() and (b[4][:2] == b[1][:2]).all() and (b[4][2] == b[2][2]).all() and (b[3][3:] == b[0][3:]).all())
+        self.recusa(lambda: self.m._mt_abre(self.s, 'salva:../x'), 'Escolha')
+
+    def test_ajuste_do_pulso_igual_a_aplicar_direcao(self):
+        V = np.random.default_rng(1).standard_normal((self.N, 12)).astype('f4')
+        np.save(self.pasta + '/casos/20260101-000000.npy', V)
+        self.poe(self.pasta + '/casos/20260101-000000.json', {'id': '20260101-000000', 'pergunta': 'p', 'quando': 'x', 'fim': 1, 'dose': 2, 'ajuste': [{'camada': 2, 'modo': 'afrouxar'}, {'camada': 4, 'modo': 'tensionar'}]})
+        self.poe(self.pasta + '/casos/20260101-000001.json', {'id': '20260101-000001', 'pergunta': 'outro modelo', 'quando': 'x', 'fim': 1, 'dose': 2, 'ajuste': [{'camada': 99, 'modo': 'afrouxar'}]})
+        np.save(self.pasta + '/casos/20260101-000001.npy', np.ones((100, 7), 'f4'))
+        with patch.object(tabs, 'pulse_FAMILIAS', ('attn_output', 'ssm_out')):
+            es = self.m._mt_edicoes(self.s)
+            self.assertEqual([(e['id'], len(e['pecas'])) for e in es], [('pulso:20260101-000000', 4)])
+            E = self.m._mt_abre(self.s, es[0]['id'])
+        for c, f in ((2, 2), (4, -2)):
+            for fam in ('attn_output', 'ssm_out'):
+                n = self.nome(c, fam)
+                t, e = self.s.tensores[n], self.s.ende[n]
+                pv.aplicar_direcao(self.s, V[c], f, [n[:-7]], quieto=True)
+                self.assertEqual(E[n](pv.amostra_disco(t, 0, t['bytes'])), bytes(self.s.mem.b[e:e + t['bytes']]))
+
+    def test_varias_direcoes_na_mesma_peca_igual_a_aplicar_direcao(self):
+        a, b = np.random.default_rng(3).standard_normal((2, 12)).astype('f4')
+        for ds in ([(a, 2), (b, -1)], [(a, 2), (a, 2)], [(a, 2), (b, 1), (a * .5, -3)], [(a, 1), (a * 0, 2)]):
+            for n in (self.nome(2), self.nome(2, 'ssm_out')):
+                t, e = self.s.tensores[n], self.s.ende[n]
+                pv.aplicar_direcao(self.s, np.array([d for d, _ in ds]), [f for _, f in ds], [n[:-7]], quieto=True)
+                self.assertEqual(self.m._mt_direcao(t, pv.amostra_disco(t, 0, t['bytes']), ds), bytes(self.s.mem.b[e:e + t['bytes']]))
+
+    def test_sinal_sorteado_guarda_linhas_e_tamanho(self):
+        t = self.s.tensores[self.nome(1, 'ssm_out')]
+        d = pv.amostra_disco(t, 0, t['bytes'])
+        x = np.frombuffer(d, '<f4')
+        y = x.copy()
+        y[32:64] += .25
+        y[96:160] *= 2
+        z = np.frombuffer(self.m._mt_sorteia(t, d, y.tobytes(), 1), '<f4')
+        a, b = (y - x).reshape(12, 32), (z - x).reshape(12, 32)
+        self.assertTrue(np.allclose(np.abs(a), np.abs(b), atol=1e-5) and not np.allclose(a, b))
+
+    # ---- duas edicoes juntas
+    def par(self, a, b, regra, perguntas, **k):
+        self.salva('a', a)
+        self.salva('b', b)
+        self.regra = regra
+        return self.roda('edit_pair', dict({'a': 'salva:a', 'b': 'salva:b', 'sorteio': False}, **perguntas, **k))
+
+    def test_par_que_convive_nao_mede_a_outra_ordem(self):
+        a, b = self.nome(1), self.nome(2)
+        R = self.par({a: {(0, 0): 3.}}, {b: {(0, 0): 3.}}, {'pa': lambda ed: a in ed, 'pb': lambda ed: b in ed, 'g': lambda ed: 'azul'}, {'pa': 'pa | ouro', 'pb': 'pb | ouro', 'pg': 'g | azul'}, sorteio=True)
+        self.assertEqual((self.m.MT_JOB['edit_pair']['erro'], R['veredito']['frase'], R['ordem_bytes'], R['comuns']), ('', 'convivem', 0, []))
+        self.assertEqual([e['id'] for e in R['estados']], ['original', 'repetido', 'A', 'B', 'AB', 'A+sorteio', 'B+sorteio', 'volta'])
+        self.limpo()
+
+    def test_par_em_choque_com_ordem(self):
+        n, e = self.nome(3), self.s.ende[self.nome(3)]
+        val = lambda: pv.para_numeros('Q8_0', bytes(self.s.mem.b[e:e + 34]))[0]
+        R = self.par({n: {(0, 0): 3.}}, {n: {(0, 0): 9.}}, {'pa': lambda ed: 2 < val() < 4, 'pb': lambda ed: val() > 8}, {'pa': 'pa | ouro', 'pb': 'pb | ouro'})
+        v = R['veredito']
+        self.assertEqual((v['frase'], v['perde'], v['A']['AB'], v['A']['BA'], v['B']['AB'], v['B']['BA'], v['ordem']), ('choque', ['A', 'B'], 0, 1, 1, 0, [0, 1]))
+        self.assertGreater(R['ordem_bytes'], 0)
+        self.limpo()
+
+    def test_par_com_estrago_novo(self):
+        a, b = self.nome(1), self.nome(2)
+        R = self.par({a: {(0, 0): 3.}}, {b: {(0, 0): 3.}}, {'pa': lambda ed: a in ed, 'pb': lambda ed: b in ed, 'g': lambda ed: 'cinza' if len(ed) == 2 else 'azul'}, {'pa': 'pa | ouro', 'pb': 'pb | ouro', 'pg': 'g | azul'})
+        self.assertEqual((R['veredito']['frase'], R['veredito']['novo']), ('estrago', {'AB': [2]}))
+
+    def test_par_exige_palavra(self):
+        self.recusa(lambda: self.m.edit_pair_r_iniciar(None, {'a': 'x', 'b': 'y', 'pa': 'sem palavra'}), 'Falta a palavra')
+        self.recusa(lambda: self.m.edit_pair_r_iniciar(None, {'a': 'x', 'b': 'x'}), 'diferentes')
+
+    # ---- edit bisect
+    def test_reduz_acha_o_conjunto_minimo(self):
+        ps, conta = [f'blk.{i}.x' for i in range(24)], []
+        for alvo in ({3, 17}, {5}, {0, 1, 23}):
+            conta.clear()
+
+            def passa(xs):
+                conta.append(1)
+                n = len({ps[i] for i in alvo} & set(xs))
+                return n == len(alvo), n / len(alvo)
+            achou, minimo = self.m._mt_reduz(ps, passa, lambda x: x, 120)
+            self.assertEqual((achou, minimo), ([ps[i] for i in sorted(alvo)], True))
+            self.assertLess(len(conta), 60)
+        achou, minimo = self.m._mt_reduz(ps, passa, lambda x: x, 6)
+        self.assertTrue(not minimo and {ps[i] for i in alvo} <= set(achou))
+
+    def test_pecas_do_efeito_de_ponta_a_ponta(self):
+        self.salva('e', {self.nome(c, f): {(0, 0): 3.} for c in range(self.N) for f in ('attn_output', 'ssm_out')})
+        par = {self.nome(1), self.nome(6, 'ssm_out')}
+        self.regra = {'p': lambda ed: par <= ed, 'ja certa': lambda ed: True}
+        R = self.roda('edit_bisect', {'edicao': 'salva:e', 'perguntas': 'p | ouro\nja certa | ouro', 'limite': 60})
+        self.assertEqual((self.m.MT_JOB['edit_bisect']['erro'], R['alvo'], {R['pecas'][i] for i in R['achou']}, R['minimo'], R['frase']), ('', [0], par, True, 'achou'))
+        self.assertEqual([p['tem'] for p in R['passos'] if p['papel'] == 'sem elas'], [0])
+        self.assertEqual(len([p for p in R['passos'] if p['papel'] == 'sorteio']), 3)
+        self.limpo()
+
+    def test_pecas_sem_efeito_param_cedo(self):
+        self.salva('e', {self.nome(c): {(0, 0): 3.} for c in range(4)})
+        self.regra = {'p': lambda ed: False}
+        R = self.roda('edit_bisect', {'edicao': 'salva:e', 'perguntas': 'p | ouro'})
+        self.assertEqual((R['frase'], len(R['passos'])), ('sem efeito', 3))
+        self.limpo()
+
+    # ---- tensor map
+    def test_mapa_diz_por_que_nao(self):
+        self.s.est['colados'], self.s.est['fichas'] = [self.nome(0)], [self.nome(1)]
+        self.s.mem.gravar(self.s.ende[self.nome(2)], b'\1' * 8)
+        self.s.marcar(self.nome(2), 'x')
+        d = self.m.tensor_map_r_estado(self.s, {})
+        f = {x['familia']: {p[0]: p for p in x['pecas']} for x in d['familias']}
+        self.assertEqual([f['attn_output.weight'][c][1:3] for c in (0, 1, 2, 3)], [['livre', 'vizinha'], ['livre', 'ficha'], ['mexida', 'direto'], ['livre', 'direto']])
+        self.assertEqual((f['ffn_gate_inp.weight'][0][1], f['hc_attn_down_inject.weight'][0][1], f['per_layer_token_embd.weight'][-1][1]), ('convertida', 'dividida', 'disco'))
+        self.assertEqual((d['camadas'], d['sobrepostos']), (self.N, []))
+        self.s.ende[self.nome(5)] = self.s.ende[self.nome(4)] + 8
+        self.assertEqual(self.m._mt_sobrepostos(self.s), [[self.nome(4), self.nome(5)], [self.nome(5), self.nome(4, 'ssm_out')]])
+
+    def test_confere_amostra_e_byte_a_byte(self):
+        n = self.nome(3)
+        self.s.mem.b[self.s.ende[n]] ^= 1
+        for inteiro in (False, True):
+            self.m.tensor_map_r_conferir(None, {'alvo': 'tudo', 'inteiro': inteiro})
+            self.espera()
+            r = self.m.MT_RES['tensor_map']
+            self.assertEqual((len(r['itens']), [k for k, v in r['itens'].items() if v]), (len(self.s.ende), [n]))
+        self.m.tensor_map_r_conferir(None, {'alvo': 'ssm_out.weight'})
+        self.espera()
+        self.assertEqual(len(self.m.MT_RES['tensor_map']['itens']), self.N)
+        self.s.inicio = '2'                                                 # another model load: the old check no longer counts
+        self.assertEqual(self.m.tensor_map_r_estado(self.s, {})['conferencia'], {})
+
+    # ---- palavras
+    def arquivo_de_palavras(self):
+        """600 words in 64 coordinates, with a common part. Set a0..a11 around a center; "ouro" lives in coordinate 7."""
+        rng, n, d = np.random.default_rng(2), 600, 64
+        X = rng.standard_normal((n, d)).astype('f4')
+        X[:16] += 1.5 * rng.standard_normal(d)
+        X[20], X[21] = 0, 1e-6
+        X[20, 7] = -8
+        X += rng.standard_normal(d) * 3
+        w = [' a%d' % i for i in range(16)] + [' w%d' % i for i in range(16, n)]
+        w[20] = ' ouro'
+        arq = os.path.join(self.pasta, 'pal.bin')
+        X.astype('<f4').tofile(arq)
+        self.poe(self.pasta + '/v.json', [[i, x, x, 'normal'] for i, x in enumerate(w)])
+        self.poe(self.pasta + '/t.json', {str(k): ['w%d' % i for i in range(k, k + 12)] for k in range(100, 220, 12)})
+        t = {'dims': [d, n], 'tipo': 'F32', 'arq': arq, 'pos': 0, 'bytes': n * d * 4, 'n': n * d}
+        p = patch.object(tabs, '_insp_pesos', lambda a: {'output.weight': t, 'token_embd.weight': t})
+        p.start()
+        self.addCleanup(p.stop)
+
+    def linha_final(self, fn, *a):
+        import contextlib
+        import io
+        f = io.StringIO()
+        with contextlib.redirect_stdout(f):
+            fn(*a)
+        return json.loads(f.getvalue().strip().split('\n')[-1])
+
+    def test_conjunto_de_palavras(self):
+        self.arquivo_de_palavras()
+        r = self.linha_final(self.m._mt_conjunto, 'x', self.pasta + '/v.json', self.pasta + '/t.json', self.pasta + '/p', 'saida', json.dumps(['a%d' % i for i in range(12)] + ['w300', 'nada', 'w21']))
+        self.assertEqual(r['fora'], ['nada', 'w21'])                       # does not exist; and the one with an empty vector
+        c = {w: x for w, _, x, _, _ in r['palavras']}
+        self.assertLess(c['w300'], min(c['a%d' % i] for i in range(12)))
+        self.assertEqual({w for w, _, _ in r['perto'][:4]}, {' a12', ' a13', ' a14', ' a15'})
+        self.assertEqual(len(r['fios']), len(r['palavras']) - 1)
+        with self.assertRaises(SystemExit):
+            self.m._mt_conjunto('x', self.pasta + '/v.json', self.pasta + '/t.json', self.pasta + '/p', 'saida', '["a1", "nada"]')
+
+    def test_regra_do_limiar(self):
+        r = {'palavras': [0] * 9, 'coesao': .2, 'limiar': .15}
+        self.assertTrue(self.m._mt_leitura_do_conjunto(r, 'saida', 'Qwen4-35B')['dois'])
+        self.assertFalse(self.m._mt_leitura_do_conjunto(dict(r, limiar=.22), 'saida', 'Qwen4-35B')['dois'])
+        self.assertIsNone(self.m._mt_leitura_do_conjunto(r, 'saida', 'phi-4')['esperado'])
+        C = np.full((5, 5), .1)
+        C[:4, :4] = .6
+        np.fill_diagonal(C, 1)
+        self.assertEqual((self.m._mt_liga(C), self.m._mt_liga(C, 1)), (.6, .1))
+        self.assertEqual(sorted(f[2] for f in self.m._mt_fios(C)), [.1, .6, .6, .6])
+
+    def test_coordenadas_e_palavras(self):
+        self.arquivo_de_palavras()
+        self.m._mt_coordenadas('x', self.pasta + '/v.json', self.pasta + '/mt/palavras/M')
+        l = self.le(self.pasta + '/mt/palavras/M/coordenadas.json')['lados']['saida']
+        it = {(x[0], x[1]): x for x in l['itens']}
+        self.assertEqual((len(l['itens']), it[7, '-'][4][0]), (128, [20, ' ouro']))
+        self.assertTrue(it[7, '-'][2] > l['corte'] and it[7, '-'][3] > 80 and l['passam'] < 20)
+        with patch.object(tabs, '_insp_pronto', lambda q: 'M'), patch.object(tabs, '_insp_modelos', lambda: {'M': {'id': 'x'}}), patch.object(tabs, '_insp_palavra', lambda n, p: [int(p), ' ouro', ' ouro', 'normal']):
+            r = self.m.coord_tokens_r_palavra(None, {'palavra': '20', 'lado': 'saida'})
+            self.assertEqual(r['itens'][0][:2], [7, '-'])
+            self.assertAlmostEqual(r['itens'][0][2], it[7, '-'][3], 1)
+            self.recusa(lambda: self.m.coord_tokens_r_palavra(None, {'palavra': '21', 'lado': 'saida'}), 'quase vazio')
+            self.recusa(lambda: self.m.coord_tokens_r_palavra(None, {'palavra': '20', 'lado': '../x'}), 'primeiro')
+
+
+class _LeitorDeBrinquedo:
+    """In place of the layer reader: the deviation direction is known and the score rises when the tensors that matter stop writing in it."""
+    def __init__(self, t):
+        self.t, self.camadas = t, t.N
+
+    def pede(self, cmd, **q):
+        if self.t.para_no_pulso and cmd == 'placar':
+            tabs.PARAR.set()
+            model_tabs.MT_PARA.set()
+        if tabs.PARAR.is_set():
+            raise tabs.Parado()
+        if cmd == 'caminho':
+            return {'palavras': [{'i': i, 'p': f'p{i}', 'chance': .01 if i == 2 else .9, 'ln': -6. if i == 2 else -.1} for i in range(5)]}
+        if cmd == 'direcao':
+            np.save(q['arquivo'], self.t.V * 3)
+            return {'separa': 1, 'distancia': [.5] * self.t.N}
+        if cmd == 'placar':
+            return {'ln': [-6 + 1.5 * sum(self.t.virou(n) for n in self.t.precisa)] + [-.1] * (len(q['palavras']) - 1)}
+        raise RuntimeError('sem mapa')
+
+    def fecha(self):
+        pass
+
+
+class Corrigir(Metodos):
+    """The whole tool with a toy model: the real Pulse, fake weights."""
+    P = 'Quem foi?'
+
+    def setUp(self):
+        super().setUp()
+        rng = np.random.default_rng(8)
+        self.V = rng.standard_normal((self.N, 12)).astype('f4')
+        self.V /= np.linalg.norm(self.V, axis=1, keepdims=True)
+        self.precisa, self.para_no_pulso = [self.nome(3), self.nome(4, 'ssm_out')], False
+        self.m.MT_JOB['fix_answer'].update(rodando=False, passo='', pct=0, erro='', fim='')
+        self.m.MT_RES['fix_answer'] = {}
+        for alvo, k, v in ((tabs, 'Leitor', lambda *a, **k: _LeitorDeBrinquedo(self)), (tabs, 'CASO', {}), (tabs, 'BASE', {}), (srv, '_pedir', self.chat)):
+            p = patch.object(alvo, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+        tabs.PARAR.clear()
+        tabs.pulse_JOB.update(rodando=False)
+        firme = lambda ed: all(self.virou(n) > 1.5 for n in self.precisa)
+        self.regra = {self.P: firme, 'jeito 1': firme, 'jeito 2': firme, 'jeito 3': firme, 'em outro idioma': lambda ed: True,
+                      'g1': lambda ed: 'azul', 'g2': lambda ed: 'azul', 'g3': lambda ed: 'azul', 'g4': lambda ed: 'verde'}
+        self.q = {'pergunta': self.P, 'certa': 'Foi o ouro.', 'acerto': 'ouro', 'erro': 'chumbo', 'formas': 'jeito 1\njeito 2\njeito 3\nem outro idioma', 'guardas': 'g1 | azul\ng2 | azul\ng3 | azul\ng4 | azul'}
+
+    def virou(self, n):
+        """0 = the tensor writes in the deviation direction as in the original; 1 = nothing; 2 = inverted."""
+        t, e = self.s.tensores[n], self.s.ende[n]
+        v = self.V[int(n.split('.')[1])]
+        le = lambda b: v @ pv.para_numeros(t['tipo'], b).reshape(12, 32)
+        a, b = le(pv.amostra_disco(t, 0, t['bytes'])), le(bytes(self.s.mem.b[e:e + t['bytes']]))
+        return 1 - float(a @ b / (a @ a))
+
+    def chat(self, texto, n):
+        self.vezes += 1
+        if self.quebra and self.vezes > self.quebra:
+            raise OSError('o motor caiu')
+        r = self.regra[texto]({x for x in self.s.ende if self.mexida(x)})
+        return {'choices': [{'message': {'content': r if isinstance(r, str) else 'ouro' if r else 'chumbo'}}]}
+
+    def corrige(self, **k):
+        self.m.fix_answer_r_iniciar(None, dict(self.q, **k))
+        self.espera()
+        self.limpo()
+        self.assertFalse(tabs.pulse_JOB['rodando'] or tabs.pulse_FORA)
+        return self.m.MT_RES['fix_answer']
+
+    def nada_salvo(self, R, etapa, *trechos):
+        self.assertEqual((self.m.MT_JOB['fix_answer']['erro'], R['etapas'][etapa]['estado'], R.get('salva')), ('', 'nao', None))
+        self.assertEqual(glob.glob(self.pasta + '/edicoes/*'), [])
+        for t in trechos:
+            self.assertIn(t, R['motivo'])
+
+    def test_do_erro_a_edicao_salva(self):
+        R = self.corrige()
+        self.assertEqual((self.m.MT_JOB['fix_answer']['erro'], R.get('motivo'), R.get('vale')), ('', None, 'geral'))
+        self.assertEqual({k: v['estado'] for k, v in R['etapas'].items()}, dict.fromkeys(self.m.FX_ETAPAS, 'ok'))
+        self.assertEqual((set(R['pecas']), R['minimo']), (set(self.precisa), True))                 # only the tensors the effect needs
+        self.assertGreater(len(R['do_pulso']), 2)
+        v = R['prova']
+        self.assertEqual((v['certas'], v['formas'], v['perdeu'], v['acaso'], v['sorteios']), (2, 2, [], 0, 10))
+        self.assertEqual({p['p']: p.get('uso') for p in R['perguntas'][1:]}, {'jeito 1': 'prova', 'jeito 2': 'busca', 'jeito 3': 'prova', 'em outro idioma': 'busca', 'g1': 'prova', 'g2': 'busca', 'g3': 'prova', 'g4': 'fora'})
+        self.assertFalse(R.get('aviso'))
+        srv.a_carregar(self.s, {'nome': R['salva']['nome']})                                       # the saved edit, turned on by the Weight editor, really fixes it
+        self.assertEqual(self.chat(self.P, 9)['choices'][0]['message']['content'], 'ouro')
+        self.assertEqual(set(self.s.est['editados']), set(self.precisa))
+
+    def test_a_busca_nao_ve_as_perguntas_da_prova(self):
+        vistas = []
+        anota = lambda *a: vistas.append(set(tabs.CASO['conferir'])) or roda(*a)
+        roda = tabs._pulse_roda
+        with patch.object(tabs, '_pulse_roda', anota):
+            self.corrige()
+        self.assertEqual(vistas, [{'jeito 2', 'g2', 'em outro idioma'}])
+
+    def test_so_para_este_jeito(self):
+        self.regra.update({'jeito 1': lambda ed: False, 'jeito 3': lambda ed: False})
+        R = self.corrige()
+        self.assertEqual((R['vale'], R['prova']['certas']), ('so esta', 0))
+        self.assertTrue(R['salva'])
+
+    def test_recusas_antes_de_mexer(self):
+        self.nada_salvo(self.corrige(formas='jeito 1\njeito 2'), 'sabe', 'não cria conhecimento')
+        self.nada_salvo(self.corrige(guardas='g1 | azul\ng4 | azul'), 'sabe', 'menos de duas')
+        z = iter(range(99))
+        self.regra[self.P] = lambda ed: f'chumbo {next(z)}'
+        self.nada_salvo(self.corrige(), 'sabe', 'duas respostas diferentes')
+        self.regra[self.P] = lambda ed: True
+        self.nada_salvo(self.corrige(), 'sabe', 'já acerta')
+
+    def test_pergunta_por_um_fio(self):
+        self.regra[self.P] = bool                                                                  # qualquer mudanca vira a resposta
+        self.nada_salvo(self.corrige(), 'fragil', 'por um fio')
+
+    def test_pulso_nao_acha(self):
+        self.regra[self.P] = lambda ed: False
+        self.nada_salvo(self.corrige(), 'achar', 'não achou')
+
+    def test_estrago_que_so_a_prova_ve(self):
+        a = self.precisa[0]
+        self.regra['g3'] = lambda ed: 'cinza' if a in ed else 'azul'
+        R = self.corrige()
+        self.nada_salvo(R, 'provar', 'estraga: g3')
+        self.assertEqual(R['prova']['sorteios'], 0)
+
+    def test_estrago_visto_na_busca(self):
+        a = self.precisa[0]
+        self.regra['g2'] = lambda ed: 'cinza' if a in ed else 'azul'
+        R = self.corrige()
+        self.assertIn(R['etapas'].get('enxugar', R['etapas']['achar'])['estado'], ('nao',))
+        self.assertFalse(R.get('salva'))
+
+    def test_acaso_que_tambem_acerta(self):
+        """Outside the range tested in `fragil`, any change to the two tensors together solves it: the proof has to catch that."""
+        so = set(self.precisa)
+        self.regra[self.P] = lambda ed: ed == so or all(self.virou(n) > 1.5 for n in self.precisa)
+        self.nada_salvo(self.corrige(), 'provar', 'Direções aleatórias também')
+
+    def test_regra_da_decisao(self):
+        d = lambda **k: self.m._fx_decide({'perguntas': [{'p': 'a'}, {'p': 'b'}], 'prova': dict(dict(principal=True, perdeu=[], acaso=0, sorteios=10, formas=4, certas=2, acaso_formas=[0, 1]), **k)})[0]
+        self.assertEqual([d(), d(certas=1), d(acaso_formas=[2]), d(formas=0, certas=0), d(formas=1, certas=1), d(acaso=1), d(perdeu=[1]), d(principal=False)], ['geral', 'so esta', 'so esta', 'so esta', 'so esta', '', '', ''])
+
+    def test_para_no_pulso_e_devolve(self):
+        self.para_no_pulso = True
+        R = self.corrige()
+        self.assertEqual((R['parada'], R['etapas']['achar']['estado'], R.get('salva'), self.m.MT_JOB['fix_answer']['erro']), (True, 'parou', None, ''))
+
+    def test_motor_cai_em_cada_etapa(self):
+        R = self.corrige()
+        total, vistas = self.vezes, set()
+        for n in range(3, total, max(1, total // 14)):
+            self.vezes, self.quebra = 0, n
+            R = self.corrige()
+            k = list(R['etapas'])[-1]
+            vistas.add(k)
+            self.assertEqual((R['etapas'][k]['estado'], 'o motor caiu' in self.m.MT_JOB['fix_answer']['erro']), ('erro', True))
+        self.assertGreaterEqual(len(vistas), 4)
+
+    def test_arquivo_salvo_errado_e_apagado(self):
+        with patch.object(self.m, '_mt_por_blocos', lambda t, base, d, x: base):
+            R = self.corrige()
+        self.assertIn('não refaz', self.m.MT_JOB['fix_answer']['erro'])
+        self.assertEqual(([], None), (glob.glob(self.pasta + '/edicoes/*'), R.get('salva')))
+
+    def test_lista_de_evitar_fica_de_fora(self):
+        fora = self.nome(3, 'ssm_out')
+        self.poe(self.m.MT_EVITAR, {fora: 'cai'})
+        mexidas = set()
+        self.regra['jeito 2'] = lambda ed: mexidas.update(ed) or all(self.virou(n) > 1.5 for n in self.precisa)
+        R = self.corrige()
+        self.assertTrue(R['salva'] and mexidas and fora not in mexidas | set(R['do_pulso']))
+
+    def test_pedido_recusado(self):
+        for k, t in (({'acerto': ''}, 'só aparece'), ({'acerto': 'prata'}, 'não tem a palavra'), ({'formas': 'uma'}, '2 a 8'), ({'guardas': 'g1\ng2'}, 'Falta a palavra'),
+                     ({'formas': 'foi o ouro?\nx'}, 'já está na pergunta')):
+            self.recusa(lambda: self.m.fix_answer_r_iniciar(None, dict(self.q, **k)), t)
+        self.assertIsNone(pv.DONO)
+
+    def test_edicao_ligada_nao_comeca(self):
+        self.s.est['editados'][self.nome(1)] = ['ligada']
+        self.recusa(lambda: self.m.fix_answer_r_iniciar(None, self.q), 'Restaurar tudo')
+        self.assertEqual((self.vezes, pv.DONO), (0, None))
+
+
+for _n in [n for n in dir(Metodos) if n.startswith('test_')]:        # those of the parent class already run there
+    setattr(Corrigir, _n, None)
+
+
+class MapaDeEstrago(Metodos):
+    """The tab without a model and without a live panel: files from the 26/12 run as a sample, a fake program in place of the real one; and the real one on a toy model."""
+    AMOSTRA = os.path.join(srv.AQUI, 'damage_map', 'samples')
+
+    def setUp(self):
+        super().setUp()
+        self.dm, self.obreiro, self.lancou, self.vivo_de_verdade = self.pasta + '/dm', None, [], self.m._dm_vivo
+        shutil.copytree(os.path.join(srv.AQUI, 'damage_map', 'batteries'), self.dm + '/batteries')
+        for k, v in (('damage_map_SRV', srv), ('DM_PASTA', self.dm), ('_dm_lanca', self.lanca), ('_dm_vivo', self.vivo), ('DM_ESPERA', 20)):
+            p = patch.object(self.m, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+        self.addCleanup(self.mata)
+        self.q = {'bateria': 'aritmetica', 'referencia': 'geral-tres-temas', 'tipos': ['attn_output.weight', 'nao_existe.weight'], 'pecas': 'blk.2.ssm_out.weight', 'familias': ['zero', 'noise'],
+                  'defeitos': '12', 'trabalho': '90', 'descanso': '45', 'evitar': 'blk.3.*'}
+
+    # ---- the fake program: stays up until told to quit
+    def lanca(self, pasta, p):
+        self.lancou.append((pasta, p))
+        self.obreiro = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])
+
+    def vivo(self, pasta):
+        o = self.obreiro
+        return o.pid if o and self.lancou and self.lancou[-1][0] == pasta and o.poll() is None else None
+
+    def mata(self):
+        if self.obreiro and self.obreiro.poll() is None:
+            self.obreiro.kill()
+        if self.obreiro:
+            self.obreiro.wait(10)
+
+    def amostra(self, a):
+        return self.le(os.path.join(self.AMOSTRA, a))
+
+    def rodada(self, i, arquivos=(), **pedido):
+        d = os.path.join(self.dm, 'runs', i)
+        self.poe(d + '/pedido.json', dict({'modelo': os.path.basename(self.s.modelo), 'inicio': 1000., 'descanso': 45, 'evitar': [], 'alvos': ['blk.*.attn_output.weight'], 'familias': ['zero'], 'niveis': [], 'defeitos': 96}, **pedido))
+        self.poe(d + '/reference.json', self.le(self.dm + '/batteries/geral-tres-temas.json'))
+        for de, para in arquivos:
+            shutil.copy(os.path.join(self.AMOSTRA, de), os.path.join(d, para))
+        return d
+
+    # ---- map and verdict
+    @unittest.skipUnless(os.path.isdir(AMOSTRA), 'needs damage_map/samples')
+    def test_mapa_do_relatorio_de_verdade(self):
+        rep = self.amostra('report.json')
+        M = self.m._dm_mapa(rep['mutants'], rep['reference'])
+        self.assertEqual((M['camadas'], len(M['defeitos']), M['sem_mudar']), (list(range(40)), 93, 0))
+        ruins = {(t, c): n for t, l in M['celulas'].items() for c, n in l.items() if n}
+        self.assertEqual(ruins, {('ffn_gate_exps.weight', 6): 1, ('ffn_gate_exps.weight', 34): 1, ('attn_q.weight', 31): 1, ('attn_output.weight', 27): 4, ('attn_output.weight', 31): 3})
+        self.assertEqual((M['celulas']['attn_output.weight'][35], [d['familia'] for d in M['defeitos'] if d['tensor'] == 'blk.35.attn_output.weight']), (0, ['zero']))      # tested before the crash; the rest was left out
+        self.assertNotIn(36, M['celulas']['attn_output.weight'])                                    # not tested is different from nothing broke
+        self.assertEqual(sum(len(l) for l in M['celulas'].values()), len({m['tensor'] for m in rep['mutants']}))
+        a, b = M['defeitos'][:2]
+        self.assertEqual([(d['tensor'], d['familia'], d['nivel'], len(d['quebrou']), d['avisou']) for d in (a, b)], [('blk.27.attn_output.weight', 'noise', 3.0, 4, True), ('blk.31.attn_output.weight', 'zero', 0, 3, True)])
+        self.assertEqual({M['perguntas'][i]['grupo'] for i in a['quebrou'] + b['quebrou']}, {'aritmetica'})
+
+    @unittest.skipUnless(os.path.isdir(AMOSTRA), 'needs damage_map/samples')
+    def test_mapa_do_arquivo_parcial(self):
+        M = self.m._dm_mapa(self.amostra('partial-48-of-96.json')['mutants'], self.amostra('report.json')['reference'])
+        self.assertEqual((len(M['defeitos']), sum(bool(d['quebrou']) for d in M['defeitos'])), (48, 3))
+        self.assertEqual(M['celulas']['attn_q.weight'][31], 1)
+
+    def test_pior_defeito_do_tensor_e_defeito_que_nao_mudou_byte(self):
+        base = {'tensor': 'blk.1.a.weight', 'kind': 'a.weight', 'layer': 1, 'family': 'noise', 'level': 1, 'alarm': False, 'battery_drop': 0}
+        ms = [dict(base, reference_moves=[1, 1, 0], reference_drop=2, **{'class': 'missed'}), dict(base, reference_moves=[0, 1, -1], reference_drop=0, **{'class': 'no degradation shown'}),
+              dict(base, tensor='blk.2.a.weight', layer=2, **{'class': 'vanished'}), dict(base, tensor='output.weight', kind='output.weight', layer=None, reference_moves=[0, 0, 0], reference_drop=0, **{'class': 'no degradation shown'})]
+        M = self.m._dm_mapa(ms, [{'prompt': x} for x in 'abc'])
+        self.assertEqual((M['celulas'], M['camadas'], M['sem_mudar']), ({'a.weight': {1: 2}, 'output.weight': {-1: 0}}, [-1, 0, 1], 1))
+        self.assertEqual([d['conta'] for d in M['defeitos']], [True, False, False])
+
+    @unittest.skipUnless(os.path.isdir(AMOSTRA), 'needs damage_map/samples')
+    def test_veredito_igual_ao_do_programa(self):
+        rep = self.amostra('report.json')
+        V = self.m._dm_veredito(rep)
+        self.assertEqual((V['palavra'], V['placar']['caught'], V['placar']['degraded'], V['alarme_falso'], V['iguais'], V['fora']['defeitos'], len(V['fora']['tensores'])), ('parcial', 3, 5, 0, 4, 3, 2))
+        self.assertEqual([round(100 * x) for x in (V['acaso']['media'], V['acaso']['menor'], V['acaso']['maior'], V['justo']['acaso'], V['justo']['sua'])], [54, 0, 100, 43, 69])      # the text the program wrote on 26/12
+        self.assertEqual([(g['grupo'], g['quebras'], g['na_bateria']) for g in V['cegos']], [('conhecimento', 1, 0), ('linguagem', 1, 0)])
+        poucos = self.m._dm_veredito(dict(rep, verdict='not enough degrading mutants to judge', controls=[]))
+        self.assertEqual((poucos['palavra'], poucos['acaso'], poucos['justo']), ('sem', None, None))
+
+    # ---- estado
+    @unittest.skipUnless(os.path.isdir(AMOSTRA), 'needs damage_map/samples')
+    def test_estado_vazio_pronto_e_sem_esperar_a_trava(self):
+        srv.TRAVA.acquire()                                                                         # a large tensor loading: the screen must not freeze
+        try:
+            r = self.m.damage_map_r_estado(None, {})
+            self.assertEqual((r['rodada'], r['rodadas'], r['viva']), (None, [], None))
+            self.assertEqual([(t['tipo'], t['camadas'], t['so_zero']) for t in r['tipos']], [('attn_output.weight', 8, False), ('ssm_out.weight', 8, False)])
+            self.assertEqual([(b['nome'], b['perguntas']) for b in r['baterias']], [('aritmetica', 8), ('geral-tres-temas', 24)])
+            self.assertEqual(r['padrao']['evitar'], [])
+            self.rodada('a', [('report.json', 'report.json')], inicio=5.)
+            self.rodada('b', [('report.json', 'report.json')], inicio=9.)
+            r = self.m.damage_map_r_estado(None, {})
+            self.assertEqual((r['rodada']['id'], r['rodada']['situacao'], r['rodada']['veredito']['palavra'], [x['id'] for x in r['rodadas']]), ('b', 'pronta', 'parcial', ['b', 'a']))
+            self.assertEqual(self.m.damage_map_r_estado(None, {'id': 'a'})['rodada']['id'], 'a')
+            json.dumps(r)
+        finally:
+            srv.TRAVA.release()
+
+    @unittest.skipUnless(os.path.isdir(AMOSTRA), 'needs damage_map/samples')
+    def test_andamento(self):
+        d = self.rodada('r', [('partial-48-of-96.json', 'report.partial.json'), ('worker.log', 'worker.log')], inicio_parte=time.time() - 30)
+        self.lancou.append((d, {}))
+        self.obreiro = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])
+        r = self.m.damage_map_r_estado(None, {})
+        a = r['rodada']['andamento']
+        self.assertEqual((r['viva'], a['feitos'], a['total'], a['fase'], a['erro']), ('r', 48, 96, 'descansando', ''))
+        self.assertTrue(40 <= a['falta_descanso'] <= 45 and 29 <= a['segundos'] <= 40)
+        os.utime(d + '/worker.log', (time.time() - 60,) * 2)                                         # the rest period is over
+        self.assertEqual(self.m._dm_andamento(d, {'descanso': 45})['fase'], 'medindo')
+        with open(d + '/worker.log', 'a', encoding='utf-8') as f:
+            f.write('\n== outra partida\n96 mutants, up to 3232 questions.\n3 planned mutants left out (--skip).\nTraceback\nurllib.error.URLError: caiu\n')
+        a = self.m._dm_andamento(d, {'descanso': 45})
+        self.assertEqual((a['total'], a['erro']), (93, 'urllib.error.URLError: caiu'))
+        self.mata()
+        self.assertEqual(self.m.damage_map_r_estado(None, {})['rodada']['situacao'], 'parada')
+
+    # ---- comecar
+    def test_comeca_e_guarda_o_pedido(self):
+        r = self.m.damage_map_r_iniciar(None, self.q)
+        pasta, p = self.lancou[0]
+        self.assertEqual((os.path.basename(pasta), p['alvos'], p['evitar'], p['niveis'], p['defeitos']), (r['id'], ['blk.*.attn_output.weight', 'blk.2.ssm_out.weight'], ['blk.3.*'], ['noise=0.3,1,3'], 12))
+        self.assertRegex(r['id'], r'^\d{4}-\d\d-\d\d-\d{6}-[a-z0-9-]+$')
+        self.assertEqual((len(self.le(pasta + '/battery.json')), len(self.le(pasta + '/reference.json'))), (8, 24))
+        self.recusa(lambda: self.m.damage_map_r_iniciar(None, self.q), 'Já há uma rodada')
+        self.assertEqual(len(self.lancou), 1)
+
+    def test_recusas_antes_de_criar_a_pasta(self):
+        for k, t in (({'familias': []}, 'ao menos um jeito'), ({'tipos': [], 'pecas': ''}, 'Nenhum tensor'), ({'evitar': '*'}, 'não tocar'), ({'pecas': '--engine'}, 'não é um nome'), ({'pecas': '$(x)'}, 'não é um nome'),
+                     ({'defeitos': 'x'}, 'de 1 a 2000'), ({'descanso': '0'}, 'Segundos de descanso'), ({'bateria': '../aritmetica'}, 'não está guardada'), ({'referencia': ''}, 'não está guardada')):
+            self.recusa(lambda: self.m.damage_map_r_iniciar(None, dict(self.q, **k)), t)
+        self.poe(self.dm + '/batteries/estragada.json', [{'prompt': 'sem resposta'}])
+        self.recusa(lambda: self.m.damage_map_r_iniciar(None, dict(self.q, bateria='estragada')), 'expect')
+        self.assertEqual((self.lancou, os.path.exists(self.dm + '/runs')), ([], False))
+
+    def test_nao_entra_por_cima_de_ninguem(self):
+        self.s.est['editados'][self.nome(1)] = ['ligada']
+        self.recusa(lambda: self.m.damage_map_r_iniciar(None, self.q), 'Restaurar tudo')
+        self.s.est['editados'].clear()
+        pv.pegar('Outra aba', 'medindo')
+        self.recusa(lambda: self.m.damage_map_r_iniciar(None, self.q), 'Outra aba')
+        self.assertEqual(self.lancou, [])
+        pv.DONO = None
+
+    def test_o_que_deixa_edicao_e_so_do_dono(self):
+        so, sem = set(), set()
+        self.m.damage_map_ligar(SimpleNamespace(SEM_TRAVA=sem, SO_DONO=so))
+        self.assertEqual((so, sem), ({'damage_map_iniciar', 'damage_map_parar', 'damage_map_bateria'}, set(self.m.damage_map_rotas())))
+        with patch.object(sandbox, 'LOCAIS', {'127.0.0.1'}), patch.object(sandbox, '_chave', lambda: 'k'), patch.object(srv, 'SO_DONO', so):
+            self.assertIn('owner-only', sandbox.autoriza('damage_map_iniciar', {}, '127.0.0.1', {}))
+            self.assertIsNone(sandbox.autoriza('damage_map_iniciar', {}, '127.0.0.1', {'X-Pesos-Dono': 'k'}))
+            self.assertIsNone(sandbox.autoriza('damage_map_estado', {}, '127.0.0.1', {}))
+
+    @unittest.skipUnless(os.path.isdir(AMOSTRA), 'needs damage_map/samples')
+    def test_continuar(self):
+        d = self.rodada('r', [('partial-48-of-96.json', 'report.partial.json')], parada=True)
+        self.recusa(lambda: self.m.damage_map_r_iniciar(None, dict(self.q, continuar='nao-ha')), 'não está parada')
+        self.m.damage_map_r_iniciar(None, dict(self.q, continuar='r', evitar='blk.5.*'))
+        pasta, p = self.lancou[0]
+        self.assertEqual((pasta, p['defeitos'], p['alvos'], p['evitar'], p['parada']), (os.path.join(self.dm, 'runs', 'r'), 96, ['blk.*.attn_output.weight'], ['blk.5.*'], False))      # only do-not-touch and pace change
+        self.assertEqual(len(self.le(d + '/report.partial.json')['mutants']), 48)
+        self.mata()
+        self.rodada('outro', [('partial-48-of-96.json', 'report.partial.json')], modelo='outro.gguf')
+        self.recusa(lambda: self.m.damage_map_r_iniciar(None, dict(self.q, continuar='outro')), 'é do modelo outro.gguf')
+
+    @unittest.skipUnless(os.path.isdir(AMOSTRA), 'needs damage_map/samples')
+    def test_queda_da_maquina_vale_o_arquivo_mais_completo(self):
+        d = self.rodada('r', [('partial-48-of-96.json', 'report.partial.json.tmp')])
+        self.poe(d + '/report.partial.json', {'mutants': []})
+        self.m._dm_salvo_melhor(d)
+        self.assertEqual(len(self.le(d + '/report.partial.json')['mutants']), 48)
+        with open(d + '/report.partial.json.tmp', 'w') as f:
+            f.write('{"mutants": [')                                                                # half-finished write: does not count
+        self.m._dm_salvo_melhor(d)
+        self.assertEqual(len(self.le(d + '/report.partial.json')['mutants']), 48)
+
+    def test_nao_comecou_nao_deixa_pasta(self):
+        def falha(*a):
+            pv.fim('O programa não começou: x')
+        with patch.object(self.m, '_dm_lanca', falha):
+            self.recusa(lambda: self.m.damage_map_r_iniciar(None, self.q), 'não começou')
+        self.assertEqual(self.m._dm_rodadas(), [])
+
+    # ---- parar
+    def test_parar_com_tudo_devolvido(self):
+        i = self.m.damage_map_r_iniciar(None, self.q)['id']
+        r = self.m.damage_map_r_parar(None, {})
+        self.assertEqual((r['ok'], r['terminou'], r['sobrou'], r['aviso'], self.obreiro.poll() is None), (True, True, [], '', False))
+        self.assertTrue(self.le(os.path.join(self.dm, 'runs', i, 'pedido.json'))['parada'])
+        self.assertFalse(srv.TRAVA.locked())
+        self.recusa(lambda: self.m.damage_map_r_parar(None, {}), 'Nada em andamento')
+
+    def test_parar_e_sobrar_peso_estragado(self):
+        self.m.damage_map_r_iniciar(None, self.q)
+        n = self.nome(4)
+        self.s.est['editados'][n] = ['edicao carregada: lwkit_77']
+        r = self.m.damage_map_r_parar(None, {})
+        self.assertEqual((r['ok'], r['sobrou'], n in r['aviso'], 'Restaurar tudo' in r['aviso']), (False, [n], True, True))
+        self.assertEqual(self.m.damage_map_r_estado(None, {})['sobrou'], [n])                       # a tela segue avisando
+        self.s.est['editados'] = {n: ['celula [0,0,0] 1 -> 2']}
+        e = self.m.damage_map_r_estado(None, {})
+        self.assertEqual((e['sobrou'], e['editados']), ([], 1))                                     # an edit from another tab is not this one's fault
+
+    def test_parar_nao_espera_para_sempre(self):
+        self.m.damage_map_r_iniciar(None, self.q)
+        with patch.object(self.m, 'DM_ESPERA', .3), patch.object(os, 'kill', lambda *a: None):
+            r = self.m.damage_map_r_parar(None, {})
+        self.assertEqual((r['terminou'], 'ainda está devolvendo' in r['aviso']), (False, True))
+
+    # ---- baterias
+    def test_baterias(self):
+        r = self.m.damage_map_r_bateria(None, {'nome': 'Minha Bateria Rápida', 'texto': '{"prompt": "a", "expect": "b"}\n{"prompt": "c"}'})
+        self.assertEqual((r['nome'], r['perguntas'], len(self.le(self.dm + '/batteries/minha-bateria-rapida.json'))), ('minha-bateria-rapida', 1, 2))
+        for n, x, t in (('minha bateria rapida', '[{"prompt": "a", "expect": "b"}]', 'Já existe'), ('', '[]', 'nome'), ('n', '', 'vazia'), ('n', '[]', 'vazia'), ('n', '{oi', 'não é JSON'), ('n', '[1]', 'item 1'), ('n', '[{"prompt": "a", "expect": "b"}, {"expect": "b"}]', 'item 2'),
+                        ('n', '[{"prompt": "a"}]', 'Nenhum item'), ('n', '[{"prompt": "a", "expect": ""}]', 'não serve'), ('n', '[{"prompt": "a", "expect": []}]', 'não serve'), ('n', '[{"prompt": "a", "expect": ["x", {}]}]', 'não serve')):
+            self.recusa(lambda: self.m.damage_map_r_bateria(None, {'nome': n, 'texto': x}), t)
+        self.assertEqual(self.m._dm_bateria_le('[{"prompt": "a", "expect": 7}]'), [{'prompt': 'a', 'expect': 7}])
+
+    # ---- the real program, through the same worker.sh, on a toy model
+    def brinquedo(self, pasta, p):
+        """worker.sh as it goes to the machine, with only the engine swapped."""
+        for a in ('eval_mutation.py', 'lwkit'):
+            de, para = os.path.join(srv.AQUI, 'damage_map', a), os.path.join(self.dm, a)
+            if not os.path.exists(para):
+                (shutil.copytree if os.path.isdir(de) else shutil.copy)(de, para)
+        toy = os.path.join(self.dm, 'toy.gguf')
+        if not os.path.exists(toy):
+            subprocess.run([sys.executable, '-B', '-c', 'import sys; sys.path.insert(0, sys.argv[1]); from lwkit import engines; engines.make_toy(sys.argv[2])', self.dm, toy], check=True)
+        t = self.m._dm_comando(pasta, dict(p, alvos=['blk.*'], evitar=['blk.3.*']))
+        self.assertIn('panel:recover', t)
+        with open(os.path.join(pasta, 'worker.sh'), 'w', encoding='utf-8', newline='\n') as f:
+            f.write(t.replace('panel:recover', 'panel').replace('--engine panel', '--engine ' + 'toy:' + toy.replace('\\', '/')))
+        self.lancou.append((pasta, p))
+        self.obreiro = subprocess.Popen([shutil.which('sh') or '/bin/sh', os.path.join(pasta, 'worker.sh')], env=dict(os.environ, PYTHONUTF8='1'))
+
+    def baterias_de_brinquedo(self):
+        self.poe(self.dm + '/batteries/b.json', [{'prompt': x, 'expect': ['a', 'e', 'i', 'o', 'u'], 'group': 'g'} for x in ('egg', 'house')])
+        self.poe(self.dm + '/batteries/r.json', [{'prompt': f'{x} {y}', 'expect': ['egg', 'house', 'paris', 'blue', 'seven', 'dog', 'red', 'four'], 'group': y} for x in ('egg', 'seven', 'london') for y in ('cat', 'green')])
+
+    def test_programa_de_verdade_do_comeco_ao_fim(self):
+        self.baterias_de_brinquedo()
+        with patch.object(self.m, '_dm_lanca', self.brinquedo):
+            i = self.m.damage_map_r_iniciar(None, dict(self.q, bateria='b', referencia='r', defeitos='8'))['id']
+        self.obreiro.wait(90)
+        pasta = os.path.join(self.dm, 'runs', i)
+        log = open(pasta + '/worker.log', encoding='utf-8', errors='replace').read()
+        r = self.m.damage_map_r_estado(None, {})['rodada']
+        self.assertEqual((r['situacao'], r['relatorio']), ('pronta', True), log)
+        self.assertEqual(sorted(x for x in os.listdir(pasta) if 'partial' in x or 'journal' in x), [], log)
+        self.assertTrue(r['mapa']['celulas'] and all(3 not in l for l in r['mapa']['celulas'].values()))
+        self.assertEqual(r['veredito']['defeitos'] + r['veredito']['fora']['defeitos'], 8)
+
+    @unittest.skipUnless(os.path.isdir('/proc/self'), 'precisa de /proc e de sinais do Linux')
+    def test_programa_de_verdade_parar_e_continuar(self):
+        self.baterias_de_brinquedo()
+        with patch.object(self.m, '_dm_lanca', self.brinquedo), patch.object(self.m, '_dm_vivo', self.vivo_de_verdade):
+            q = dict(self.q, bateria='b', referencia='r', defeitos='20', trabalho='5', descanso='1')
+            i = self.m.damage_map_r_iniciar(None, q)['id']
+            pasta, t0 = os.path.join(self.dm, 'runs', i), time.time()
+            pid = self.m._dm_vivo(pasta)
+            self.assertTrue(pid and self.m._dm_vivo(self.dm + '/outra') is None)
+            threading.Thread(target=self.obreiro.wait, daemon=True).start()                         # without this it would become a zombie (on the machine systemd reaps it)
+            while not os.path.exists(pasta + '/report.partial.json') and self.m._dm_vivo(pasta) and time.time() - t0 < 60:
+                time.sleep(.002)
+            if self.m._dm_vivo(pasta):
+                self.m.damage_map_r_parar(None, {})
+                self.assertFalse(os.path.exists(pasta + '/report.journal'))
+            if not os.path.exists(pasta + '/report.json'):                                          # stopped midway: continues from what it already measured
+                antes = len(self.le(pasta + '/report.partial.json')['mutants'])
+                self.m.damage_map_r_iniciar(None, dict(q, continuar=i))
+                self.obreiro.wait(90)
+                self.assertIn(f'Continuing: {antes} of', open(pasta + '/worker.log', encoding='utf-8').read())
+            self.assertTrue(os.path.exists(pasta + '/report.json'), open(pasta + '/worker.log', encoding='utf-8').read())
+
+
+for _n in [n for n in dir(Metodos) if n.startswith('test_')]:        # those of the parent class already run there
+    setattr(MapaDeEstrago, _n, None)
+
+
+class CompararReparar(Metodos):
+    """Two toy GGUFs, the real compare program, and the copy into a fake memory holding the bytes of the loaded file."""
+    AT, SS = 'blk.{}.attn_output.weight', 'blk.{}.ssm_out.weight'
+
+    def setUp(self):
+        import importlib.util
+        super().setUp()
+        sp = importlib.util.spec_from_file_location('kit_gguf', os.path.join(srv.AQUI, 'diff_repair', 'lwkit', 'gguf_io.py'))
+        self.kit = importlib.util.module_from_spec(sp)
+        sp.loader.exec_module(self.kit)
+        self.dr, self.obreiro, self.lancou, self.vivo_de_verdade, self.lanca_de_verdade, self.ligado_de_verdade = self.pasta + '/dr', None, [], self.m._dm_vivo, self.m._dr_lanca, self.m._dr_ligado
+        shutil.copytree(os.path.join(srv.AQUI, 'diff_repair'), self.dr, ignore=shutil.ignore_patterns('runs', '__pycache__'))
+        for k, v in (('diff_repair_SRV', srv), ('DR_PASTA', self.dr), ('_dr_lanca', self.lanca), ('_dm_vivo', self.vivo), ('DM_PASTA', self.pasta + '/dm'), ('_modelos', self.lista), ('_dr_ligado', lambda s: self.ligado)):
+            p = patch.object(self.m, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+        p = patch.object(pv, 'nascimento', lambda pid: self.s.inicio if pid == self.s.pid else None)
+        p.start()
+        self.addCleanup(p.stop)
+        self.addCleanup(self.mata)
+        self.m.DR_JOB.update(rodando=False, passo='', pct=0, erro='', fim='', tipo='', aviso='', pulados=[])
+        self.m._DR_TABELAS.clear()
+        self.poe(self.pasta + '/evitar.json', {self.SS.format(2): 'x'})
+        self.poe(self.pasta + '/dm/batteries/b.json', [{'prompt': 'p1', 'expect': 'Ouro'}, {'prompt': 'p2', 'expect': ['zinco', 'ouro']}, {'prompt': 'solta'}])
+        self.A, self.B = self.arquivos()
+        self.arqs = [self.A, self.B]
+        self.carrega(self.B)
+
+    # ---- the two files
+    def tensores(self):
+        r = np.random.default_rng(7)
+        t = {'token_embd.weight': (r.standard_normal((96, 64)), 'F32')}
+        for c in range(4):
+            t[self.AT.format(c)] = (r.standard_normal((120, 64)), 'F32')
+            t[self.SS.format(c)] = (r.standard_normal((120, 64)), 'Q8_0')
+        t['output.weight'] = (r.standard_normal((96, 64)), 'F32')
+        return t
+
+    def arquivos(self):
+        t, r = self.tensores(), np.random.default_rng(8)
+        m = dict(t)
+        for c, f in ((0, .005), (1, .05), (2, .5)):                                                  # a single direction: small, medium and large
+            x = t[self.AT.format(c)][0]
+            d = np.outer(r.standard_normal(120), r.standard_normal(64))
+            m[self.AT.format(c)] = (x + d * f * np.linalg.norm(x) / np.linalg.norm(d), 'F32')
+        x = t[self.SS.format(1)][0].copy()
+        x[5] = -x[5]                                                                                 # one row
+        m[self.SS.format(1)] = (x, 'Q8_0')
+        m[self.SS.format(2)] = (t[self.SS.format(2)][0] * .7, 'Q8_0')                                # differs, but is in do-not-touch
+        m[self.SS.format(3)] = (t[self.SS.format(3)][0], 'F32')                                      # outro tipo
+        m['output.weight'] = (t['output.weight'][0] + .02 * r.standard_normal((96, 64)), 'F32')      # espalhada, fora das camadas
+        return self.kit.write_gguf(self.pasta + '/bom.gguf', t), self.kit.write_gguf(self.pasta + '/ruim.gguf', m)
+
+    def lista(self):
+        return [{'id': a, 'nome': os.path.basename(a)[:-5], 'gb': 0, 'tam': os.path.getsize(a)} for a in self.arqs]
+
+    def carrega(self, *partes, pid=1):
+        """The loaded model becomes this file: the memory with its bytes, everything clean."""
+        s = self.s
+        s.tensores, s.ende, dados = {n: t for p in partes for n, t in pv.ler_gguf(p).items()}, {}, b''
+        for n, t in s.tensores.items():
+            s.ende[n] = len(dados)
+            dados += pv.amostra_disco(t, 0, t['bytes'])
+        s.disco, s.modelo, s.pid, s.inicio = dados, partes[0], pid, str(pid)
+        s.mem.b[:] = dados
+        self.ligado = max(max(os.stat(p).st_mtime, os.stat(p).st_ctime) for p in partes)               # the engine started right after the last touch on the file
+        time.sleep(.02)
+        s.est = {'inicio': s.inicio, 'modelo': s.modelo, 'editados': {}, 'posse': {}, 'ende': s.ende}
+
+    def mem(self, n):
+        return self.s.mem.ler(self.s.ende[n], self.s.tensores[n]['bytes'])
+
+    def mexida(self, n):
+        return pv.difere(self.s, n) > 0
+
+    def do_arquivo(self, arq, n):
+        t = pv.ler_gguf(arq)[n]
+        return pv.amostra_disco(t, 0, t['bytes'])
+
+    # ---- the program, through the command line that goes in worker.sh
+    def lanca(self, pasta, a, b=None):
+        with open(os.path.join(pasta, 'worker.log'), 'wb') as log:
+            self.obreiro = subprocess.Popen(self.m.shlex.split(self.m._dr_comando(pasta, a, b).splitlines()[-1])[1:], stdout=log, stderr=log, env=dict(os.environ, PYTHONUTF8='1'))
+        self.lancou.append(pasta)
+
+    def vivo(self, pasta):
+        o = self.obreiro
+        return o.pid if o and self.lancou and os.path.basename(self.lancou[-1]) == os.path.basename(pasta) and o.poll() is None else None
+
+    def mata(self):
+        if self.obreiro:
+            if self.obreiro.poll() is None:
+                self.obreiro.kill()
+            self.obreiro.wait(10)
+
+    def compara(self, a=None, b=None):
+        r = self.m.diff_repair_r_comparar(None, {'original': a or self.A, 'modificado': b or self.B})
+        if not r['guardada']:
+            self.obreiro.wait(60)
+        return r['id']
+
+    def estado(self, **q):
+        r = self.m.diff_repair_r_estado(None, q)
+        json.dumps(r)                                                                                # has to fit in the route's JSON
+        return r
+
+    def linhas(self, **q):
+        return {l['nome']: l for l in self.estado(**q)['rodada']['mapa']['linhas']}
+
+    def acaba(self, erro=''):
+        for _ in range(3000):
+            if not self.m.DR_JOB['rodando']:
+                break
+            time.sleep(.005)
+        self.espera()
+        self.assertIn(erro, self.m.DR_JOB['erro']) if erro else self.assertEqual(self.m.DR_JOB['erro'], '')
+
+    def faz(self, rota, q=None, erro=''):
+        r = getattr(self.m, 'diff_repair_r_' + rota)(None, q or {})
+        self.acaba(erro)
+        return r
+
+    COPIAVEIS = {'blk.0.attn_output.weight', 'blk.1.attn_output.weight', 'blk.2.attn_output.weight', 'blk.1.ssm_out.weight', 'output.weight'}
+
+    # ---- comparar
+    def test_programa_de_verdade_e_o_mapa(self):
+        with open(self.pasta + '/ficou-igual', 'wb') as f:
+            f.write(bytes(self.s.mem.b))
+        self.assertIsNone(self.estado()['rodada'])
+        i = self.compara()
+        self.assertEqual(sorted(os.listdir(os.path.join(self.dr, 'runs', i))), ['pedido.json', 'plan.json', 'report.json', 'worker.log'])
+        e = self.estado()
+        r, L = e['rodada'], self.linhas()
+        self.assertEqual((r['situacao'], r['carregado'], r['velha'], r['copiados'], r['faltam'], e['viva'], pv.DONO), ('pronta', 'modificado', False, 0, 5, None, None))
+        self.assertEqual({n: (l['nivel'], l['forma']) for n, l in L.items()}, {self.AT.format(0): ('p', 'direcao'), self.AT.format(1): ('m', 'direcao'), self.AT.format(2): ('g', 'direcao'), self.SS.format(1): ('g', 'linhas'),
+                                                                               self.SS.format(2): ('g', 'espalhada'), self.SS.format(3): ('x', ''), 'output.weight': ('m', 'espalhada')})
+        self.assertAlmostEqual(L[self.AT.format(2)]['tam'], .5, 2)
+        self.assertEqual((L[self.SS.format(1)]['linhas'], L['output.weight']['camada'], L[self.SS.format(3)]['tipos']), ([1, 120], -1, ['Q8_0', 'F32']))
+        self.assertEqual({n: l['nao'] for n, l in L.items() if l['nao']}, {self.SS.format(2): 'está em “não tocar”', self.SS.format(3): 'o tipo é diferente nos dois arquivos'})
+        M = r['mapa']
+        self.assertEqual((M['camadas'], M['existe']), (4, {'attn_output.weight': [0, 1, 2, 3], 'ssm_out.weight': [0, 1, 2, 3]}))
+        self.assertEqual((M['frase'], M['baixo'][-1]), ('7 de 10 tensores diferem, em 4 camadas.', '1 tensor difere e não pode ser copiado (tipo ou tamanho diferente nos dois arquivos).'))
+        self.assertEqual((M['linhas'][0]['nome'] in (self.AT.format(2), self.SS.format(2)), M['linhas'][-1]['nome']), (True, self.SS.format(3)))      # from largest to smallest, the ones without a measurement last
+        self.assertTrue(self.s.igual())
+        # the same two files again: opens the stored one
+        self.assertEqual((self.m.diff_repair_r_comparar(None, {'original': self.A, 'modificado': self.B}), len(self.lancou)), ({'ok': True, 'id': i, 'guardada': True}, 1))
+
+    def test_arquivos_iguais(self):
+        c = self.pasta + '/copia.gguf'
+        shutil.copy(self.B, c)
+        self.arqs.append(c)
+        self.compara(self.B, c)
+        r = self.estado()['rodada']
+        self.assertEqual((r['mapa']['frase'], r['mapa']['linhas']), ('Os dois arquivos têm os mesmos pesos.', []))
+        self.recusa(lambda: self.m.diff_repair_r_copiar(None, {'id': r['id'], 'tudo': 1}), 'Não sobrou tensor')
+        self.recusa(lambda: self.m.diff_repair_r_salvar(None, {'id': r['id']}), 'Não há diferença')
+
+    def test_frases(self):
+        def rep(*ts, total=476):
+            cheio = [dict({'type': 'F32', 'bytes': 4, 'dims': [2, 2]}, **t) for t in ts]
+            return {'tensors': cheio + [{'name': f'z{k}', 'status': 'same'} for k in range(total - len(ts))]}, [self.m._dr_linha(t) for t in cheio]
+        dif = lambda n, hint, d, s='changed': {'name': n, 'status': s, 'change': {'measured': True, 'relative': .1, 'delta_norm': d, 'elements_changed': 1, 'hint': hint}}
+        f = lambda *a, **k: self.m._dr_frases(*rep(*a, **k))
+        self.assertEqual(f(dif('blk.1.a', 'low rank', 3), dif('blk.1.b', 'few rows', 1), total=2476), ('2 de 2.476 tensores diferem, em 1 camada.', ['A maior parte da diferença tem a forma de uma direção só.']))
+        self.assertEqual(f(dif('blk.1.a', 'few rows', 3)), ('1 de 476 tensores difere, em 1 camada.', ['A maior parte da diferença está em poucas linhas.']))
+        self.assertEqual(f(dif('output.weight', 'spread over the tensor', 3)), ('1 de 476 tensores difere, fora das camadas.', ['A maior parte da diferença está espalhada pelos tensores.']))
+        self.assertEqual(f(dif('blk.1.a', 'low rank', 1), dif('blk.2.a', 'few rows', 1))[1], [])       # tie: no shape takes the larger share
+        so = f({'name': 'blk.1.a', 'status': 'only_in_base'}, {'name': 'blk.3.a', 'status': 'shape_differs', 'base_type': 'F32', 'variant_type': 'F32'})
+        self.assertEqual(so, ('2 de 476 tensores diferem, em 2 camadas.', ['2 tensores diferem e não podem ser copiados (tipo ou tamanho diferente, ou só existe em um dos arquivos).']))
+        self.assertEqual(self.m._dr_linha({'name': 'a', 'status': 'changed', 'type': 'IQ4_NL', 'bytes': 1, 'change': {'measured': False, 'note': 'x'}})['nivel'], 'n')
+        self.assertEqual(self.m._dr_linha(dict(dif('a', 'low rank', 1), type='F32', bytes=1, change=dict(dif('a', 'x', 1)['change'], relative=None)))['nivel'], 'g')
+
+    def test_qual_esta_carregado(self):
+        self.compara()
+        self.assertEqual(([m['carregado'] for m in self.estado()['modelos']], self.estado()['rodada']['carregado']), ([False, True], 'modificado'))
+        self.carrega(self.A)
+        self.assertEqual(self.estado()['rodada']['carregado'], 'original')
+        outro = self.kit.write_gguf(self.pasta + '/outro.gguf', self.tensores())
+        self.carrega(outro)
+        r = self.estado()
+        self.assertEqual((r['rodada']['carregado'], [m['nome'] for m in r['modelos'] if m['carregado']], r['rodada']['medidas']), (None, ['outro'], None))      # outside the known folders, but it is the one being served
+        for rota, q in (('copiar', {'tudo': 1}), ('medir', {'bateria': 'b'}), ('salvar', {})):
+            self.recusa(lambda: getattr(self.m, 'diff_repair_r_' + rota)(None, dict(q, id=r['rodada']['id'])), 'não é nenhum dos dois')
+        with patch.object(srv, 'sessao', side_effect=SystemExit(1)):                                 # no engine running
+            self.assertIsNone(self.estado()['rodada']['carregado'])
+
+    def test_modelo_dividido(self):
+        t, m = self.tensores(), self.kit.read_gguf(self.B)['tensors']
+        nomes, partes = list(t), []
+        for k in range(3):                                                                           # the first part has only the header, as in the real files
+            partes.append(self.kit.write_gguf(f'{self.pasta}/div-0000{k + 1}-of-00003.gguf', {n: t[n] for n in (nomes[k - 1::2] if k else [])}, {'split.count': 3, 'split.no': k}))
+        self.arqs.append(partes[0])
+        self.carrega(*partes[1:])
+        self.compara(partes[0], self.B)
+        r = self.estado()['rodada']
+        self.assertEqual((r['carregado'], len(r['mapa']['linhas']), len(m)), ('original', 7, 10))
+        n = self.AT.format(2)
+        self.faz('copiar', {'id': r['id'], 'tensor': n})
+        self.assertEqual(self.mem(n), self.do_arquivo(self.B, n))
+        os.utime(partes[2], (1, 1))                                                                  # touching any part invalidates it
+        self.assertTrue(self.estado()['rodada']['velha'])
+        import gc
+        gc.collect()                                                                                 # pv.ler_gguf keeps the file open until garbage collection, and Windows does not delete an open file
+        os.remove(partes[2])
+        self.assertTrue(self.estado()['rodada']['velha'])
+        self.recusa(lambda: self.m.diff_repair_r_comparar(None, {'original': partes[0], 'modificado': self.B}), 'não pôde ser lido', 'div-00003')
+
+    def test_recusas_ao_comparar(self):
+        c = lambda a, b: lambda: self.m.diff_repair_r_comparar(None, {'original': a, 'modificado': b})
+        self.recusa(c('', self.B), 'Escolha o arquivo original')
+        self.recusa(c(self.A, '/etc/passwd'), 'Escolha o arquivo modificado')
+        self.recusa(c(self.A, self.A), 'dois arquivos diferentes')
+        self.assertEqual((self.lancou, os.path.exists(self.dr + '/runs')), ([], False))
+        with patch.object(self.m, '_dr_lanca', lambda *a: pv.fim('O programa não começou: x')):
+            self.recusa(c(self.A, self.B), 'não começou')
+        self.assertEqual(self.m._dr_comparacoes(), [])
+        with open(self.A, 'r+b') as f:                                                               # arquivo pela metade
+            f.truncate(os.path.getsize(self.A) // 2)
+        try:
+            self.compara()
+        except SystemExit as e:                                                                      # ended before being seen running: the refusal already says why
+            self.assertIn('shorter', e.msg)
+        with patch.object(self.m.time, 'time', lambda t=time.time() + 60: t):
+            self.assertIn('shorter', self.estado()['falha'])
+
+    def test_uma_por_vez_e_parar(self):
+        r = np.random.default_rng(1)
+        g = {f'blk.{k}.a.weight': (r.standard_normal((900, 896)), 'F32') for k in range(12)}
+        a, b = self.kit.write_gguf(self.pasta + '/ga.gguf', g), self.kit.write_gguf(self.pasta + '/gb.gguf', {n: (x * 1.1 + .1 * r.standard_normal(x.shape), t) for n, (x, t) in g.items()})
+        self.arqs += [a, b]
+        i, t0 = self.m.diff_repair_r_comparar(None, {'original': a, 'modificado': b})['id'], time.time()
+        while time.time() - t0 < 60 and not (self.estado()['rodada'].get('andamento') or {}).get('feitos'):
+            time.sleep(.02)
+        e = self.estado()
+        self.assertEqual((e['viva'], e['rodada']['andamento']['total'], e['rodada']['mapa']), (i, 12, None))
+        self.recusa(lambda: self.m.diff_repair_r_comparar(None, {'original': self.A, 'modificado': self.B}), 'Já há uma comparação')
+        self.assertEqual(self.m.diff_repair_r_parar(None, {}), {'ok': True})
+        self.assertFalse(os.path.exists(os.path.join(self.dr, 'runs', i)))
+        self.recusa(lambda: self.m.diff_repair_r_parar(None, {}), 'Nada em andamento')
+        self.assertIsNone(self.estado()['rodada'])
+
+    # ---- scan for damage without the original
+    def familia(self, nome, n=8, forma=(96, 256), extra=None, semente=5, **mexe):
+        """A file with attn_q in n layers; mexe = {'c3': function} damages layer 3."""
+        r = np.random.default_rng(semente)
+        t = {f'blk.{c}.attn_q.weight': (r.standard_normal(forma), 'F32') for c in range(n)}
+        for c, f in mexe.items():
+            k = f'blk.{c[1:]}.attn_q.weight'
+            t[k] = (f(t[k][0]), 'F32')
+        a = self.kit.write_gguf(f'{self.pasta}/{nome}.gguf', dict(t, **(extra or {})))
+        self.arqs.append(a)
+        return a
+
+    def procura(self, a):
+        r = self.m.diff_repair_r_procurar(None, {'modificado': a})
+        if not r['guardada']:
+            self.obreiro.wait(60)
+        return r['id']
+
+    def test_procura_acha_o_tensor_zerado(self):
+        extra = {f'blk.{c}.ffn_up_exps.weight': (np.ones((2, 4, 32)), 'F32') for c in range(8)}
+        extra.update({'blk.8.attn_q.weight': (np.ones((8, 32)), 'F32'), 'output.weight': (np.ones((8, 32)), 'F32')})
+        a = self.familia('zerado', extra=extra, c3=np.zeros_like, c5=lambda x: np.where(x == x[0, 0], np.nan, x))
+        antes = bytes(self.s.mem.b)
+        i = self.procura(a)
+        self.assertEqual(sorted(os.listdir(self.m._dr_runs(i))), ['procura.json', 'report.json', 'worker.log'])
+        e = self.estado()
+        R = e['rodada']
+        A = R['achados']
+        self.assertEqual((R['id'], R['busca'], R['situacao'], R['modificado'], R['mapa'], R['carregado'], e['viva']), (i, True, 'pronta', {'nome': 'zerado', 'id': a}, None, None, None))
+        self.assertEqual((A['frase'], A['limite'], A['camadas'], [f['nome'] for f in A['familias']]), ('2 tensores suspeitos em 8 examinados.', 6, 9, ['attn_q']))
+        L = {l['camada']: l for l in A['familias'][0]['linhas']}
+        self.assertEqual([c for c in L if L[c]['suspeito']], [3, 5])
+        self.assertGreater(L[3]['nota'], 50)
+        self.assertEqual((L[5]['nota'], L[5]['sinal'], L[8]['nao'], L[8]['suspeito']), (None, 'not_finite', 'o tamanho é diferente do resto da família', False))
+        self.assertEqual({f['porque']: (f['quantos'], f['tipos']) for f in A['fora']}, {'3 dimensões (especialistas)': (8, ['ffn_up_exps']), 'o tamanho é diferente do resto da família': (1, ['attn_q']),
+                                                                                         'fora das camadas: não há irmãos para comparar': (1, ['output.weight'])})
+        self.assertEqual((bytes(self.s.mem.b) == antes, pv.DONO), (True, None))
+        self.assertEqual(self.m.diff_repair_r_procurar(None, {'modificado': a}), {'ok': True, 'id': i, 'guardada': True})
+        os.utime(a, (5, 5))                                                                          # changed: the stored one gets marked, and scanning again runs
+        self.assertTrue(self.estado()['rodada']['velha'])
+        self.assertNotEqual(self.procura(a), i)
+
+    def test_procura_num_arquivo_sao_ou_sem_familia(self):
+        self.procura(self.familia('sao'))
+        self.assertEqual(self.estado()['rodada']['achados']['frase'], 'Nenhum tensor suspeito em 8 examinados.')
+        self.assertEqual(self.m._dr_porque_fora({'why': 'only 4 usable layers; 5 are needed', 'dims': [2, 2]}), 'a família tem só 4 camadas que dá para comparar, e são precisas 5')
+        self.procura(self.A)                                                                         # only 4 layers per family: nothing to say, which is not "no suspects"
+        A = self.estado()['rodada']['achados']
+        self.assertEqual((A['frase'], A['familias'], sum(f['quantos'] for f in A['fora'])), ('Nenhum tensor pôde ser examinado neste arquivo.', [], 10))
+
+    def test_procura_familia_com_dois_tipos(self):
+        r = np.random.default_rng(6)
+        x = lambda c: r.standard_normal((96, 256)) * (c != 3)
+        t = {f'blk.{c}.ffn_down.weight': (x(c), 'F16' if c % 2 else 'Q8_0') for c in range(12)}
+        t.update({f'blk.{c}.attn_q.weight': (x(9), 'F16' if c < 2 else 'Q8_0') for c in range(12)})
+        t['blk.12.ffn_down.weight'] = (x(9), 'F32')
+        a = self.kit.write_gguf(self.pasta + '/misto.gguf', t)
+        self.arqs.append(a)
+        self.procura(a)
+        A = self.estado()['rodada']['achados']
+        L = {f['nome']: {l['camada']: l for l in f['linhas']} for f in A['familias']}
+        self.assertEqual({n: sorted(ls) for n, ls in L.items()}, {'ffn_down · F16': [1, 3, 5, 7, 9, 11], 'ffn_down · Q8_0': [0, 2, 4, 6, 8, 10], 'attn_q': list(range(12))})
+        self.assertEqual((list(L)[0], [c for c, l in L['ffn_down · F16'].items() if l['suspeito']]), ('ffn_down · F16', [3]))
+        dois = 'só 2 camadas com o tipo F16 na família, e são precisas 5'
+        self.assertEqual([c for c, l in L['attn_q'].items() if l['nao'] == dois], [0, 1])
+        self.assertEqual({f['porque']: (f['quantos'], f['tipos']) for f in A['fora']}, {dois: (2, ['attn_q']), 'só 1 camada com o tipo F32 na família, e são precisas 5': (1, ['ffn_down'])})
+
+    def test_procura_modelo_dividido(self):
+        r = np.random.default_rng(3)
+        t = {f'blk.{c}.attn_q.weight': (r.standard_normal((64, 64)) * (c != 4), 'F32') for c in range(8)}
+        ps = [self.kit.write_gguf(f'{self.pasta}/p-0000{k + 1}-of-00002.gguf', dict(list(t.items())[k::2]), {'split.count': 2}) for k in range(2)]
+        self.arqs.append(ps[0])
+        self.procura(ps[0])
+        self.assertEqual(self.estado()['rodada']['achados']['frase'], '1 tensor suspeito em 8 examinados.')
+
+    def test_recusas_ao_procurar(self):
+        p = lambda a: lambda: self.m.diff_repair_r_procurar(None, {'modificado': a} if a else {})
+        self.recusa(p(None), 'Escolha o arquivo modificado')
+        self.recusa(p('/etc/passwd'), 'Escolha o arquivo modificado')
+        self.m.DR_JOB['rodando'] = True
+        self.recusa(p(self.A), 'Espere terminar')
+        self.m.DR_JOB['rodando'] = False
+        self.assertEqual((self.lancou, os.path.exists(self.dr + '/runs')), ([], False))
+        with patch.object(self.m, '_dr_lanca', lambda *a: pv.fim('O programa não começou: x')):
+            self.recusa(p(self.A), 'não começou')
+        self.assertEqual(self.m._dr_comparacoes(), [])
+        a = self.familia('metade')
+        with open(a, 'r+b') as f:
+            f.truncate(os.path.getsize(a) // 2)
+        try:
+            self.procura(a)
+        except SystemExit as e:
+            self.assertIn('shorter', e.msg)
+        with patch.object(self.m.time, 'time', lambda t=time.time() + 60: t):
+            e = self.estado()
+        self.assertIn('shorter', e['falha'])
+        self.assertTrue(e['falha_busca'])
+
+    def test_procura_e_comparacao_uma_por_vez_e_parar(self):
+        a = self.familia('grande', 24, (900, 896))
+        i = self.m.diff_repair_r_procurar(None, {'modificado': a})['id']
+        e = self.estado()
+        self.assertEqual((e['viva'], e['rodada']['busca'], e['rodada']['achados']), (i, True, None))
+        self.recusa(lambda: self.m.diff_repair_r_comparar(None, {'original': self.A, 'modificado': self.B}), 'Já há uma procura')
+        self.recusa(lambda: self.m.diff_repair_r_procurar(None, {'modificado': self.A}), 'Já há uma procura')
+        self.assertEqual(self.m.diff_repair_r_parar(None, {}), {'ok': True})
+        self.assertIsNotNone(self.obreiro.poll())
+        self.assertEqual((os.path.exists(self.m._dr_runs(i)), self.estado()['rodada']), (False, None))
+        g = self.kit.write_gguf(self.pasta + '/g2.gguf', {f'blk.{k}.a.weight': (np.random.default_rng(k).standard_normal((900, 896)), 'F32') for k in range(12)})
+        self.arqs.append(g)
+        self.m.diff_repair_r_comparar(None, {'original': a, 'modificado': g})
+        self.recusa(lambda: self.m.diff_repair_r_procurar(None, {'modificado': self.A}), 'Já há uma comparação')
+        self.m.diff_repair_r_parar(None, {})
+
+    def test_andamento_da_procura(self):
+        d = self.pasta + '/reg'
+        os.makedirs(d)
+        with open(d + '/worker.log', 'w') as f:
+            f.write('0 of 90 tensors examined (0.0% of the bytes)\n40 of 90 tensors examined (31.5% of the bytes)\n')
+        self.assertEqual(self.m._dr_andamento(d), {'feitos': 40, 'total': 90, 'pct': 31.5, 'erro': ''})
+
+    def test_procura_nao_copia_nao_mede_nao_guarda(self):
+        c = self.compara()
+        os.rename(self.m._dr_runs(c), self.m._dr_runs('2026-01-01-000000'))
+        self.faz('copiar', {'id': '2026-01-01-000000', 'camada': 2})
+        i = self.procura(self.B)                                                                     # o proprio arquivo carregado
+        for rota, q in (('copiar', {'tudo': 1}), ('medir', {'bateria': 'b'}), ('salvar', {}), ('salvar', {'aproveita': 1})):
+            self.recusa(lambda: getattr(self.m, 'diff_repair_r_' + rota)(None, dict(q, id=i)), 'olhou um arquivo só')
+        e = self.estado(id=i)
+        self.assertEqual((e['rodada']['id'], 'copiados' in e['rodada'], 'medidas' in e['rodada'], e['nossos']), (i, False, False, 1))
+        self.assertEqual({r['id']: (r['busca'], r['original']) for r in e['comparacoes']}, {i: (True, None), '2026-01-01-000000': (False, 'bom')})
+        self.assertEqual(self.estado()['rodada']['id'], '2026-01-01-000000')                         # with no request, the comparison the copied tensors came from
+        self.faz('desfazer')                                                                         # and undo still works
+        self.assertTrue(self.s.igual())
+        self.assertEqual(self.estado()['rodada']['id'], i)
+
+    @unittest.skipUnless(os.path.isdir('/proc/self'), 'precisa de /proc')
+    def test_worker_sh_de_verdade(self):
+        def lanca(pasta, a, b=None):
+            with open(pasta + '/worker.sh', 'w') as f:
+                f.write(self.m._dr_comando(pasta, a, b))
+            self.obreiro = subprocess.Popen(['/bin/sh', pasta + '/worker.sh'])
+            threading.Thread(target=self.obreiro.wait, daemon=True).start()
+        with patch.object(self.m, '_dr_lanca', lanca), patch.object(self.m, '_dm_vivo', self.vivo_de_verdade):
+            i, t0 = self.m.diff_repair_r_comparar(None, {'original': self.A, 'modificado': self.B})['id'], time.time()
+            while self.m._dm_vivo(self.m._dr_runs(i)) and time.time() - t0 < 60:
+                time.sleep(.02)
+            self.assertEqual((self.estado()['rodada']['situacao'], self.m._dr_andamento(self.m._dr_runs(i))['feitos']), ('pronta', 10))
+            i, t0 = self.m.diff_repair_r_procurar(None, {'modificado': self.familia('zerado', c3=np.zeros_like)})['id'], time.time()
+            while self.m._dm_vivo(self.m._dr_runs(i)) and time.time() - t0 < 60:
+                time.sleep(.02)
+            self.assertEqual(self.estado(id=i)['rodada']['achados']['frase'], '1 tensor suspeito em 8 examinados.')
+
+    def test_servico_com_a_vez_mais_baixa(self):
+        d = self.pasta + '/l'
+        os.makedirs(d)
+        with patch.object(self.m.subprocess, 'run', return_value=SimpleNamespace(returncode=0, stderr='')) as run:
+            self.lanca_de_verdade(d, 'a b.gguf', '$(x).gguf')
+        c = run.call_args[0][0]
+        self.assertEqual((c[0], '--unit=live-weights-compare-repair' in c, 'Nice=15' in c, c[-2:]), ('systemd-run', True, True, ['/bin/sh', os.path.join(d, 'worker.sh')]))
+        t = open(d + '/worker.sh', encoding='utf-8').read()
+        self.assertIn("'a b.gguf' '$(x).gguf' --out", t)
+        for x in ('OMP', 'OPENBLAS', 'MKL'):
+            self.assertIn(f'--setenv={x}_NUM_THREADS=4', c)
+        with patch.object(self.m.subprocess, 'run', return_value=SimpleNamespace(returncode=0, stderr='')) as run:
+            self.lanca_de_verdade(d, 'm-00001-of-00002.gguf')                                        # the scan: the same service, with all the parts
+        self.assertEqual(run.call_args[0][0], c)
+        t = open(d + '/worker.sh', encoding='utf-8').read()
+        self.assertIn('repair_equation.py', t)
+        self.assertIn('m-00001-of-00002.gguf m-00002-of-00002.gguf --scan --out', t)
+        with patch.object(self.m.subprocess, 'run', return_value=SimpleNamespace(returncode=1, stderr='nao deu')):
+            self.recusa(lambda: self.lanca_de_verdade(d, 'a', 'b'), 'nao deu')
+
+    # ---- copiar
+    def test_copia_um_a_camada_tudo_e_desfaz(self):
+        i, n = self.compara(), self.AT.format(1)
+        self.faz('copiar', {'id': i, 'tensor': n})
+        self.assertEqual((self.mem(n), list(self.s.est['editados']), list(self.s.est['posse'][n])), (self.do_arquivo(self.A, n), [n], ['Reparo']))
+        l = self.linhas()[n]
+        self.assertRegex(l['copiado'], r'^\d\d:\d\d$')
+        self.recusa(lambda: self.m.diff_repair_r_copiar(None, {'id': i, 'tensor': n}), 'já foi copiado')
+        self.faz('copiar', {'id': i, 'camada': 1})
+        self.assertEqual(set(self.s.est['editados']), {n, self.SS.format(1)})
+        self.faz('copiar', {'id': i, 'tudo': 1})
+        self.assertEqual(set(self.s.est['editados']), self.COPIAVEIS)
+        for n in self.s.tensores:                                                                    # the copied ones are the original; the rest was not even touched
+            self.assertEqual(self.mem(n), self.do_arquivo(self.A if n in self.COPIAVEIS else self.B, n), n)
+        e = self.estado()
+        self.assertEqual((e['nossos'], e['rodada']['copiados'], e['rodada']['faltam'], e['job']['tipo']), (5, 5, 0, 'copiar'))
+        self.recusa(lambda: self.m.diff_repair_r_copiar(None, {'id': i, 'tudo': 1}), 'Não sobrou')
+        self.faz('desfazer', {'tensor': 'output.weight'})
+        self.assertEqual((self.mem('output.weight'), len(self.s.est['editados'])), (self.do_arquivo(self.B, 'output.weight'), 4))
+        self.faz('desfazer')
+        self.assertTrue(self.s.igual())
+        self.assertEqual((self.s.est['editados'], self.s.est['posse'], self.s.est['diff_repair'], self.estado()['nossos']), ({}, {}, {}, 0))
+        self.recusa(lambda: self.m.diff_repair_r_desfazer(None, {}), 'nada copiado')
+
+    def test_com_o_original_carregado_poe_o_dano(self):
+        self.carrega(self.A)
+        i, n = self.compara(), self.SS.format(1)
+        self.faz('copiar', {'id': i, 'tensor': n})
+        self.assertEqual((self.mem(n), 'copiado do modificado' in self.s.est['editados'][n][0]), (self.do_arquivo(self.B, n), True))
+        self.faz('salvar', {'id': i})
+        self.assertRegex(self.estado()['rodada']['salva']['nome'], r'^dano-bom-\d{8}-\d{6}$')
+
+    def test_recusas_ao_copiar(self):
+        i = self.compara()
+        c = lambda **q: lambda: self.m.diff_repair_r_copiar(None, dict({'id': i}, **q))
+        self.recusa(c(tensor=self.SS.format(2)), 'está em “não tocar”')
+        self.recusa(c(tensor=self.SS.format(3)), 'o tipo é diferente')
+        self.recusa(c(tensor=self.AT.format(3)), 'não difere')
+        self.recusa(c(), 'Diga o que copiar')
+        self.recusa(c(camada=3), 'Não sobrou')
+        self.recusa(c(id='nao-ha', tudo=1), 'não está guardada')
+        n = self.AT.format(0)
+        end = self.s.ende.pop(n)
+        self.recusa(c(tensor=n), 'não alcança')
+        self.s.ende[n] = end
+        with patch.object(srv, 'EFEITO', {'attn_output.weight': False}):
+            self.recusa(c(tensor=n), 'o motor não usa')
+        pv.pegar('Outra aba', 'medindo')
+        self.recusa(c(tudo=1), 'Outra aba')
+        self.assertIn('Outra aba', self.estado()['ocupado'])
+        pv.DONO = None
+        pv.tomar(self.s, 'Editor', n)
+        self.s.marcar(n, 'celula')
+        self.recusa(c(tensor=n), 'editado por Editor')
+        self.s.est.update(editados={}, posse={})
+        self.assertTrue(self.s.igual())
+        os.utime(self.A, (5, 5))
+        self.recusa(c(tudo=1), 'Compare de novo')
+        self.assertTrue(self.estado()['rodada']['velha'])
+
+    def test_desfazer_vale_com_a_comparacao_velha(self):
+        self.faz('copiar', {'id': self.compara(), 'tudo': 1})
+        os.utime(self.A, (5, 5))
+        self.assertEqual(self.estado()['nossos'], 5)
+        self.faz('desfazer')
+        self.assertTrue(self.s.igual())
+
+    def test_so_desfaz_o_que_e_seu(self):
+        n = self.AT.format(3)
+        pv.tomar(self.s, 'Editor', n)
+        self.s.mem.gravar(self.s.ende[n], b'\1\2\3\4')
+        self.s.marcar(n, 'celula')
+        self.faz('copiar', {'id': self.compara(), 'camada': 2})
+        self.faz('desfazer')
+        self.assertEqual((list(self.s.est['editados']), self.mem(n)[:4]), ([n], b'\1\2\3\4'))
+
+    def test_restaurar_no_editor_conta_aqui(self):
+        i = self.compara()
+        self.faz('copiar', {'id': i, 'tudo': 1})
+        srv.a_restaurar(self.s, {'t': 'tudo'})
+        e = self.estado()
+        self.assertEqual((self.s.igual(), e['nossos'], e['rodada']['copiados'], e['rodada']['faltam']), (True, 0, 0, 5))
+
+    def test_parar_no_meio_da_copia(self):
+        i, real, feitos = self.compara(), self.m._dr_poe, []
+
+        def poe(s, n, *a):
+            real(s, n, *a)
+            feitos.append(n)
+            if len(feitos) == 2:
+                self.m.diff_repair_r_parar(None, {})
+        with patch.object(self.m, '_dr_poe', poe):
+            self.faz('copiar', {'id': i, 'tudo': 1})
+        self.assertEqual((set(self.s.est['editados']), len(feitos), self.m.DR_JOB['aviso']), (set(feitos), 2, 'Parado. O que já foi copiado continua copiado.'))
+        for n in self.COPIAVEIS:
+            self.assertEqual(self.mem(n), self.do_arquivo(self.A if n in feitos else self.B, n))
+        self.assertEqual(sorted(feitos), feitos)                                                     # from the first layer to the last
+        self.faz('desfazer')
+        self.assertTrue(self.s.igual())
+
+    def test_escrita_que_nao_pega_devolve_o_tensor(self):
+        i, n, real = self.compara(), self.AT.format(2), self.s.mem.gravar
+        vez = []
+
+        def gravar(end, dados):
+            vez.append(1)
+            real(end, bytes(dados)[:-4] + b'\0\0\0\0' if len(vez) == 1 else dados)
+        with patch.object(self.s.mem, 'gravar', gravar):
+            self.faz('copiar', {'id': i, 'tensor': n}, erro='não ficou igual')
+        self.assertTrue(self.s.igual() and not self.s.est['editados'] and not self.s.est.get('diff_repair'))
+        with patch.object(self.s.mem, 'gravar', lambda *a: pv.fim('Este llama.cpp usa o arquivo')):  # nem comeca a escrever: a marca sai
+            self.faz('copiar', {'id': i, 'tensor': n}, erro='Este llama.cpp')
+        self.assertEqual(self.s.est['editados'], {})
+        self.s.mem.b[self.s.ende[n] + 9000] ^= 1                                                     # memory that already differed from the file, in a spot the pv.confere samples do not look at
+        self.faz('copiar', {'id': i, 'tensor': n}, erro='não confere')
+
+    # ---- what the 26/12 review found
+    def test_copia_pela_metade_nao_parece_inteira(self):
+        """Copied, restored in the Weight editor, copied again and the panel died midway: the record of the first copy does not count for the second."""
+        i, n, real, foto = self.compara(), self.AT.format(2), self.s.mem.gravar, {}
+        self.faz('copiar', {'id': i, 'tensor': n})
+        srv.a_restaurar(self.s, {'t': 'tudo'})
+
+        def gravar(end, d):
+            if not foto:
+                real(end, bytes(d)[:len(d) // 2])
+                foto.update(est=self.le(self.s.arq_estado), mem=bytes(self.s.mem.b))                 # what is left on disk and in memory
+            real(end, d)
+        with patch.object(self.s.mem, 'gravar', gravar):
+            self.faz('copiar', {'id': i, 'tensor': n})
+        self.s.est, self.s.mem.b[:] = foto['est'], foto['mem']
+        l = self.linhas()[n]
+        self.assertEqual((l['copiado'], 'parou no meio' in l['nao'], self.estado()['nossos']), ('', True, 1))
+        self.faz('desfazer')
+        self.assertTrue(self.s.igual())
+
+    def test_arquivo_carregado_trocado_depois_da_carga(self):
+        i, n = self.compara(), self.AT.format(1)
+        self.faz('copiar', {'id': i, 'tensor': n})
+        shutil.copy(self.B, self.B + '.n')
+        import gc
+        gc.collect()
+        os.replace(self.B + '.n', self.B)
+        os.utime(self.B)                                                                             # on Linux ctime would be enough; on Windows it is the creation date
+        e, antes = self.estado(), bytes(self.s.mem.b)
+        self.assertEqual((e['trocado'], [m['nome'] for m in e['modelos'] if m['carregado']], e['nossos']), (True, [], 1))
+        self.recusa(lambda: self.m.diff_repair_r_desfazer(None, {}), 'não há de onde devolver')      # restoring would put in the bytes of the new file
+        j = self.compara()
+        self.assertIsNone(self.estado(id=j)['rodada']['carregado'])
+        for rota, q in (('copiar', {'tudo': 1}), ('salvar', {}), ('medir', {'bateria': 'b'})):
+            self.recusa(lambda: getattr(self.m, 'diff_repair_r_' + rota)(None, dict(q, id=j)), 'mudou no disco depois da carga')
+        self.assertEqual(bytes(self.s.mem.b), antes)
+
+    @unittest.skipUnless(os.path.isdir('/proc/self'), 'precisa de /proc')
+    def test_hora_em_que_o_motor_comecou(self):
+        t = self.ligado_de_verdade(SimpleNamespace(pid=os.getpid()))                                  # these tests started seconds ago, never in the future beyond the tolerance
+        self.assertTrue(time.time() - 3600 < t < time.time() + 4, t - time.time())
+
+    def test_recusado_fica_de_fora_e_o_resto_segue(self):
+        i, n = self.compara(), self.AT.format(0)
+        self.s.mem.b[self.s.ende[n] + 9000] ^= 1                                                     # outside the pv.confere samples
+        self.faz('copiar', {'id': i, 'tudo': 1})
+        J = self.estado()['job']
+        self.assertEqual((set(self.s.est['editados']), J['aviso'], [x['nome'] for x in J['pulados']]), (self.COPIAVEIS - {n}, '4 de 5 tensores copiados. Os outros ficaram de fora.', [n]))
+        self.assertIn('não confere', J['pulados'][0]['porque'])
+        for x in self.COPIAVEIS - {n}:
+            self.assertEqual(self.mem(x), self.do_arquivo(self.A, x))
+        self.faz('desfazer')
+        self.assertEqual(self.estado()['job']['pulados'], [])
+
+    def test_motor_que_sai_no_meio_nao_escreve_mais(self):
+        i, vez, real = self.compara(), [], self.s.mem.gravar
+
+        def gravar(end, d):
+            vez.append(end)
+            real(end, d)
+            self.saiu = True
+        self.saiu = False
+        with patch.object(self.s.mem, 'gravar', gravar), patch.object(self.m, '_dr_pedacos', lambda t, passo=0: [(0, 64), (64, t['bytes'] - 64)]), patch.object(pv, 'nascimento', lambda pid: None if self.saiu else '1'):
+            self.faz('copiar', {'id': i, 'tudo': 1}, erro='saiu do ar durante a cópia')
+        self.assertEqual((len(vez), len(self.s.est['editados'])), (1, 1))                            # nem o segundo pedaco, nem a devolucao, nem o proximo tensor
+
+    def test_mesmo_nome_em_pastas_diferentes_nao_guarda_edicao(self):
+        for d, a in (('bom', self.A), ('ruim', self.B)):
+            os.makedirs(f'{self.pasta}/{d}')
+            shutil.copy(a, f'{self.pasta}/{d}/modelo.gguf')
+        self.arqs = [f'{self.pasta}/{d}/modelo.gguf' for d in ('bom', 'ruim')]
+        self.carrega(self.arqs[1])
+        i = self.compara(*self.arqs)
+        self.assertEqual([m['nome'] for m in self.estado()['modelos']], ['bom/modelo', 'ruim/modelo'])
+        self.recusa(lambda: self.m.diff_repair_r_salvar(None, {'id': i}), 'têm o mesmo nome')
+        self.faz('copiar', {'id': i, 'tudo': 1})                                                     # copying does not depend on the name
+        self.assertEqual(len(self.s.est['editados']), 5)
+
+    def test_medida_conta_as_outras_edicoes(self):
+        i, n = self.compara(), self.AT.format(3)
+        self.regra = {'p1': bool, 'p2': bool}
+        self.faz('medir', {'id': i, 'bateria': 'b'})
+        pv.tomar(self.s, 'Editor', n)
+        self.s.marcar(n, 'celula')
+        self.s.mem.gravar(self.s.ende[n], b'\1\2\3\4')
+        self.assertFalse(self.estado()['rodada']['medidas']['atual'])
+        self.faz('medir', {'id': i, 'bateria': 'b'})
+        M = self.estado()['rodada']['medidas']
+        self.assertEqual((M['atual'], M['primeira'] == M['ultima'], [x['outras'] for x in M['lista']]), (True, True, [0, 1]))      # without the edit and with it are not comparable
+        srv.a_restaurar(self.s, {'t': 'tudo'})
+        self.assertFalse(self.estado()['rodada']['medidas']['atual'])
+
+    def test_diferenca_fora_dos_pesos(self):
+        c = self.kit.write_gguf(self.pasta + '/modelo-c.gguf', self.tensores(), {'tokenizer.chat_template': 'x', 'tokenizer.ggml.model': 'y', 'general.name': 'z', 'toy.block_count': 9})
+        self.arqs.append(c)
+        self.compara(self.A, c)
+        M = self.estado()['rodada']['mapa']
+        self.assertEqual((M['frase'], M['baixo']), ('Os dois arquivos têm os mesmos pesos.', ['Os arquivos também diferem fora dos pesos: chat template, tokenizer, descrição do arquivo, configuração do modelo. Isso não se repara copiando tensores.']))
+        self.assertEqual(self.m._dr_fora_dos_pesos({'metadata': []}), '')
+
+    def test_estado_ve_o_modelo_recarregado(self):
+        i = self.compara()
+        self.faz('copiar', {'id': i, 'tudo': 1})
+        velha, nova = self.s, copy.copy(self.s)
+        nova.pid, nova.inicio, nova.est = 2, '2', {'inicio': '2', 'modelo': self.s.modelo, 'editados': {}, 'posse': {}, 'ende': self.s.ende}
+
+        def sessao():
+            srv.SES['s'] = nova
+            return nova
+        with patch.object(srv, 'sessao', sessao):
+            e = self.estado()
+        self.assertEqual((e['nossos'], e['rodada']['copiados'], e['rodada']['carregado']), (0, 0, 'modificado'))
+        srv.SES['s'] = velha
+        with srv.TRAVA, patch.object(pv, 'nascimento', lambda pid: None):                            # lock busy and the engine is already another one: does not show the old count
+            self.assertEqual(self.estado()['nossos'], 0)
+
+    def test_comecar_logo_depois_de_parar(self):
+        d, ja = self.pasta + '/l', SimpleNamespace(returncode=1, stderr='Unit live-weights-compare-repair.service was already loaded or has a fragment file.')
+        os.makedirs(d)
+        with patch.object(self.m.time, 'sleep'), patch.object(self.m.subprocess, 'run', side_effect=[ja, SimpleNamespace(returncode=0, stderr='')]) as run:
+            self.lanca_de_verdade(d, 'a', 'b')
+        self.assertEqual(run.call_count, 2)
+        with patch.object(self.m.time, 'sleep'), patch.object(self.m.subprocess, 'run', return_value=ja):
+            self.recusa(lambda: self.lanca_de_verdade(d, 'a', 'b'), 'de novo em instantes')
+
+    def le_texto(self, arq):
+        with open(arq, encoding='utf-8', newline='') as f:
+            return f.read()
+
+    def test_carga_nova_nada_copiado(self):
+        i = self.compara()
+        self.faz('copiar', {'id': i, 'tudo': 1})
+        self.regra = {'p1': bool, 'p2': bool}
+        self.faz('medir', {'id': i, 'bateria': 'b'})
+        self.assertTrue(self.estado()['rodada']['medidas'])
+        self.carrega(self.B, pid=2)
+        r = self.estado()['rodada']
+        self.assertEqual((r['copiados'], r['faltam'], r['medidas']), (0, 5, None))
+        real = self.m._dr_poe
+
+        def recarrega(s, *a):
+            real(s, *a)
+            self.carrega(self.B, pid=3)
+        with patch.object(self.m, '_dr_poe', recarrega):
+            self.faz('copiar', {'id': i, 'tudo': 1}, erro='recarregou no meio')
+        self.assertTrue(self.s.igual())
+
+    def test_outra_comparacao_do_mesmo_modelo(self):
+        t = self.tensores()
+        t[self.AT.format(1)] = (t[self.AT.format(1)][0] * 2, 'F32')
+        c = self.kit.write_gguf(self.pasta + '/outro.gguf', t)
+        self.arqs.append(c)
+        a, n = self.compara(), self.AT.format(1)
+        self.faz('copiar', {'id': a, 'tensor': n})
+        os.rename(self.m._dr_runs(a), self.m._dr_runs('2026-01-01-000000'))                          # the names are per second
+        b = self.compara(c, self.B)
+        self.assertIn('outro arquivo', self.linhas(id=b)[n]['nao'])
+        self.recusa(lambda: self.m.diff_repair_r_copiar(None, {'id': b, 'tensor': n}), 'outro arquivo')
+        self.assertTrue(self.linhas(id='2026-01-01-000000')[n]['copiado'])
+
+    def test_enchimento_nao_vai_para_a_memoria(self):
+        t = {'tipo': 'Q4_K', 'dims': [256, 1], 'n': 256, 'bytes': 160}
+        self.assertEqual((self.m._dr_uteis(t), self.m._dr_pedacos(t, 100)), (144, [(0, 100), (100, 44)]))
+        self.m._dr_cabe('x', t, dict(t, bytes=144))
+        self.recusa(lambda: self.m._dr_cabe('x', t, dict(t, dims=[1, 256])), 'tamanho')
+
+    # ---- medir
+    def test_medidas(self):
+        i, n = self.compara(), self.AT.format(2)
+        self.regra = {'p1': lambda ed: n in ed, 'p2': lambda ed: 'Zinco!'}
+        self.recusa(lambda: self.m.diff_repair_r_medir(None, {'id': i, 'bateria': 'nao'}), 'não está guardada')
+        self.faz('medir', {'id': i, 'bateria': 'b'})
+        M = self.estado()['rodada']['medidas']
+        self.assertEqual((M['primeira']['certas'], M['ultima']['de'], M['atual'], len(M['lista']), M['primeira']['copiados']), (1, 2, True, 1, 0))
+        self.faz('copiar', {'id': i, 'tensor': n})
+        self.assertFalse(self.estado()['rodada']['medidas']['atual'])                                # copied after measuring: the measurement is from before
+        self.faz('medir', {'id': i, 'bateria': 'b'})
+        M = self.estado()['rodada']['medidas']
+        self.assertEqual((M['primeira']['certas'], M['ultima']['certas'], M['atual'], len(M['lista'])), (1, 2, True, 2))
+        g = self.le(self.m._dr_runs(i) + '/medidas.json')[-1]
+        self.assertEqual((g['copiados'], g['outras_edicoes'], [x['certo'] for x in g['respostas']]), ([n], [], [True, True]))
+        self.regra['p1'] = lambda ed: self.m.DR_PARA.set() or 'x'
+        self.faz('medir', {'id': i, 'bateria': 'b'})
+        self.assertEqual((len(self.estado()['rodada']['medidas']['lista']), self.m.DR_JOB['aviso'][:7]), (2, 'Parado.'))
+
+        def recusou(*a):
+            raise self.m.urllib.error.HTTPError('u', 500, 'x', {}, None)
+        def uma(txt, n):
+            return recusou() if txt == 'p1' else ('ouro', [])
+        with patch.object(tabs.measurements, 'pedir', uma):
+            self.faz('medir', {'id': i, 'bateria': 'b'})                                             # the engine refused one question: wrong, and the measurement goes on
+        self.assertEqual(self.estado()['rodada']['medidas']['ultima']['certas'], 1)
+        with patch.object(tabs.measurements, 'pedir', recusou):
+            self.faz('medir', {'id': i, 'bateria': 'b'}, erro='recusou as perguntas (erro 500)')     # refused all of them: that is not a measurement
+        for c in (404, 503):                                                                         # no model running: stops at the first one
+
+            def fora(txt, n):
+                if txt == 'p2':
+                    raise self.m.urllib.error.HTTPError('u', c, 'x', {}, None)
+                return 'ouro', []
+            with patch.object(tabs.measurements, 'pedir', fora):
+                self.faz('medir', {'id': i, 'bateria': 'b'}, erro=f'(erro {c})')
+        with patch.object(tabs.measurements, 'pedir', side_effect=OSError('o motor caiu')):
+            self.faz('medir', {'id': i, 'bateria': 'b'}, erro='o motor caiu')
+        self.assertEqual(len(self.estado()['rodada']['medidas']['lista']), 3)
+
+    # ---- guardar
+    def test_edicao_guardada_volta_pelo_carregador_do_painel(self):
+        i, n = self.compara(), self.SS.format(1)
+        self.faz('copiar', {'id': i, 'tensor': n})
+        self.faz('salvar', {'id': i})
+        a = self.estado()['rodada']['salva']
+        self.assertRegex(a['nome'], r'^reparo-ruim-\d{8}-\d{6}$')
+        self.assertEqual((a['tensores'], os.listdir(srv.EDICOES)), (1, [a['nome'] + '.pvz']))
+        self.assertIn('só há um', self.recusa(lambda: self.m.diff_repair_r_salvar(None, {'id': i, 'aproveita': 1})))
+        self.faz('desfazer')
+        os.rename(srv._arq_edicao(a['nome']), srv._arq_edicao('um'))
+        self.poe(self.m._dr_runs(i) + '/edicoes.json', [])
+        antes = bytes(self.s.mem.b)
+        self.faz('salvar', {'id': i, 'aproveita': 1})                                                # nothing copied: everything that can be copied goes
+        b = self.estado()['rodada']['salva']
+        self.assertEqual((b['tensores'], bytes(self.s.mem.b) == antes, self.m.diff_repair_r_salvar(None, {'id': i, 'aproveita': 1})), (5, True, {'ok': True, 'nome': b['nome']}))
+        e = [x for x in self.m._mt_edicoes(self.s) if x['id'] == 'salva:' + b['nome']]               # the Tensors behind the effect tab sees it
+        self.assertEqual(set(e[0]['pecas']), self.COPIAVEIS)
+        srv.a_carregar(self.s, {'nome': b['nome']})
+        for n in self.s.tensores:
+            self.assertEqual(self.mem(n), self.do_arquivo(self.A if n in self.COPIAVEIS else self.B, n), n)
+        self.assertIn('editado por Editor', self.linhas()[self.AT.format(0)]['nao'])
+        srv.a_restaurar(self.s, {'t': 'tudo'})
+        self.assertTrue(self.s.igual())
+
+    def test_guardar_parado_nao_deixa_resto(self):
+        i, real = self.compara(), self.m._dr_cabe
+        with patch.object(self.m, '_dr_cabe', lambda *a: (real(*a), self.m.DR_PARA.set())):
+            self.faz('salvar', {'id': i})
+        self.assertEqual((os.listdir(srv.EDICOES), self.m.DR_JOB['aviso'], self.estado()['rodada']['salva']), ([], 'Parado. Nada foi guardado.', None))
+
+    def test_nome_cabe_no_limite_do_painel(self):
+        longo = self.pasta + '/' + 'Modelo-Muito_Comprido.v2-' * 4 + 'Q8_0.gguf'
+        shutil.copy(self.B, longo)
+        self.arqs[1] = longo
+        self.carrega(longo)
+        self.faz('salvar', {'id': self.compara(self.A, longo)})
+        self.assertRegex(self.estado()['rodada']['salva']['nome'], r'-\d{8}-\d{6}$')
+
+    # ---- rotas
+    def test_o_que_deixa_edicao_e_so_do_dono(self):
+        so, sem = set(), set()
+        self.m.diff_repair_ligar(SimpleNamespace(SEM_TRAVA=sem, SO_DONO=so))
+        self.assertEqual((so, sem), ({'diff_repair_copiar', 'diff_repair_desfazer', 'diff_repair_salvar'}, set(self.m.diff_repair_rotas())))
+        self.assertIn('Desfazer', pv.COMO['Reparo'])
+        with patch.object(sandbox, 'LOCAIS', {'127.0.0.1'}), patch.object(sandbox, '_chave', lambda: 'k'), patch.object(srv, 'SO_DONO', so):
+            self.assertIn('owner-only', sandbox.autoriza('diff_repair_copiar', {}, '127.0.0.1', {}))
+            self.assertIsNone(sandbox.autoriza('diff_repair_copiar', {}, '127.0.0.1', {'X-Pesos-Dono': 'k'}))
+            self.assertIsNone(sandbox.autoriza('diff_repair_estado', {}, '127.0.0.1', {}))
+
+    def test_estado_nao_espera_a_trava(self):
+        self.compara()
+        with srv.TRAVA:
+            self.assertEqual(self.estado()['rodada']['situacao'], 'pronta')
+
+    def test_um_trabalho_por_vez(self):
+        i = self.compara()
+        self.m.DR_JOB['rodando'] = True
+        self.recusa(lambda: self.m.diff_repair_r_salvar(None, {'id': i}), 'Espere terminar')
+        self.m.DR_JOB['rodando'] = False
+
+
+for _n in [n for n in dir(Metodos) if n.startswith('test_')]:        # those of the parent class already run there
+    setattr(CompararReparar, _n, None)
+
+
+class FichasDasPecas(Metodos):
+    """The Part cards tab with toy GGUFs: header, model split into parts, and the gates that block a measurement from another model."""
+
+    def setUp(self):
+        super().setUp()
+        import measurements
+        self.papeis, self.nomes = measurements.PAPEIS, self.pasta + '/nomes_t'
+        os.makedirs(self.nomes)
+        self.dois = [self.gguf(f'Qwen-Q8-0000{k}-of-00002.gguf', ts) for k, ts in ((1, ['token_embd.weight', 'blk.0.attn_q.weight']), (2, ['blk.1.attn_q.weight', 'blk.1.coisa_nova.weight']))]
+        self.outro = self.gguf('phi-Q4.gguf', ['blk.0.attn_q.weight'], 'llama')
+        lista = [{'id': a, 'nome': n, 'gb': 0, 'tam': os.path.getsize(a)} for a, n in ((self.dois[0], 'Qwen-Q8'), (self.outro, 'phi-Q4'))]
+        for alvo, k, v in ((self.m, 'part_cards_SRV', srv), (self.m, 'diff_repair_SRV', srv), (self.m, '_modelos', lambda: lista), (self.m, '_dr_sessao', lambda: None), (tabs, 'tensor_names_PASTA', self.nomes), (tabs, 'tensor_names_ARQ', self.nomes + '/nomes.json')):
+            p = patch.object(alvo, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+        self.m._PC_LIDOS.clear()
+        self.medir()
+
+    def gguf(self, nome, tensores, arq='qwen4exp'):
+        t = lambda s: struct.pack('<Q', len(s.encode())) + s.encode()
+        kv = [('general.architecture', struct.pack('<I', 8) + t(arq)), ('tokenizer.ggml.tokens', struct.pack('<IIQ', 9, 8, 3) + t('a') + t('bé') + t('')), ('tokenizer.ggml.scores', struct.pack('<IIQ', 9, 6, 2) + bytes(8))]
+        kv += [(f'{arq}.{k}', struct.pack('<II', 4, v)) for k, v in (('block_count', 2), ('ssm.state_size', 128), ('ssm.group_count', 16), ('ssm.time_step_rank', 32), ('hyper_connection.low_rank', 256), ('hyper_connection.count', 4))]
+        b = b'GGUF' + struct.pack('<IQQ', 3, len(tensores), len(kv)) + b''.join(t(k) + v for k, v in kv)
+        b += b''.join(t(n) + struct.pack('<IQQIQ', 2, 32, 4, 8, 0) for n in tensores)
+        with open(os.path.join(self.pasta, nome), 'wb') as f:
+            f.write(b + bytes(64))
+        return os.path.join(self.pasta, nome)
+
+    def medir(self, modelo='Qwen-Q8', arqs=None):
+        tot = {'n': 10, 'original': 8, 'atual': 3, 'perdas': 6, 'ganhos': 1, 'p': .1}
+        p = {'attn_q.weight': {'efeito': 'Colapso', 'certeza': 'alta', 'quando': '25/12 02:10', 'teste': {'A': {'total': tot}, 'C': {'assunto': 'tabela'}}}, 'token_embd.weight': {'efeito': 'Teste incompleto', 'certeza': 'baixa', 'quando': '25/12', 'teste': {'A': {'erro': 'caiu'}}},
+             'coisa_nova.weight': {'efeito': 'Sem teste neste modelo', 'certeza': 'baixa', 'quando': '', 'teste': {}}}
+        plano = {'attn_q.weight': {'alvos': ['blk.1.attn_q.weight']}, 'token_embd.weight': {'alvos': ['token_embd.weight']}, 'coisa_nova.weight': {'alvos': []}}
+        for a, x in (('nomes.json', {'nomes': p}), ('regras.json', {'identidade': [[a, os.stat(a).st_size, os.stat(a).st_mtime_ns] for a in arqs or self.dois[1:]], 'plano': plano})):
+            with open(self.nomes + '/' + a, 'w', encoding='utf-8') as f:
+                json.dump(x, f)
+        with open(self.nomes + '/.modelo', 'w') as f:
+            f.write(modelo)
+
+    def pede(self, **q):
+        return self.m.part_cards_r_estado(None, q)
+
+    def test_le_o_modelo_em_partes(self):
+        r = self.pede(id=self.dois[0])
+        m = r['modelo']
+        self.assertEqual([t[0] for t in m['tensores']], ['token_embd.weight', 'blk.0.attn_q.weight', 'blk.1.attn_q.weight', 'blk.1.coisa_nova.weight'])
+        self.assertEqual((m['arquitetura'], m['camadas'], m['tensores'][0][1:], r['erro']), ('qwen4exp', 2, ['Q8_0', [32, 4]], ''))
+        self.assertEqual(m['cortes'], {'canais_qkv': 8192, 'canais_v': 4096, 'cabecas_v': 32, 'posto_hc': 256, 'canais_hc': 4})
+        self.assertIsNone(self.pede(id=self.dois[0], marca=r['marca'])['modelo'])                    # nothing changed: the tensors are not sent again
+
+    def test_medida_so_deste_modelo(self):
+        g = {x['tipo']: x for x in self.pede(id=self.dois[0])['modelo']['medidas']}
+        self.assertEqual(set(g), {'attn_q', 'token_embd'})                                           # a tensor without a test does not go in
+        self.assertEqual((g['attn_q']['alvos'], g['attn_q']['lotes']['A']['atual'], g['attn_q']['erro']), (['blk.1.attn_q.weight'], 3, None))
+        self.assertEqual((g['token_embd']['lotes'], g['token_embd']['erro']), ({}, 'caiu'))
+        self.assertEqual(self.pede(id=self.outro)['modelo']['medidas'], [])
+        self.medir('phi-Q4')                                                                         # the name matches, the measured file does not
+        self.assertEqual(self.pede(id=self.outro)['modelo']['medidas'], [])
+        self.medir()
+        os.utime(self.dois[1], ns=(1, 1))                                                            # file replaced after the measurement
+        self.assertEqual(self.pede(id=self.dois[0])['modelo']['medidas'], [])
+
+    def test_sem_escolha_abre_o_carregado(self):
+        with patch.object(self.m, '_dr_do_motor', lambda s: self.m._dr_ids([self.outro])):
+            r = self.pede()
+        self.assertEqual((r['id'], [m['carregado'] for m in r['modelos']]), (self.outro, [False, True]))
+
+    def test_arquivo_ruim_avisa(self):
+        with open(self.outro, 'r+b') as f:
+            f.truncate(60)
+        r = self.pede(id=self.outro)
+        self.assertIsNone(r['modelo'])
+        self.assertIn('não pôde ser lido', r['erro'])
+
+    def test_fichas(self):
+        F = self.m.part_cards_r_fichas(None, {})
+        self.assertEqual({k: c['nome'] for k, c in F['fichas'].items()}, dict(self.papeis))
+        self.assertTrue(all(c['medido'] is None for c in F['fichas'].values()))                      # a measurement never lives in the card
+        for c in F['fichas'].values():
+            for k in ('le', 'escreve', 'pegada', 'conta', 'esperado', 'cuidado'):
+                self.assertTrue(c[k]['fonte'] and all(i in F['fontes'] for i in c[k]['fonte']), (c['nome'], k))
+
+    def test_ver_nao_escreve(self):
+        self.m.part_cards_ligar(srv)
+        r = set(self.m.part_cards_rotas())
+        self.assertFalse({'part_cards_estado', 'part_cards_fichas'} & (srv.SO_DONO | srv.ESCREVE))
+        self.assertTrue(r - {'part_cards_estado', 'part_cards_fichas'} <= srv.SO_DONO)
+        self.assertLessEqual(r, srv.SEM_TRAVA)
+
+    # ------------------------------------------------------------ gerador
+    def modelo_falso(self, modo='certo', espera=0):
+        """Fake server in the OpenAI format: builds the card from the lines of the request itself. corrige: gets the first one wrong; teima: always gets it wrong."""
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+        def ficha(pedido, ruim):
+            uso = re.search(r'Linhas em que ele entra na conta: (\w+)', pedido)[1]
+            linha = re.search(r'^' + uso + r'\| (.*)$', pedido, re.M)[1]
+            tipo = re.search(r'^Tensor: (\S+)', pedido, re.M)[1]
+            fs = [{'linha': 'Z99999' if ruim else uso, 'trecho': linha.strip()}]
+            return {'nome': f'Papel de {tipo}', 'familia': 'Apoio', 'le': {'texto': 'O vetor que chega no bloco.', 'fontes': fs}, 'escreve': {'no_vetor': 'não', 'texto': 'Só ajusta a escala do que o bloco vai ler.', 'fontes': fs},
+                    'pegada': {'tipo': 'nenhuma', 'texto': 'Não guarda nada.', 'fontes': fs}, 'conta': {'texto': 'saída = W · x', 'fontes': fs},
+                    'esperado': {'mexe_em': 'a escala (multiplicar a peça inteira)', 'subir': 'A saída cresce.', 'descer': 'A saída diminui.', 'zerar': 'O bloco lê zero.', 'fontes': fs},
+                    'cuidado': {'texto': 'Mexe em tudo o que o bloco lê.', 'fontes': fs}, 'nao_confirmado': []}
+
+
+        def sobe(porta=0, modo='certo', espera=0):
+            """(server, address). servidor.modo changes the behavior; servidor.pedidos stores the messages received."""
+            class P(BaseHTTPRequestHandler):
+                def log_message(self, *a):
+                    pass
+
+                def do_GET(self):
+                    self.manda(json.dumps({'data': [{'id': 'modelo-de-mentira'}]}).encode())
+
+                def manda(self, b):
+                    self.send_response(200)
+                    self.send_header('Content-Length', str(len(b)))
+                    self.end_headers()
+                    self.wfile.write(b)
+
+                def do_POST(self):
+                    q = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                    s.pedidos.append(q['messages'])
+                    t = 'Aqui está {a ficha}:\n' + json.dumps(ficha(q['messages'][0]['content'], s.modo == 'teima' or s.modo == 'corrige' and len(q['messages']) == 1), ensure_ascii=False)
+                    self.send_response(200)
+                    self.end_headers()
+                    try:
+                        for i in range(0, len(t), 200):
+                            self.wfile.write(b'data: ' + json.dumps({'choices': [{'delta': {'content': t[i:i + 200]}}]}).encode() + b'\n\n')
+                            self.wfile.flush()
+                            time.sleep(s.espera)
+                        self.wfile.write(b'data: [DONE]\n\n')
+                    except OSError:
+                        s.cortados += 1
+            s = ThreadingHTTPServer(('127.0.0.1', porta), P)
+            s.modo, s.espera, s.pedidos, s.cortados = modo, espera, [], 0
+            threading.Thread(target=s.serve_forever, daemon=True).start()
+            return s, f'http://127.0.0.1:{s.server_address[1]}'
+
+
+        s, u = sobe(0, modo, espera)
+        self.addCleanup(s.server_close)
+        self.addCleanup(s.shutdown)
+        p = patch.object(srv, '_api', lambda: u)
+        p.start()
+        self.addCleanup(p.stop)
+        return s
+
+    MOTOR = {'src/models/qwen4exp_model/weights.cpp': '''
+LayerWeights Layer(const std::string& p) {
+  LayerWeights l;
+  l.nova = Get(p + "coisa_nova.weight", 32, 4);
+  l.solta = Get(p + "sem_uso.weight", 32, 4);
+  const TensorRef junto = Get(p + "duas_juntas.weight", 32, 8);
+  l.uma = Slice(junto, 0, 4);
+  return l;
+}
+''', 'src/models/qwen4exp_model/reference.cpp': '''
+void Escala(std::span<const float> w, std::span<const float> x, std::span<float> y) {
+  for (int i = 0; i < 4; ++i) {
+    y[i] = w[i] * x[i];
+  }
+}
+
+void Bloco(const LayerWeights& l, std::span<const float> x) {
+  Escala(l.nova, x, y);
+  const auto* u = static_cast<const float*>(l.uma.data);
+  y[0] += u[0];
+}
+''', 'src/models/outro_model/reference.cpp': '''
+void Outro(const LayerWeights& l) {
+  y = l.nova * 99;
+}
+''', 'tests/nova_test.cpp': 'void T() {\n  Escala(l.nova, a, b);\n}\n', 'src/llama-arch.cpp': '    { LLM_TENSOR_NOVA_NORM, "blk.%d.nova_norm" },\n',
+             'src/models/phi9.cpp': '''
+void phi9::load() {
+        layer.nn = create_tensor(tn(LLM_TENSOR_NOVA_NORM, "weight", i), {n_embd}, 0);
+}
+
+phi9::graph::graph() {
+    cur = build_norm(inpL,
+            model.layers[il].nn, NULL,
+            LLM_NORM_RMS, il);
+}
+'''}
+
+    def motor(self, arqs=None):
+        r = self.pasta + '/motor'
+        for a, x in (arqs or self.MOTOR).items():
+            os.makedirs(os.path.dirname(f'{r}/{a}'), exist_ok=True)
+            with open(f'{r}/{a}', 'w', encoding='utf-8') as f:
+                f.write(x)
+        self.pc = self.pasta + '/pc'
+        if not os.path.isdir(self.pc):
+            shutil.copytree(self.m.PC_PASTA, self.pc)
+            if os.path.exists(self.pc + '/geradas.json'):
+                os.remove(self.pc + '/geradas.json')
+            p = patch.object(self.m, 'PC_PASTA', self.pc)
+            p.start()
+            self.addCleanup(p.stop)
+        return r
+
+    def espera_job(self):
+        for _ in range(400):
+            if not self.m.PC_JOB['rodando']:
+                return
+            time.sleep(.02)
+        self.fail('o gerador nao terminou')
+
+    def gerar(self, **q):
+        self.m.part_cards_r_gerar(None, {'id': self.dois[0], 'pasta': self.pasta + '/motor', **q})
+        self.espera_job()
+        return self.m.part_cards_r_fichas(None, {})['geradas']
+
+    def test_busca_segue_o_fio(self):
+        w = self.m._pc_escritor()
+        c = w.Codigo(self.motor())
+        self.assertNotIn('tests/nova_test.cpp', c.arqs)
+        onde = lambda arq, t: {f'{os.path.basename(p)}:{c.arqs[p][i].strip()}' for p, i in w.procura(c, arq, t)['usos']}
+        self.assertEqual(onde('qwen4exp', 'coisa_nova'), {'reference.cpp:Escala(l.nova, x, y);', 'reference.cpp:y[i] = w[i] * x[i];'})          # goes into the function, and never into the other architecture's code
+        self.assertEqual(onde('qwen4exp', 'duas_juntas'), {'reference.cpp:const auto* u = static_cast<const float*>(l.uma.data);', 'reference.cpp:y[0] += u[0];'})
+        self.assertEqual(onde('phi9', 'nova_norm'), {'phi9.cpp:model.layers[il].nn, NULL,'})                                               # estilo llama.cpp: nome -> simbolo -> campo
+        for arq, t, frase in (('qwen4exp', 'nunca_vi', 'não aparece'), ('qwen4exp', 'sem_uso', 'não a conta'), ('phi9', 'coisa_nova', 'não a conta')):
+            with self.assertRaisesRegex(w.SemCodigo, frase):
+                w.procura(c, arq, t)
+
+    def test_conferencia_recusa(self):
+        w = self.m._pc_escritor()
+        c, F = w.Codigo(self.motor()), self.m._pc_cards()
+        a = w.procura(c, 'qwen4exp', 'coisa_nova')
+        ts, pg = w.trechos(c, a), w.pegadas_de(F)
+        texto, usos = w.pedido('coisa_nova', 'qwen4exp', [32, 4], a, ts, pg)
+        por = {l.strip(): f'{t["letra"]}{n}' for t in ts for n, l in t['linhas'].items()}
+        uso, fora = 'Escala(l.nova, x, y);', 'y[0] += u[0];'
+        self.assertIn(por[uso], usos)
+        self.assertIn(por[uso] + '|   ' + uso, texto)
+        fonte = lambda l=uso, tr=None: [{'linha': por.get(l, l), 'trecho': l if tr is None else tr}]
+        def boa(**k):
+            q = {'nome': 'Escala nova', 'familia': 'Apoio', 'nao_confirmado': [], **{x: {'texto': 'Um texto.', 'fontes': fonte()} for x in ('le', 'escreve', 'pegada', 'conta', 'cuidado')},
+                 'esperado': {'mexe_em': w.MEXE[0], 'subir': 'Cresce.', 'descer': 'Diminui.', 'zerar': 'Some.', 'fontes': fonte()}}
+            q['escreve']['no_vetor'], q['pegada']['tipo'] = 'não', 'nenhuma'
+            for x, v in k.items():
+                q[x] = {**q[x], **v} if isinstance(v, dict) else v
+            return w.confere(q, ts, usos, pg, ['Saída de palavras'])
+        f, fontes, erros = boa()
+        self.assertEqual(erros, [])
+        self.assertEqual((fontes, f['conta']['fonte']), ([{'arquivo': 'src/models/qwen4exp_model/reference.cpp', 'linha': 9, 'trecho': uso}], [0]))
+        for k, frase in (({'le': {'fontes': fonte('A9999')}}, 'não está no código'), ({'le': {'fontes': fonte(uso, 'y = inventado();')}}, 'não é o que está escrito'), ({'le': {'fontes': []}}, 'nenhuma linha'),
+                         ({'conta': {'fontes': fonte(fora)}}, 'usa o tensor'), ({'cuidado': {'texto': 'Foi medido: cai 30%.'}}, 'nada foi medido'), ({'pegada': {'tipo': 'inventada'}}, 'opções'), ({'familia': 'X'}, 'opções'),
+                         ({'nome': 'Saída de palavras'}, 'outra peça'), ({'esperado': {'zerar': ''}}, 'falta o texto'), ({'nao_confirmado': 'nada'}, 'lista'), ({'conta': None}, 'falta o campo'), ({'le': {'texto': 'x' * 300}}, 'longo')):
+            self.assertTrue(any(frase in e for e in boa(**k)[2]), (k, frase))
+
+    def test_gera_aprova_descarta(self):
+        s = self.modelo_falso('corrige')
+        self.motor()
+        g = self.gerar(tipo='coisa_nova')
+        x = g['qwen4exp|coisa_nova']
+        self.assertEqual((x['estado'], x['tentativas'], x['escrita_por'], x['erros'], self.m.PC_JOB['erro']), ('rascunho', 2, 'modelo-de-mentira', [], ''))
+        self.assertIn('Z99999 não está no código', s.pedidos[1][2]['content'])                          # the second attempt receives the reason for the refusal
+        self.assertEqual({a: x['fontes'][0][a] for a in ('arquivo', 'linha')}, {'arquivo': 'src/models/qwen4exp_model/reference.cpp', 'linha': 9})
+        self.assertNotIn('coisa_nova', self.m._pc_cards()['fichas'])                                    # the handwritten ones do not change
+        q = {'chave': 'qwen4exp|coisa_nova', 'quando': x['quando']}
+        with self.assertRaises(SystemExit):
+            self.m.part_cards_r_aprovar(None, {**q, 'quando': 'outra hora'})
+        arq = self.pasta + '/motor/src/models/qwen4exp_model/reference.cpp'
+        with open(arq, encoding='utf-8') as f:
+            certo = f.read()
+        with open(arq, 'w', encoding='utf-8') as f:
+            f.write('\n' + certo)
+        with self.assertRaises(SystemExit):                                                             # the code moved by one line: the citation is no longer valid
+            self.m.part_cards_r_aprovar(None, q)
+        with open(arq, 'w', encoding='utf-8') as f:
+            f.write(certo)
+        self.m.part_cards_r_aprovar(None, q)
+        self.assertEqual(self.m._pc_geradas()[q['chave']]['estado'], 'aprovada')
+        with self.assertRaises(SystemExit):
+            self.gerar(tipo='coisa_nova')                                                               # an approved one is not replaced without discarding it
+        self.m.part_cards_r_descartar(None, q)
+        self.assertEqual(self.m._pc_geradas(), {})
+
+    def test_teimoso_e_recusado(self):
+        s = self.modelo_falso('teima')
+        self.motor()
+        x = self.gerar(tipo='coisa_nova')['qwen4exp|coisa_nova']
+        self.assertEqual((x['estado'], x['ficha'], len(s.pedidos)), ('recusada', None, 2))
+        self.assertTrue(x['erros'])
+        with self.assertRaises(SystemExit):
+            self.m.part_cards_r_aprovar(None, {'chave': 'qwen4exp|coisa_nova', 'quando': x['quando']})
+
+    def test_todas_e_sem_codigo(self):
+        s = self.modelo_falso()
+        self.motor()
+        self.dois[1] = self.gguf('Qwen-Q8-00002-of-00002.gguf', ['blk.1.coisa_nova.weight', 'blk.1.nunca_vi.weight', 'blk.1.duas_juntas.weight'])
+        g = self.gerar()
+        self.assertEqual({k: x['estado'] for k, x in g.items()}, {'qwen4exp|coisa_nova': 'rascunho', 'qwen4exp|nunca_vi': 'sem código', 'qwen4exp|duas_juntas': 'rascunho'})
+        self.assertEqual(len(s.pedidos), 2)                                                             # without code, the model is not even called
+        self.gerar()
+        self.assertEqual(len(s.pedidos), 2)                                                             # a finished draft is not redone
+
+    def test_recusas_e_parar(self):
+        s = self.modelo_falso(espera=.2)
+        self.motor()
+        for q in ({'tipo': 'attn_q'}, {'tipo': 'nao_existe'}, {'pasta': '/nao/existe'}, {'id': 'x'}):
+            with self.assertRaises(SystemExit, msg=q):
+                self.gerar(**q)
+        with patch.object(self.m, '_dr_sessao', lambda: types.SimpleNamespace(modelo=self.dois[0], tensores={}, est={'editados': {'x': 1}})), self.assertRaises(SystemExit):
+            self.gerar(tipo='coisa_nova')
+        self.assertEqual((s.pedidos, pv.ocupado()), ([], ''))
+        self.m.part_cards_r_gerar(None, {'id': self.dois[0], 'pasta': self.pasta + '/motor', 'tipo': 'coisa_nova'})
+        self.assertIn('Fichas das peças', pv.ocupado())
+        while not s.pedidos:
+            time.sleep(.01)
+        self.m.part_cards_r_parar(None, {})
+        self.espera_job()
+        self.assertEqual((self.m._pc_geradas(), self.m.PC_JOB['erro'], pv.ocupado()), ({}, '', ''))
+
+    def test_modelo_fora_do_ar(self):
+        self.motor()
+        with patch.object(srv, '_api', lambda: 'http://127.0.0.1:9'):
+            self.assertEqual(self.gerar(tipo='coisa_nova'), {})
+        self.assertTrue(self.m.PC_JOB['erro'].startswith('O modelo não respondeu. Veja se há um modelo carregado'), self.m.PC_JOB['erro'])
+
+    def test_pasta_sugerida_pela_arquitetura(self):
+        outra = tempfile.mkdtemp()
+        with open(outra + '/x.py', 'w') as f:
+            f.write("ARQ = 'so_da_primeira'\n# parecida com 'outra_qualquer'\nX = 1  // 'outra_qualquer'\n")
+        self.m._PC_PASTAS.clear()
+        self.addCleanup(self.m._PC_PASTAS.clear)
+        with patch.object(self.m, 'PC_MOTORES', (outra, '/nao/existe', self.pasta)):
+            os.makedirs(outra + '/k', exist_ok=True)
+            os.replace(outra + '/x.py', outra + '/k/x.py')
+            self.assertEqual((self.m._pc_pasta('so_da_primeira'), self.m._pc_pasta('outra_qualquer')), (outra, self.pasta))
+
+
+class CabecasDeAtencao(unittest.TestCase):
+    """The Attention heads tab with a fake engine: what it stores, what it refuses and what only the owner can do."""
+
+    def setUp(self):
+        import model_tabs
+        self.m, self.a = model_tabs, model_tabs._ah()
+        self.pasta = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.pasta, True)
+        self.sessao = None
+        for alvo, k, v in ((self.a, 'READINGS', self.pasta), (self.a, 'MEASURES', os.path.join(self.pasta, 'medidas')), (self.a, 'alive', lambda: True), (self.m, '_dr_sessao', lambda: self.sessao)):
+            p = patch.object(alvo, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+        self.m.AH_JOB.update(rodando=False, erro='')
+
+    def pesos(self, n=5):
+        w = np.random.default_rng(3).random((10, n, 16, n)) * np.tril(np.ones((n, n)))[None, :, None, :]
+        w /= w.sum(-1, keepdims=True)
+        return {c: w[i] for i, c in enumerate(range(3, 40, 4))}
+
+    def recusa(self, fn, q, texto):
+        with self.assertRaises(SystemExit) as e:
+            fn(None, q)
+        self.assertIn(texto, e.exception.msg)
+
+    def espera(self):
+        t = time.time()
+        while self.m.AH_JOB['rodando'] and time.time() - t < 5:
+            time.sleep(.01)
+
+    def test_guarda_e_devolve_os_mesmos_pesos(self):
+        import base64
+        w, toks = self.pesos(), ['Era', ' uma', ' vez', ' um', ' rei']
+        i = self.a.save('Era uma vez um rei', toks, w)
+        r = self.m.attention_heads_r_ler(None, {'id': i})
+        d, n = np.frombuffer(base64.b64decode(r['pesos']), '<u2') / 65535, 5
+        self.assertEqual((len(d), r['tokens'], r['heads']), (10 * 16 * n * (n + 1) // 2, toks, 16))
+        for k, c in enumerate(r['layers']):                       # the same position math the page does
+            for t in range(n):
+                for h in range(16):
+                    p = 16 * (k * n * (n + 1) // 2 + t * (t + 1) // 2) + h * (t + 1)
+                    self.assertLess(np.abs(d[p:p + t + 1] - w[c][t, h, :t + 1]).max(), 1e-5)
+
+    def test_frase_ja_lida_nao_liga_o_motor(self):
+        i = self.a.save('Era uma vez', ['Era', ' uma', ' vez'], self.pesos(3))
+        with patch.object(self.a, 'scan', side_effect=AssertionError):
+            self.assertEqual(self.m.attention_heads_r_escanear(None, {'texto': ' Era uma vez '}), {'ok': True, 'ja': i})
+
+    def test_duas_leituras_no_mesmo_segundo(self):
+        a, b = (self.a.save(t, ['x', ' y'], self.pesos(2), 1.0) for t in ('x y', 'z y'))
+        self.assertNotEqual(a, b)
+        self.assertEqual(len(self.m.attention_heads_r_estado(None, {})['leituras']), 2)
+
+    def test_recusas(self):
+        f = self.m.attention_heads_r_escanear
+        self.recusa(f, {'texto': 'oi'}, 'duas palavras')
+        self.recusa(f, {'texto': 'a ' * 900}, 'longa demais')
+        self.recusa(self.m.attention_heads_r_ler, {'id': '../x'}, 'não existe')
+        self.sessao = SimpleNamespace(est={'editados': {'blk.0.x': 1}})
+        self.recusa(f, {'texto': 'uma frase'}, 'pesos editados')
+        self.assertFalse(self.m.AH_JOB['rodando'])
+
+    def test_escaneia_segura_a_reserva_e_solta(self):
+        visto = []
+
+        def scan(texto, passo):
+            passo('engine', 55)
+            visto.append((texto, pv.ocupado(), self.m.AH_JOB['passo']))
+            return 'nova'
+        with patch.object(self.a, 'scan', scan):
+            self.m.attention_heads_r_escanear(None, {'texto': 'uma frase'})
+            self.espera()
+        self.assertEqual(visto[0][0], 'uma frase')
+        self.assertIn('Cabeças de atenção', visto[0][1])
+        self.assertIn('55 s', visto[0][2])
+        self.assertEqual((pv.ocupado(), self.m.attention_heads_r_estado(None, {})['nova']), ('', 'nova'))
+
+    def test_motor_ocupado_vira_recado(self):
+        def scan(texto, passo):
+            raise self.a.Refused('Outro teste está usando a placa de vídeo.')
+        with patch.object(self.a, 'scan', scan):
+            self.m.attention_heads_r_escanear(None, {'texto': 'uma frase'})
+            self.espera()
+        self.assertEqual(self.m.AH_JOB['erro'], 'Outro teste está usando a placa de vídeo.')
+        self.assertEqual(pv.ocupado(), '')
+
+    def test_captura_que_nao_fecha_nao_e_guardada(self):
+        import attention_capture as ac
+        n = 3
+        q = np.random.default_rng(1).standard_normal((n, 16, 256)).astype(np.float32)
+        k = np.random.default_rng(2).standard_normal((n, 2, 256)).astype(np.float16)
+        camada = ac.Layer(layer=3, flags=0, heads=16, kv_heads=2, head_dim=256, first_row=0, start=0, q=q, keys=k)
+        c = SimpleNamespace(sparse=False, start=0, rows=n, token=9, layers=[camada])
+        self.assertEqual(self.a.checked(c, [7, 8, 9])[3].shape, (n, 16, n))
+        for ruim in ({'token': 1}, {'rows': 4}, {'sparse': True}):
+            self.assertRaises((RuntimeError, ValueError), self.a.checked, SimpleNamespace(**{**vars(c), **ruim}), [7, 8, 9])
+
+    def test_parar_enquanto_liga(self):
+        self.a.STOP.clear()
+        with self.a.LOCK, patch.object(self.a, 'down', side_effect=AssertionError):       # turning on: only reports, who goes down and who went up
+            self.m.attention_heads_r_desligar(None, {})
+        self.assertTrue(self.a.STOP.is_set())
+
+    def test_so_o_dono_escaneia(self):
+        s = SimpleNamespace(SEM_TRAVA=set(), SO_DONO=set())
+        self.m.attention_heads_ligar(s)
+        self.assertEqual(s.SO_DONO, {'attention_heads_escanear', 'attention_heads_medir', 'attention_heads_desligar'})
+
+    def motor(self, conta=True, repete=True):
+        """Fake engine: head 3 takes the chance of 'gaveta' from 0.9 to 0.2 and changes the answer; the others change nothing."""
+        est = {'seq': 0, 'off': '', 'passos': 0, 'hits': 0, 'normais': 0, 'pedidos': []}
+
+        def control(**k):
+            est['seq'] += 1
+            est['off'] = k.get('heads_off', '')
+            return est['seq']
+
+        def ask(texto, n):
+            est['passos'] += n
+            est['hits'] += n if est['off'] and conta else 0
+            est['pedidos'].append((texto, est['off']))
+            sem = est['off'].endswith(':3')
+            est['normais'] += not est['off'] and n > 1
+            t = [' mesa', '.'] if sem else [' gaveta', '.'] if repete or est['normais'] < 2 else [' sala', '.']
+            return ''.join(t), t, [{' gaveta': .2, ' mesa': .7, ' x': .05} if sem else {' gaveta': .9, ' mesa': .05, ' x': .01}]
+        st = lambda: {'error': '', 'seq': str(est['seq']), 'heads_off': '1' if est['off'] else '0', 'passes_seen': str(est['passos']), 'heads_off_hits': str(est['hits'])}
+        for k, v in (('control', control), ('ask', ask), ('status', st)):
+            p = patch.object(self.a, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+        self.a.state['on'] = True
+        self.addCleanup(self.a.state.update, on=False)
+        return est
+
+    def leitura(self):
+        i = self.a.save('A chave esta na', ['A', ' chave', ' esta', ' na'], self.pesos(4))
+        return next(r for r in self.a.readings() if r['id'] == i)
+
+    def test_mede_cada_cabeca_contra_a_resposta_normal(self):
+        est, r = self.motor(), self.leitura()
+        self.m.attention_heads_r_medir(None, {'id': r['id'], 'camada': 27})
+        self.espera()
+        self.assertEqual(self.m.AH_JOB['erro'], '')
+        m = self.m.attention_heads_r_ler(None, {'id': r['id']})['medidas'][27]
+        self.assertEqual((m['answer'], m['words'], len(m['heads'])), (' gaveta.', [' gaveta', '.'], 16))
+        self.assertAlmostEqual(m['heads'][3]['change'], .7)
+        self.assertEqual((m['heads'][3]['text'], m['chances'][0], m['heads'][3]['chances'][0]), (' mesa.', .9, .2))
+        self.assertEqual([h['change'] for i, h in enumerate(m['heads']) if i != 3], [0] * 15)
+        self.assertEqual({o for _, o in est['pedidos']}, {''} | {'27:%d' % h for h in range(16)})
+        self.assertIn(('A chave esta na gaveta', '27:3'), est['pedidos'])         # a mesma palavra antes, dos dois lados
+        self.assertEqual(est['off'], '')                                          # nenhuma cabeca fica desligada
+        n = len(est['pedidos'])
+        self.assertEqual(self.m.attention_heads_r_medir(None, {'id': r['id'], 'camada': 27}), {'ok': True, 'ja': True})
+        self.assertEqual(len(est['pedidos']), n)
+
+    def test_medida_que_nao_vale_nao_e_guardada(self):
+        for ruim in ({'conta': False}, {'repete': False}):
+            est, r = self.motor(**ruim), self.leitura()
+            with self.assertRaisesRegex(self.a.Refused, 'não foi guardada'):
+                self.a.measure(r, 27, lambda *a: None)
+            self.assertEqual((self.a.measures(r['id']), est['off']), ({}, ''))
+
+    def test_parar_no_meio_da_medida(self):
+        est, r = self.motor(), self.leitura()
+        with self.assertRaises(self.a.Refused):
+            self.a.measure(r, 27, lambda o, n: n == 5 and self.a.STOP.set())
+        self.assertEqual((self.a.measures(r['id']), est['off'], self.a.LOCK.locked()), ({}, '', False))
+
+    def test_medir_recusa(self):
+        r = self.leitura()
+        self.recusa(self.m.attention_heads_r_medir, {'id': 'x', 'camada': 27}, 'não existe')
+        self.recusa(self.m.attention_heads_r_medir, {'id': r['id'], 'camada': 5}, 'não tem cabeças')
+        self.sessao = SimpleNamespace(est={'editados': {'blk.0.x': 1}})
+        self.recusa(self.m.attention_heads_r_medir, {'id': r['id'], 'camada': 27}, 'pesos editados')
+
+    def test_mudanca(self):
+        c = self.a.change
+        self.assertEqual(c({'a': .6, 'b': .4}, {'a': .6, 'b': .4}), 0)
+        self.assertAlmostEqual(c({'a': .9, 'b': .1}, {'a': .2, 'b': .8}), .7)
+        self.assertAlmostEqual(c({'a': .5, 'b': .3}, {'a': .5, 'c': .3}), 0)      # whoever is missing from the list may have up to its lowest value: does not invent a change
+
+    def test_rotas_sem_trava(self):
+        s = SimpleNamespace(SEM_TRAVA=set(), SO_DONO=set())
+        self.m.attention_heads_ligar(s)
+        self.assertEqual(s.SEM_TRAVA, set(self.m.attention_heads_rotas()))
+
+
+class AbaCriatividade(unittest.TestCase):
+    """The Creativity tab with a fake model: the test loop, what it refuses, the push and who is allowed."""
+
+    ACHA = 'RESULTADO: encher A; passar A para B; encher A; passar A para B = 1'        # jugs of 3 and 5: on the fourth move A is left with 1
+    ERRA = 'RESULTADO: encher B; passar B para A = 2'
+
+    def setUp(self):
+        import model_tabs
+        self.m, self.c, self.a = model_tabs, model_tabs._cv(), model_tabs._ah()
+        self.pasta = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.pasta, True)
+        self.sessao = SimpleNamespace(est={'editados': {}})
+        for alvo, k, v in ((self.c, 'LAST', os.path.join(self.pasta, 'last.json')), (self.c, 'REST', 0), (self.m, '_dr_sessao', lambda: self.sessao), (self.m, 'CV_SRV', SimpleNamespace(_api=lambda: 'x'))):
+            p = patch.object(alvo, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+        self.c.state.update(run=None, read=False, main=0.0)
+        self.c.STOP.clear()
+        self.m.CV_JOB.update(rodando=False, erro='')
+
+    def modelo(self, textos):
+        fila, pedidos = list(textos), []
+
+        def write(pergunta, forca):
+            pedidos.append((pergunta, forca))
+            return fila.pop(0) if len(fila) > 1 else fila[0], True
+        return SimpleNamespace(write=write), pedidos
+
+    def roda(self, textos, meta=1, empurra=False):
+        m, pedidos = self.modelo(textos)
+        p = {'family': 'jugs', 'solvable': True, **self.c.puzzles.two_jugs(3, 5, meta)}
+        ditos = []
+        self.c.solve(p, m, empurra, ditos.append, self.c.STOP.is_set)
+        return self.c.state['run'], pedidos, ditos
+
+    def recusa(self, q, texto):
+        with self.assertRaises(SystemExit) as e:
+            self.m.creativity_r_rodar(None, q)
+        self.assertIn(texto, e.exception.msg)
+
+    def espera(self):
+        t = time.time()
+        while self.m.CV_JOB['rodando'] and time.time() - t < 5:
+            time.sleep(.01)
+
+    def test_acha_retrabalha_e_entrega(self):
+        r, pedidos, ditos = self.roda([self.ERRA, self.ACHA])
+        self.assertEqual((r['tries'][0]['hit'], r['tries'][1]['hit'], r['answer']['label'], len(r['best'])), (None, 3, 'solved', 4))
+        self.assertIn('já resolve', pedidos[2][0])                # the finding comes back to be reworked: it does not cut
+        self.assertIn('resposta final', pedidos[-1][0])
+        self.assertEqual(ditos, [*range(1, len(r['tries']) + 1), 0])
+        self.assertLess(r['curve'][-1][0], self.c.sa.duality.FLOOR)
+        self.assertEqual(self.c.last()['answer']['label'], 'solved')
+        self.assertEqual(json.load(open(self.c.LAST, encoding='utf-8'))['tries'][1]['hit'], 3)
+
+    def test_sempre_para(self):
+        r, pedidos, _ = self.roda(['não sei'])
+        self.assertLessEqual(len(r['tries']), self.c.sa.ROUNDS + 1)
+        self.assertEqual((r['answer']['label'], r['best']), ('other', None))
+        self.assertFalse(self.roda([self.ERRA], meta=9)[0]['possible'])
+
+    def test_mesma_conta_do_teste(self):
+        r, pedidos, _ = self.roda([self.ERRA, self.ERRA, self.ACHA], empurra=True)
+        c, quer = self.c.sa.Circuit(), [0.0]
+        for t in r['tries']:
+            c.feed(t)
+            quer.append(c.drive)
+        self.assertEqual([f for _, f in pedidos[:-1]], quer[:-1])     # each attempt is pushed with the curiosity that is left; the first one and the delivery are not
+        self.assertEqual(pedidos[-1][1], 0.0)
+
+    def test_pulso_enfraquece_e_some(self):
+        feito, pasta = [], self.pasta
+
+        class Motor:
+            TAP, state = pasta, {'used': 0}
+
+            def control(self, **k):
+                feito.append((k['op'], float(np.abs(np.fromfile(os.path.join(pasta, 'inject.bin'), '<f4')).max()) if k['op'] == 'add' else 0))
+
+            def post(self, rota, d):
+                if rota == '/apply-template':
+                    return {'prompt': 'P'}
+                feito.append((d['prompt'], d['max_tokens']))
+                return {'choices': [{'text': 'x', 'finish_reason': 'length' if d['max_tokens'] < 100 else 'stop'}]}
+        v = np.zeros(8192, 'f4')
+        v[:64] = np.linspace(-1, 1, 64)
+        np.save(pasta + '/push.npy', v)
+        with patch.object(self.c, 'HERE', pasta):
+            p = self.c.Pushed(Motor())
+        self.assertEqual((p.write('q', .5), len(p.vector), int((p.vector != 0).sum())), (('xxxxx', True), 8192, 64))
+        topo = float(np.abs(p.vector).max()) * .5
+        self.assertEqual([round(v / topo, 3) for o, v in feito if o == 'add'], [1, .75, .5, .25])
+        self.assertEqual([x for x in feito if x[0].startswith('P')], [('P', 8), ('Px', 8), ('Pxx', 8), ('Pxxx', 8), ('Pxxxx', self.c.LENGTH)])
+        self.assertEqual(feito[-2][0], 'off')                       # the rest of the text comes out without a push
+        with open(os.path.join(pasta, 'status'), 'w') as f:
+            f.write('seq 9\nerror bad layer\n')
+        self.assertRaises(RuntimeError, p.write, 'q', .5)
+
+    def test_recusas(self):
+        self.recusa({'a': 5, 'b': '', 'meta': 6}, 'três números')
+        self.recusa({'a': 5, 'b': 0, 'meta': 6}, '1 a 99')
+        self.sessao.est['editados'] = {'blk.0.x': 1}
+        self.recusa({'a': 5, 'b': 13, 'meta': 6, 'empurrao': True}, 'pesos editados')
+        self.sessao = None
+        self.recusa({'a': 5, 'b': 13, 'meta': 6}, 'Nenhum modelo')
+        self.assertFalse(self.m.CV_JOB['rodando'])
+
+    def test_roda_segura_a_reserva_solta_e_para(self):
+        visto = []
+
+        with open(self.c.LAST, 'w') as f:
+            f.write('{"velha": 1}')
+        self.assertEqual(self.m.creativity_r_estado(None, {})['rodada'], {'velha': 1})
+
+        def start(tam, meta, empurra, api, a, diz):
+            self.assertIsNone(self.m.creativity_r_estado(None, {})['rodada'])      # the old run leaves the screen when the new one starts
+            diz('engine 12')
+            visto.append((tam, meta, empurra, pv.ocupado(), self.m.CV_JOB['passo']))
+            self.m.creativity_r_parar(None, {})
+            if self.c.STOP.is_set():
+                raise self.c.Stopped
+        with patch.object(self.c, 'start', start):
+            self.m.creativity_r_rodar(None, {'a': '5', 'b': '13', 'meta': '6'})
+            self.espera()
+        self.assertEqual(visto[0][:3], ((5, 13), 6, False))
+        self.assertIn('Criatividade', visto[0][3])
+        self.assertIn('12 s', visto[0][4])
+        self.assertEqual((pv.ocupado(), self.m.CV_JOB['erro']), ('', 'Parado.'))
+        self.assertTrue(self.a.STOP.is_set())
+        self.a.STOP.clear()
+
+    def test_parar_sem_rodar_nao_mexe_na_outra_aba(self):
+        self.a.STOP.clear()
+        self.m.creativity_r_parar(None, {})
+        self.assertFalse(self.a.STOP.is_set())
+
+    def test_espera_so_pelo_proprio_uso(self):
+        ditos, self.c.state['main'] = [], time.time() - 74.5
+        a = SimpleNamespace(busy=lambda: 'O modelo principal respondeu alguém no último minuto. Tente daqui a pouco.')
+        self.c.wait_for_us(a, ditos.append)
+        self.assertEqual(ditos, ['wait'])
+        self.c.state['main'] = 0.0
+        self.c.wait_for_us(a, ditos.append)
+        self.assertEqual(ditos, ['wait'])                           # it was in use by someone else: the engine is what refuses, at that moment
+
+    def test_so_o_dono_roda(self):
+        s = SimpleNamespace(SEM_TRAVA=set(), SO_DONO=set(), _api=lambda: 'x')
+        self.m.creativity_ligar(s)
+        self.assertEqual(s.SO_DONO, {'creativity_rodar', 'creativity_parar'})
+        self.assertEqual(s.SEM_TRAVA, set(self.m.creativity_rotas()))
+
+
+class ManualDoModelo(unittest.TestCase):
+    """The Model manual tab with a toy GGUF: the structure comes only from the tensors, the order only from the code, the measurement only from this file."""
+    V, m = 64, model_tabs
+
+    def setUp(self):
+        self.t = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.t, True)
+        shutil.copytree(self.m.PC_PASTA, self.t + '/pc')
+        with open(self.t + '/pc/geradas.json', 'w') as f:
+            f.write('{}')
+        self.lista, ah = [], types.SimpleNamespace(MODEL='/nada', readings=lambda: [], measures=lambda i: {})
+        self.ah = ah
+        for alvo, k, v in ((self.m, 'model_manual_SRV', srv), (self.m, 'diff_repair_SRV', srv), (self.m, '_modelos', lambda: self.lista), (self.m, '_dr_sessao', lambda: None), (self.m, 'PC_PASTA', self.t + '/pc'), (self.m, '_ah', lambda: ah),
+                           (self.m, 'DM_PASTA', self.t + '/dm'), (self.m, 'DR_PASTA', self.t + '/dr'), (self.m, 'MT_PASTA', self.t + '/mt'), (tabs, 'tensor_names_PASTA', self.t + '/nomes'), (tabs, 'tensor_names_ARQ', self.t + '/nomes/nomes.json')):
+            p = patch.object(alvo, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+        self.m._MM_LIDOS.clear()
+
+    def gguf(self, nome, arq, tensores, **meta):
+        """F32 tensors with the given shape; the header fields without the architecture name."""
+        t = lambda s: struct.pack('<Q', len(s.encode())) + s.encode()
+        kv = [('general.architecture', struct.pack('<I', 8) + t(arq))] + [(f'{arq}.{k}', struct.pack('<IIQ', 9, 4, len(v)) + struct.pack(f'<{len(v)}I', *v) if isinstance(v, list) else struct.pack('<II', 4, v)) for k, v in meta.items()]
+        b, off = b'GGUF' + struct.pack('<IQQ', 3, len(tensores), len(kv)) + b''.join(t(k) + v for k, v in kv), 0
+        for n, d in tensores:
+            b += t(n) + struct.pack('<I', len(d)) + struct.pack(f'<{len(d)}Q', *d) + struct.pack('<IQ', 0, off)
+            off += -(-4 * math.prod(d) // 32) * 32
+        a = os.path.join(self.t, nome)
+        with open(a, 'wb') as f:
+            f.write(b + bytes(-len(b) % 32 + off))
+        self.lista.append({'id': a, 'nome': nome[:-5], 'gb': 0, 'tam': os.path.getsize(a)})
+        return a
+
+    def misto(self, nome='misto.gguf', camadas=5, **meta):
+        """A small qwen4exp: attention only in 2, PLE only in 1, 6 experts."""
+        v, ts = self.V, [['token_embd.weight', [self.V, 100]], ['per_layer_token_embd.weight', [16, 50]], ['output.weight', [self.V, 100]], ['output_hc_norm.weight', [self.V * 3]]]
+        for c in range(camadas):
+            ts += [[f'blk.{c}.{t}', d] for t, d in ([('attn_q.weight', [v, 64]), ('attn_k.weight', [v, 16]), ('attn_v.weight', [v, 24]), ('attn_output.weight', [64, v])] if c == 2 else
+                   [('ssm_a', [4]), ('ssm_dt.bias', [4]), ('ssm_conv1d.weight', [3, 32]), ('attn_qkv_gate.weight', [v, 48]), ('ssm_out.weight', [16, v])])]
+            ts += [[f'blk.{c}.{t}', d] for t, d in (('ffn_gate_exps.weight', [v, 8, 6]), ('ffn_up_exps.weight', [v, 8, 6]), ('ffn_down_exps.weight', [8, v, 6]), ('ffn_gate_inp.weight', [v, 6]), ('ffn_up_shexp.weight', [v, 8]))]
+        ts += [['blk.1.ple_key.weight', [v, v]], ['blk.1.ple_conv1d.weight', [5, 8]]]
+        return self.gguf(nome, 'qwen4exp', ts, **{'block_count': camadas, 'embedding_length': v, 'expert_count': 6, 'expert_used_count': 2, 'hyper_connection.count': 3, 'ssm.state_size': 8, 'ple.ngram_size': 2, **meta})
+
+    def pede(self, a, **q):
+        r = self.m.model_manual_r_estado(None, {'id': a, **q})
+        return r['manual'] if not q and not r['erro'] else r
+
+    def test_estrutura_sai_dos_tensores(self):
+        M = self.pede(self.misto())
+        f = M['fatos']
+        self.assertEqual((f['camadas'], f['atencao'], f['ssm'], f['ple'], len(f['moe'])), (5, [2], [0, 1, 3, 4], [1], 5))
+        self.assertEqual((f['especialistas'], f['usados'], f['comum'], f['canais'], f['vetor'], f['vocabulario'], f['contexto']), (6, 2, True, 3, 64, 100, None))      # no context in the header: None, never an assumed number
+        self.assertEqual([t['nome'] for t in M['tipos']], ['SSM + especialistas', 'Atenção + especialistas'])
+        self.assertEqual(sum(b for _, b in M['disco']), f['bytes'])
+        self.assertEqual({d['campo']: d['arquivo'] for d in M['diferente']}, {'expert_used_count': 2, 'hyper_connection.count': 3, 'ple.ngram_size': 2})                  # the cards cite 8, 4 and 3
+
+    def test_cabecalho_errado_nao_manda(self):
+        M = self.pede(self.misto(expert_count=99, full_attention_interval=4, block_count=9))
+        self.assertEqual((M['fatos']['especialistas'], M['fatos']['esp_cabecalho'], M['fatos']['atencao']), (6, 99, [2]))
+        self.assertEqual([c['tipo'] for c in M['camadas']][5:], ['Sem peças no arquivo'] * 4)
+        M = self.pede(self.gguf('porcamada.gguf', 'llama', [['blk.0.attn_q.weight', [8, 8]]], block_count=1, **{'attention.head_count': [4, 2]}))
+        self.assertEqual(M['fatos']['cabecas'], 'lista')
+
+    def test_ordem_vem_do_codigo(self):
+        M = self.pede(self.misto())
+        self.assertEqual([p['id'] for p in M['passos']], ['entrada', 'ple', 'ssm', 'atencao', 'moe', 'saida'])                                                             # without the channels, which this file does not have
+        ssm = next(p for p in M['passos'] if p['id'] == 'ssm')
+        self.assertEqual([(x['tipo'], x['dentro']) for x in ssm['pecas']], [('attn_qkv', 'attn_qkv_gate'), ('attn_gate', 'attn_qkv_gate'), ('ssm_conv1d', ''), ('ssm_a', ''), ('ssm_dt.bias', ''), ('ssm_out', '')])
+        self.assertTrue(all(x['fonte']['linha'] and x['ficha']['estado'] == 'conferida' for x in ssm['pecas']))
+        self.assertEqual((ssm['camadas'], ssm['conferida']), ([0, 1, 3, 4], True))
+
+    def test_guardado(self):
+        g = {x['nome']: x for x in self.pede(self.misto())['guarda']}
+        self.assertEqual((g['cache KV']['uma'], g['cache KV']['todas'], g['cache KV']['camadas']), (40, 40, [2]))                                                          # 16 from the key + 24 from the value
+        self.assertEqual((g['trilha do estado']['uma'], g['trilha do estado']['todas'], g['trilha do estado']['projecoes']), (4 * 8 * 8, 4 * 4 * 64, 2))
+        self.assertEqual((g['histórico do PLE']['uma'], g['histórico do PLE']['camadas']), ((5 - 1) * 2, [1]))
+        self.assertNotIn('cache do índice', g)
+
+    def test_arquitetura_desconhecida(self):
+        M = self.pede(self.gguf('nova.gguf', 'nova', [['token_embd.weight', [8, 20]]] + [[f'blk.{c}.{t}.weight', [8, 8]] for c in (0, 1) for t in ('attn_qkv', 'attn_norm', 'ffn_up', 'coisa')], block_count=2))
+        self.assertIsNone(M['motor'])
+        self.assertEqual((M['guarda'], M['laco'], M['atado']), ([], None, None))
+        self.assertFalse(any(p['conferida'] or p['faz'] for p in M['passos']))
+        por = {p['id']: [(x['tipo'], x['ficha']['estado']) for x in p['pecas']] for p in M['passos']}
+        self.assertEqual(por['atencao'], [('attn_qkv', 'outra')])                                    # without ssm_*, attn_qkv and attention; the card is for another architecture's SSM
+        self.assertEqual((por['outras'], por['ajustes']), ([('coisa', 'sem')], [('attn_norm', 'sem')]))
+        self.assertNotIn('conta', next(x for p in M['passos'] for x in p['pecas'] if x['tipo'] == 'attn_qkv')['ficha'])
+
+    def test_peca_fora_da_ordem_aparece(self):
+        M = self.pede(self.gguf('extra.gguf', 'llama', [['blk.0.attn_q.weight', [8, 8]], ['blk.0.attn_q.bias', [8]], ['blk.1.nextn.eh_proj.weight', [8, 8]]], block_count=2))
+        self.assertEqual([(p['id'], p['conferida'], [x['tipo'] for x in p['pecas']]) for p in M['passos']], [('atencao', True, ['attn_q']), ('fora_atencao', False, ['attn_q.bias']), ('fora_outras', False, ['nextn.eh_proj'])])
+        self.assertEqual(M['camadas'][1]['tipo'], 'Camada extra (nextn)')
+
+    def test_ficha_gerada(self):
+        a, F = self.gguf('g.gguf', 'llama', [['blk.0.attn_norm.weight', [8]]], block_count=1), self.m._pc_cards()['fichas']['output']
+        ficha = {k: ({**v, 'fonte': [0]} if isinstance(v, dict) and 'fonte' in v else v) for k, v in F.items()}
+        g = {'llama|attn_norm': {'estado': 'rascunho', 'tipo': 'attn_norm', 'arquitetura': 'llama', 'pasta': '/x/llama/src', 'quando': '27/12/2026 10:00', 'ficha': ficha, 'fontes': [{'arquivo': 'a.cpp', 'linha': 3, 'trecho': 't'}]}}
+        for estado in ('rascunho', 'aprovada'):
+            g['llama|attn_norm']['estado'] = estado
+            with patch.object(self.m, '_pc_geradas', lambda: g):
+                x = self.pede(a)['passos'][0]['pecas'][0]['ficha']
+            self.assertEqual((x['estado'], x['linhas']), (estado, [{'motor': 'llama/src', 'arquivo': 'a.cpp', 'linha': 3, 'trecho': 't'}]))
+        self.assertEqual(self.pede(a)['passos'][0]['pecas'][0]['ficha'], {'estado': 'sem', 'nome': ''})
+
+    def grava(self, onde, x):
+        os.makedirs(os.path.dirname(os.path.join(self.t, onde)), exist_ok=True)
+        with open(os.path.join(self.t, onde), 'w', encoding='utf-8') as f:
+            json.dump(x, f)
+
+    def test_medidas_so_deste_arquivo(self):
+        a, b = self.misto(), self.misto('outro.gguf')
+        agora = time.time()
+        for x in (a, b):
+            os.utime(x, (agora - 100, agora - 100))
+        muta = lambda c, q: {'tensor': f'blk.{c}.attn_q.weight', 'kind': 'attn_q.weight', 'layer': c, 'reference_drop': q}
+        rel = {'clean': {'reference_right': 9, 'reference_items': 10}, 'mutants': [muta(2, 4), muta(1, 0)]}
+        for i, (nome, quando) in enumerate((('misto.gguf', agora), ('misto.gguf', agora - 500), ('misto', agora))):       # good; from before the file changed; without naming the file
+            self.grava(f'dm/runs/r{i}/pedido.json', {'inicio': quando, 'modelo': nome})
+            self.grava(f'dm/runs/r{i}/report.json', rel)
+        self.grava('mt/effect_test/' + time.strftime('%Y%m%d-%H%M%S', time.localtime(agora)) + '.json', {'modelo': 'misto.gguf', 'vezes': 0, 'quando': '27/12 10:00', 'veredito': {'pecas': [{'nome': 'blk.0.ssm_out.weight', 'texto': 3, 'n': 7}]}})
+        self.ah.MODEL, self.ah.readings, self.ah.measures = a, lambda: [{'id': 'x', 'when': agora, 'text': 'oi'}], lambda i: {2: {'heads': [{'change': .1}, {'change': .5}, {'change': .2}]}}
+        M = self.pede(a)
+        x = M['medidas']['damage_map']
+        self.assertEqual([(y['pecas'], y['camadas'], y['antes'], y['depois'], y['de'], y['defeitos'], y['quebrou'], y['juntas']) for y in x], [(['attn_q'], [1, 2], 9, 5, 10, 2, 1, False)])
+        self.assertEqual([y['nome'] for y in M['fora']], ['misto'])
+        self.assertEqual([(y['pecas'], y['camadas'], y['mudou'], y['de']) for y in M['medidas']['effect_test']], [(['ssm_out'], [0], 3, 7)])
+        self.assertEqual([(y['camadas'], y['cabeca'], y['mudanca'], y['meio'], y['cabecas']) for y in M['medidas']['attention_heads']], [([2], 1, .5, .2, 3)])
+        self.assertNotIn('attn_q', M['sem_medida'])
+        self.assertIn('attn_k', M['sem_medida'])
+        self.assertEqual((self.pede(b)['medidas'], self.pede(b)['com_medida']), ({}, 0))              # the other file, identical inside, inherits nothing
+        os.utime(a, (agora + 50, agora + 50))
+        self.assertEqual(self.pede(a)['medidas'], {})                                                 # the file changed after the measurement
+
+    def test_nome_repetido_nao_recebe_medida_por_nome(self):
+        a = self.misto()
+        os.utime(a, (1, 1))
+        self.grava('dm/runs/r/pedido.json', {'inicio': time.time(), 'modelo': 'misto.gguf'})
+        self.grava('dm/runs/r/report.json', {'clean': {'reference_right': 1, 'reference_items': 1}, 'mutants': [{'kind': 'output.weight', 'layer': None, 'reference_drop': 0}]})
+        self.assertIn('damage_map', self.pede(a)['medidas'])
+        self.lista.append({'id': '/outra/misto.gguf', 'nome': 'misto-2', 'gb': 0, 'tam': 1})
+        self.assertNotIn('damage_map', self.pede(a)['medidas'])
+
+    def test_marca_e_erros(self):
+        a = self.misto()
+        r = self.m.model_manual_r_estado(None, {'id': a})
+        self.assertIsNone(self.pede(a, marca=r['marca'])['manual'])
+        self.assertTrue(self.pede(a, marca='velha')['manual'])
+        ruim = os.path.join(self.t, 'ruim.gguf')
+        with open(ruim, 'wb') as f:
+            f.write(b'GGUF' + struct.pack('<IQQ', 3, 9, 9) + b'x')
+        self.lista.append({'id': ruim, 'nome': 'ruim', 'gb': 0, 'tam': 1})
+        r = self.m.model_manual_r_estado(None, {'id': ruim})
+        self.assertEqual((r['manual'], r['erro']), (None, 'O manual deste arquivo não pôde ser montado: o cabeçalho está incompleto.'))
+        self.lista.clear()
+        self.assertEqual(self.m.model_manual_r_estado(None, {})['erro'], 'Não achei nenhum modelo no disco.')
+
+    def test_ordem_inteira_e_com_fonte(self):
+        with open(os.path.join(self.m.MM_PASTA, 'order.json'), encoding='utf-8') as f:
+            O = json.load(f)['arquiteturas']
+        F = self.m._pc_cards()['fichas']
+        self.assertEqual(set(O), {a for c in F.values() for a in c['conferida_em']})                  # the same architectures as the cards
+        for a, x in O.items():
+            pecas = [y for p in x['passos'] for y in p['pecas']]
+            self.assertEqual(len({y['tipo'] for y in pecas}), len(pecas), a)
+            self.assertEqual({t for t, c in F.items() if a in c['conferida_em']} - {y['tipo'] for y in pecas}, set(), a)      # every part with a card has a place
+            for y in [x['laco'], x['atado'], *(p['chamada'] for p in x['passos']), *(y['fonte'] for y in pecas), *(g['fonte'] for g in x['guarda'].values())]:
+                self.assertTrue(y['arquivo'] and y['linha'] and y['trecho'])
+            linhas = [p['chamada']['linha'] for p in x['passos'] if p['onde'] in ('camada', 'mistura') and p['id'] not in ('ssm', 'atencao')]
+            self.assertEqual(linhas, sorted(linhas), a)
+
+    def test_rota_livre(self):
+        s = SimpleNamespace(SEM_TRAVA=set(), SO_DONO=set())
+        with patch.object(self.m, 'model_manual_SRV', None):
+            self.m.model_manual_ligar(s)
+        self.assertEqual((s.SEM_TRAVA, s.SO_DONO, 'model_manual_estado' in srv.ROTAS), ({'model_manual_estado'}, set(), True))
+
+
+class MapaDoRastro(unittest.TestCase):
+    """The Trail map tab with small files made on the spot: the math, the shapes read from the file, the refusals and what gets stored."""
+
+    def setUp(self):
+        self.pasta, self.processo = tempfile.mkdtemp(), model_tabs._mt_processo
+        self.addCleanup(shutil.rmtree, self.pasta, True)
+        self.srv, self.ms = SimpleNamespace(SES={}, SEM_TRAVA=set(), SO_DONO=set()), {}
+        for alvo, k, v in ((model_tabs, 'RM_PASTA', self.pasta + '/rm'), (model_tabs, 'retention_map_SRV', self.srv), (tabs, '_insp_modelos', lambda: self.ms), (model_tabs, '_mt_processo', lambda f, fn, *a: self.sai(*a))):
+            p = patch.object(alvo, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+        model_tabs.RM_FALTA.clear()
+        model_tabs.MT_JOB['retention_map'].update(rodando=False, erro='')
+        tabs.model_inspection_JOB.update(rodando=False, parou=False, proc=None)
+
+    def arquivo(self, nome, pecas):
+        """pecas: {name: matrix}; F32 only."""
+        s, cab, corpo = (lambda x: struct.pack('<Q', len(x)) + x.encode()), b'', b''
+        for n, x in pecas.items():
+            x = np.asarray(x, '<f4')
+            cab += s(n) + struct.pack(f'<I{x.ndim}Q', x.ndim, *x.shape[::-1]) + struct.pack('<IQ', 0, len(corpo))
+            corpo += x.tobytes() + bytes(-x.nbytes % 32)
+        cab = b'GGUF' + struct.pack('<IQQ', 3, len(pecas), 0) + cab
+        a = os.path.join(self.pasta, nome + '.gguf')
+        open(a, 'wb').write(cab + bytes(-len(cab) % 32) + corpo)
+        self.ms[nome] = {'id': a, 'nome': nome, 'gb': 0, 'tam': os.path.getsize(a)}
+        return a
+
+    def ssm(self, camadas=(0, 2), H=3, junto=True, **troca):
+        """Head 0: a = -ln2 and softplus(dt) = 1, half-life of 1 token. Head 1 keeps 1000 times more. Head 2 erases at once and the word has no weight in it."""
+        g, p = np.random.default_rng(1), {}
+        for c in camadas:
+            w = g.normal(size=(H, 8))
+            w[2:] = 0
+            p[f'blk.{c}.ssm_a'] = -np.log(2) * np.array([1, .001, 500] + [500] * (H - 3))
+            p[f'blk.{c}.ssm_dt.bias'] = np.full(H, np.log(np.e - 1))
+            p[f'blk.{c}.ssm_beta_alpha.weight' if junto else f'blk.{c}.ssm_alpha.weight'] = np.concatenate([np.full((H, 8), 9.), w]) if junto else w
+        return {**p, **troca}
+
+    def sai(self, arq):
+        with contextlib.redirect_stdout(io.StringIO()) as f:
+            model_tabs._rm_mede(arq)
+        return f.getvalue().strip().split('\n')[-1]
+
+    def espera(self):
+        t = time.time()
+        while model_tabs.MT_JOB['retention_map']['rodando'] and time.time() - t < 5:
+            time.sleep(.01)
+
+    def recusa(self, fn, texto):
+        with self.assertRaises(SystemExit) as e:
+            fn()
+        self.assertIn(texto, e.exception.msg)
+
+    def test_meia_vida_e_o_numero_de_passos(self):
+        for a, dt, alfa in ((-.03, .4, 0), (-.5, -2., 1.), (-.002, 1., -1.)):
+            sobra, n, r = 1., 0, math.exp(a * math.log1p(math.exp(alfa + dt)))      # passo a passo, como o motor
+            while sobra > .5:
+                sobra, n = sobra * r, n + 1
+            self.assertTrue(n - 1 <= model_tabs._rm_meia_vida(a, dt, alfa) <= n + 1e-9)
+
+    def test_conta_com_alfa_junto_ou_sozinho(self):
+        for junto, H in ((True, 3), (False, 5)):
+            r = json.loads(self.sai(self.arquivo('m', self.ssm(H=H, junto=junto))))
+            self.assertEqual((r['cabecas'], [x['l'] for x in r['camadas']], r['alfa']), (H, [0, 2], 'ssm_beta_alpha.weight' if junto else 'ssm_alpha.weight'))
+            h = {x[0]: x for x in r['camadas'][0]['h']}
+            self.assertAlmostEqual(h[0][1], 1, 3)
+            self.assertAlmostEqual(h[1][1], 1000, 0)
+            self.assertLess(h[0][2], h[0][1])                    # speeding up forgets sooner, slowing down keeps more
+            self.assertGreater(h[0][3], h[0][1])
+            self.assertEqual([x[0] for x in r['camadas'][0]['h']][-2:], [0, 1])            # from the one that forgets soonest to the one that keeps most
+            self.assertLess(h[0][6], 9)                          # the row is alpha's, not beta's
+            self.assertEqual(r['muito'], 2)
+
+    def test_nao_guarda_nada_pede_as_duas_coisas(self):
+        p = self.ssm()
+        r = json.loads(self.sai(self.arquivo('m', p)))
+        self.assertEqual(r['nada'], [[0, 2], [2, 2]])
+        p['blk.0.ssm_beta_alpha.weight'][5] = 1                  # now the word weighs on its pace
+        self.assertEqual(json.loads(self.sai(self.arquivo('m', p)))['nada'], [[2, 2]])
+
+    def test_recusa_em_uma_frase(self):
+        casos = (({'blk.0.attn_q.weight': np.ones((2, 2))}, 'não tem SSM'), (self.ssm(**{'blk.2.ssm_dt.bias': np.ones(4)}), 'SSM da camada 2 está num formato'),
+                 (self.ssm(**{'blk.0.ssm_beta_alpha.weight': np.ones((3, 8))}), 'SSM da camada 0 está num formato'), (self.ssm(**{'blk.0.ssm_a': -np.ones((3, 16))}), 'num formato'),
+                 (self.ssm(**{'blk.0.ssm_a': np.ones(3)}), 'não aceita'))
+        for p, texto in casos:
+            self.recusa(lambda: self.sai(self.arquivo('m', p)), texto)
+
+    def test_mede_guarda_e_reabre(self):
+        self.arquivo('b', self.ssm())
+        self.arquivo('a-sem', {'blk.0.attn_q.weight': np.ones((2, 2))})
+        r = model_tabs.retention_map_r_estado(None, {})
+        self.assertEqual((r['modelos'], r['modelo'], r['marca'], r['res']), ([['b', ''], ['a-sem', 'Este modelo não tem SSM: não há rastro para medir.']], 'b', '', None))
+        self.recusa(lambda: model_tabs.retention_map_r_medir(None, {'modelo': 'a-sem'}), 'não tem SSM')
+        self.recusa(lambda: model_tabs.retention_map_r_medir(None, {'modelo': '../x'}), 'não está na lista')
+        model_tabs.retention_map_r_medir(None, {'modelo': 'b'})
+        self.espera()
+        r = model_tabs.retention_map_r_estado(None, {})
+        self.assertEqual((r['job']['erro'], r['res']['modelo'], r['res']['cabecas']), ('', 'b', 3))
+        self.assertIsNone(model_tabs.retention_map_r_estado(None, {'tem': r['marca']})['res'])          # does not resend what the screen already has
+        self.ms['b']['tam'] += 1                                 # the model file changed: the measurement is no longer valid
+        self.assertEqual(model_tabs.retention_map_r_estado(None, {})['marca'], '')
+
+    def test_uma_leitura_por_vez_e_so_o_dono(self):
+        self.arquivo('b', self.ssm())
+        self.recusa(lambda: model_tabs.retention_map_r_parar(None, {}), 'Nada em andamento')
+        tabs.model_inspection_JOB['rodando'] = True
+        self.recusa(lambda: model_tabs.retention_map_r_medir(None, {'modelo': 'b'}), 'Outra aba está lendo')
+        tabs.model_inspection_JOB['rodando'] = False
+        model_tabs.retention_map_ligar(self.srv)
+        self.assertEqual(self.srv.SO_DONO, {'retention_map_medir', 'retention_map_parar'})
+        self.assertEqual(self.srv.SEM_TRAVA, set(model_tabs.retention_map_rotas()))
+
+    @unittest.skipUnless(sys.platform == 'linux', 'so no Linux')
+    def test_no_processo_a_parte(self):
+        self.assertEqual(json.loads(self.processo('retention_map', '_rm_mede', self.arquivo('b', self.ssm())))['cabecas'], 3)
+
+
+class CamadasIrmas(unittest.TestCase):
+    """The Twin layers tab with planted layers: finds the shuffled pairs, does not invent a pair where there is none, refuses in one sentence and stores."""
+
+    def setUp(self):
+        self.pasta, self.processo = tempfile.mkdtemp(), model_tabs._mt_processo
+        self.addCleanup(shutil.rmtree, self.pasta, True)
+        self.srv, self.ms = SimpleNamespace(SES={}, SEM_TRAVA=set(), SO_DONO=set()), {}
+        for alvo, k, v in ((model_tabs, 'LT_PASTA', self.pasta + '/lt'), (model_tabs, 'layer_twins_SRV', self.srv), (tabs, '_insp_modelos', lambda: self.ms), (model_tabs, '_mt_processo', lambda f, fn, *a: self.sai(*a))):
+            p = patch.object(alvo, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+        model_tabs.LT_FALTA.clear()
+        model_tabs.MT_JOB['layer_twins'].update(rodando=False, erro='')
+        tabs.model_inspection_JOB.update(rodando=False, parou=False, proc=None)
+
+    def arquivo(self, nome, pecas):
+        """pecas: {name: matrix}; F32 only."""
+        s, cab, corpo = (lambda x: struct.pack('<Q', len(x)) + x.encode()), b'', b''
+        for n, x in pecas.items():
+            x = np.asarray(x, '<f4')
+            cab += s(n) + struct.pack(f'<I{x.ndim}Q', x.ndim, *x.shape[::-1]) + struct.pack('<IQ', 0, len(corpo))
+            corpo += x.tobytes() + bytes(-x.nbytes % 32)
+        cab = b'GGUF' + struct.pack('<IQQ', 3, len(pecas), 0) + cab
+        a = os.path.join(self.pasta, nome + '.gguf')
+        open(a, 'wb').write(cab + bytes(-len(cab) % 32) + corpo)
+        self.ms[nome] = {'id': a, 'nome': nome, 'gb': 0, 'tam': os.path.getsize(a)}
+        return a
+
+    def irmas(self, ne=24, d=160):
+        """Layers 1 and 3: the same one, shuffled and with noise. Layer 4: unrelated. All added to a large common part, which must not count."""
+        g = np.random.default_rng(6)
+        x, self.ordem = g.normal(size=(ne, d)), g.permutation(ne)
+        comum = 20 * g.normal(size=d)
+        return {f'blk.{c}.ffn_gate_inp.weight': m + comum for c, m in ((1, x), (3, x[self.ordem] + .4 * g.normal(size=(ne, d))), (4, g.normal(size=(ne, d))))}
+
+    def sai(self, arq):
+        with contextlib.redirect_stdout(io.StringIO()) as f:
+            model_tabs._lt_mede(arq)
+        return f.getvalue().strip().split('\n')[-1]
+
+    def espera(self):
+        t = time.time()
+        while model_tabs.MT_JOB['layer_twins']['rodando'] and time.time() - t < 5:
+            time.sleep(.01)
+
+    def recusa(self, fn, texto):
+        with self.assertRaises(SystemExit) as e:
+            fn()
+        self.assertIn(texto, e.exception.msg)
+
+    def test_acha_as_irmas_plantadas(self):
+        r = json.loads(self.sai(self.arquivo('m', self.irmas())))
+        self.assertEqual((r['camadas'], r['especialistas'], r['largura']), ([1, 3, 4], 24, 160))
+        T = {(a, b): x for a, b, *x in r['tabela']}
+        self.assertEqual(T[1, 3][0], 24)                         # all paired, and each with its own
+        self.assertEqual({(int(self.ordem[j]), j) for j in range(24)}, {(a, b) for a, b, _ in r['pares']['1-3']})
+        self.assertEqual(T[1, 3][2], int((self.ordem == np.arange(24)).sum()))
+        self.assertAlmostEqual(T[1, 3][1], 1 / math.sqrt(1 + .4 ** 2), 1)
+        self.assertLessEqual(max(T[1, 4][0], T[3, 4][0]), 2)     # unrelated: only chance
+        self.assertLess(r['corte'], .5)
+        c = [x[2] for x in r['pares']['1-3']]
+        self.assertEqual(c, sorted(c, reverse=True))
+
+    def test_mesma_conta_da_origem(self):
+        a, b = (model_tabs._lt_centra(np.random.default_rng(k).normal(size=(30, 12))) for k in (1, 2))
+        i, j, c, _ = model_tabs._lt_mutuos(a, b)
+        M = a @ b.T
+        self.assertEqual(list(zip(i, j)), [(x, y) for x in range(30) for y in range(30) if M[x, y] == M[x].max() == M[:, y].max()])
+        np.testing.assert_allclose(c, M[i, j])
+        self.assertTrue(np.isfinite(model_tabs._lt_centra(np.ones((3, 4)))).all())     # equal rows: zero is left, not an error
+
+    def test_recusa_em_uma_frase(self):
+        p, n = self.irmas(), 'blk.3.ffn_gate_inp.weight'
+        for q, texto in (({'blk.0.attn_q.weight': np.ones((2, 2))}, 'não tem especialistas'), ({**p, n: np.ones((8, 160))}, 'num formato'), ({n: p[n]}, 'num formato'), ({**p, n: p[n] * np.nan}, 'números inválidos')):
+            self.recusa(lambda: self.sai(self.arquivo('m', q)), texto)
+
+    def test_mede_guarda_e_da_o_par(self):
+        self.arquivo('b', self.irmas())
+        self.arquivo('a-sem', {'blk.0.attn_q.weight': np.ones((2, 2))})
+        r = model_tabs.layer_twins_r_estado(None, {})
+        self.assertEqual((r['modelos'], r['modelo'], r['marca'], r['res']), ([['b', ''], ['a-sem', 'Este modelo não tem especialistas: não há o que parear.']], 'b', '', None))
+        self.recusa(lambda: model_tabs.layer_twins_r_medir(None, {'modelo': 'a-sem'}), 'não tem especialistas')
+        self.recusa(lambda: model_tabs.layer_twins_r_medir(None, {'modelo': '../x'}), 'não está na lista')
+        self.recusa(lambda: model_tabs.layer_twins_r_par(None, {'modelo': 'b', 'a': '1', 'b': '3'}), 'não está medido')
+        model_tabs.layer_twins_r_medir(None, {'modelo': 'b'})
+        self.espera()
+        r = model_tabs.layer_twins_r_estado(None, {})
+        self.assertEqual((r['job']['erro'], r['res']['modelo'], 'pares' in r['res']), ('', 'b', False))
+        self.assertIsNone(model_tabs.layer_twins_r_estado(None, {'tem': r['marca']})['res'])
+        self.assertEqual(len(model_tabs.layer_twins_r_par(None, {'modelo': 'b', 'a': '1', 'b': '3'})['pares']), 24)
+        self.recusa(lambda: model_tabs.layer_twins_r_par(None, {'modelo': '../x', 'a': '1', 'b': '3'}), 'não está medido')
+        self.ms['b']['tam'] += 1                                 # the model file changed: the measurement is no longer valid
+        self.assertEqual(model_tabs.layer_twins_r_estado(None, {})['marca'], '')
+
+    def test_uma_leitura_por_vez_e_so_o_dono(self):
+        self.arquivo('b', self.irmas())
+        self.recusa(lambda: model_tabs.layer_twins_r_parar(None, {}), 'Nada em andamento')
+        tabs.model_inspection_JOB['rodando'] = True
+        self.recusa(lambda: model_tabs.layer_twins_r_medir(None, {'modelo': 'b'}), 'Outra aba está lendo')
+        tabs.model_inspection_JOB['rodando'] = False
+        model_tabs.layer_twins_ligar(self.srv)
+        self.assertEqual(self.srv.SO_DONO, {'layer_twins_medir', 'layer_twins_parar'})
+        self.assertEqual(self.srv.SEM_TRAVA, set(model_tabs.layer_twins_rotas()))
+
+    @unittest.skipUnless(sys.platform == 'linux', 'so no Linux')
+    def test_no_processo_a_parte(self):
+        self.assertEqual(json.loads(self.processo('layer_twins', '_lt_mede', self.arquivo('b', self.irmas())))['especialistas'], 24)
+
+
+class PalavrasEspecialistas(unittest.TestCase):
+    """Words and experts, with a scan made here: 2 layers, 4 experts, 30 words and planted links."""
+
+    def setUp(self):
+        self.m, self.pasta = model_tabs, tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.pasta, True)
+        os.makedirs(self.pasta + '/te')
+        shutil.copy(os.path.join(self.m.TE_PASTA, 'route_index.py'), self.pasta + '/te')
+        for k, v in (('moe_scanner_aba_PASTA', self.pasta + '/v'), ('TE_PASTA', self.pasta + '/te'), ('TE_NICE', [])):
+            p = patch.object(self.m, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+        self.m.TE_JOB.update(rodando=False, erro='', fim='')
+        self.v = self.pasta + '/v/falso'
+        self.varredura()
+
+    def varredura(self, leitura=True):
+        os.makedirs(self.v, exist_ok=True)
+        rng = np.random.default_rng(1)
+
+        def bloco(c, k, planta=()):
+            d = {q: rng.integers(10, 30, (c, k, 4)).astype(np.int32) for q in ('pos', 'neg')}
+            d.update(vpos=np.full((c, k, 4), .02, np.float32), vneg=np.full((c, k, 4), -.02, np.float32), media=np.zeros((c, k), np.float32), desvio=np.full((c, k), .01, np.float32))
+            for e, i, q, t, z in planta:
+                d[q][e, i, 0], d['v' + q][e, i, 0] = t, z * .01 * (1 if q == 'pos' else -1)
+            return d
+        for L in (3, 5):
+            d = bloco(4, 2, [(2, 0, 'pos', 7, 30), (3, 1, 'neg', 7, 9)] if L == 5 else [(1, 1, 'pos', 7, 8)])
+            np.savez(self.v + f'/lexico_{L:02d}.npz', ztopo=np.ones((4, 2)), **d)
+            np.savez(self.v + f'/escrita_{L:02d}.npz', **{k: np.ones(4) for k in ('norma', 'estavel', 'efetivo')})
+            if leitura:
+                np.savez(self.v + f'/lexent_{L:02d}.npz', tem_chave=np.array(1), **{'e_' + k: v for k, v in bloco(4, 3, [(0, 0, 'pos', 8, 12), (0, 2, 'pos', 8, 9)] if L == 3 else []).items()},
+                         **{'o_' + k: v for k, v in bloco(4, 3).items()})
+        np.savez(self.v + '/lexico_controle.npz', z=np.full(50, 5.))
+        if leitura:
+            np.savez(self.v + '/lexent_controle.npz', e=np.full(50, 6.), o=np.full(50, 5.))
+        pal = [f't{i}' for i in range(30)]
+        pal[7:10] = [' medo', 'chave', '7']
+        json.dump(pal, open(self.v + '/tokens.json', 'w'))
+        json.dump({'camadas': [3, 5], 'caminhos': ['/m/Falso-Q8-00001-of-00002.gguf'], 'config': {'tokens': 4}, 'modelo': {}, 'tensores': {str(L): {'escrita': f'blk.{L}.ffn_down_exps.weight', 'comum': None} for L in (3, 5)}},
+                  open(self.v + '/indice.json', 'w'))
+
+    def monta(self):
+        self.m.token_experts_r_montar(None, {'leitura': 'falso'})
+        t = time.time()
+        while self.m.TE_JOB['rodando'] and time.time() - t < 60:
+            time.sleep(.02)
+        self.assertEqual((self.m.TE_JOB['rodando'], self.m.TE_JOB['erro']), (False, ''))
+
+    def pal(self, p):
+        return self.m.token_experts_r_palavra(None, {'leitura': 'falso', 'palavra': p})
+
+    def esp(self, c, e):
+        return self.m.token_experts_r_especialista(None, {'leitura': 'falso', 'camada': c, 'esp': e})
+
+    def recusa(self, fn, texto):
+        with self.assertRaises(SystemExit) as e:
+            fn()
+        self.assertIn(texto, e.exception.msg)
+
+    def test_a_palavra_acha_os_plantados_e_so_eles(self):
+        self.monta()
+        r = self.pal('medo')
+        self.assertEqual([(x['camada'], x['esp'], x['forca'], x['acaso']) for x in r['write']['itens']], [(5, 2, 30, 5), (5, 3, 9, 5), (3, 1, 8, 5)])
+        self.assertEqual((r['total'], r['write']['total'], r['write']['camadas'], r['read']['itens']), (3, 3, [(3, 1), (5, 2)], []))
+        r = self.pal('chave')
+        self.assertEqual([(x['camada'], x['esp'], x['forca'], x['por']) for x in r['read']['itens']], [(3, 0, 12, ['key', 'gate'])])
+
+    def test_o_especialista_devolve_a_mesma_ligacao(self):
+        self.monta()
+        a = self.esp('5', '3')
+        self.assertEqual(a['write'], [{'por': 'write', 'dir': 2, 'lados': [[], [[' medo', 9]]]}])
+        b = self.esp(3, 0)['read']
+        self.assertEqual([(x['por'], x['dir'], x['lados'][0]) for x in b], [('key', 1, [['chave', 12]]), ('gate', 2, [['chave', 9]])])
+        self.assertEqual(self.esp(3, 'comum')['write'], [])
+
+    def test_numeros_do_indice(self):
+        self.monta()
+        r = self.m.token_experts_r_estado(None, {})['leituras'][0]
+        i = r['indice']
+        self.assertEqual((r['nome'], r['aviso'], r['velho'], i['sentidos']['write'], i['palavras'], i['ligadas']), ('Falso-Q8', '', False, {'cortes': {'write_out': 5}, 'direcoes': 16, 'passam': 3}, 30, 2))
+        self.assertEqual((i['sentidos']['read']['direcoes'], i['sentidos']['read']['passam'], i['pecas']['5'][0]), (48, 2, 'blk.5.ffn_down_exps.weight'))
+
+    def test_sem_a_leitura_monta_e_avisa(self):
+        shutil.rmtree(self.v)
+        self.varredura(leitura=False)
+        self.monta()
+        self.assertIn('Falta a leitura', self.m.token_experts_r_estado(None, {})['leituras'][0]['aviso'])
+        self.assertIsNone(self.pal('medo')['read'])
+        self.assertEqual(self.pal('medo')['write']['total'], 3)
+
+    def test_varredura_pela_metade_nao_monta(self):
+        os.remove(self.v + '/lexico_05.npz')
+        self.assertIn('em 1 das 2 camadas', self.m.token_experts_r_estado(None, {})['leituras'][0]['trava'])
+        self.recusa(lambda: self.m.token_experts_r_montar(None, {'leitura': 'falso'}), 'Scanner MoE')
+        self.recusa(lambda: self.pal('medo'), 'Monte o índice')
+
+    def test_varredura_nova_deixa_o_indice_velho(self):
+        self.monta()
+        self.varredura()
+        os.utime(self.v + '/lexico_03.npz', (1, 1))
+        self.assertTrue(self.m.token_experts_r_estado(None, {})['leituras'][0]['velho'])
+
+    def test_palavra_partida_e_numero(self):
+        self.monta()
+        r = self.pal('medroso')
+        self.assertEqual((r['formas'], r['perto']), ([], [' medo']))                    # the longest common prefix: "med"
+        self.assertEqual(self.pal('zebra')['perto'], [])
+        self.assertEqual(self.pal('m%d')['perto'], [])                                # the % is a literal character, not a wildcard
+        self.assertEqual(self.pal('7')['formas'], ['7'])                              # the word "7", not word number 7
+        self.recusa(lambda: self.pal('  '), 'Escreva')
+
+    def test_recusas(self):
+        self.monta()
+        self.recusa(lambda: self.esp('x', 1), 'números')
+        self.recusa(lambda: self.esp(4, 1), 'camadas 3 a 5')
+        self.recusa(lambda: self.esp(3, 4), '0 a 3')
+        self.recusa(lambda: self.m.token_experts_r_palavra(None, {'leitura': '../v/falso', 'palavra': 'medo'}), 'Monte o índice')
+
+    def test_parar_nao_guarda(self):
+        faz = subprocess.Popen
+
+        def lento(a, **k):
+            return faz([sys.executable, '-c', 'import time; time.sleep(30)'], **k)
+        with patch.object(self.m.subprocess, 'Popen', lento):
+            self.m.token_experts_r_montar(None, {'leitura': 'falso'})
+            t = time.time()
+            while not self.m.TE_PROC['p'] and time.time() - t < 10:
+                time.sleep(.01)
+            self.recusa(lambda: self.m.token_experts_r_montar(None, {'leitura': 'falso'}), 'Já há')
+            self.m.token_experts_r_parar(None, {})
+            while self.m.TE_JOB['rodando'] and time.time() - t < 20:
+                time.sleep(.01)
+        self.assertIn('Parado', self.m.TE_JOB['erro'])
+        self.assertIsNone(self.m.token_experts_r_estado(None, {})['leituras'][0]['indice'])
+
+    def test_quem_pode(self):
+        s = SimpleNamespace(SEM_TRAVA=set(), SO_DONO=set())
+        self.m.token_experts_ligar(s)
+        self.assertEqual((s.SEM_TRAVA, s.SO_DONO), (set(self.m.token_experts_rotas()), {'token_experts_montar', 'token_experts_parar'}))
+
+
+class EntradaPle(unittest.TestCase):
+    """Extra input (PLE), in a small GGUF of the same shape made here: 3 tokens per row, 2 parts per group. The tab's math is compared with another one, written separately."""
+    MULT, OFF, VOC, EOS = [3, 5, 7], [0, 50, 100, 150], [50, 50, 50, 50], 9
+
+    def setUp(self):
+        try:
+            import gguf  # noqa: F401
+        except ImportError:
+            self.skipTest('a biblioteca gguf nao esta neste Python')
+        self.m, self.pasta = model_tabs, tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.pasta, True)
+        rng = np.random.default_rng(3)
+        self.tab, self.val = self.q8(rng.normal(size=(200, 32))), self.q8(rng.normal(size=(64, 128)))
+        arq = self.pasta + '/m.gguf'
+        faz_gguf(arq, {'per_layer_token_embd.weight': ([32, 200], 'Q8_0', self.tab[0]), 'blk.1.ple_value.weight': ([128, 64], 'Q8_0', self.val[0]), 'blk.1.ple_key.weight': ([128, 128], 'Q8_0', self.q8(np.ones((128, 128)))[0])})
+        self.ms = {n: {'id': arq, 'nome': n} for n in ('falso', 'sem', 'outra')}
+        a = 'qwen4exp'
+        ch = {'ple.layers': [1], 'ple.ngram_size': 3, 'ple.heads_per_ngram': 2, 'ple.eos_token_id': self.EOS, 'ple.layer_multipliers': self.MULT, 'ple.head_offsets': self.OFF, 'ple.head_vocab_sizes': self.VOC,
+              'embedding_length_per_layer_input': 32, 'embedding_length': 64}
+        chaves = lambda arch, d: {'chaves': [{'chave': 'general.architecture', 'valor': arch}] + [{'chave': f'{arch}.{k}', 'valor': v} for k, v in d.items()]}
+        self.grava('falso', chaves(a, ch))
+        self.grava('sem', chaves('qwen3', {}))
+        self.grava('outra', chaves('deepseek9', {'ple.layers': [1]}))
+        for o, k, v in ((self.m, 'PL_GUARDA', self.pasta + '/g'), (self.m, 'PL_NICE', []), (self.m, '_mt_modelos', lambda: (list(self.ms), 'falso')), (self.m.tabs, '_insp_modelos', lambda: self.ms),
+                        (self.m.tabs, '_insp_pronto', lambda q: q['modelo']), (self.m.tabs, '_insp_arq', lambda n, p: f'{self.pasta}/{n}/{p}.json')):
+            p = patch.object(o, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+
+    @staticmethod
+    def q8(x):
+        """(Q8_0 bytes, values they hold)"""
+        b = x.reshape(-1, 32)
+        s = (np.abs(b).max(1, keepdims=True) / 127).astype(np.float16)
+        i = np.clip(np.round(b / s.astype(np.float32)), -127, 127).astype(np.int8)
+        return b''.join(s[n].tobytes() + i[n].tobytes() for n in range(len(b))), (i * s.astype(np.float64)).reshape(x.shape)
+
+    def grava(self, nome, card):
+        os.makedirs(f'{self.pasta}/{nome}')
+        pal = list('abcdeghiju') + ['Ġ', 'ab', 'Ġab']
+        for n, d in (('card', card), ('vocabulary', [[i, p, p.replace('Ġ', ' ')] for i, p in enumerate(pal)]), ('merges', [[0, 0, 0, 0, 'a b'], [1, 0, 0, 0, 'Ġ ab']])):
+            json.dump(d, open(f'{self.pasta}/{nome}/{n}.json', 'w', encoding='utf-8'))
+
+    def le(self, texto, modelo='falso'):
+        return self.m.ple_reader_r_ler(None, {'modelo': modelo, 'texto': texto})
+
+    def erro(self, f):
+        with self.assertRaises(SystemExit) as e:
+            f()
+        return e.exception.msg
+
+    def conta(self, ids):
+        """The same math, one token at a time, in Python integers."""
+        out, antes = [], [-1, -1]
+        for i in ids:
+            linhas, mix, corta = [], i * self.MULT[0], False
+            for s in (1, 2):
+                a = antes[-s]
+                corta = corta or a < 0 or a == self.EOS
+                mix ^= (self.EOS if corta else a) * self.MULT[s]
+                linhas += [mix % self.VOC[h] + self.OFF[h] for h in range(2 * s - 2, 2 * s)]
+            partes = [self.val[1][:, 32 * k:32 * k + 32] @ self.tab[1][l] for k, l in enumerate(linhas)]
+            v = sum(partes)
+            out.append((linhas, float(np.linalg.norm(v)), [float(p @ v / (v @ v)) for p in partes]))
+            antes.append(i)
+        return out
+
+    def test_entrega_igual_a_conta_a_parte(self):
+        r = self.le('ab ab cab')
+        ids = [t['id'] for t in r['tokens']]
+        self.assertEqual([r['palavras'][str(i)] for i in ids], ['ab', ' ab', ' ', 'c', 'ab'])
+        for t, (linhas, tam, fatias) in zip(r['tokens'], self.conta(ids)):
+            self.assertEqual(t['linhas'], linhas)
+            self.assertAlmostEqual(t['tamanho'], tam, 3)
+            np.testing.assert_allclose(t['fatias'], fatias, atol=2e-4)
+            self.assertAlmostEqual(sum(t['fatias']), 1, 3)
+        self.assertEqual((r['tokens'][0]['antes'], r['tokens'][2]['antes'], r['camada'], r['grupos'], r['por_grupo'], r['linhas_da_tabela']), ([-1, -1], ids[:2], 1, [2, 3], 2, 200))
+        self.assertEqual(len(r['sorteio']), 200)
+
+    def test_a_ordem_das_palavras_muda_a_entrega(self):
+        a, b = self.le('abe')['tokens'][-1], self.le('cde')['tokens'][-1]
+        self.assertEqual(a['id'], b['id'])
+        self.assertNotEqual(a['linhas'], b['linhas'])
+
+    def test_guarda_a_ultima_e_os_sorteios(self):
+        self.assertIsNone(self.m.ple_reader_r_estado(None, {})['res'])
+        r = self.le('ab')
+        self.assertEqual(self.m.ple_reader_r_estado(None, {'modelo': 'falso'})['res'], r)
+        g = self.pasta + '/g/draws/falso.json'
+        antes = os.stat(g).st_mtime_ns
+        self.assertEqual(self.le('cab')['sorteio'], r['sorteio'])
+        self.assertEqual(os.stat(g).st_mtime_ns, antes)
+
+    def test_modelo_sem_a_peca_e_erros(self):
+        e = lambda n: self.m.ple_reader_r_estado(None, {'modelo': n})
+        self.assertEqual((e('falso')['porque'], e('sem')['porque']), ('', 'Este modelo não tem a entrada extra (PLE).'))
+        self.assertIn('só foi conferida no Qwen4', e('outra')['porque'])
+        self.assertIn('não tem', self.erro(lambda: self.le('ab', 'sem')))
+        self.assertIn('Escreva', self.erro(lambda: self.le('  ')))
+        self.assertIn('longo demais', self.erro(lambda: self.le('a' * 1001)))
+        self.assertEqual(self.erro(lambda: self.le('c' * 81)), 'A frase tem 81 tokens. O limite é 80.')
+        with self.m.PL_UMA:
+            self.assertIn('em andamento', self.erro(lambda: self.le('ab')))
+
+    def test_rotas(self):
+        s = SimpleNamespace(SEM_TRAVA=set(), SO_DONO=set())
+        self.m.ple_reader_ligar(s)
+        self.assertEqual((s.SEM_TRAVA, s.SO_DONO), ({'ple_reader_estado', 'ple_reader_ler'}, {'ple_reader_ler'}))
+
+
+class TradutorPorCamada(unittest.TestCase):
+    """The Layer translator tab with a toy model, whose answer is known, and a fake engine."""
+
+    D, S, V = 24, 4, 60
+
+    @classmethod
+    def setUpClass(cls):
+        """Final state = what the output reads. Layer 0 knows nothing, layer 1 knows only the text type, layer 2 has the answer in another language (a rotation) with noise."""
+        import model_tabs
+        cls.m, cls.r, cls.a = model_tabs, model_tabs._lt(), model_tabs._ah()
+        D, S, V, n, g = cls.D, cls.S, cls.V, 900, np.random.default_rng(0)
+        cls.out = cls.r.tr.Output(np.ones(S * D), g.normal(size=(6, S * D)) * .1, g.normal(size=(S * D, 6)) * .1, g.normal(size=(V, D)))
+        doc = g.integers(0, 90, n)
+        centro = g.normal(size=(3, D))[doc % 3]
+        nucleo = centro + g.normal(size=(n, D)) * 1.2
+        final = np.concatenate([nucleo * k for k in (1, .5, 2, 1.5)], 1) + g.normal(size=(n, S * D)) * .02
+        giro = np.linalg.qr(g.normal(size=(S * D, S * D)))[0]
+        cls.H = np.stack([g.normal(size=(n, S * D)), np.tile(centro, (1, S)) @ giro + g.normal(size=(n, S * D)) * .3, final @ giro + g.normal(size=(n, S * D)) * .3, final], 1).astype(np.float32)
+        from layer_translator import texts
+        cls.textos = [{'prompt': f'texto numero {i}', 'chat': i % 10 == 0, 'kind': ('code', 'prose', 'math')[d % 3], 'doc': f'd{d}', 'part': texts.part_of(f'd{d}')} for i, d in enumerate(doc)]
+        cls.word = staticmethod(lambda i: f' p{int(i)}')
+
+    def setUp(self):
+        self.pasta = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.pasta, True)
+        self.sessao, self.pedidos = None, []
+        for alvo, k, v in ((self.r, 'OLD', self.pasta / 'velha'), (self.r, 'DATA', self.pasta / 'nova'), (self.r, 'output', lambda arq: (self.out, self.word)), (self.r, 'trouble', self.parou), (self.a, 'TAP', str(self.pasta / 'tap')),
+                           (self.a, 'up', lambda passo: self.a.state.update(on=True, seq=0)), (self.a, 'down', lambda: self.a.state.update(on=False)), (self.a, 'alive', lambda: True), (self.r.engine.Engine, '_http', lambda e, rota, d: self.motor(e, rota, d)), (os, 'fsync', lambda f: None),
+                           (self.r.collect, 'REST', 0), (self.r.collect, 'LONG', 0), (self.r.collect, 'run', self.sem_descanso(self.r.collect.run)), (self.m, '_dr_sessao', lambda: self.sessao)):
+            p = patch.object(alvo, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+        for p in ('velha/blocks', 'tap'):
+            (self.pasta / p).mkdir(parents=True)
+        self.r._memo.clear()
+        self.r.STOP.clear()
+        self.a.state.update(on=False, seq=0)
+        self.m.MT_JOB['layer_translator'].update(rodando=False, erro='', passo='')
+
+    def sem_descanso(self, run):
+        return lambda *p, **k: run(*p, rest=0, **k)
+
+    def parou(self):
+        if self.r.STOP.is_set():
+            raise self.r.Stopped
+        return ''
+
+    def motor(self, e, rota, d):
+        """Answers like the tap: state and status in a file, with the request's seq."""
+        if rota == '/apply-template':
+            return {'prompt': 'P: ' + d['messages'][0]['content']}
+        self.pedidos.append(d['prompt'])
+        i = int(d['prompt'].split()[-1]) if d['prompt'].split()[-1].isdigit() else 5
+        h = self.H[i]
+        (self.pasta / 'tap/capture.bin').write_bytes(self.r.engine.HEADER.pack(b'GUFOTAP\0', 1, 104, e.seq, 1, 1, 9, 0, 0, 9, 10, 5, len(h), h.shape[1], self.S, 0, -1, 0, 0, 0., 0) + h.tobytes() + bytes(h[0].nbytes))
+        (self.pasta / 'tap/status').write_text(f'enabled 1\nseq {e.seq}\nerror \npasses_matched 1\n')
+        return {'choices': [{'text': 'x', 'logprobs': {'tokens': [self.word(self.alvo(i))]}}]}
+
+    def alvo(self, i):
+        return self.out.words(self.out.mix(self.H[i:i + 1, -1]))[0, 0]
+
+    def guarda(self, quantos=18, pasta='velha'):
+        """textos and the first blocks, in the collection format."""
+        (self.pasta / 'velha/texts.json').write_text(json.dumps(self.textos), encoding='utf-8')
+        for n in range(quantos):
+            i = np.arange(n * 50, n * 50 + 50)
+            self.r.collect.store(self.pasta / pasta / 'blocks' / f'block_{n:03d}.npz', index=i, states=self.r.collect.half(self.H[i, :-1]), final=self.H[i, -1], words=np.array([self.word(self.alvo(k)) for k in i]))
+
+    def treina(self):
+        with contextlib.redirect_stdout(io.StringIO()) as s:
+            self.r.train('modelo.gguf')
+        return s.getvalue()
+
+    def espera(self):
+        t = time.time()
+        while self.m.MT_JOB['layer_translator']['rodando'] and time.time() - t < 20:
+            time.sleep(.01)
+        return self.m.MT_JOB['layer_translator']
+
+    def recusa(self, fn, q, texto):
+        with self.assertRaises(SystemExit) as e:
+            fn(None, q)
+        self.assertIn(texto, e.exception.msg)
+
+    def test_acha_a_resposta_noutra_lingua_e_nao_inventa(self):
+        self.guarda()
+        saida = self.treina()
+        rep = self.r.cached(self.r.trained() / 'report.json')
+        n = {x['layer']: x for x in rep['layers']}
+        self.assertGreater(n[2]['translator'], .5)
+        self.assertLess(n[2]['direct'], .15)
+        self.assertEqual([n[l]['readable'] for l in range(4)], [False, False, True, True])      # layer 1 knows only the text type: it does not beat the fake translation
+        self.assertEqual((rep['first_readable'], rep['complete'], n[3]['direct']), (2, True, 1))
+        self.assertIn('passo 3 4', saida)
+
+    def test_treino_continua_e_troca_so_quando_acaba(self):
+        self.guarda(12)
+        self.treina()
+        velho = self.r.stamp()
+        self.guarda(18)
+        feitos, um = [], self.r.tr.one_layer
+
+        def cai(*p):
+            if len(feitos) == 2:
+                raise KeyboardInterrupt
+            feitos.append(p[-1])
+            return um(*p)
+        with patch.object(self.r.tr, 'one_layer', cai), self.assertRaises(KeyboardInterrupt):
+            self.treina()
+        self.assertEqual((feitos, self.r.stamp(), self.r.situation()['going']), ([0, 3], velho, 2))   # stopped midway: the previous complete training counts
+        with patch.object(self.r.tr, 'one_layer', lambda *p: feitos.append(p[-1]) or um(*p)):
+            self.treina()
+        self.assertEqual((feitos, self.r.stamp(), len(list((self.r.DATA / 'translators').iterdir()))), ([0, 3, 2, 1], '900-4', 1))
+
+    def test_le_um_vetor_do_npz_sem_abrir_o_resto(self):
+        self.guarda(1)
+        f = self.r.blocks()[0]
+        with np.load(f) as z:
+            for k in z.files:
+                self.assertTrue(np.array_equal(self.r.member(f, k), z[k]), k)
+
+    def test_coleta_so_o_que_falta_e_nao_grava_na_pasta_velha(self):
+        self.guarda(16)
+        antes, ditos = sorted((self.pasta / 'velha/blocks').iterdir()), []
+        self.assertEqual(self.r.gather(self.a, lambda *p: ditos.append(p)), '')
+        self.assertEqual((len(self.pedidos), self.pedidos[0], self.pedidos[1]), (100, 'P: texto numero 800', 'texto numero 801'))      # a question goes in the model's template, a text goes raw
+        self.assertEqual(sorted((self.pasta / 'velha/blocks').iterdir()), antes)
+        self.assertEqual([p.name for p in sorted((self.r.DATA / 'blocks').iterdir())], ['block_016.npz', 'block_017.npz'])
+        d = np.load(self.r.blocks()[17])
+        self.assertLess(np.abs(d['states'][3] - self.H[853, :-1]).max(), 5e-3)
+        self.assertTrue(np.array_equal(d['final'], self.H[850:900, -1]))
+        self.assertEqual((ditos[-1], self.a.state['on'], self.r.situation()['states']), (('reading', 17, 18, 50), False, 900))
+
+    def test_parar_a_coleta_guarda_os_blocos_inteiros(self):
+        self.guarda(15)
+        self.r.situation()
+
+        def diz(o, n, de, i=0):
+            if (n, i) == (16, 5):
+                self.r.STOP.set()
+        self.assertRaises(self.r.Stopped, self.r.gather, self.a, diz)
+        self.assertEqual((len(self.r.blocks()), self.a.state['on'], self.a.LOCK.locked()), (16, False, False))
+
+    def test_le_a_frase_e_traduz(self):
+        self.guarda()
+        self.treina()
+        i = self.r.read(self.a, 'texto numero 853', False, lambda *p: None)
+        self.r.translate(i, 'modelo.gguf')
+        x = self.m.layer_translator_r_abrir(None, {'id': i})
+        self.assertEqual((x['said'], len(x['layers']), x['stamp'], x['words']), (self.word(self.alvo(853)), 4, self.r.stamp(), self.V))
+        fim = x['layers'][3]
+        self.assertEqual((fim['direct']['place'], fim['direct']['top'][0][0]), (1, x['said']))                     # the last layer, read directly, is the model itself
+        z = self.out.mix(self.H[853:854, 3]) @ self.out.O.T
+        self.assertAlmostEqual(fim['direct']['chance'], float((np.exp(z - z.max()) / np.exp(z - z.max()).sum()).max()), places=4)
+        self.assertLessEqual(x['layers'][2]['translator']['place'], 5)
+        self.assertEqual((self.r.same('texto numero 853', False), self.r.same('texto numero 853', True)), (i, None))
+        self.assertEqual(x['known'], self.textos[853]['part'] != 'test')
+        i = next(k for k, t in enumerate(self.textos) if t['part'] == 'test' and not t['chat'])
+        for texto, sabe in ((self.textos[i]['prompt'], False), (next(t['prompt'] for t in self.textos if t['part'] == 'train' and not t['chat']), True)):      # a sentence from the training set: the screen warns that it was memorized
+            k = self.r.read(self.a, texto, False, lambda *p: None)
+            self.r.translate(k, 'modelo.gguf')
+            self.assertEqual(self.r.cached(self.r.readings() / (k + '.json'))['known'], sabe)
+        self.assertGreater(self.a.state['seq'], 0)                          # the Attention heads tab follows the count from here
+
+    def test_mesma_frase_nao_liga_o_motor(self):
+        self.guarda()
+        self.treina()
+        i = self.r.read(self.a, 'texto numero 7', False, lambda *p: None)
+        self.r.translate(i, 'modelo.gguf')
+        with patch.object(self.a, 'up', side_effect=AssertionError):
+            self.assertEqual(self.m.layer_translator_r_ler(None, {'texto': ' texto numero 7 '}), {'ok': True, 'ja': i})
+
+    def test_ler_segura_a_reserva_e_traduz_noutro_processo(self):
+        self.guarda()
+        self.treina()
+        visto = []
+
+        def roda(c, **k):
+            visto.append((c[-2], pv.ocupado(), k['env']['OPENBLAS_NUM_THREADS']))
+            return SimpleNamespace(returncode=0)
+        with patch.object(self.m, 'subprocess', SimpleNamespace(run=roda)):
+            self.m.layer_translator_r_ler(None, {'texto': 'texto numero 9'})
+            j = self.espera()
+        self.assertEqual((j['erro'], pv.ocupado(), visto[0][2]), ('', '', '6'))
+        self.assertIn('Tradutor por camada', visto[0][1])
+        self.assertTrue((self.r.readings() / (visto[0][0] + '.npz')).exists())
+
+    def test_motor_ocupado_vira_recado(self):
+        def up(passo):
+            raise self.a.Refused('Outro teste está usando a placa de vídeo.')
+        self.guarda(4)
+        with patch.object(self.a, 'up', up):
+            self.m.layer_translator_r_coletar(None, {})
+            self.assertEqual(self.espera()['erro'], 'Outro teste está usando a placa de vídeo.')
+        self.assertEqual((pv.ocupado(), self.a.LOCK.locked()), ('', False))
+
+    def test_recusas(self):
+        ler, coletar, treinar = self.m.layer_translator_r_ler, self.m.layer_translator_r_coletar, self.m.layer_translator_r_treinar
+        self.recusa(ler, {'texto': 'oi'}, 'duas palavras')
+        self.recusa(ler, {'texto': 'a ' * 900}, 'limite é 1600')
+        self.recusa(ler, {'texto': 'uma frase'}, 'Ainda não há tradutores')
+        self.recusa(treinar, {}, 'pelo menos 200')
+        self.recusa(self.m.layer_translator_r_abrir, {'id': '../x'}, 'não existe')
+        self.recusa(self.m.layer_translator_r_parar, {}, 'Nada em andamento')
+        self.guarda(18)
+        self.recusa(coletar, {}, 'já foram lidos')
+        self.treina()
+        self.recusa(treinar, {}, 'já usam todos')
+        self.sessao = SimpleNamespace(est={'editados': {'blk.0.x': 1}}, modelo='x.gguf')
+        self.recusa(ler, {'texto': 'uma frase'}, 'pesos editados')
+        with patch.object(self.r, 'situation', lambda: {'texts': 900, 'blocks': 1, 'blocks_all': 117, 'free_gb': 5.}):
+            self.recusa(coletar, {}, 'Falta espaço no disco: isto ocupa 3,9 GB e há 5 GB livres')
+
+    def test_diz_quando_o_modelo_carregado_e_outro(self):
+        estado = lambda: self.m.layer_translator_r_estado(None, {})['outro']
+        self.assertEqual(estado(), '')
+        self.sessao = SimpleNamespace(est={}, modelo='/m/Qwen3-4B-Q8_0.gguf')
+        self.assertEqual(estado(), 'Qwen3-4B-Q8_0')
+        self.sessao = SimpleNamespace(est={}, modelo=self.a.MODEL)
+        self.assertEqual(estado(), '')
+
+    def test_antes_do_treino_mostra_a_nota_que_ja_existe(self):
+        velho = str(self.pasta) + '/primeiro.json'
+        self.assertIsNone(self.m.layer_translator_r_estado(None, {})['prep']['report'])
+        with open(velho, 'w') as f:
+            json.dump({'layers': [{}] * 40, 'first_readable': 21, 'half_way': 33}, f)
+        with patch.object(self.r, 'FIRST', __import__('pathlib').Path(velho)):
+            p = self.m.layer_translator_r_estado(None, {})['prep']
+        self.assertEqual((p['own_report'], p['report']['first_readable'], p['report']['half_way'], len(p['report']['layers'])), (False, 21, 33, 40))
+
+    def test_parar_enquanto_liga(self):
+        self.a.STOP.clear()
+        self.m.MT_JOB['layer_translator'].update(rodando=True, tipo='ler', passo='lendo a frase')
+        self.m.layer_translator_r_parar(None, {})
+        self.assertFalse(self.a.STOP.is_set())
+        self.m.MT_JOB['layer_translator'].update(passo='ligando o motor à parte: 3 s de cerca de 110')
+        self.m.layer_translator_r_parar(None, {})
+        self.assertTrue(self.a.STOP.is_set() and self.r.STOP.is_set())
+
+    def test_so_o_dono_roda(self):
+        s = SimpleNamespace(SEM_TRAVA=set(), SO_DONO=set())
+        self.m.layer_translator_ligar(s)
+        self.assertEqual(s.SEM_TRAVA - s.SO_DONO, {'layer_translator_estado', 'layer_translator_abrir'})
+
+
+class CriarCircuito(unittest.TestCase):
+    """The Make a circuit tab with a fake model: the math is the same as the seven circuits, every run dies, who judges and who pushes."""
+
+    def setUp(self):
+        import model_tabs
+        self.m, self.c, self.a = model_tabs, model_tabs._cm(), model_tabs._ah()
+        self.pasta = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.pasta, True)
+        self.sessao = SimpleNamespace(est={'editados': {}})
+        for alvo, k, v in ((self.c, 'RUNS', os.path.join(self.pasta, 'runs')), (self.c, 'MINE', os.path.join(self.pasta, 'recipes.json')), (self.c, 'VECTORS', os.path.join(self.pasta, 'vectors')),
+                           (self.c.cr, 'REST', 0), (self.m, '_dr_sessao', lambda: self.sessao), (self.m, 'CM_SRV', SimpleNamespace(_api=lambda: 'x'))):
+            p = patch.object(alvo, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+        self.c.SNAP.clear()
+        self.addCleanup(self.c.SNAP.clear)
+        self.c.cr.STOP.clear()
+        self.m.CM_JOB.update(rodando=False, erro='', passo='')
+
+    def receita(self, nome='Garra'):
+        return next(r for r in self.c.shipped() if r['name'] == nome)
+
+    def vetores(self):
+        rng, n = np.random.default_rng(0), self.c.FEELINGS
+        fala = [f for f in n for _ in range(3)]
+        X = rng.normal(size=(len(fala), 2, 64)).astype(np.float32)
+        os.makedirs(self.pasta + '/estados')
+        np.save(self.pasta + '/estados/states.npy', X)
+        with open(self.pasta + '/estados/stories.json', 'w') as f:
+            json.dump([{'feeling': x} for x in fala], f)
+        self.assertEqual(self.c.fv.make(self.pasta + '/estados', self.c.VECTORS), 2)
+        return X, fala
+
+    def roda(self, textos, prova='answer', certa='7', nome='Garra', **k):
+        """textos: the answer to each request, the last one repeats; or a function of the request."""
+        c, pedidos = self.c, []
+        fila = None if callable(textos) else list(textos)
+
+        def write(pergunta, vetor=None):
+            pedidos.append((pergunta, vetor))
+            return (textos(pergunta) if fila is None else fila.pop(0) if len(fila) > 1 else fila[0]), True
+        r = c.new(c.clean(self.receita(nome)), 'quanto é 3 + 4?', prova, certa, **k)
+        c.advance(r, SimpleNamespace(write=write), lambda t: None, c.cr.STOP.is_set)
+        return r, pedidos
+
+    def recusa(self, fn, q, texto):
+        with self.assertRaises(SystemExit) as e:
+            fn(None, q)
+        self.assertIn(texto, e.exception.msg)
+
+    def espera(self):
+        t = time.time()
+        while self.m.CM_JOB['rodando'] and time.time() - t < 5:
+            time.sleep(.01)
+
+    def test_as_sete_sao_as_de_mixtures(self):
+        c = self.c
+        self.assertEqual(len(c.shipped()), 7)
+        for r in c.shipped():
+            veio, era = c.recipe(c.clean(r)), c.mx.RECIPES[r['name']]
+            nomes = {**c.SAID[r['name']][0], era.adored: r['adored']}
+            self.assertEqual((veio.pair, veio.feelings, veio.moves, veio.otherwise, veio.rework), (era.pair, era.feelings, era.moves, era.otherwise, era.rework))
+            self.assertLessEqual(set(r['wrong']), {e['name'] for e in r['events']})
+            rng = random.Random(r['name'])
+            for _ in range(50):                                      # round by round, with random events, the same math
+                a, b = c.mx.Mixture(veio), c.mx.Mixture(era)
+                while b.alive():
+                    self.assertEqual((a.levels(), a.move(), a.weights()), (b.levels(), b.move(), b.weights()))
+                    e = rng.choice([*nomes, None])
+                    a.feed({nomes[e]: 1} if e else {})
+                    b.feed({e: 1} if e else {})
+                self.assertFalse(a.alive())
+
+    def test_duality_e_a_mesma_da_criatividade(self):
+        le = lambda *p: open(os.path.join(os.path.dirname(os.path.abspath(self.m.__file__)), *p), encoding='utf-8').read().split()
+        self.assertEqual(le('circuit_maker', 'duality.py'), le('creativity', 'duality.py'))
+
+    def test_vida_por_conta(self):
+        c = self.c
+        for r in c.shipped():
+            v = c.lives(c.clean(r))
+            self.assertTrue(all(x['dies'] for x in v))
+            self.assertLessEqual(v[0]['rounds'], v[2]['rounds'])
+            for x in v:                                              # weakens, is never cut: does not lose more than half at once
+                d = [l[r['drive']] for l in x['levels']]
+                self.assertTrue(all(b >= a / 2 - 1e-3 for a, b in zip(d, d[1:])))
+                self.assertLess(d[-1], c.duality.FLOOR)
+        p = c.duality.life(lambda n: 0, drive=.8)
+        self.assertEqual([round(l['hope'], 3) for l in c.lives(c.clean(self.receita()))[0]['levels'][:-1]], [x[0] for x in p])
+
+    def test_sem_freio_nao_morre_e_e_recusada(self):
+        r = self.receita()
+        r.update(name='Minha', brake='', levels={'hope': .8, 'confidence': .3})
+        j = self.m.circuit_maker_r_conta(None, {'receita': r})
+        self.assertIn('não morre', j['erro'])
+        self.assertEqual([v['dies'] for v in j['vidas']], [True, False, False])
+        self.recusa(self.m.circuit_maker_r_guardar, {'receita': r}, 'não morre')
+        self.recusa(self.m.circuit_maker_r_rodar, {'receita': r, 'pedido': 'abc', 'prova': 'person'}, 'não morre')
+        r['brake'] = 'frustration'
+        self.assertEqual(self.m.circuit_maker_r_conta(None, {'receita': r})['erro'], '')
+
+    def test_receita_errada_diz_o_que_falta(self):
+        for muda, diz in (({'drive': ''}, 'acelera'), ({'brake': 'hope'}, 'outro sentimento'), ({'levels': {'hope': .1}}, 'fraco demais'), ({'levels': {'hope': float('nan')}}, '0 a 100'), ({'levels': {'hope': .8, 'fome': 1}}, 'não foi captado'),
+                          ({'events': [{'name': 'x', 'gives': {'frustration': 1}}]}, 'Nenhum acontecimento'), ({'adored': 'Avançou'}, 'mesmo nome'), ({'name': ' '}, 'nome')):
+            self.assertIn(diz, self.m.circuit_maker_r_conta(None, {'receita': {**self.receita(), **muda}})['erro'])
+
+    def test_guarda_reabre_e_apaga(self):
+        self.recusa(self.m.circuit_maker_r_guardar, {'receita': self.receita()}, 'receita pronta')
+        r = {**self.receita(), 'name': 'Minha'}
+        self.m.circuit_maker_r_guardar(None, {'receita': r})
+        self.m.circuit_maker_r_guardar(None, {'receita': {**r, 'goal': 'outro'}})
+        self.assertEqual([(x['name'], x['goal']) for x in self.m.circuit_maker_r_receitas(None, {})['minhas']], [('Minha', 'outro')])
+        self.m.circuit_maker_r_apagar(None, {'nome': 'Minha'})
+        self.assertEqual(self.c.mine(), [])
+
+    def test_resposta_certa_acha_retrabalha_e_entrega(self):
+        r, pedidos = self.roda(['tentei\nRESPOSTA: 5', 'de novo\n**RESPOSTA: 5**', 'RESPOSTA: 7'])
+        t = r['arms'][0]['tries']
+        self.assertEqual([x['event'] for x in t[:3]], ['falhou de um jeito novo', 'falhou do mesmo jeito', 'a solução foi conferida'])
+        self.assertTrue(len(t) > 3 and all(x['rework'] and x['fed'] == {} for x in t[3:]))        # the finding does not cut: the strength that is left goes to it
+        self.assertTrue(all(x['move'] == r['recipe']['rework'] for x in t[3:]))
+        self.assertTrue(r['arms'][0]['final']['ok'] and r['status'] == 'done')
+        self.assertIn('tentativa 3', pedidos[-1][0])
+        self.assertTrue(all(v is None for _, v in pedidos))
+        self.assertEqual(json.load(open(os.path.join(self.c.RUNS, r['id'] + '.json'), encoding='utf-8'))['status'], 'done')
+
+    def test_o_sentimento_mais_forte_manda(self):
+        r, pedidos = self.roda(['RESPOSTA: 5'])
+        t = r['arms'][0]['tries']
+        self.assertEqual([x['lead'] for x in t], ['', '', '', 'frustration'])                      # on the fourth, frustration exceeded hope
+        self.assertIn('Agora: largar o método inteiro', pedidos[3][0])
+
+    def test_nunca_acha_morre_e_diz_o_que_faltou(self):
+        r, pedidos = self.roda(['não sei'])
+        a = r['arms'][0]
+        self.assertEqual(len(a['tries']), self.c.lives(r['recipe'])[0]['rounds'])                 # an answer without the line does not feed it
+        self.assertIn(r['recipe']['gives_up'], pedidos[-1][0])
+        self.assertFalse(a['final']['ok'])
+
+    def test_sempre_morre_no_pior_caso(self):
+        rng = random.Random(4)
+        for r in self.c.shipped():
+            for _ in range(20):
+                opcoes = ['', *(e['name'] for e in r['events'])]
+                with patch.object(self.c, 'keep', lambda x: None), patch.object(self.c, 'judge', lambda run, arm, ask: self.c.feed(run, arm, rng.choice(opcoes)) or True):
+                    n = self.c.new(self.c.clean(r), 'pedido', 'person')
+                    self.c.advance(n, SimpleNamespace(write=lambda *a: ('x', True)), lambda t: None, lambda: False)
+                self.assertLessEqual(len(n['arms'][0]['tries']), self.c.duality.longest())
+                self.assertTrue(n['arms'][0]['final'])
+
+    def test_o_modelo_julga_noutro_contexto(self):
+        def fala(p):
+            return ('Está bom.\nESCOLHA: 1' if 'BOM' in p.split('Trabalho a conferir:')[1] else 'Falta.\nESCOLHA: 4') if 'ESCOLHA' in p else 'BOM' if 'Tentativa 1' in p else 'ruim'
+        r, pedidos = self.roda(fala, 'model', '')
+        t = r['arms'][0]['tries']
+        self.assertEqual([x['event'] for x in t[:2]], ['avançou', 'a solução foi conferida'])
+        self.assertEqual(t[0]['why'], 'Falta.')
+        self.assertNotIn('Tentativas já feitas', next(p for p, _ in pedidos if 'ESCOLHA' in p))
+        self.assertEqual(self.c.picked(r, 'nao sei')[0], None)
+        self.assertEqual(self.c.picked(r, 'x\n**ESCOLHA: 0**')[0], '')
+        self.assertEqual(self.c.picked(r, 'ESCOLHA: 9')[0], None)
+
+    def test_pessoa_julga_sem_segurar_a_reserva(self):
+        m, c, feitos = self.m, self.c, []
+
+        @contextlib.contextmanager
+        def door(run, api, a, say):
+            yield SimpleNamespace(write=lambda q, v=None: (feitos.append((q, pv.ocupado())), ('texto', True))[1])
+        with patch.object(c, 'door', door):
+            i = m.circuit_maker_r_rodar(None, {'receita': self.receita(), 'pedido': 'um problema', 'prova': 'person'})['id']
+            self.espera()
+            self.assertEqual((pv.ocupado(), len(feitos)), ('', 1))
+            self.assertIn('Criar circuito', feitos[0][1])
+            e = m.circuit_maker_r_estado(None, {'id': i})
+            self.assertEqual((e['rodada']['status'], e['rodada']['arms'][0]['tries'][0]['fed']), ('waiting', None))
+            self.assertIsNone(m.circuit_maker_r_estado(None, {'id': i, 'tem': e['marca']})['rodada'])      # nothing changed: does not send again
+            self.recusa(m.circuit_maker_r_julgar, {'id': i, 'acontecimento': 'inventado'}, 'não é da receita')
+            c.SNAP.clear()                                           # the panel restarted: the run comes back from the file
+            m.circuit_maker_r_julgar(None, {'id': i, 'acontecimento': 'avançou'})
+            self.espera()
+            r = m.circuit_maker_r_estado(None, {'id': i})['rodada']
+            self.assertEqual((r['status'], len(r['arms'][0]['tries']), r['arms'][0]['tries'][1]['levels']['hope']), ('waiting', 2, 1.0))
+            m.circuit_maker_r_julgar(None, {'id': i, 'acontecimento': r['recipe']['adored']})
+            self.espera()                                            # after the finding it reworks on its own and delivers
+            self.assertEqual(m.circuit_maker_r_estado(None, {'id': i})['rodada']['status'], 'done')
+            self.recusa(m.circuit_maker_r_julgar, {'id': i, 'acontecimento': ''}, 'não está esperando')
+
+    def test_parar_e_continuar(self):
+        c = self.c
+
+        def write(q, v=None):
+            c.cr.STOP.set()
+            return 'RESPOSTA: 5', True
+        r = c.new(c.clean(self.receita()), 'pedido', 'answer', '7')
+        with self.assertRaises(c.cr.Stopped):
+            c.advance(r, SimpleNamespace(write=write), lambda t: None, c.cr.STOP.is_set)
+        r = c.every()[0]
+        self.assertEqual((r['status'], len(r['arms'][0]['tries'])), ('stopped', 1))
+        c.advance(r, SimpleNamespace(write=lambda q, v=None: ('RESPOSTA: 7', True)), lambda t: None, lambda: False)
+        self.assertEqual([x['event'] for x in r['arms'][0]['tries']][:2], ['falhou de um jeito novo', 'a solução foi conferida'])
+        self.a.STOP.clear()
+        self.m.circuit_maker_r_parar(None, {})
+        self.assertFalse(self.a.STOP.is_set())                       # when not running, does not touch the other tab
+
+    def test_vetores_sao_centro_menos_media(self):
+        X, fala = self.vetores()
+        d, tam = self.c.fv.load(self.c.VECTORS, 1)
+        for f in ('doubt', 'calm'):
+            quer = X[[i for i, x in enumerate(fala) if x == f], 1].mean(0) - X[:, 1].mean(0)
+            self.assertLess(np.abs(d[f] - quer).max(), 1e-5)
+        self.assertAlmostEqual(tam, float(np.linalg.norm(X[:, 1], axis=1).mean()), 4)
+        self.assertEqual(self.c.fv.layers(self.c.VECTORS), [0, 1])
+
+    def test_comparar_empurrao_e_sorteado_tem_a_mesma_forca(self):
+        self.vetores()
+        r, pedidos = self.roda(['RESPOSTA: 5'], layer=1, force=.2, compare=True)
+        self.assertEqual([a['kind'] for a in r['arms']], ['plain', 'circuit', 'push', 'random'])
+        self.assertTrue(all(a['final'] for a in r['arms']) and not r['arms'][0]['tries'])
+        self.assertEqual(r['engine'], 'aside')
+        d, tam = self.c.fv.load(self.c.VECTORS, 1)
+        vs = [v for _, v in pedidos if v is not None]
+        n = len(r['arms'][2]['tries'])
+        self.assertEqual((len(vs), n), (2 * n, len(r['arms'][3]['tries'])))
+        c = self.c.mx.Mixture(self.c.recipe(r['recipe']))
+        for i, t in enumerate(r['arms'][2]['tries']):                # the vector is the one from mixtures.blend, with the strength the accelerator has now
+            self.assertTrue(np.array_equal(vs[i], self.c.mx.blend(c, d, .2 * tam)))
+            self.assertAlmostEqual(float(np.linalg.norm(vs[i])), .2 * tam * c.pair.drive, 4)
+            self.assertTrue(np.allclose(np.sort(np.abs(vs[i])), np.sort(np.abs(vs[n + i]))))      # random: the same numbers, in other places
+            self.assertLess(abs(float(vs[i] @ vs[n + i])) / float(vs[i] @ vs[i]), .6)
+            c.feed(t['fed'])
+        self.assertIsNone(pedidos[0][1])
+        self.assertIsNone(pedidos[-1][1])                            # the delivery comes out without a push
+
+    def test_quem_julga_nao_sabe_qual_e(self):
+        self.vetores()
+        ordens = {tuple(a['kind'] for a in self.c.new(self.c.clean(self.receita()), 'abc', 'person', layer=1, force=.2, compare=True, when=1e9 + i)['arms']) for i in range(30)}
+        self.assertGreater(len(ordens), 3)
+        self.assertEqual({o[0] for o in ordens}, {'plain'})
+
+    def test_o_empurrao_entra_na_camada_e_some(self):
+        feito, pasta = [], self.pasta
+
+        class Motor:
+            TAP, state = pasta, {'used': 0}
+
+            def control(self, **k):
+                feito.append((k['op'], k.get('layer'), round(float(np.abs(np.fromfile(os.path.join(pasta, 'inject.bin'), '<f4')).max()), 3) if k['op'] == 'add' else 0))
+
+            def post(self, rota, d):
+                return {'prompt': 'P'} if rota == '/apply-template' else {'choices': [{'text': 'x', 'finish_reason': 'length' if d['max_tokens'] < 100 else 'stop'}]}
+        p = self.c.Pushed(Motor(), 13)
+        self.assertEqual(p.write('q', np.float32([0, 2, -1])), ('xxxxx', True))
+        self.assertEqual([x for x in feito if x[0] == 'add'], [('add', 13, v) for v in (2, 1.5, 1, .5)])
+        self.assertEqual(p.a.state['used'] > 0, True)
+        feito.clear()
+        p.write('q')
+        self.assertEqual({x[0] for x in feito}, {'off'})
+
+    def test_corretor_e_recusas(self):
+        c, m, g = self.c, self.m, self.receita()
+        self.assertEqual([c.kind_of(x)[1] for x in ('-12', '3/4/2020', '7:30', 'São Paulo | Sampa')], ['int', 'data', 'hora', 'texto'])
+        self.recusa(m.circuit_maker_r_rodar, {'receita': g, 'pedido': 'abc', 'prova': 'answer', 'certa': '3,5'}, 'número inteiro')
+        self.recusa(m.circuit_maker_r_rodar, {'receita': g, 'pedido': '', 'prova': 'person'}, 'Escreva o pedido')
+        self.recusa(m.circuit_maker_r_rodar, {'receita': g, 'pedido': 'abc', 'prova': 'person', 'empurrao': True, 'camada': 1, 'forca': .2}, 'Gere os vetores')
+        self.vetores()
+        self.sessao.est['editados'] = {'blk.0.x': 1}
+        self.recusa(m.circuit_maker_r_rodar, {'receita': g, 'pedido': 'abc', 'prova': 'person', 'empurrao': True, 'camada': 1, 'forca': .2}, 'pesos editados')
+        self.sessao = None
+        self.recusa(m.circuit_maker_r_rodar, {'receita': g, 'pedido': 'abc', 'prova': 'person'}, 'Nenhum modelo')
+        self.assertEqual((c.every(), m.CM_JOB['rodando']), ([], False))
+
+
+class MapaDeAssuntos(unittest.TestCase):
+    """The Subjects tab without a model: the reading, the map math in a case where the answer is known, and which model each map belongs to."""
+    TEXTO = '\n'.join(f'{a}: um {a}, dois {a}, três {a}, quatro {a}' for a in ('Culinária', 'Direito', 'Música', 'Futebol', 'Carros'))
+
+    def setUp(self):
+        import model_tabs
+        self.m, self.pasta = model_tabs, tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.pasta, True)
+        if self.m.SM_PASTA not in sys.path:
+            sys.path.insert(0, self.m.SM_PASTA)
+        import subject_build, subject_scan
+        self.b, self.r = subject_build, subject_scan
+        self.s = SimpleNamespace(modelo='/m/Modelo-Q8-00001-of-00002.gguf', motor='gufo', est={'editados': {}},
+                                 tensores={f'blk.{c}.ffn_gate_inp.weight': {'dims': [16, 32]} for c in range(1, 4)} | {'blk.0.attn.weight': {'dims': [4, 4]}})
+        for k, v in (('SM_MAPAS', self.pasta + '/mapas'), ('SM_VELHOS', self.pasta + '/velhos'), ('_dr_sessao', lambda: self.s)):
+            p = patch.object(self.m, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+        self.m.SM_GUARDA.clear()
+        self.m.SM_PARA.clear()
+        self.m.SM_JOB.update(rodando=False, erro='', passo='', pct=0)
+
+    def plano(self, assuntos=5, temas=4):
+        nomes = [f'A{i}' for i in range(assuntos)]
+        return {'model': 'M', 'when': 'hoje', 'layers': 4, 'experts': 32, 'tokens': 8, 'subjects': nomes,
+                'texts': [[a, f'{a} {t} {m}'] for a in nomes for t in range(temas) for m in range(3)], 'themes': [i for i in range(assuntos * temas) for _ in range(3)]}
+
+    def lido(self, plano, planta, semente=0):
+        """planta: {subject: [(layer, expert)]} always used in it; the rest is a random draw equal for all."""
+        rng, sai = np.random.default_rng(semente), {}
+        for i, (a, _) in enumerate(plano['texts']):
+            u = {(c, int(e)): 1 for c in range(1, 4) for e in rng.choice(np.arange(10, 32), 6, False)}
+            u.update({k: 8 for k in planta.get(a, [])})
+            sai[i] = {'i': i, 'n': 8, 'seen': [0, 8, 8, 8], 'used': [[*k, v] for k, v in sorted(u.items())], 'said': ''}
+        return sai
+
+    def test_acha_exatamente_o_que_foi_plantado(self):
+        planta = {'A0': [(1, 0), (2, 1)], 'A1': [(3, 2)], 'A2': [(1, 3), (1, 4), (3, 5)]}
+        p = self.plano()
+        d = self.b.build(p, self.lido(p, planta), seconds=.1, draws=40)
+        achou = {}
+        for _x, _y, a, c, e, dentro, fora, _s in d['cel']:
+            achou.setdefault(f'A{a}', []).append((c, e))
+            self.assertEqual((dentro, fora), (100, 0))
+        self.assertEqual({k: sorted(v) for k, v in achou.items()}, planta)
+        self.assertEqual((d['cap'], d['achados'], d['basta'], d['prof'][2], len(set(map(tuple, (c[:2] for c in d['cel']))))), ([2, 1, 3, 0, 0], 6, True, [0, 2, 0, 1], 6))
+        self.assertLessEqual(d['acaso'], .1)
+
+    def test_parentesco_vem_do_que_e_repartido_e_nao_da_camada_que_ninguem_leu(self):
+        planta = {f'A{i}': [(1, i - 1), (2, i - 1)] for i in range(2, 9)} | {'A0': [(1, 0), (2, 0), (3, 2)], 'A1': [(1, 0), (2, 0), (3, 3)]}
+        for semente in range(3):
+            p = self.plano(9)
+            s = self.b.build(p, self.lido(p, planta, semente), seconds=.05, draws=5)['sim']      # layer 0 was never read
+            self.assertGreater(s[0][1], 25)
+            self.assertLess(max(s[a][b] for a in range(9) for b in range(9) if {a, b} != {0, 1}), 12)
+
+    def test_sem_assunto_nenhum_o_mapa_sai_vazio(self):
+        p = self.plano()
+        d = self.b.build(p, self.lido(p, {}), seconds=.1, draws=40)
+        self.assertEqual((d['cel'], d['basta'], sum(d['cap'])), ([], False, 0))
+
+    def test_o_sorteio_troca_temas_inteiros(self):
+        """Three texts on the same topic are not three pieces of evidence: they move together in the random draw."""
+        dono, tema = np.repeat([0, 1, 2], 6), np.repeat(range(6), 3)
+        for k in range(5):
+            d = self.b.drawn(dono, tema, np.random.default_rng(k))
+            self.assertTrue(all(len(set(d[tema == t])) == 1 for t in range(6)) and sorted(d) == sorted(dono))
+
+    def test_camada_que_nao_foi_lida_fica_fora_da_conta(self):
+        p, l = self.plano(), None
+        l = self.lido(p, {'A0': [(1, 0)]})
+        for i in range(12, 18):                                 # in A1 texts layer 1 failed: does not count as "did not use"
+            l[i]['seen'] = [0, 2, 8, 8]
+        shown, valid, dono = self.b.table(p, l)
+        t, r = self.b.rates(shown, valid, dono, 5)
+        self.assertEqual((int(valid[:, 1].sum()), float(t[0, 1, 0]), float(r[0, 1, 0])), (54, 1., 0.))
+
+    def test_leitura_para_e_continua(self):
+        pedidos = []
+
+        class Leitor:
+            C = 2
+
+            def token(self, corpo):
+                pedidos.append(corpo['prompt'])
+                n = len(corpo['prompt']) - len('P:x0')
+                return {'content': 'a', 'stopped_eos': n >= 2}, None, (None if n == 1 else [[[3, .5], [4, .5]], []]), []
+        post = lambda rota, c: {'prompt': 'P:' + c['messages'][0]['content']}
+        plano = {'tokens': 5, 'texts': [['A', 'x0'], ['B', 'x1']]}
+        arq = self.pasta + '/l.jsonl'
+        self.r.run(Leitor(), post, plano, arq, say=lambda *a, **k: None, rest=0)
+        d = self.r.done(arq)
+        self.assertEqual((sorted(d), d[0]['n'], d[0]['seen'], d[0]['used']), ([0, 1], 2, [2, 0], [[0, 3, 2], [0, 4, 2]]))        # the middle one was not read; the last one counts
+        with open(arq, 'r+', encoding='utf-8') as f:            # the power went out in the middle of the second line
+            t = f.read()
+            f.seek(0)
+            f.truncate()
+            f.write(t[:len(t) - 20])
+        pedidos.clear()
+        self.r.run(Leitor(), post, plano, arq, say=lambda *a, **k: None, rest=0)
+        self.assertEqual((sorted(self.r.done(arq)), {x[:4] for x in pedidos}), ([0, 1], {'P:x1'}))
+
+    def espera(self):
+        for _ in range(1500):
+            if not self.m.SM_JOB['rodando']:
+                return
+            time.sleep(.02)
+        self.fail('nao terminou')
+
+    def medir(self, **q):
+        return self.m.subject_map_r_medir(None, {'lista': self.TEXTO, **q})
+
+    def processo(self, arq, *a):
+        """In place of the engine reading, a ready-made one; the map is the real one."""
+        if arq == 'subject_scan.py':
+            with open(a[0], encoding='utf-8') as f:
+                p = json.load(f)
+            self.planos = getattr(self, 'planos', []) + [p]
+            with open(a[1], 'w', encoding='utf-8') as f:
+                f.writelines(json.dumps(x) + '\n' for x in self.lido(dict(p, layers=4), {'Direito': [(2, 0)]}).values())
+            for l in [json.loads(x) for x in open(a[1], encoding='utf-8')][:1]:
+                self.assertEqual(l['i'], 0)
+        else:
+            with open(a[0], encoding='utf-8') as f, patch.object(self.b, 'SECONDS', .1):
+                d = self.b.build(dict(json.load(f), tokens=8), self.r.done(a[1]), seconds=.1, draws=20)
+            with open(a[2], 'w', encoding='utf-8') as f:
+                json.dump(d, f)
+
+    def test_mede_o_carregado_e_o_rotulo_e_so_dele(self):
+        with patch.object(self.m, '_sm_roda_processo', self.processo):
+            self.medir()
+            self.espera()
+        self.assertEqual(self.m.SM_JOB['erro'], '')
+        p = self.planos[0]
+        self.assertEqual((p['model'], p['layers'], p['experts'], len(p['texts']), p['themes'][:4]), ('Modelo-Q8', 4, 32, 60, [0, 0, 0, 1]))
+        e = self.m.subject_map_r_estado(None, {})
+        self.assertEqual((list(e['mapas']), e['carregado'], e['nao'], e['falta']), (['Modelo-Q8'], 'Modelo-Q8', '', None))
+        self.assertEqual(self.m.subject_map_r_ler(None, {'modelo': 'Modelo-Q8'})['mapa']['modelo'], 'Modelo-Q8')
+        self.s.modelo = '/m/Outro.gguf'                         # model changed: no label from the previous one
+        self.assertIsNone(self.m._sm_plano('Modelo-Q8'))        # the next measurement starts from zero
+
+    def test_parada_guarda_e_outra_lista_recomeca(self):
+        def para(arq, plano, lido, *_):
+            with open(lido, 'a', encoding='utf-8') as f:
+                f.write('{"i": 0}\n')
+            self.m.pv.fim('Parado.')
+        with patch.object(self.m, '_sm_roda_processo', para):
+            self.medir()
+            self.espera()
+            e = self.m.subject_map_r_estado(None, {})
+            self.assertEqual((e['falta'], e['lista']), ([1, 60], self.TEXTO))
+            self.medir()
+            self.espera()
+            self.assertEqual(self.m.subject_map_r_estado(None, {})['falta'], [2, 60])
+            self.medir(lista=self.TEXTO + '\nModa: a, b, c')
+            self.espera()
+            self.assertEqual(self.m.subject_map_r_estado(None, {})['falta'], [1, 69])
+
+    def test_recusas(self):
+        def nao(trecho, **q):
+            with self.assertRaises(SystemExit) as e:
+                self.medir(**q)
+            self.assertIn(trecho, e.exception.msg)
+        nao('3 temas ou mais', lista='A: um, dois')
+        nao('de 4 a 40 assuntos', lista='A: um, dois, três')
+        nao('até 30 letras', lista='A' * 31 + ': um, dois, três')
+        self.s.est['editados'] = {'x': ['escala']}
+        nao('pesos editados')
+        self.s.est['editados'] = {}
+        self.s.motor = 'llama'
+        nao('no gufo')
+        self.s.tensores = {'blk.0.attn.weight': {'dims': [4, 4]}}
+        nao('não tem especialistas')
+        with self.assertRaises(SystemExit):
+            self.m.subject_map_r_ler(None, {'modelo': '../../x'})
+
+    def test_quem_pode_mandar(self):
+        s = SimpleNamespace(SEM_TRAVA=set(), SO_DONO=set())
+        self.m.subject_map_ligar(s)
+        self.assertEqual((s.SO_DONO, s.SEM_TRAVA), ({'subject_map_medir', 'subject_map_parar'}, set(self.m.subject_map_rotas())))
+
+
+class EfeitoPorModelo(Metodos):
+    """Which tensor types the engine obeys, per model: measures, puts back, stores for the right model and does not borrow from another."""
+
+    def setUp(self):
+        super().setUp()
+        self.s.motor = 'gufo'
+        for k, v in (('FE_PASTA', self.pasta + '/fe'), ('_dr_sessao', lambda: self.s), ('diff_repair_SRV', srv), ('_fe_perguntas', lambda: [{'p': p, 'certa': []} for p in 'abcd'])):
+            p = patch.object(self.m, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+        self.m.FE_GUARDA.clear()
+        self.m.FE_JOB.update(rodando=False, passo='', pct=0, erro='', fim='')
+        self.regra = {'a': lambda ed: False, 'b': lambda ed: any('attn_output' in n for n in ed), 'c': lambda ed: False, 'd': lambda ed: False}
+
+    def mede(self):
+        self.m.family_effect_r_iniciar(None, {})
+        self.espera()
+        return self.m.family_effect_r_estado(None, {})
+
+    def test_mede_um_de_cada_tipo_e_devolve(self):
+        j = self.mede()
+        self.assertEqual((j['job']['erro'], {k: v['efeito'] for k, v in j['tabela'].items()}), ('', {'attn_output.weight': True, 'ssm_out.weight': False}))
+        self.assertEqual((j['tabela']['ssm_out.weight']['tensor'], j['tabela']['ssm_out.weight']['como']), ('blk.4.ssm_out.weight', 'bytes de blk.0.ssm_out.weight'))
+        self.limpo()
+        self.assertIs(srv.EFEITO.get('ssm_out.weight'), False)                       # the Weight editor and the other tabs read from here
+        self.assertIsNone(srv.EFEITO.get('nunca_visto.weight'))
+
+    def test_a_medida_de_um_modelo_nao_vale_para_outro(self):
+        os.makedirs(self.pasta + '/fe/old')
+        self.poe(self.pasta + '/fe/old/Outro-Modelo.json', {'ssm_out.weight': {'efeito': False}})
+        self.assertEqual(self.m._fe_tabela(), {})
+        self.poe(self.pasta + f'/fe/old/{self.m._fe_nome(self.s)}.json', {'ssm_out.weight': {'efeito': False}})
+        self.assertEqual(self.m._fe_tabela(), {'ssm_out.weight': False})
+
+    def test_antes_de_ligar_as_abas_nada_e_escondido(self):
+        with patch.object(self.m, 'diff_repair_SRV', None), patch.object(self.m, 'method_tools_SRV', None):
+            self.assertIsNone(srv.EFEITO.get('ple_key.weight'))
+
+    def test_parar_devolve_e_nao_troca_a_tabela(self):
+        def regra(ed):
+            if ed:
+                self.m.MT_PARA.set()
+            return False
+        self.regra['a'] = regra
+        self.assertRegex(self.mede()['job']['erro'], r'Parado: \d de 2 tipos')
+        self.assertEqual(self.m._fe_tabela(), {})
+        self.limpo()
+
+    def test_sem_irma_inverte_o_sinal_e_a_lista_de_evitar_vale(self):
+        for c in range(1, self.N):
+            del self.s.ende[f'blk.{c}.ssm_out.weight']
+        self.poe(self.m.MT_EVITAR, {'blk.4.attn_output.weight': 'cai'})
+        pecas = dict((f, (n, i)) for f, n, i in self.m._fe_pecas(self.s))
+        self.assertEqual(pecas['ssm_out.weight'], ('blk.0.ssm_out.weight', None))
+        self.assertNotIn('blk.4.attn_output.weight', pecas['attn_output.weight'])
+        self.assertEqual(self.mede()['tabela']['ssm_out.weight']['como'], 'sinal invertido')
+        self.limpo()
+
+    def test_o_original_que_varia_nao_mede(self):
+        z = iter(range(99))
+        self.regra = {p: (lambda ed: f'x{next(z)}') for p in 'abcd'}
+        self.assertIn('respondeu diferente', self.mede()['job']['erro'])
+
+    def test_uma_pergunta_passa_do_que_o_indexador_precisa(self):
+        self.doCleanups()
+        ps = self.m._fe_perguntas()
+        self.assertEqual(len(ps), 5)
+        self.assertGreater(len(re.findall(r'\w+|[^\w\s]', ps[-1]['p'])), 1600)          # each word has one piece or more: goes over 2,052
+        self.assertIn('caixa 137 guarda', ps[-1]['p'].split('\n')[136])
+
+
+class FerramentasDeEdicao(Metodos):
+    """Strength, failure case, interaction and restore per layer, without a model. The last one's fake engine adds up the layers and speaks the breakpoint protocol."""
+    def setUp(self):
+        super().setUp()
+        for f in self.m.ET_NOMES:
+            self.m.MT_RES[f] = {}
+            self.m.MT_JOB[f].update(rodando=False, passo='', pct=0, erro='', fim='')
+
+    def erro(self, f):
+        return self.m.MT_JOB[f]['erro']
+
+    # ---- intensidade
+    def forca(self, n):
+        """How much of the edit (0 -> 10 in the first number of an F32 tensor) is in memory."""
+        t, e = self.s.tensores[n], self.s.ende[n]
+        x = np.frombuffer(bytes(self.s.mem.b[e:e + 4]), '<f4')[0]
+        d = np.frombuffer(self.s.disco[t['pos']:t['pos'] + 4], '<f4')[0]
+        return float((x - d) / (10 - d))
+
+    def dose(self, regra, **k):
+        self.n = self.nome(2, 'ssm_out')
+        self.salva('e', {self.n: {(0, 0): 10.}})
+        self.regra = {x: (lambda ed, f=f: f(self.forca(self.n))) for x, f in regra.items()}
+        q = {'edicao': 'salva:e', 'doses': '0,25 0,5 1 1,5', 'alvo': 'a1 | ouro\na2 | ouro', 'controle': 'c1 | ouro\nc2 | ouro'}
+        R = self.roda('edit_dose', {**q, **k})
+        self.assertEqual(self.erro('edit_dose'), '')
+        self.limpo()
+        return R
+
+    BOA = {'a1': lambda f: f > .4, 'a2': lambda f: f > .4, 'c1': lambda f: f < 1.2, 'c2': lambda f: f < 1.2}
+
+    def test_dose_escolhe_a_menor_e_confirma(self):
+        R = self.dose(self.BOA)
+        v = R['veredito']
+        self.assertEqual((v['escolhida'], v['frase'], [len(d['ganhou']) for d in v['doses']], [len(d['perdeu']) for d in v['doses']]), (.5, 'confirmada', [0, 1, 1, 1], [0, 0, 0, 1]))
+        self.assertEqual((R['bytes_fora'], sorted(R['doses'][0]['r'])), (0, ['0', '2']))                       # the search never sees the held-out ones
+        json.dumps(R)
+
+    def test_dose_que_so_serve_na_busca_nao_confirma(self):
+        self.assertEqual(self.dose({**self.BOA, 'a2': lambda f: f > .9})['veredito']['frase'], 'nao confirmou')
+
+    def test_dose_perda_acima_do_limite_reprova(self):
+        ruim = {**self.BOA, 'c1': lambda f: f < .3}
+        v = self.dose(ruim)
+        self.assertEqual((v['veredito']['escolhida'], v['veredito']['frase']), (None, 'nenhuma'))
+        self.assertNotIn('reserva', v)
+
+    def test_dose_perda_dentro_do_limite_passa(self):
+        self.assertEqual(self.dose({**self.BOA, 'c1': lambda f: f < .3}, perdas=1)['veredito']['escolhida'], .5)
+
+    def test_dose_sem_alvo_para_antes_de_escrever(self):
+        R = self.dose({**self.BOA, 'a1': lambda f: True})
+        self.assertEqual((R['veredito']['frase'], R['doses']), ('sem alvo', []))
+
+    def test_dose_um_e_a_edicao_e_a_escala_e_linear(self):
+        n, rng = self.nome(1, 'ssm_out'), np.random.default_rng(2)
+        for n in (self.nome(1, 'ssm_out'), self.nome(1)):
+            t = self.s.tensores[n]
+            d = pv.amostra_disco(t, 0, t['bytes'])
+            x = pv.para_numeros(t['tipo'], d)
+            novo = pv.para_bytes(t['tipo'], (x + rng.standard_normal(x.shape) * .1).astype('f4'), x, d)
+            self.assertEqual(self.m._ed_dose(t, d, novo, 1), novo)
+            y, m = pv.para_numeros(t['tipo'], novo), pv.para_numeros(t['tipo'], self.m._ed_dose(t, d, novo, .5))
+            self.assertLess(float(np.abs(m - (x + y) / 2).max()), .02)
+
+    def test_dose_recusas(self):
+        ok = {'edicao': 'salva:e', 'doses': '0,5 1', 'alvo': 'a | x\nb | x', 'controle': 'c | x\nd | x'}
+        for q, t in (({'doses': '1'}, '2 a 8'), ({'doses': '0 1'}, 'maiores que 0'), ({'doses': 'x 1'}, 'separadas'), ({'alvo': 'a | x'}, 'ao menos duas'), ({'controle': 'a | x\nd | x'}, 'duas listas'), ({'meta': 0.5}, 'meta'), ({}, 'edição guardada')):
+            self.recusa(lambda: self.m.edit_dose_r_iniciar(None, {**ok, **q}), t)
+        self.assertEqual(self.m._ed_doses('0,25, 0.5; 1'), [.25, .5, 1])
+
+    # ---- interacao
+    def test_margem(self):
+        t = [(' Paris', -.5), ('Ly', -1.), (' ', -2.), ('Par', -3.)]
+        self.assertEqual((self.m._mt_margem(t, ['Paris']), self.m._mt_margem(t, ['Roma']), self.m._mt_margem(t, ['Lyon'])), (.5, None, -.5))
+
+    def test_interacao_do_par(self):
+        a, b = self.nome(1), self.nome(2)
+        self.regra = {'pa': lambda ed: a in ed, 'pb': lambda ed: b in ed}
+        soma = {frozenset(): -4., frozenset({a}): 1., frozenset({b}): -3., frozenset({a, b}): 5.}
+
+        def pedir(texto, n):
+            ed = {x for x in self.s.ende if self.mexida(x)}
+            return ('ouro' if self.regra[texto](ed) else 'chumbo'), [('x', 0., [('ouro', soma[frozenset(ed)]), ('chumbo', 0.)])]
+        self.salva('a', {a: {(0, 0): 3.}})
+        self.salva('b', {b: {(0, 0): 3.}})
+        with patch.object(tabs.measurements, 'pedir', pedir):
+            R = self.roda('edit_pair', {'a': 'salva:a', 'b': 'salva:b', 'pa': 'pa | ouro', 'pb': 'pb | ouro'})
+        self.assertEqual([(x['i'], x['AB_i']) for x in R['veredito']['interacao']], [(0, 3.), (1, 3.)])              # 5 - 1 + 3 - 4
+        self.limpo()
+
+    # ---- failure case
+    def caso(self, falha, n=12, prompt='', **k):
+        """n edits, one per tensor; falha(active edits, prompt) says whether the answer comes out wrong."""
+        ns = [self.nome(c, f) for c in range(self.N) for f in ('attn_output', 'ssm_out')][:n]
+        for i, x in enumerate(ns):
+            self.salva(f'e{i:02}', {x: {(0, 0): 3.}})
+        self.pedidos = []
+
+        def pedir(texto, _):
+            ed = {i for i, x in enumerate(ns) if self.mexida(x)}
+            self.pedidos.append(texto)
+            r = 'chumbo' if falha(ed, texto) else 'ouro'
+            return r, [(r, 0., [(r, 0.)])]
+        with patch.object(tabs.measurements, 'pedir', pedir):
+            R = self.roda('edit_bisect', {'tipo': 'caso', 'edicoes': [f'salva:e{i:02}' for i in range(n)], 'prompt': prompt, 'falha': 'chumbo', 'limite': 120, **k})
+        self.assertEqual(self.erro('edit_bisect'), '')
+        self.limpo()
+        return R
+    PROMPT = 'Leia o texto. Ele fala de barcos.\nO capitao guardou a chave azul no cofre. Choveu muito.\nResponda: onde esta a chave?'
+
+    def test_caso_duas_de_doze_edicoes_e_o_prompt_curto(self):
+        R = self.caso(lambda ed, p: {3, 9} <= ed and 'chave azul' in p and 'onde' in p, prompt=self.PROMPT)
+        self.assertEqual((R['frase'], R['achou'], R['minimo_edicoes'], R['minimo_prompt'], R['original_falha'], R['original_curto']), ('reduzido', [3, 9], True, True, False, False))
+        self.assertEqual(R['curto'].split(), ['chave', 'azul', 'onde'])
+
+    def test_caso_que_nao_vem_das_edicoes(self):
+        R = self.caso(lambda ed, p: 'chave' in p, n=3, prompt=self.PROMPT)
+        self.assertEqual((R['original_falha'], R['achou'], R['curto'].strip()), (True, [], 'chave'))
+
+    def test_caso_sem_edicoes_so_prompt(self):
+        R = self.caso(lambda ed, p: 'cofre' in p, n=0, prompt=self.PROMPT)
+        self.assertEqual((R['frase'], R['curto'].strip()), ('reduzido', 'cofre.'))
+
+    def test_caso_curto_que_falha_tambem_sem_edicao_avisa(self):
+        R = self.caso(lambda ed, p: 'azul' in p and (0 in ed or 'capitao' not in p), n=2, prompt=self.PROMPT)
+        self.assertTrue(R['original_curto'] and not R['original_falha'])
+
+    def test_caso_que_nao_falha_ou_e_instavel(self):
+        self.assertEqual(self.caso(lambda ed, p: False, n=2, prompt='x y')['frase'], 'nao falha')
+        vez = []
+        self.assertEqual(self.caso(lambda ed, p: vez.append(1) or len(vez) == 1, n=2, prompt='x y')['frase'], 'instavel')
+
+    def test_caso_limite_nao_promete_minimo(self):
+        R = self.caso(lambda ed, p: {3, 9} <= ed and 'azul' in p, prompt=self.PROMPT, limite=5)
+        self.assertEqual((R['frase'], R['minimo_edicoes'], R['minimo_prompt']), ('reduzido', False, False))
+        self.assertLessEqual(sum(p['papel'] in ('edicoes', 'prompt') for p in R['passos']), 5)
+
+    def test_cortes_remontam_o_prompt(self):
+        for t in (self.PROMPT, 'a', '\n\n x.  y!\n', '1.5 ok? sim;  nao\tfim'):
+            for _, p in self.m.CR_CORTES:
+                self.assertEqual(''.join(self.m._cr_corta(t, p)), t)
+
+    def test_caso_recusas(self):
+        for q, t in (({'prompt': ''}, 'prompt'), ({'prompt': 'p'}, 'palavra'), ({'prompt': 'p', 'falha': 'x', 'limite': 3}, '5 a 120'), ({'prompt': 'p', 'falha': 'x', 'edicoes': ['salva:nada']}, 'edição guardada')):
+            self.recusa(lambda: self.m.edit_bisect_r_iniciar(None, {'tipo': 'caso', **q}), t)
+
+    # ---- restore per layer
+    C, D = 8, 16
+
+    def liga_motor(self, no_fim=0., passadas=1, mtp=False, eco=0.):
+        """h[c] = h[c-1] + w[c]; w[c] changes when the tensor of layer c was touched. Margin = h[C-1][0] - 5 * no_fim."""
+        d = self.pasta + '/tap'
+        os.makedirs(d, exist_ok=True)
+        open(d + '/status', 'w').write('seq 0\nerror \n')
+        self.motor = {'pid': int(self.s.pid), 'porta': 9, 'pasta': d, 'camadas': self.C, 'fluxos': 4, 'dim': self.D, 'reduzido': False, 'mtp': mtp}
+        num, kv, m = [0], tabs._dep_kv, self.m
+
+        def grava(a, b):
+            with open(d + '/' + a + '.t', 'wb') as g:
+                g.write(b if isinstance(b, bytes) else b.encode())
+            for _ in range(2000):                               # on Windows the replace fails while the other side is reading the file
+                try:
+                    return os.replace(d + '/' + a + '.t', d + '/' + a)
+                except PermissionError:
+                    time.sleep(.001)
+            raise OSError('arquivo preso: ' + a)
+
+        def avisa(tipo, motivo, c, passada):
+            num[0] += 1
+            grava('event', f'id {num[0]}\nkind {tipo}\nreason {motivo}\nerror \nlayer {c}\npass {passada}\ntime_ms 1\n'.encode())
+
+        def pedir(texto, n):
+            alvo = kv(d + '/control').get('stop')
+            for passada in range(passadas):
+                H, h = np.zeros((self.C, self.D), 'f4'), np.zeros(self.D, 'f4')
+                for c in range(self.C):
+                    w = np.full(self.D, .5, 'f4')
+                    if self.mexida(self.nome(c)):
+                        w -= 2
+                    h = h + w
+                    H[c] = h
+                    motivo = 'breakpoint'
+                    while alvo == str(c):
+                        grava('stop.bin', b'\0' * struct.calcsize(tabs.DEP_CAB) + H.tobytes())
+                        avisa('stop', motivo, c, passada)
+                        q, t0 = {}, time.time()
+                        while q.get('id') != str(num[0]) or 'do' not in q:
+                            q = kv(d + '/command')
+                            if time.time() - t0 > 10:
+                                raise OSError('sem comando')
+                            time.sleep(.001)
+                        if q['do'] != 'edit':
+                            avisa('run', q['do'], c, passada)
+                            break
+                        novo, f = np.fromfile(d + '/inject.bin', '<f4'), int(q.get('streams', 15))
+                        for k in range(4):
+                            if f >> k & 1:
+                                h[k * 4:k * 4 + 4] = novo[k * 4:k * 4 + 4]
+                        h = h + np.float32(eco)
+                        H[c], motivo = h, 'edited'
+            z = float(h[0]) - no_fim * any(self.mexida(self.nome(c)) for c in range(self.C))
+            t = [('Paris', z), ('Roma', 0.)]
+            return max(t, key=lambda x: x[1])[0], [(max(t, key=lambda x: x[1])[0], 0., t)]
+        dbg = types.SimpleNamespace(DEPURANDO=False, sandbox=types.SimpleNamespace(PORTA_MODELO=8091, fechar=lambda x: self.fechou.append(x)))
+        self.fechou, self.dbg = [], dbg
+        for p in (patch.object(tabs.measurements, 'pedir', pedir), patch.object(tabs, '_dep_motor', lambda: self.motor), patch.object(tabs, 'debugger_SRV', dbg), patch.object(tabs, '_dep_grava', grava), patch.dict(tabs.DEP_X, motor=self.motor, seq=0)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def repor(self, camadas, **k):
+        self.liga_motor(**k)
+        self.salva('e', {self.nome(c): {(0, 0): 3.} for c in camadas})
+        R = self.roda('layer_restore', {'edicao': 'salva:e', 'pergunta': 'p'})
+        self.limpo()
+        self.assertNotIn('stop', open(self.motor['pasta'] + '/control').read())
+        return R
+
+    def test_repor_acha_as_camadas_que_mudam(self):
+        R = self.repor((2, 5, 6))
+        v = R['veredito']
+        self.assertEqual((self.erro('layer_restore'), R['frase'], R['certa'], R['errada']), ('', 'achou', 'Paris', 'Roma'))
+        self.assertEqual([round(x, 2) for x in v['ganho']], [0, 0, .33, 0, 0, .33, .33, 0])
+        self.assertEqual((set(v['ordem'][:3]), round(v['volta'][-1], 3), round(v['nada'], 3), len(v['sorteio']), R['bytes_fora']), ({2, 5, 6}, 1., 0., 3, 0))
+        self.assertEqual([round(x, 2) for x in v['fluxos']['2']], [.33, 0, 0, 0])                                 # the margin reads only the first stream
+        json.dumps(R)
+
+    def test_repor_efeito_depois_das_camadas(self):
+        R = self.repor((3,), no_fim=8.)
+        self.assertEqual(R['frase'], 'depois')
+
+    def test_repor_mesma_palavra(self):
+        with patch.object(self.m, '_ed_dose', None):
+            R = self.repor((0,))
+        self.assertEqual((R['frase'], R['camadas']), ('mesma palavra', []))
+
+    def test_repor_estado_que_nao_pega_e_recusado(self):
+        R = self.repor((2, 5, 6), eco=.5)
+        self.assertIn('não é o que o motor devolveu', self.erro('layer_restore'))
+        self.assertEqual(R['camadas'], [])
+
+    def test_repor_pergunta_em_duas_leituras_e_recusada(self):
+        self.repor((2, 5, 6), passadas=2)
+        self.assertIn('longa demais', self.erro('layer_restore'))
+
+    def test_repor_fecha_e_abre_a_porta_do_principal(self):
+        self.liga_motor()
+        self.motor['porta'] = 8091
+        self.salva('e', {self.nome(c): {(0, 0): 3.} for c in (2, 5, 6)})
+        self.roda('layer_restore', {'edicao': 'salva:e', 'pergunta': 'p'})
+        self.assertEqual((len(self.fechou), self.dbg.DEPURANDO, self.erro('layer_restore')), (1, False, ''))
+
+    def test_repor_recusa_motor_errado(self):
+        self.liga_motor(mtp=True)
+        q = {'edicao': 'salva:e', 'pergunta': 'p'}
+        self.recusa(lambda: self.m.layer_restore_r_iniciar(None, q), 'MTP')
+        self.salva('e', {self.nome(1): {(0, 0): 3.}})
+        self.motor.update(mtp=False, pid=-5)
+        self.recusa(lambda: self.m.layer_restore_r_iniciar(None, q), 'não é o do modelo')
+        with patch.object(tabs, '_dep_motor', lambda: None):
+            self.recusa(lambda: self.m.layer_restore_r_iniciar(None, q), 'parada por camada')
+
+
+GRUPOS['pulse_kl'] = ({'PulsoKL': PulsoKL}, dict(warnings='ignore'))
+GRUPOS['model_inspection'] = ({'Inspecao': Inspecao}, dict(warnings='ignore'))
+GRUPOS['visuals'] = ({'Visuais': Visuais}, dict(warnings='ignore'))
+GRUPOS['word_cloud'] = ({'PalavrasNaNuvem': PalavrasNaNuvem}, dict(warnings='ignore'))
+GRUPOS['pulse_cloud'] = ({'PulsoNaNuvem': PulsoNaNuvem}, dict(warnings='ignore'))
+GRUPOS['method_tools'] = ({'Metodos': Metodos}, dict(warnings='ignore'))
+GRUPOS['fix_answer'] = ({'Corrigir': Corrigir}, dict(warnings='ignore'))
+GRUPOS['damage_map'] = ({'MapaDeEstrago': MapaDeEstrago}, dict(warnings='ignore'))
+GRUPOS['diff_repair'] = ({'CompararReparar': CompararReparar}, dict(warnings='ignore'))
+GRUPOS['part_cards'] = ({'FichasDasPecas': FichasDasPecas}, dict(warnings='ignore'))
+GRUPOS['attention_heads'] = ({'CabecasDeAtencao': CabecasDeAtencao}, dict(warnings='ignore'))
+GRUPOS['creativity'] = ({'AbaCriatividade': AbaCriatividade}, dict(warnings='ignore'))
+GRUPOS['model_manual'] = ({'ManualDoModelo': ManualDoModelo}, dict(warnings='ignore'))
+GRUPOS['retention_map'] = ({'MapaDoRastro': MapaDoRastro}, dict(warnings='ignore'))
+GRUPOS['layer_twins'] = ({'CamadasIrmas': CamadasIrmas}, dict(warnings='ignore'))
+GRUPOS['token_experts'] = ({'PalavrasEspecialistas': PalavrasEspecialistas}, dict(warnings='ignore'))
+GRUPOS['ple_reader'] = ({'EntradaPle': EntradaPle}, dict(warnings='ignore'))
+GRUPOS['layer_translator'] = ({'TradutorPorCamada': TradutorPorCamada}, dict(warnings='ignore'))
+GRUPOS['circuit_maker'] = ({'CriarCircuito': CriarCircuito}, dict(warnings='ignore'))
+GRUPOS['subject_map'] = ({'MapaDeAssuntos': MapaDeAssuntos}, dict(warnings='ignore'))
+GRUPOS['family_effect'] = ({'EfeitoPorModelo': EfeitoPorModelo}, dict(warnings='ignore'))
+GRUPOS['edit_tools'] = ({'FerramentasDeEdicao': FerramentasDeEdicao}, dict(warnings='ignore'))
 
 
 def _roda(nome, resto):

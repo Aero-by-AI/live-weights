@@ -4,6 +4,7 @@ import base64
 import contextlib
 import copy
 import ctypes
+import difflib
 import glob
 import hashlib
 import itertools
@@ -20,8 +21,10 @@ import sys
 import tempfile
 import threading
 import time
+import unicodedata
 import urllib.request
 import zlib
+from collections import namedtuple
 from pathlib import Path
 
 import numpy as np
@@ -106,7 +109,7 @@ def _restaura_tudo(aba='Troca'):
 
 
 def _tok(texto):
-    r = urllib.request.Request(answer_edit_SRV._api() + '/tokenize', json.dumps({'content': texto}).encode(), {'Content-Type': 'application/json'})
+    r = urllib.request.Request(answer_edit_SRV._api() + '/tokenize', json.dumps({'content': texto}).encode(), pv.cabecalhos())
     return json.load(urllib.request.urlopen(r, timeout=30))['tokens']
 
 
@@ -926,6 +929,17 @@ def _faixas(c):
     return 'camadas ' + ', '.join(map(str, c))
 
 
+def _modelo_em_numeros():
+    """The measurements of the loaded model, for the naming requests."""
+    with tensor_names_SRV.TRAVA:
+        tens = dict(tensor_names_SRV.sessao().tensores)
+    e = tens.get('token_embd.weight')
+    esp = next((t['dims'][-1] for n, t in tens.items() if n.endswith('.ffn_gate_inp.weight')), 0)
+    partes = ([f'Resíduo do modelo: {min(e["dims"])} números'] if e else []) + ([f'cada camada tem {esp} especialistas (MoE)'] if esp else []) + \
+             ([f'vocabulário de {max(e["dims"])} pedaços de palavra'] if e else [])
+    return '; '.join(partes) + '.\n\n' if partes else ''
+
+
 def _pedir_nome(k, x, teste, base):
     fatos = [f'Nome tecnico: {k}', f'Formato: {" x ".join(map(str, x["dims"]))} numeros, guardados como {x["tipo"]}, {x["mb"]} MB cada',
              f'Onde aparece: {_faixas(x["camadas"])} (o modelo tem {x["total_camadas"]} camadas)',
@@ -939,7 +953,7 @@ def _pedir_nome(k, x, teste, base):
     else:
         fatos.append('TESTE: NAO FOI FEITO (este tensor nao esta editavel na memoria). Nao ha nenhum resultado de teste para ele.')
     texto = ('Voc\u00ea \u00e9 um modelo de linguagem examinando um dos seus pr\u00f3prios tensores (uma tabela de pesos sua). '
-             'Resid\u00edduo do modelo: 2560 n\u00fameros; cada camada tem 512 especialistas (MoE); vocabul\u00e1rio de 248320 peda\u00e7os de palavra.\n\n'.replace('Resid\u00edduo', 'Res\u00edduo')
+             + _modelo_em_numeros()
              + '\n'.join(fatos) +
              '\n\nD\u00ea a este tensor um nome curto em portugu\u00eas que uma pessoa leiga entenda (no m\u00e1ximo 6 palavras, sem sigla e sem o nome t\u00e9cnico) '
              'e diga em uma frase o que ele faz e o que acontece quando ele \u00e9 zerado (em quantas camadas foi preciso zerar para mudar a resposta e como ela mudou). '
@@ -1037,7 +1051,7 @@ def _pedir_nome_camada(L, total, pecas, teste, base, ja):
     if ja:
         fatos.append('\nNomes ja dados a outras camadas (use o MESMO nome se o que piorou for o mesmo; nome novo so se o que piorou for diferente): ' + '; '.join(ja))
     texto = ('Voc\u00ea \u00e9 um modelo de linguagem examinando uma das suas pr\u00f3prias camadas. '
-             'Res\u00edduo do modelo: 2560 n\u00fameros; cada camada tem 512 especialistas (MoE); vocabul\u00e1rio de 248320 peda\u00e7os de palavra.\n\n'
+             + _modelo_em_numeros()
              + '\n'.join(fatos) +
              '\n\nD\u00ea a esta camada um nome curto em portugu\u00eas que uma pessoa leiga entenda (no m\u00e1ximo 6 palavras, sem sigla, sem n\u00famero e sem nome t\u00e9cnico). '
              'O nome deve dizer o que esta camada mais sustenta: os assuntos marcados PIOROU MUITO ou PIOROU quando ela foi pulada. '
@@ -1415,7 +1429,7 @@ def _validation_resp(prompt, temp=0):
     corpo = {'model': measurements._MODELO[validation_SRV._api()], 'messages': [{'role': 'user', 'content': prompt}], 'temperature': temp, 'top_p': 0.95, 'seed': 7,
              'max_tokens': 8, 'reasoning_effort': 'none', 'cache_prompt': False}
     r = json.load(urllib.request.urlopen(urllib.request.Request(validation_SRV._api() + '/v1/chat/completions', json.dumps(corpo).encode(),
-                                                                {'Content-Type': 'application/json'}), timeout=300))
+                                                                pv.cabecalhos()), timeout=300))
     return (r['choices'][0]['message'].get('content') or '').strip()[:60]
 
 
@@ -1730,7 +1744,7 @@ def _presets_pensa(pergunta, limite):
     corpo = {'model': measurements._MODELO[presets_SRV._api()], 'messages': [{'role': 'user', 'content': pergunta + ' Termine com o número da resposta.'}],
              'temperature': 0, 'seed': 7, 'max_tokens': limite, 'reasoning_effort': 'medium', 'cache_prompt': False}
     r = json.load(urllib.request.urlopen(urllib.request.Request(presets_SRV._api() + '/v1/chat/completions', json.dumps(corpo).encode(),
-                                                                {'Content-Type': 'application/json'}), timeout=1800))
+                                                                pv.cabecalhos()), timeout=1800))
     c = r['choices'][0]
     txt = c['message'].get('content') or ''
     nums = re.findall(r'-?\d+(?:[.,]\d+)?', txt.replace('.', '') if re.search(r'\d\.\d{3}', txt) else txt)
@@ -4081,6 +4095,8 @@ RASCUNHO = {}                                # the paths read so far, while it w
 PARAR = threading.Event()
 BASE = {}                                    # layer: [(direction, strength)] of the saved edit this one starts from
 
+pulse_FORA = set()                           # tensors this job must not touch (the caller of Pulse sets and clears it)
+
 
 class Parado(Exception):
     pass
@@ -4090,7 +4106,7 @@ def pulse_ligar(srv):
     global pulse_SRV
     pulse_SRV = srv
     srv.SEM_TRAVA.update(pulse_rotas())
-    srv.SO_DONO.update({'pulse_iniciar', 'pulse_parar', 'pulse_abrir', 'pulse_medir'})
+    srv.SO_DONO.update({'pulse_iniciar', 'pulse_parar', 'pulse_abrir', 'pulse_medir', 'pulse_kl'})
 
 
 # ---------------------------------------------------------------- cases on disk
@@ -4257,7 +4273,7 @@ def _pulse_mapa(L, agora=''):
 
 def _pecas(c):
     s = pulse_SRV.SES['s']
-    return [n for f in pulse_FAMILIAS for n in [f'blk.{c}.{f}.weight'] if n in s.ende and s.tensores[n]['tipo'] in pv.EDITAVEIS and len(s.tensores[n]['dims']) == 2]
+    return [n for f in pulse_FAMILIAS for n in [f'blk.{c}.{f}.weight'] if n in s.ende and n not in pulse_FORA and s.tensores[n]['tipo'] in pv.EDITAVEIS and len(s.tensores[n]['dims']) == 2]
 
 
 def _pulse_poe(c, vetor=None, forca=0):
@@ -4639,6 +4655,9 @@ def _pulse_medir(c, cfgs, perguntas=(), tamanho=60):
             m = L.pede('placar', nome='certa', palavras=c['alvos'])
             ln = m['ln']
             MED['res'].append({'de': de, 'doses': ds, 'ln': ln, 'prefere': m['prefere'], 'soma': round(sum(ln), 4), 'respostas': [_resposta(p, tamanho) for p in perguntas]})
+            if x.get('caminho') and (perguntas or x.get('texto')):    # keeps the state of the layers at each word (for drawing): from the answer to the 1st question, or from the given text
+                MED['res'][-1]['lido'] = L.pede('caminho', nome='visto', pergunta=perguntas[0] if perguntas else c['pergunta'], texto=str(x.get('texto') or MED['res'][-1]['respostas'][0]),
+                                                teto=max(1, min(80, int(x['caminho']))), quais=x.get('quais'), cheio=bool(x.get('cheio')), guarda=_pulse_arq(c['id'], f'-caminho{n}.npz'))['palavras']
             for k in ds:
                 _pulse_poe(k)
     except Parado:
@@ -4650,6 +4669,119 @@ def _pulse_medir(c, cfgs, perguntas=(), tamanho=60):
                 _devolve(nomes)
         finally:
             L.fecha()
+
+KL_TEXTOS = os.path.join(pulse_PASTA, 'kl_textos.json')      # 300 cut points in 20 English Wikipedia articles (fixed draw from 25/12)
+
+KL_GUARDA = os.path.join(pulse_PASTA, 'kl_guarda.json')      # the original and the random controls already measured: they do not depend on the case
+
+KL_SEMENTES = range(100, 100 + SORTEIOS)                     # the same as in the 25/12 measurement
+
+
+def _kl(p, q):
+    """KL of the next word over the words present in both lists, plus one slot for the rest: it is a lower bound."""
+    s = [t for t in p if t in q]
+    a, b = [math.exp(p[t]) for t in s], [math.exp(q[t]) for t in s]
+    ra, rb = max(1 - sum(a), 1e-9), max(1 - sum(b), 1e-9)
+    return sum(x * math.log(x / y) for x, y in zip(a, b)) + ra * math.log(ra / rb)
+
+
+def _kl_resumo(orig, r):
+    """[mean KL, share of the points where the most likely word changed]."""
+    return [round(sum(_kl(a, b) for a, b in zip(orig, r)) / len(orig), 5), round(sum(max(a, key=a.get) != max(b, key=b.get) for a, b in zip(orig, r)) / len(orig), 4)]
+
+
+def _kl_proxima(modelo, texto):
+    """The 20 most likely words after the text, each with the ln of its probability."""
+    c = {'model': modelo, 'prompt': texto, 'max_tokens': 1, 'temperature': 0, 'logprobs': 20, 'cache_prompt': False}
+    r = urllib.request.urlopen(urllib.request.Request(pulse_SRV._api() + '/v1/completions', json.dumps(c).encode(), pv.cabecalhos()), timeout=120)
+    return json.load(r)['choices'][0]['logprobs']['top_logprobs'][0]
+
+
+def _kl_guarda(g=None):
+    if g is None:
+        try:
+            return json.load(open(KL_GUARDA, encoding='utf-8'))
+        except (OSError, ValueError):
+            return {}
+    json.dump(g, open(KL_GUARDA + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False)
+    os.replace(KL_GUARDA + '.tmp', KL_GUARDA)
+
+
+def _pulse_kl():
+    """Turns on the adjustment of the open case, measures the next word on the common-text excerpts and compares with the original; then does the same with
+    random directions in the same layers and strengths. The original and each random control are measured once and saved. Gives the weights back."""
+    c = CASO
+    bruto = open(KL_TEXTOS, 'rb').read()
+    textos = [t['texto'] for t in json.loads(bruto)]
+    with pulse_SRV.TRAVA:
+        s = pulse_SRV.sessao()
+    modelo = json.load(urllib.request.urlopen(pulse_SRV._api() + '/v1/models', timeout=10))['data'][0]['id']
+    V = np.load(_pulse_arq(c['id'], '.npy'))
+    V = V / np.linalg.norm(V, axis=1, keepdims=True)
+    doses = {a['camada']: c['dose'] if a['modo'] == 'afrouxar' else -c['dose'] for a in c['ajuste']}
+    pecas = [n for k in doses for n in _pecas(k)] if max(doses) < len(V) else []
+    if not pecas or any(not _pecas(k) for k in doses) or any(s.tensores[n]['dims'][1] != V.shape[1] for n in pecas):
+        pv.fim('The adjustment of this case was made on another model: it does not fit the one loaded.')
+    chave = f'{hashlib.sha1(bruto).hexdigest()[:12]}|{modelo}|{s.modelo}'
+    g = _kl_guarda()
+    if g.get('chave') != chave:
+        g = {'chave': chave, 'acaso': {}}
+    grupo = g['acaso'].setdefault((c.get('base') or '') + '|' + ' '.join(f'{k}:{doses[k]:g}' for k in sorted(doses)), {})
+    feitos, de = [0], len(textos) * (('original' not in g) + 1 + sum(str(x) not in grupo for x in KL_SEMENTES))
+
+    def mede():
+        r = []
+        for t in textos:
+            if PARAR.is_set():
+                raise Parado()
+            r.append(_kl_proxima(modelo, t))
+            feitos[0] += 1
+            pulse_JOB['pct'] = round(100 * feitos[0] / de)
+        return r
+
+    def com(vetores):
+        for k, f in doses.items():
+            _pulse_poe(k, vetores[k], f)
+        with pulse_SRV.TRAVA:
+            ed = pulse_SRV.sessao().est['editados']
+            if any(n not in ed for n in pecas):
+                raise RuntimeError('the adjustment did not reach every tensor; nothing was measured')
+        r = _kl_resumo(g['original'], mede())
+        for k in doses:
+            _pulse_poe(k)
+        return r
+
+    BASE.clear()
+    BASE.update(_direcoes(c.get('base')))
+    K, nomes = {'pontos': len(textos), 'de': len(KL_SEMENTES), 'acaso': [], 'quando': time.strftime('%d/%m %H:%M')}, []
+    try:
+        nomes = _pulse_liga(namedtuple('L', 'camadas')(len(V)))
+        if 'original' not in g:
+            _pulse_passo('KL: measuring the original model')
+            g['original'] = mede()
+            _kl_guarda(g)
+        for k in BASE:
+            _pulse_poe(k)
+        _pulse_passo('KL: measuring with the adjustment', pulse_JOB['pct'])
+        K['ajuste'] = com(V)
+        c['kl'] = K
+        _pulse_guarda()
+        for n, x in enumerate(KL_SEMENTES):
+            if str(x) not in grupo:
+                _pulse_passo(f'KL: random control {n + 1} of {len(KL_SEMENTES)}', pulse_JOB['pct'])
+                A = np.random.default_rng(x).standard_normal(V.shape).astype(np.float32)
+                grupo[str(x)] = com(A / np.linalg.norm(A, axis=1, keepdims=True))
+                _kl_guarda(g)
+            K['acaso'].append(grupo[str(x)])
+            _pulse_guarda()
+    except Parado:
+        pass
+    finally:
+        if nomes:
+            pulse_JOB.update(passo='giving the weights back')
+            _devolve(nomes)
+    if K.get('ajuste'):
+        pulse_SRV._diario(evento='pulso_kl', caso=c['id'], kl=K)
 
 
 # ---------------------------------------------------------------- routes
@@ -4714,13 +4846,13 @@ def pulse_r_iniciar(_, q):
                 CASO['mapa'] = 1
         CASO.update(conferir=conf, dose=dose, acerto=acerto, errou=errou)
         if q.get('pulso'):                                        # the result of the previous pulse does not stay on the screen of this one
-            for k in ('camadas', 'ajuste', 'voltas', 'conferir_res', 'fim', 'placar', 'placar_acaso', 'alvos', 'partes', 'segura', 'acaso_acertos', 'varredura', 'inicios', 'contra', 'reprovado', 'acaso_acima', 'duvidas'):
+            for k in ('camadas', 'ajuste', 'voltas', 'conferir_res', 'fim', 'placar', 'placar_acaso', 'alvos', 'partes', 'segura', 'acaso_acertos', 'varredura', 'inicios', 'contra', 'reprovado', 'acaso_acima', 'duvidas', 'kl'):
                 CASO.pop(k, None)
             for w in CASO.get('palavras') or []:
                 w.pop('depois', None)
         if q.get('ponto') is not None and any(w['i'] == int(q['ponto']) for w in CASO.get('palavras') or []):
             CASO['ponto'] = int(q['ponto'])
-    return pv.iniciar(pulse_JOB, lambda: _pulse_roda(bool(q.get('pulso'))), pulse_ABA, 'pulse' if q.get('pulso') else 'walking the right answer', antes)
+    return pv.iniciar(pulse_JOB, lambda: _pulse_roda(bool(q.get('pulso'))), pulse_ABA, 'pulso' if q.get('pulso') else 'walking the right answer', antes)
 
 
 def pulse_r_medir(_, q):
@@ -4730,6 +4862,14 @@ def pulse_r_medir(_, q):
         pv.fim('Case with no pulse, or combinations out of range (1 to 80, strength up to 4).')
     pergs = [str(x)[:1500] for x in q.get('perguntas') or []][:14]
     return pv.iniciar(pulse_JOB, lambda: _pulse_medir(c, cfgs, pergs, max(8, min(600, int(q.get('tamanho') or 60)))), pulse_ABA, 'measuring combinations', PARAR.clear)
+
+
+def pulse_r_kl(_, q):
+    if _id(q) != CASO.get('id') or not CASO.get('ajuste'):
+        pv.fim('KL measures the adjustment of the open case, and this case has none saved.')
+    if not os.path.exists(KL_TEXTOS):
+        pv.fim('The common-text excerpts are missing (pulse/kl_textos.json).')
+    return pv.iniciar(pulse_JOB, _pulse_kl, pulse_ABA, 'measuring KL on common text', PARAR.clear)
 
 
 def r_medidas(_, q):
@@ -4765,7 +4905,7 @@ def pulse_r_mapa(_, q):
 
 
 def pulse_rotas():
-    return {'pulse_estado': pulse_r_estado, 'pulse_mapa': pulse_r_mapa, 'pulse_iniciar': pulse_r_iniciar, 'pulse_parar': r_parar, 'pulse_abrir': r_abrir, 'pulse_medir': pulse_r_medir, 'pulse_medidas': r_medidas}
+    return {'pulse_estado': pulse_r_estado, 'pulse_mapa': pulse_r_mapa, 'pulse_iniciar': pulse_r_iniciar, 'pulse_parar': r_parar, 'pulse_abrir': r_abrir, 'pulse_medir': pulse_r_medir, 'pulse_medidas': r_medidas, 'pulse_kl': pulse_r_kl}
 
 
 # ===== debugger (was debugger.py) =====
@@ -5972,5 +6112,640 @@ def r_decidir_parar(_, q):
     return {'ok': True}
 
 
+def r_uso(_, q):
+    """Experts the last question used: [layer, expert, how many tokens]."""
+    with _trace_T:
+        soma, vistos = {}, set()
+        n = len({e['i'] for e in trace_C['ev'] if e['ev'] == 'tok' and e.get('esp')})
+        if q.get('tem') == f"{trace_C['n']}:{n}":
+            return {'corrida': trace_C['n'], 'tokens': n}
+        for e in reversed(trace_C['ev']):
+            if e['ev'] == 'tok' and e.get('esp') and e['i'] not in vistos:
+                vistos.add(e['i'])
+                for c, l in enumerate(e['esp']):
+                    for x, _w in l:
+                        soma[c, x] = soma.get((c, x), 0) + 1
+        return {'corrida': trace_C['n'], 'pergunta': trace_C['pergunta'], 'rodando': trace_C['rodando'], 'tokens': len(vistos), 'uso': [[c, x, v] for (c, x), v in soma.items()]}
+
+
 def trace_rotas():
-    return {'trace_breakpoint': r_breakpoint, 'trace_breakpoint_estado': r_breakpoint_estado, 'trace_breakpoint_parar': r_breakpoint_parar, 'trace_decidir': r_decidir, 'trace_decidido': r_decidido, 'trace_decidir_parar': r_decidir_parar, 'trace_comparar': r_comparar, 'trace_comparado': r_comparado, 'trace_comparar_parar': r_comparar_parar, 'trace_toque': r_toque, 'trace_preparo': r_preparo, 'trace_nuvem': r_nuvem, 'trace_abrir': trace_r_abrir, 'trace_modelos': r_modelos, 'trace_perguntar': trace_r_perguntar, 'trace_parar': trace_r_parar, 'trace_estado': trace_r_estado}
+    return {'trace_uso': r_uso, 'trace_breakpoint': r_breakpoint, 'trace_breakpoint_estado': r_breakpoint_estado, 'trace_breakpoint_parar': r_breakpoint_parar, 'trace_decidir': r_decidir, 'trace_decidido': r_decidido, 'trace_decidir_parar': r_decidir_parar, 'trace_comparar': r_comparar, 'trace_comparado': r_comparado, 'trace_comparar_parar': r_comparar_parar, 'trace_toque': r_toque, 'trace_preparo': r_preparo, 'trace_nuvem': r_nuvem, 'trace_abrir': trace_r_abrir, 'trace_modelos': r_modelos, 'trace_perguntar': trace_r_perguntar, 'trace_parar': trace_r_parar, 'trace_estado': trace_r_estado}
+
+
+# ===== model_inspection =====
+"""Model inspection tab: everything the GGUF file says about the model, read from disk without loading anything. Card (all the metadata),
+chat template, numbered vocabulary, special tokens, merge rules and tensors. The read runs in another process, one
+model at a time, and each part becomes a file in model_inspection/<model>/. Text that comes from the file is only shown, never executed.
+Four parts read the weights: measurements (only shows those saved by the Weight shapes, Outlier scan and MoE scanner tabs and calls their calculations),
+word neighborhood, what each expert writes (from what the MoE scanner saved) and the comparison of two files."""
+
+model_inspection_SRV = None
+model_inspection_PASTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'model_inspection')
+model_inspection_JOB = {'rodando': False, 'tarefa': '', 'modelo': '', 'feitos': 0, 'de': 0, 'erros': [], 'parou': False, 'proc': None}
+model_inspection_TRAVA = threading.Lock()
+INSP_LISTA = {'chave': None, 'itens': []}            # the last large list opened on screen (vocabulary or merges)
+INSP_PARTES = {'ficha': 'card', 'conversa': 'chat_template', 'especiais': 'special_tokens', 'tensores': 'tensors'}
+INSP_LISTAS = {'vocabulario': 'vocabulary', 'juncoes': 'merges'}
+VOCAB_TIPOS = {1: 'normal', 2: 'desconhecida', 3: 'controle', 4: 'acrescentada', 5: 'sem uso', 6: 'byte'}
+POR_PAGINA = 200
+TIPOS_NOVOS = {'34': 'TQ1_0', '35': 'TQ2_0', '39': 'MXFP4', '40': 'NVFP4', '41': 'Q1_0', '42': 'Q2_0'}     # from ggml.h; live_weights only knows up to 30
+VIZINHAS = 30
+MAIS_ESCRITAS = 12                                   # words on each side, the same cut as the MoE scanner card
+LISTA_CURTA = 64                                     # a list larger than this appears in the card with its size only
+
+# role the file gives to a token: tokenizer.ggml.<name>_token_id
+PAPEIS = {'bos': 'início do texto', 'eos': 'fim da resposta', 'eot': 'fim do turno', 'eom': 'fim da mensagem', 'padding': 'preenchimento',
+          'unknown': 'palavra desconhecida', 'seperator': 'separador', 'cls': 'classificação', 'mask': 'máscara', 'image': 'imagem',
+          'fim_pre': 'código antes', 'fim_suf': 'código depois', 'fim_mid': 'código no meio'}
+ETIQUETAS = [(r'<(/?)\|?(?:think|thinking|thought|reasoning)\|?>', 'pensamento'), (r'<(/?)\|?(?:tool_response|tool_result|function_response)s?\|?>', 'resposta de ferramenta'),
+             (r'<(/?)\|?(?:tool|tool_call|function|function_call)s?\|?>', 'chamada de ferramenta')]
+
+# the card summary: label -> keys, the first one that exists ({a} = architecture)
+RESUMO = [('Nome', ['general.name']), ('Arquitetura', ['general.architecture']), ('Tamanho', ['general.size_label']), ('Descrição', ['general.description']),
+          ('Camadas', ['{a}.block_count']), ('Especialistas por camada', ['{a}.expert_count']), ('Especialistas usados por palavra', ['{a}.expert_used_count']),
+          ('Contexto máximo', ['{a}.context_length']), ('Largura interna', ['{a}.embedding_length']), ('Cabeças de atenção', ['{a}.attention.head_count']),
+          ('Quem fez', ['general.author', 'general.organization']), ('Quem quantizou', ['general.quantized_by', 'mradermacher.quantized_by']),
+          ('Quem alterou', ['general.abliterated_by', 'general.finetuned_by']), ('Licença', ['general.license']),
+          ('Endereço', ['general.source.url', 'general.repo_url', 'general.url'])]
+
+
+def _insp_arq(nome, parte, fim='.json'):
+    return os.path.join(model_inspection_PASTA, nome, parte + fim)
+
+
+def _insp_grava(arq, texto):
+    os.makedirs(os.path.dirname(arq), exist_ok=True)
+    with open(arq + '.tmp', 'w', encoding='utf-8', newline='\n') as s:
+        s.write(texto)
+    os.replace(arq + '.tmp', arq)
+
+
+def _insp_modelos():
+    """{name: model} from the same file list as the other tabs. The name becomes the model's folder."""
+    ms = model_inspection_SRV.model_tabs._modelos()
+    nomes = [m['nome'] for m in ms]
+    saida = {}
+    for m in ms:
+        n = m['nome']
+        if nomes.count(n) > 1:                       # two files with the same name: the folder tells which is which
+            n += ' (' + os.path.basename(os.path.dirname(m['id'])) + ')'
+        saida[re.sub(r'[^\w.() -]', '-', n)] = m
+    return saida
+
+
+def _insp_visivel(t):
+    """Spaces, line breaks and other invisible characters are written out; a backslash is doubled to avoid confusion."""
+    troca = {' ': '␣', '\n': '\\n', '\r': '\\r', '\t': '\\t', '\\': '\\\\'}
+    return ''.join(troca.get(c) or (f'\\u{{{ord(c):X}}}' if unicodedata.category(c)[0] in 'CZ' else c) for c in t)
+
+
+# ---------------------------------------------------------------- a leitura (outro processo)
+
+def _insp_legiveis(cruas, tokenizador):
+    import moe_scanner
+    if tokenizador == 'gpt2':
+        return moe_scanner._legiveis(cruas)
+    # as the Activation trace shows it: the space mark becomes a space, <0x0A> becomes the byte
+    return [bytes([int(b.group(1), 16)]).decode('utf-8', 'replace') if b else c.replace('▁', ' ')
+            for c in cruas for b in [re.fullmatch(r'<0x([0-9A-F]{2})>', c)]]
+
+
+def _insp_ficha(campos):
+    """All the keys, in file order. Large lists and the chat template appear with their size only: they have their own part."""
+    from gguf import GGUFValueType, LlamaFileType
+    chaves, valor = [], {}
+    for k, f in campos.items():
+        if f.types[0] == GGUFValueType.ARRAY:
+            x = {'chave': k, 'tipo': 'lista de ' + f.types[-1].name, 'itens': len(f.data)}
+            if len(f.data) <= LISTA_CURTA:
+                x['valor'] = f.contents() if len(f.data) else []
+        else:
+            v = f.contents()
+            x = {'chave': k, 'tipo': f.types[0].name}
+            if k.startswith('tokenizer.chat_template'):
+                x['letras'] = len(v)
+            else:
+                x['valor'] = valor[k] = v if isinstance(v, (str, bool, int)) or math.isfinite(v) else str(v)
+        chaves.append(x)
+    a, resumo = valor.get('general.architecture', ''), []
+    for rotulo, ks in RESUMO:
+        v = next((valor[k] for k in (k.format(a=a) for k in ks) if k in valor), None)
+        if v not in (None, ''):
+            resumo.append([rotulo, v])
+    if 'general.file_type' in valor:
+        try:
+            q = LlamaFileType(valor['general.file_type']).name.replace('MOSTLY_', '')
+        except ValueError:
+            q = str(valor['general.file_type'])
+        resumo.append(['Quantização', q])
+    return {'resumo': resumo, 'chaves': chaves}
+
+
+def _insp_especiais(campos, palavras):
+    """The control and added tokens, plus those a key in the file points to and the thinking and tool tags."""
+    papel = {}
+    for k in campos:
+        m = re.fullmatch(r'(.+\.)(\w+)_token_id', k)
+        if m:
+            n = int(campos[k].contents())
+            r = PAPEIS.get(m.group(2)) if m.group(1) == 'tokenizer.ggml.' else None
+            papel.setdefault(n, []).append(r or k)
+    saida = []
+    for n, crua, t, tipo in palavras:
+        ps = list(papel.get(n, []))
+        for er, nome in ETIQUETAS:
+            m = re.fullmatch(er, t)
+            if m:
+                ps.append(nome + (': fecha' if m.group(1) else ': abre'))
+                break
+        if ps or tipo in ('controle', 'acrescentada', 'desconhecida'):
+            saida.append([n, crua, t, tipo, ps])
+    return saida
+
+
+def _insp_pesos(arq):
+    """All the model's tensors, from every part of the file, with the names of the new types."""
+    import moe_scanner
+    ts = {}
+    for a in moe_scanner._partes([arq]):
+        ts.update(pv.ler_gguf(a))
+    for t in ts.values():
+        t['tipo'] = TIPOS_NOVOS.get(t['tipo'], t['tipo'])
+    return ts
+
+
+def _insp_tensores(arq):
+    lista, tipos = [], {}
+    for nome, t in _insp_pesos(arq).items():
+        lista.append([nome, t['dims'], t['tipo'], t['bytes']])
+        x = tipos.setdefault(t['tipo'], [0, 0, 0])
+        for i, v in enumerate((1, t['n'], t['bytes'])):
+            x[i] += v
+    return {'tensores': lista, 'tipos': sorted(([k, *v] for k, v in tipos.items()), key=lambda x: -x[3])}
+
+
+def _insp_extrai(arq, nome):
+    """Runs in another process. Reads the header of a GGUF and writes the six parts. The number is the token's position in the model."""
+    from gguf import GGUFReader
+
+    class Cabecalho(GGUFReader):
+        def _build_tensors(self, *_):                    # a weight type the library does not know must not stop the rest
+            pass
+    f = Cabecalho(arq).fields
+    dump = lambda x: json.dumps(x, ensure_ascii=False)
+    linhas = lambda xs: '[\n' + ',\n'.join(map(dump, xs)) + '\n]\n'
+    textos = lambda k: [bytes(f[k].parts[i]).decode('utf-8', 'replace') for i in f[k].data] if k in f else []
+    tok = f['tokenizer.ggml.model'].contents() if 'tokenizer.ggml.model' in f else ''
+
+    cruas = textos('tokenizer.ggml.tokens')
+    t = f.get('tokenizer.ggml.token_type')
+    tipos = [int(t.parts[i][0]) for i in t.data] if t else []
+    tipos = [VOCAB_TIPOS.get(x, str(x)) for x in tipos] if len(tipos) == len(cruas) else [''] * len(cruas)
+    palavras = [list(p) for p in zip(range(len(cruas)), cruas, _insp_legiveis(cruas, tok), tipos)]
+    _insp_grava(_insp_arq(nome, 'vocabulary'), linhas(palavras))
+    _insp_grava(_insp_arq(nome, 'vocabulary', '.tsv'), ''.join(f'{n}\t{_insp_visivel(l)}\t{x}\n' for n, _, l, x in palavras))
+    _insp_grava(_insp_arq(nome, 'special_tokens'), linhas(_insp_especiais(f, palavras)))
+
+    pares = [(m.split(' ', 1) + [''])[:2] for m in textos('tokenizer.ggml.merges')]
+    a, b = (_insp_legiveis([p[i] for p in pares], tok) for i in (0, 1))
+    juntas = _insp_legiveis([''.join(p) for p in pares], tok)
+    juncoes = [[i, *p] for i, p in enumerate(zip(a, b, juntas, (' '.join(p) for p in pares)))]
+    _insp_grava(_insp_arq(nome, 'merges'), linhas(juncoes))
+    _insp_grava(_insp_arq(nome, 'merges', '.tsv'), ''.join(f'{i}\t{_insp_visivel(x)}\t{_insp_visivel(y)}\t{_insp_visivel(z)}\n' for i, x, y, z, _ in juncoes))
+
+    conversa = {k: f[k].contents() for k in f if k.startswith('tokenizer.chat_template') and isinstance(f[k].contents(), str)}
+    _insp_grava(_insp_arq(nome, 'chat_template'), dump(conversa) + '\n')
+    _insp_grava(_insp_arq(nome, 'card'), dump(dict(_insp_ficha(f), tokenizador=tok)) + '\n')
+    ts = _insp_tensores(arq)
+    _insp_grava(_insp_arq(nome, 'tensors'), dump(ts) + '\n')
+    print(json.dumps({'palavras': len(palavras), 'juncoes': len(juncoes), 'tensores': len(ts['tensores'])}))
+
+
+def _insp_linhas(t):
+    """(numbers per row, rows, bytes per row). KeyError = a type the library cannot open."""
+    from gguf import GGML_QUANT_SIZES, GGMLQuantizationType
+    e, b = GGML_QUANT_SIZES[GGMLQuantizationType[t['tipo']]]
+    return t['dims'][0], t['n'] // t['dims'][0], t['dims'][0] // e * b
+
+
+def _insp_pedacos(linhas, por_linha):
+    passo = max(1, (16 << 20) // por_linha)              # 16 million numbers at a time: 64 MB
+    for i in range(0, linhas, passo):
+        yield i, min(linhas, i + passo)
+
+
+def _insp_vizinhos(arq, n):
+    """Runs in another process. The tokens whose vector is most similar (cosine) to that of token n in token_embd, read in chunks."""
+    import resource
+    t0, n = time.time(), int(n)
+    t = _insp_pesos(arq).get('token_embd.weight')
+    if not t:
+        sys.exit('Este arquivo não tem a tabela de palavras (token_embd).')
+    try:
+        d, linhas, lb = _insp_linhas(t)
+        le = lambda i, j: pv.para_numeros(t['tipo'], pv.amostra_disco(t, i * lb, (j - i) * lb)).reshape(j - i, d)
+        v = le(n, n + 1)[0]
+    except (KeyError, NotImplementedError):
+        sys.exit(f'Não leio este tipo de peso: {t["tipo"]}.')
+    v = v / (float(np.linalg.norm(v)) or 1.0)
+    c = np.empty(linhas, np.float32)
+    for i, j in _insp_pedacos(linhas, d):
+        X = le(i, j)
+        c[i:j] = X @ v / np.maximum(np.sqrt(np.einsum('ij,ij->i', X, X)), 1e-12)
+    c[n] = -2
+    ordem = np.argsort(-c, kind='stable')[:min(VIZINHAS, linhas - 1)]
+    print(json.dumps({'itens': [[int(i), round(float(c[i]), 4)] for i in ordem], 'seg': round(time.time() - t0, 1), 'gb': round(t['bytes'] / 1e9, 2),
+                      'mb': resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024}))
+
+
+def _insp_diferenca(a, b):
+    """[status, difference in %]: 100 * norm(a - b) / norm(a). Equal bytes do not need to be turned into numbers."""
+    if a['dims'] != b['dims']:
+        return ['formato diferente', None]
+    try:
+        (d, linhas, la), (_, _, lb) = _insp_linhas(a), _insp_linhas(b)
+    except KeyError:
+        la = lb = None
+    if a['tipo'] == b['tipo']:
+        total = la * linhas if la else min(a['bytes'], b['bytes'])
+        if all(pv.amostra_disco(a, i, min(64 << 20, total - i)) == pv.amostra_disco(b, i, min(64 << 20, total - i)) for i in range(0, total, 64 << 20)):
+            return ['igual', 0.0]
+    if la is None:
+        return ['não leio este tipo', None]
+    dif = tam = 0.0
+    try:
+        for i, j in _insp_pedacos(linhas, d):
+            x = pv.para_numeros(a['tipo'], pv.amostra_disco(a, i * la, (j - i) * la))
+            y = pv.para_numeros(b['tipo'], pv.amostra_disco(b, i * lb, (j - i) * lb))
+            tam += float(np.dot(x, x))
+            y = y - x
+            dif += float(np.dot(y, y))
+    except NotImplementedError:
+        return ['não leio este tipo', None]
+    if not dif:
+        return ['igual', 0.0]
+    return ['diferente', 100 * math.sqrt(dif / tam) if tam else None]
+
+
+def _insp_compara(arq_a, arq_b, saida):
+    """Runs in another process. Tensor by tensor, in the order of the first file; then those only the second one has."""
+    t0, a, b = time.time(), _insp_pesos(arq_a), _insp_pesos(arq_b)
+    itens = []
+    for k, (nome, x) in enumerate(a.items()):
+        s, dif = _insp_diferenca(x, b[nome]) if nome in b else ('só no primeiro', None)
+        itens.append([nome, s, dif, x['tipo'], b[nome]['tipo'] if nome in b else ''])
+        print('passo', k + 1, len(a), flush=True)
+    itens += [[nome, 'só no segundo', None, '', x['tipo']] for nome, x in b.items() if nome not in a]
+    _insp_grava(saida, json.dumps({'itens': itens, 'seg': round(time.time() - t0, 1), 'quando': time.strftime('%d/%m %H:%M')}, ensure_ascii=False) + '\n')
+
+
+def _insp_pega(tarefa, modelo, de):
+    """One task at a time in this tab: the large reads never compete for the disk."""
+    with model_inspection_TRAVA:
+        if model_inspection_JOB['rodando']:
+            pv.fim('Já há uma leitura em andamento nesta aba.')
+        model_inspection_JOB.update(rodando=True, tarefa=tarefa, modelo=modelo, feitos=0, de=de, erros=[], parou=False, proc=None)
+
+
+def _insp_processo(funcao, *args):
+    """Calls a function of this section in another process, at the lowest priority. Returns (exit code, last line)."""
+    p = subprocess.Popen(['nice', '-n', '19', sys.executable, '-B', '-c', f'import sys, tabs; tabs.{funcao}(*sys.argv[1:])', *map(str, args)],
+                         cwd=os.path.dirname(os.path.abspath(__file__)), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    model_inspection_JOB['proc'] = p
+    if model_inspection_JOB['parou']:                    # stopped between one process and the next
+        p.terminate()
+    ultima = ''
+    for l in p.stdout:
+        m = re.fullmatch(r'passo (\d+) (\d+)\s*', l)
+        if m:
+            model_inspection_JOB.update(feitos=int(m.group(1)), de=int(m.group(2)))
+        elif l.strip():
+            ultima = l.strip()
+    return p.wait(), ultima
+
+
+def _insp_roda(fila):
+    try:
+        for nome, m in fila:
+            if model_inspection_JOB['parou']:
+                break
+            model_inspection_JOB['modelo'], t = nome, time.time()
+            cod, fim = _insp_processo('_insp_extrai', m['id'], nome)
+            if cod and not model_inspection_JOB['parou']:
+                model_inspection_JOB['erros'].append(nome + ': ' + (fim or f'código {cod}'))
+            elif not cod:
+                x = dict(json.loads(fim), tam=m['tam'], seg=round(time.time() - t, 1), quando=time.strftime('%d/%m %H:%M'))
+                _insp_grava(_insp_arq(nome, 'index'), json.dumps(x) + '\n')
+            model_inspection_JOB['feitos'] += 1
+    except Exception as e:
+        model_inspection_JOB['erros'].append(f'{type(e).__name__}: {e}')
+    finally:
+        model_inspection_JOB['rodando'] = False
+
+
+def _insp_roda_compara(a, b, saida, tams):
+    try:
+        cod, fim = _insp_processo('_insp_compara', a, b, saida + '.novo')
+        if not cod:
+            _insp_grava(saida, json.dumps(dict(json.load(open(saida + '.novo', encoding='utf-8')), tams=tams), ensure_ascii=False) + '\n')
+            os.remove(saida + '.novo')
+        elif not model_inspection_JOB['parou']:
+            model_inspection_JOB['erros'].append(fim or f'código {cod}')
+    except Exception as e:
+        model_inspection_JOB['erros'].append(f'{type(e).__name__}: {e}')
+    finally:
+        model_inspection_JOB['rodando'] = False
+
+
+# ---------------------------------------------------------------- what the screen asks for
+
+def _insp_indice(nome, m):
+    """The extraction record, or {} if it has not been extracted yet (or if the model file changed since)."""
+    try:
+        x = json.load(open(_insp_arq(nome, 'index'), encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+    return x if x['tam'] == m['tam'] else {}
+
+
+def _insp_pronto(q, campo='modelo'):
+    nome, ms = str(q.get(campo) or ''), _insp_modelos()
+    if nome not in ms:
+        pv.fim('Este modelo não está na lista.')
+    if not _insp_indice(nome, ms[nome]):
+        pv.fim('Este modelo ainda não foi extraído.')
+    return nome
+
+
+def model_inspection_r_estado(_, q):
+    ms = []
+    for nome, m in _insp_modelos().items():
+        x = _insp_indice(nome, m)
+        ms.append({'id': nome, 'gb': m['gb'], 'pronto': bool(x), **{k: x.get(k) for k in ('palavras', 'juncoes', 'tensores', 'seg', 'quando')}})
+    ms.sort(key=lambda x: x['id'].lower())
+    return {'modelos': ms, 'job': {k: v for k, v in model_inspection_JOB.items() if k != 'proc'}, 'pasta': model_inspection_PASTA}
+
+
+def model_inspection_r_extrair(_, q):
+    """modelo = a name from the list; todos = the whole list. The file path comes from here, never from the request."""
+    ms = _insp_modelos()
+    fila = list(ms.items()) if q.get('todos') else [(n, ms[n]) for n in [str(q.get('modelo') or '')] if n in ms]
+    if not fila:
+        pv.fim('Este modelo não está na lista.')
+    _insp_pega('extrair', fila[0][0], len(fila))
+    threading.Thread(target=_insp_roda, args=(fila,), daemon=True).start()
+    return {'ok': True}
+
+
+def model_inspection_r_parte(_, q):
+    nome, parte = _insp_pronto(q), INSP_PARTES.get(q.get('parte'))
+    if not parte:
+        pv.fim('Esta parte não existe.')
+    return {'dados': json.load(open(_insp_arq(nome, parte), encoding='utf-8'))}
+
+
+def _insp_itens(nome, parte):
+    arq = _insp_arq(nome, parte)
+    chave = (arq, os.stat(arq).st_mtime_ns)
+    with model_inspection_TRAVA:
+        if INSP_LISTA['chave'] != chave:
+            INSP_LISTA.update(itens=json.load(open(arq, encoding='utf-8')), chave=chave)
+        return INSP_LISTA['itens']
+
+
+def model_inspection_r_lista(_, q):
+    """One page of the vocabulary or of the merges. For a digits-only search, the item with that number comes before those that have the digits in their text."""
+    nome, parte, b = _insp_pronto(q), INSP_LISTAS.get(q.get('parte')), str(q.get('busca') or '')
+    if not parte:
+        pv.fim('Esta parte não existe.')
+    i = 2 if parte == 'vocabulary' else 3                # column of the readable text
+    v = achados = _insp_itens(nome, parte)
+    if b:
+        x = b.casefold()
+        n = int(b) if re.fullmatch(r'\s*[0-9]{1,9}\s*', b) else -1
+        achados = ([v[n]] if 0 <= n < len(v) else []) + [p for p in v if p[0] != n and (x in p[i].casefold() or x in _insp_visivel(p[i]).casefold())]
+    paginas = max(1, math.ceil(len(achados) / POR_PAGINA))
+    try:
+        pag = min(max(1, int(q.get('pagina') or 1)), paginas)
+    except ValueError:
+        pv.fim('A página é um número.')
+    return {'total': len(v), 'achados': len(achados), 'pagina': pag, 'paginas': paginas, 'itens': achados[(pag - 1) * POR_PAGINA:pag * POR_PAGINA]}
+
+
+def model_inspection_r_parar(_, q):
+    if model_inspection_JOB['rodando']:
+        model_inspection_JOB['parou'] = True
+        p = model_inspection_JOB['proc']
+        if p and p.poll() is None:
+            p.terminate()
+    return {'ok': True}
+
+
+# ---------------------------------------------------------------- measurements already saved
+
+def _insp_perfil(arqs):
+    """The Weight shapes tab profile that draws these files ('' = none)."""
+    mt, arqs = model_inspection_SRV.model_tabs, {os.path.realpath(a) for a in arqs}
+    return next((i for i, x in mt._perfis().items() if {os.path.realpath(a) for a in x.get('arquivos') or []} == arqs), '')
+
+
+def _insp_varredura(m):
+    """{tensor: how far it is from its family}, from the last Outlier scan done with this model."""
+    base = os.path.dirname(outlier_scan_PASTA)
+    try:
+        dono = open(os.path.join(outlier_scan_PASTA, '.modelo'), encoding='utf-8').read().strip()
+        arq = outlier_scan_ARQ if dono == m['nome'] else os.path.join(base, '_por_modelo', m['nome'], 'outlier_scan', 'triagem.json')
+        v = json.load(open(arq, encoding='utf-8')).get('varredura') or {}
+        return {x['nome']: x['fora'] for f in v.get('familias', {}).values() for x in f['camadas']}
+    except (OSError, ValueError, KeyError):
+        return {}
+
+
+def _insp_mediana(x):
+    return round(float(np.nanmedian(x)), 2)
+
+
+def model_inspection_r_medidas(_, q):
+    """Nothing is measured here: it gathers what the other tabs saved. direcoes = effective rank of the row cloud (exp of the spectrum entropy)."""
+    nome = _insp_pronto(q)
+    m, mt = _insp_modelos()[nome], model_inspection_SRV.model_tabs
+    ts, fora, matrizes, total = _insp_pesos(m['id']), _insp_varredura(m), [], 0
+    for n, t in ts.items():
+        if not mt._serve(t):
+            continue
+        total += 1
+        z, x = None, {'nome': n, 'fora': fora.get(n)}
+        try:
+            with np.load(mt._weight_shapes_arq(t)) as z:
+                p, aq = z['el'].astype(np.float64), z['aq']
+            p = p[p > 0]
+            x.update(direcoes=round(float(np.exp(-(p * np.log(p)).sum())), 1), de=min(t['dims']), primeira=round(100 * float(p[0]), 2), extremo=round(float(np.exp(aq[4])), 1))
+        except (OSError, KeyError, ValueError, IndexError):
+            if x['fora'] is None:
+                continue
+        matrizes.append(x)
+    matrizes.sort(key=lambda x: -abs(x['fora'] or 0))
+    perfil = _insp_perfil({t['arq'] for t in ts.values()})
+    rodando, erro = mt._calculo(perfil) if perfil else (False, '')
+    filho = mt._FILHOS.get(perfil)
+    rodando = rodando or bool(filho and filho.poll() is None)        # the process takes a second to leave its mark
+    saida = {'matrizes': matrizes, 'total': total, 'medidas': sum('direcoes' in x for x in matrizes), 'rodando': rodando, 'erro': erro, 'especialistas': mt._especialistas(m['id']) > 1, 'camadas': []}
+    lida = mt._lidas().get(os.path.realpath(m['id']))
+    job = mt._andamento()
+    if job['rodando'] and job['arquivo'] == m['id']:
+        saida['lendo'] = job['pct']
+    elif lida:
+        med = mt._moe_scanner_aba_medidas(*lida)
+        for L in lida[1]['camadas']:
+            zs = [np.abs(por[L][2]) > mt.CORTE for por in med.values() if L in por]
+            saida['camadas'].append([L, *(_insp_mediana(med[k][L][0]) if L in med.get(k, {}) else None for k in ('norma', 'posto estavel', 'posto efetivo')),
+                                     int(np.any(zs, axis=0).sum()) if len({len(z) for z in zs}) == 1 else None, len(zs[0]) if zs else 0])
+    return saida
+
+
+def model_inspection_r_medir(_, q):
+    """Calls the calculation that already exists: Weight shapes (all matrices) or MoE scanner (the experts)."""
+    nome = _insp_pronto(q)
+    m, mt = _insp_modelos()[nome], model_inspection_SRV.model_tabs
+    if pv.ocupado():
+        pv.fim(pv.ocupado() + ' Espere terminar para medir.')
+    if model_inspection_JOB['rodando']:
+        pv.fim('Já há uma leitura em andamento nesta aba.')
+    if q.get('qual') == 'especialistas':
+        return mt.r_escanear(None, {'arquivo': m['id']})
+    arqs = sorted({t['arq'] for t in _insp_pesos(m['id']).values()})
+    perfil = _insp_perfil(arqs) or mt.r_perfil(None, {'nome': nome, 'arquivos': arqs})['id']
+    mt.weight_shapes_r_mapa(None, {'perfil': perfil, 'calcular': 1})
+    return {'ok': True}
+
+
+# ---------------------------------------------------------------- neighborhood and experts
+
+def _insp_palavra(nome, texto):
+    """The token requested by number or by exact text, with the space written as on screen or not."""
+    v = _insp_itens(nome, 'vocabulary')
+    if re.fullmatch(r'\s*[0-9]{1,9}\s*', texto) and int(texto) < len(v):
+        return v[int(texto)]
+    return next((p for p in v if texto and texto in (p[2], _insp_visivel(p[2]))), None) or pv.fim('Nenhuma palavra do vocabulário é exatamente essa. Procure na parte Vocabulário e use o número.')
+
+
+def model_inspection_r_vizinhas(_, q):
+    nome = _insp_pronto(q)
+    p = _insp_palavra(nome, str(q.get('palavra') or ''))
+    _insp_pega('vizinhas', nome, 0)
+    try:
+        cod, fim = _insp_processo('_insp_vizinhos', _insp_modelos()[nome]['id'], p[0])
+    finally:
+        model_inspection_JOB['rodando'] = False
+    if cod:
+        pv.fim('Parado.' if model_inspection_JOB['parou'] else fim or f'código {cod}')
+    r, v = json.loads(fim), _insp_itens(nome, 'vocabulary')
+    return dict(r, palavra=p, itens=[[*(v[n] if n < len(v) else [n, '', '', '']), c] for n, c in r['itens']])
+
+
+def _insp_lida(nome):
+    """(folder, index) of the MoE scanner read of this model, or None."""
+    m, mt = _insp_modelos()[nome], model_inspection_SRV.model_tabs
+    return mt._lidas().get(os.path.realpath(m['id']))
+
+
+def model_inspection_r_especialistas(_, q):
+    """The words written most by each expert of a layer and the expert with the most similar key in the router."""
+    nome = _insp_pronto(q)
+    if model_inspection_SRV.model_tabs._especialistas(_insp_modelos()[nome]['id']) < 2:
+        return {'falta': 'especialistas'}
+    lida = _insp_lida(nome)
+    camadas = [L for L in lida[1]['camadas'] if os.path.exists(os.path.join(lida[0], 'lexico_%02d.npz' % L))] if lida else []
+    if not camadas:
+        return {'falta': 'leitura'}
+    try:
+        L, k = int(q.get('camada') or camadas[0]), int(q.get('direcao') or 1) - 1
+    except ValueError:
+        pv.fim('A camada e a direção são números.')
+    with np.load(os.path.join(lida[0], 'lexico_%02d.npz' % (L if L in camadas else camadas[0]))) as z:
+        pos, neg = z['pos'], z['neg']
+    if L not in camadas or not 0 <= k < pos.shape[1]:
+        pv.fim('Esta camada ou direção não está na leitura.')
+    v, viz = _insp_itens(nome, 'vocabulary'), {}
+    r = os.path.join(lida[0], 'roteador.npz')
+    if os.path.exists(r):
+        with np.load(r) as z:
+            if L in z['camadas']:
+                i = list(z['camadas']).index(L)
+                viz = {e: [int(a), round(float(b), 3)] for e, (a, b) in enumerate(zip(z['viz'][i], z['cos'][i]))}
+    lado = lambda ids: [v[int(n)][:3] for n in ids[:MAIS_ESCRITAS]]
+    return {'camadas': camadas, 'camada': L, 'direcao': k + 1, 'direcoes': pos.shape[1],
+            'itens': [[e, lado(pos[e][k]), lado(neg[e][k]), viz.get(e)] for e in range(len(pos))]}
+
+
+def model_inspection_r_escrevem(_, q):
+    """Reverse search: in which experts the word is among the most written."""
+    nome = _insp_pronto(q)
+    p, lida, itens = _insp_palavra(nome, str(q.get('palavra') or '')), _insp_lida(nome), []
+    for L in lida[1]['camadas'] if lida else []:
+        arq = os.path.join(lida[0], 'lexico_%02d.npz' % L)
+        if os.path.exists(arq):
+            with np.load(arq) as z:
+                for lado in ('pos', 'neg'):
+                    itens += [[L, int(e), int(k) + 1, 'A' if lado == 'pos' else 'B', int(i) + 1] for e, k, i in np.argwhere(z[lado][:, :, :MAIS_ESCRITAS] == p[0])]
+    itens.sort()
+    return {'palavra': p, 'itens': itens}
+
+
+# ---------------------------------------------------------------- comparar dois arquivos
+
+def _insp_par(q):
+    a, b = _insp_pronto(q), _insp_pronto(q, 'outro')
+    ms = _insp_modelos()
+    return a, b, ms[a], ms[b], os.path.join(model_inspection_PASTA, a, 'compare', b + '.json')
+
+
+def model_inspection_r_comparar(_, q):
+    a, b, ma, mb, saida = _insp_par(q)
+    if pv.ocupado():
+        pv.fim(pv.ocupado() + ' Espere terminar para comparar.')
+    _insp_pega('comparar', a + ' × ' + b, 0)
+    threading.Thread(target=_insp_roda_compara, args=(ma['id'], mb['id'], saida, [ma['tam'], mb['tam']]), daemon=True).start()
+    return {'ok': True}
+
+
+def model_inspection_r_comparacao(_, q):
+    """What has already been compared between the two: tensors (from disk), card, chat template and vocabulary (from what was extracted)."""
+    a, b, ma, mb, saida = _insp_par(q)
+    try:
+        r = json.load(open(saida, encoding='utf-8'))
+    except (OSError, ValueError):
+        return {'falta': True}
+    if r.pop('tams') != [ma['tam'], mb['tam']]:
+        return {'falta': True}
+    le = lambda n, parte: json.load(open(_insp_arq(n, parte), encoding='utf-8'))
+    da, db = ({x['chave']: x for x in le(n, 'card')['chaves']} for n in (a, b))
+    mostra = lambda x: None if x is None else x['valor'] if 'valor' in x else {'letras': x['letras']} if 'letras' in x else {'itens': x['itens']}
+    r['ficha'] = [[k, mostra(da.get(k)), mostra(db.get(k))] for k in [*da, *(k for k in db if k not in da)] if mostra(da.get(k)) != mostra(db.get(k))]
+    ca, cb = ('\n'.join(le(n, 'chat_template').values()) for n in (a, b))
+    r['conversa'] = '\n'.join(list(difflib.unified_diff(ca.split('\n'), cb.split('\n'), a, b, n=1, lineterm=''))) if ca != cb else ''
+    va, vb = _insp_itens(a, 'vocabulary'), _insp_itens(b, 'vocabulary')
+    dif = [n for n in range(max(len(va), len(vb))) if va[n:n + 1] != vb[n:n + 1]]
+    r['palavras'] = {'total': len(dif), 'itens': [[n, *(v[n][1:] if n < len(v) else None for v in (va, vb))] for n in dif[:POR_PAGINA]]}
+    ja, jb = le(a, 'merges'), le(b, 'merges')
+    r['juncoes'] = sum(x[4] != y[4] for x, y in zip(ja, jb)) + abs(len(ja) - len(jb))
+    ordem = {'diferente': 0, 'formato diferente': 1, 'não leio este tipo': 2, 'só no primeiro': 3, 'só no segundo': 4, 'igual': 5}
+    r['resumo'] = {s: sum(x[1] == s for x in r['itens']) for s in ordem}
+    r['itens'].sort(key=lambda x: (ordem[x[1]], -(x[2] or 0)))
+    return r
+
+
+def model_inspection_rotas():
+    return {'model_inspection_estado': model_inspection_r_estado, 'model_inspection_extrair': model_inspection_r_extrair, 'model_inspection_parar': model_inspection_r_parar,
+            'model_inspection_parte': model_inspection_r_parte, 'model_inspection_lista': model_inspection_r_lista,
+            'model_inspection_medidas': model_inspection_r_medidas, 'model_inspection_medir': model_inspection_r_medir,
+            'model_inspection_vizinhas': model_inspection_r_vizinhas, 'model_inspection_especialistas': model_inspection_r_especialistas,
+            'model_inspection_escrevem': model_inspection_r_escrevem, 'model_inspection_comparar': model_inspection_r_comparar,
+            'model_inspection_comparacao': model_inspection_r_comparacao}
+
+
+def model_inspection_ligar(srv):
+    global model_inspection_SRV
+    model_inspection_SRV = srv
+    srv.SEM_TRAVA.update(model_inspection_rotas())
+    srv.SO_DONO.add('model_inspection_medir')            # may create a profile in the Weight shapes tab, which only affects the screen

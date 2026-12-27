@@ -124,7 +124,8 @@ def _chave():
 
 def autoriza(nome, q, ip, cabecalhos):
     """None if allowed; otherwise the refusal text. Requests that arrive through the gate do not pass through here."""
-    dono = cabecalhos.get('X-Pesos-Dono') == _chave() or ip not in LOCAIS
+    chave = _chave()                                             # without a key on disk (or with an empty one), nobody becomes owner through it
+    dono = (bool(chave) and cabecalhos.get('X-Pesos-Dono') == chave) or ip not in LOCAIS
     if dono:
         return None
     if nome in SRV.SO_DONO or nome in SO_DONO_A_MAIS:

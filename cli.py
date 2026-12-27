@@ -212,8 +212,63 @@ def sonda_ativ():
             print(f'{a:#x} {n>>10:>8} KB used~{fim*4>>10:>6} KB  int<512: {idx_ok:.2f}  plausible float: {f_ok:.2f}  start i32 {i[:6].tolist()}  f32 {np.round(f[:4],3).tolist()}'); vistos += 1
 
 
+def weight_shapes_calcular():
+    """Calcula a forma de todos os tensores de um perfil da aba Formas dos pesos, fora do painel e com prioridade baixa, para o mapa
+do modelo. Uso (como root, a pasta formas/ e do painel):  cli.py weight_shapes_calcular [perfil]      (sem perfil: o modelo carregado)
+Pula o que ja esta guardado, entao pode ser interrompido e chamado de novo."""
+    import json
+    import os
+    import sys
+
+    NUCLEOS = str(max(2, (os.cpu_count() or 4) // 3))        # deixa a maior parte do processador para o resto da maquina
+    for v in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS'):
+        os.environ.setdefault(v, NUCLEOS)
+    try:
+        os.nice(19)
+    except OSError:
+        pass
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import threading
+
+    import live_weights as pv
+    import model_tabs
+
+
+    class _SemPainel:
+        TRAVA = threading.Lock()
+        SEM_TRAVA = set()
+
+        @staticmethod
+        def sessao():
+            raise SystemExit('fora do painel')
+
+
+    def main():
+        perfil = sys.argv[1] if len(sys.argv) > 1 else ''
+        model_tabs.weight_shapes_ligar(_SemPainel)
+        marca = model_tabs._marca(perfil)
+        os.makedirs(model_tabs.weight_shapes_PASTA, exist_ok=True)
+        json.dump({'pid': os.getpid()}, open(marca, 'w'))
+        try:
+            ts = model_tabs._tensores(perfil)
+            nomes = [n for n, t in ts.items() if model_tabs._serve(t)]
+            for i, n in enumerate(nomes):
+                _, z, guardado = model_tabs._pega(n, perfil)
+                if not guardado:
+                    print(f'{i + 1}/{len(nomes)} {n} {float(z["seg"]):.1f}s', flush=True)
+            os.remove(marca)
+            print('pronto:', len(nomes), 'tensores', flush=True)
+        except BaseException as e:
+            json.dump({'pid': 0, 'erro': getattr(e, 'msg', None) or f'{type(e).__name__}: {e}'}, open(marca, 'w'))
+            raise
+
+
+    if __name__ == '__main__':
+        main()
+
+
 if __name__ == '__main__':
-    COMANDOS = {'longos': longos, 'delta_sinal': delta_sinal, 'sonda_ativ': sonda_ativ}
+    COMANDOS = {'weight_shapes_calcular': weight_shapes_calcular, 'longos': longos, 'delta_sinal': delta_sinal, 'sonda_ativ': sonda_ativ}
     if len(sys.argv) < 2 or sys.argv[1] not in COMANDOS:
         sys.exit('usage: cli.py ' + '|'.join(COMANDOS) + ' ...')
     sys.argv[:2] = [sys.argv[0] + ' ' + sys.argv[1]]

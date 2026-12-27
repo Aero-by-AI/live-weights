@@ -9,5 +9,6 @@ Exception: the files below are patches for Gufo (https://github.com/gufo-org/guf
 They contain parts of its source code, Copyright (c) 2026 gufo contributors, and
 are licensed under the MIT License, in the file next to each one:
 
+- engine/gufo-capture/gufo-capture.patch (gufo-capture.patch.LICENSE)
 - engine/gufo-debugger/gufo-debugger.patch (gufo-debugger.patch.LICENSE)
 - engine/gufo-residency/gufo-residency-trace.patch (gufo-residency-trace.patch.LICENSE)
