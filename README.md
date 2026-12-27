@@ -212,6 +212,7 @@ Short write-ups of things we measured while building this tool. Each one says wh
 
 - [A 4 KB spill when writing GPU memory through /proc/PID/mem](findings/03-vram-write-spill.md): on amdgpu, a write that starts off a 4 KB boundary can change another tensor. Cutting every request at the boundary fixed it in our tests.
 - [Checking one self-chosen weight edit](findings/04-self-edit-controls.md): the edit beats 10 unrelated real directions and fails in half of the phrasings. A random direction turned out to be a weak control.
+- [Reading and writing a yes/no answer at different depths](findings/08-depth-read-write.md): one added direction turns "No" into "Yes" on 11 of 11 unseen pairs at three depths, each with its own range of force; a random direction of the same size flips none. Not tested: whether it carries the fact or only favours "Yes".
 - [Rotating chosen neurons versus editing one direction](findings/02-neuron-rotation.md): with the chosen neurons the model told 24 of 30 subjects, with random ones 4, 0 and 1. Against the direction the result is inconclusive.
 - [How well the sparse-attention indexer ranks dense attention](findings/01-indexer-lens.md): the blocks it picks hold 0.583 of the attention mass in its own layer and 0.506 four layers ahead.
 
