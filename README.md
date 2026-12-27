@@ -215,6 +215,9 @@ Short write-ups of things we measured while building this tool. Each one says wh
 - [Reading and writing a yes/no answer at different depths](findings/08-depth-read-write.md): one added direction turns "No" into "Yes" on 11 of 11 unseen pairs at three depths, each with its own range of force; a random direction of the same size flips none. Not tested: whether it carries the fact or only favours "Yes".
 - [Rotating chosen neurons versus editing one direction](findings/02-neuron-rotation.md): with the chosen neurons the model told 24 of 30 subjects, with random ones 4, 0 and 1. Against the direction the result is inconclusive.
 - [How well the sparse-attention indexer ranks dense attention](findings/01-indexer-lens.md): the blocks it picks hold 0.583 of the attention mass in its own layer and 0.506 four layers ahead.
+- [Emotion directions during the model's own reply](findings/12-own-reply-route.md): satisfaction rises when it hands over a result, right or wrong. The layer where a push enters decides how steady the sentence is: the same in 0 of 36 repeats at layer 6 and in 29 of 36 at layer 22.
+- [Reading emotions before the reply](findings/11-reading-emotions.md): what the writer feels is named right in 52% of 100 new reports, among 22 names. Messages from a person at risk stand out clearly inside the model, yet only 8 of 12 replies point to help.
+- [Which words belong to a theme](findings/10-theme-threshold.md): similarity to the centre of the theme is right 96% of the time with one threshold for all themes. Following the closest word leaves most themes.
 - [A curiosity push and a satiety brake](findings/07-curiosity-satiety.md): a negative result on 40 water-jug puzzles. The full circuit delivered 35, the same loop without a push 37, and with a random push 39. The puzzles were too easy to test long searches.
 
 ## Related
