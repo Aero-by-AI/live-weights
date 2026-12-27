@@ -212,6 +212,7 @@ Kurze Texte über Dinge, die wir beim Bau dieses Tools gemessen haben. Jeder sag
 
 - [Ein Überlauf von 4 KB beim Schreiben in den GPU-Speicher über /proc/PID/mem](../../findings/03-vram-write-spill.md): Unter amdgpu kann ein Schreibzugriff, der nicht an einer Grenze von 4 KB beginnt, einen anderen Tensor verändern. Jede Anfrage an der Grenze zu teilen hat das in unseren Tests behoben.
 - [Prüfung einer Gewichtsänderung, die das Modell selbst gewählt hat](../../findings/04-self-edit-controls.md): Die Änderung schlägt 10 echte, themenfremde Richtungen und scheitert bei der Hälfte der Formulierungen. Eine zufällige Richtung erwies sich als schwache Kontrolle.
+- [Eine Ja/Nein-Antwort in verschiedenen Tiefen lesen und schreiben](../../findings/08-depth-read-write.md): Eine einzige hinzugefügte Richtung macht aus „No“ ein „Yes“, bei 11 von 11 ungesehenen Paaren in drei Tiefen, jede mit eigenem Stärkebereich; eine zufällige Richtung gleicher Größe kippt keine Antwort. Nicht getestet: ob sie die Tatsache trägt oder nur „Yes“ begünstigt.
 - [Ausgewählte Neuronen drehen oder eine Richtung bearbeiten: ein Vergleich](../../findings/02-neuron-rotation.md): Mit den ausgewählten Neuronen nannte das Modell bei 24 von 30 Themen den erwarteten Fakt, mit zufälligen bei 4, 0 und 1. Gegenüber der Richtung ist das Ergebnis nicht eindeutig.
 - [Wie gut der Indexer der Sparse Attention die Dense Attention ordnet](../../findings/01-indexer-lens.md): Die Blöcke, die er auswählt, enthalten 0.583 der Attention-Masse in seiner eigenen Schicht und 0.506 vier Schichten weiter.
 
