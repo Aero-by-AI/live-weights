@@ -215,6 +215,7 @@ Brevi testi su cose che abbiamo misurato mentre costruivamo questo strumento. Og
 - [Leggere e scrivere una risposta sì/no a profondità diverse](../../findings/08-depth-read-write.md): una sola direzione aggiunta trasforma «No» in «Yes» in 11 coppie su 11 mai viste, a tre profondità, ciascuna con il proprio intervallo di forza; una direzione casuale della stessa grandezza non ne cambia nessuna. Non verificato: se porta il fatto o favorisce soltanto «Yes».
 - [Ruotare neuroni scelti o modificare una direzione: un confronto](../../findings/02-neuron-rotation.md): con i neuroni scelti il modello ha detto il fatto atteso in 24 argomenti su 30, con neuroni casuali in 4, 0 e 1. Rispetto alla direzione il risultato non è conclusivo.
 - [Quanto bene l'indicizzatore dell'attenzione sparsa ordina l'attenzione densa](../../findings/01-indexer-lens.md): i blocchi che sceglie contengono 0.583 della massa di attenzione nel suo stesso layer e 0.506 quattro layer più avanti.
+- [Una spinta di curiosità e un freno di sazietà](../../findings/07-curiosity-satiety.md): risultato negativo su 40 rompicapi con brocche d'acqua. Il circuito completo ha dato 35 risposte corrette, lo stesso ciclo senza spinta 37 e con una spinta casuale 39. I rompicapi erano troppo facili per mettere alla prova ricerche lunghe.
 
 ## Progetti collegati
 
