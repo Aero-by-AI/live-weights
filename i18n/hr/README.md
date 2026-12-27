@@ -215,6 +215,9 @@ Kratki zapisi o onome što smo izmjerili dok smo izrađivali ovaj alat. Svaki na
 - [Čitanje i pisanje odgovora da/ne na različitim dubinama](../../findings/08-depth-read-write.md): jedan dodani smjer pretvara „No” u „Yes” u 11 od 11 neviđenih parova na tri dubine, svaka sa svojim rasponom jačine; nasumični smjer iste veličine ne mijenja nijedan. Nije ispitano: nosi li činjenicu ili samo pogoduje odgovoru „Yes”.
 - [Rotiranje odabranih neurona u usporedbi s izmjenom jednog smjera](../../findings/02-neuron-rotation.md): s odabranim neuronima model je naveo očekivanu činjenicu u 24 od 30 tema, a s nasumičnima u 4, 0 i 1. U usporedbi sa smjerom rezultat nije konačan.
 - [Koliko dobro indekser rijetke (sparse) pažnje rangira gustu (dense) pažnju](../../findings/01-indexer-lens.md): blokovi koje odabere nose 0.583 mase pažnje u njegovu vlastitom sloju i 0.506 četiri sloja dalje.
+- [Smjerovi emocija tijekom vlastitog odgovora modela](../../findings/12-own-reply-route.md): zadovoljstvo raste kad model preda rezultat, točan ili netočan. Sloj u koji ulazi poticaj određuje koliko je rečenica stabilna: ista u 0 od 36 ponavljanja u sloju 6 i u 29 od 36 u sloju 22.
+- [Čitanje emocija prije odgovora](../../findings/11-reading-emotions.md): ono što osjeća osoba koja piše točno je imenovano u 52% od 100 novih opisa, među 22 naziva. Poruke osobe u opasnosti jasno se izdvajaju unutar modela, a ipak samo 8 od 12 odgovora upućuje na pomoć.
+- [Koje riječi pripadaju temi](../../findings/10-theme-threshold.md): sličnost sa središtem teme točna je u 96% slučajeva s jednim pragom za sve teme. Praćenje najbliže riječi izlazi iz većine tema.
 - [Poticaj znatiželje i kočnica sitosti](../../findings/07-curiosity-satiety.md): negativan rezultat na 40 zagonetki s vrčevima vode. Cijeli sklop dao je 35 točnih odgovora, ista petlja bez poticaja 37, a s nasumičnim poticajem 39. Zagonetke su bile prelagane da bi se ispitala duga pretraživanja.
 
 ## Povezano
