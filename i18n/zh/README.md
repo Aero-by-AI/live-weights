@@ -120,6 +120,19 @@
 | **Activation trace** | 激活轨迹。问一个问题，跟踪每个词穿过各层：如果停在那里模型会说什么、用了哪些专家、是什么决定了这个词。有编辑生效时，可与原始模型对比。 |
 | **Trace comparison** | 轨迹对比。同样的路径，画在每一层的张量上。 |
 | **Agent sandbox** | 智能体沙箱。让模型作为智能体研究和编辑自己的权重，不能联网，也不能访问你的文件。 |
+| **Answer grid**、**Expert board**、**Word circuit** | 回答网格、专家面板、单词回路。从三个角度看同一个回答：每个词在每一层的概率、被激活的专家，以及哪些层推动了最终输出的那个词。 |
+| **Attention heads** | 注意力头。扫描一个句子，查看每个头在看什么，然后关闭其中一个，看回答如何变化。需要[捕获引擎](../../engine/gufo-capture)。 |
+| **Layer translator** | 逐层翻译器。把每一层的状态转换成它已经指向的下一个词。需要捕获引擎。 |
+| **Creativity**、**Make a circuit** | 创造力、制作回路。在模型解谜题时把一种情绪推入它的状态，或者设计你自己的情绪循环。需要捕获引擎。 |
+| **Subjects**、**Layer tracks**、**Twin layers** | 主题、层轨道、孪生层。哪些专家处理哪个主题，每一层有什么突出之处，以及相邻层之间哪些专家相互对应。 |
+| **Weight shapes**、**MoE scanner**、**Tensor map** | 权重形状、MoE 扫描器、张量地图。把权重显示为点云，一眼看到所有专家，以及哪些可以编辑、哪些不可以。 |
+| **Model inspection**、**Model manual**、**Part cards** | 模型检查、模型手册、部件卡片。GGUF 中关于模型的全部信息，一个 token 如何穿过模型，以及每类部件的作用。 |
+| **Trail map**、**Word set**、**Coordinates and words**、**Extra input (PLE)**、**Words and experts** | 痕迹地图、词组、坐标与词、额外输入（PLE）、词与专家。仅凭权重能看出的关于记忆、词和专家的信息。它们读取的是文件，不是运行中的模型。 |
+| **Fix an answer** | 修正一个回答。从一个错误回答出发，得到一个小的、经过测试并已保存的编辑，或者得到做不到的原因。 |
+| **Compare and repair** | 比较与修复。逐个张量比较同一模型的两个文件，并把好文件中的内容复制到已加载的模型中。 |
+| **Damage map** | 损伤地图。每次损坏一个张量，并且总会还原它，看看什么会坏掉，以及你的快速测试能否发现。 |
+| **Effect test**、**Edit strength**、**Two edits together**、**Tensors behind the effect**、**Restore by layer** | 效果测试、编辑强度、两个编辑同时生效、效果背后的张量、逐层还原。测量一个编辑：它有没有效果，强度应该多大，是否与另一个编辑冲突，以及效果由哪些张量和层承载。 |
+| **Timeline** | 时间线。按顺序列出对权重的每一次写入。 |
 
 Agent sandbox 标签页使这里成为**递归式自我改进**的试验场。模型对自己提出一个编辑并预测结果；编辑被应用、测量并保存下来，供下一次尝试使用。是否有所改进，由普通代码判定。模型从不给自己打分。
 
@@ -128,6 +141,7 @@ Agent sandbox 标签页使这里成为**递归式自我改进**的试验场。�
 - **一个模型，一台机器。** 我们使用 Qwen4-35B-A3B（Q8_0）和 Gufo 0.42。编辑器能访问它 882 个张量中的 412 个。
 - **目前在 Qwen4 上用过的：** Weight editor、Pulse、两个 Trace 标签页、Outlier scan 和 Tensor names，以及在裁剪版模型上的 Debugger。
 - **尚未在 Qwen4 上运行过的：** Targeted answer edit、Steering directions、State map、Validation、Expert pruning、Edit presets、Persistent edits、Partial load 和 Agent sandbox。它们是在早期模型 Qwen3.8-Flash-Next（48 层，每层 512 个专家）上开发和测量的。
+- **2026 年 12 月 27 日新增的 30 个标签页：** Attention heads、Damage map，以及 Layer translator 背后的测量，在完整的 Qwen4 上运行过。Model inspection、Coordinates and words、Twin layers 和 Trail map 在它的文件上运行过。Compare and repair 在一台 CPU 服务器上修复过一个 4B 模型，没有在 GPU 上运行过。Fix an answer、Effect test、Edit strength、Two edits together、Tensors behind the effect、Restore by layer、Creativity 和 Make a circuit 只在模拟模型上运行过。这个公开副本在模拟模型上通过了测试；我们还没有在真实模型上运行过它。
 - **目前还没有哪个编辑带来的改进能通过封存测试。** 现在能做到的是：查看运行中模型的内部，修改它，并立即测试一个想法。
 - **同样来自早期模型：** [`examples/answer-swap`](../../examples/answer-swap) 和 [`engine/gufo-residency`](../../engine/gufo-residency) 中的测量结果。
 
@@ -179,6 +193,10 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | `PESOS_GGML` | （无） | `libggml-base.so` 的路径；也可以把它放在 `lib/` 中 |
 | `PESOS_SKILL` | `skill/SKILL.md` | 复制到沙箱中的技能文件 |
 | `PESOS_AGENTE` | PATH 中的 `claude` | 在沙箱内运行的智能体程序 |
+| `PESOS_MODELS` | `~/models` | 存放 GGUF 文件的文件夹，用 `:` 分隔 |
+| `PESOS_ENGINE_SOURCES` | （无） | 引擎的源代码文件夹，用 `:` 分隔。Part cards 在其中查找使用某个张量的那一行代码 |
+| `PESOS_FEELINGS` | `circuit_maker/states` | 存放已捕获状态的文件夹，Make a circuit 用它们构建方向。仓库中不包含这些状态 |
+| `PESOS_CAPTURE_ENGINE`、`PESOS_CAPTURE_MODEL` 等 | （无） | 捕获引擎：见[它的 README](../../engine/gufo-capture/README.md#tell-the-panel-where-it-is) |
 
 首次启动时，服务器会在 `/etc/pesos-vivo/pesos-dono.chave` 中创建所有者密钥，只有 root 可读。会让编辑保持生效的路由都需要它。[`deploy/live-weights.service`](../../deploy/live-weights.service) 是一个 systemd 单元示例。
 </details>
@@ -205,6 +223,9 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 - **两个 Trace 标签页读取的引擎与 Pulse 相同：** 运行 Qwen4-35B-A3B 的 Gufo 0.42.0；其他一律拒绝。引擎没有打补丁，所以每一步都要重复，直到捕获所有层：比正常回答慢（在我们的运行中，16 个文本片段用了约 5 秒）。模型认为可能性很低的词可能一直读不到，页面会说明这一点。
 - **在这个副本中，Trace 的部分代码只在模拟模型上运行过：** “Compare with the original”、专家断点和 “See what decided” 按钮都通过了各自的测试，但没有在真实模型上运行过。读取路径，以及把路径画在张量上，这两项已在真实模型上运行过。
 - **代码中有葡萄牙语。** 面板、注释和消息是英语；标识符和发给模型的问题是葡萄牙语。
+- **有四个标签页需要捕获引擎：** Attention heads、Layer translator、Creativity 和 Make a circuit。它是运行在 Gufo 0.42.0 上的第二份 Qwen4，用 [`engine/gufo-capture`](../../engine/gufo-capture) 编译，占用约 38 GB 显存。Creativity 的推动还需要你自己提供一个方向，放在 `creativity/push.npy` 中。
+- **Restore by layer 需要 Debugger 的引擎，** 在其他任何引擎上都会拒绝启动。
+- **较新的标签页在代码中是用葡萄牙语写的，** 通过 `bindings.js` 开头的一个词典显示为英语。词典中没有的句子会以葡萄牙语显示。
 
 ## 技术发现
 
