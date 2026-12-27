@@ -1,0 +1,2266 @@
+diff --git a/src/families/qwen/qwen4exp_engine/rocm/attention_file.hpp b/src/families/qwen/qwen4exp_engine/rocm/attention_file.hpp
+new file mode 100644
+--- /dev/null
++++ b/src/families/qwen/qwen4exp_engine/rocm/attention_file.hpp
+@@ -0,0 +1,208 @@
++#pragma once
++
++#include <cstddef>
++#include <cstdint>
++#include <filesystem>
++#include <fstream>
++#include <string>
++#include <system_error>
++
++namespace gufo::models::qwen4exp::rocm {
++
++/// attention.bin of the state tap (state_tap.hpp): what the attention layers
++/// of one pass read, and the caches they read it against. Little endian.
++///
++///   AttentionFileHeader
++///   `layers` times:
++///     AttentionLayerHeader
++///     x       float32 [n_rows][hidden]              the mixed rows projected
++///     q       float32 [n_rows][heads * head_dim]    normalized, rotated
++///     iq      float32 [n_rows][index_heads * index_dim]   with kIndexQuery
++///     mask    uint32  [n_rows][mask_words]          with kIndexQuery
++///     keys    binary16 [key_rows][kv_heads * head_dim]    with kKeys
++///     ring    float32 [ring_rows][index_dim]        with kKeys
++///     blocks  binary16 [block_rows][index_dim]      with kKeys
++///
++/// Captured row r of a layer is the pass row first_row + r, at position
++/// (position - row) + first_row + r. Key row p is position p. Ring row i
++/// holds the raw index key of the last stored position p with
++/// p % ring capacity == i. Block row b is the pooled key of positions
++/// [b * ratio, (b + 1) * ratio). Mask bit b (word b / 32, bit b % 32) says
++/// the query selected block b.
++#pragma pack(push, 1)
++struct AttentionFileHeader {
++  char magic[8];  ///< "GUFOATT\0"
++  std::uint32_t version;
++  std::uint32_t header_bytes;
++  std::uint64_t seq;
++  std::uint64_t pass;
++  std::uint64_t session;
++  std::int64_t position;  ///< of the tapped row
++  std::uint32_t phase;    ///< 0 prompt, 1 generation
++  std::uint32_t run;      ///< 0 eager, 1 recorded, 2 graph replay, 3 reference
++  std::uint32_t row;      ///< the tapped row of the pass
++  std::uint32_t rows;     ///< rows of the pass
++  std::int32_t token;
++  std::uint32_t level;  ///< 1 rows, 2 rows and keys
++  std::uint32_t layers;
++  std::uint32_t layer_header_bytes;
++  std::uint32_t hidden;
++  std::uint32_t index_heads;
++  std::uint32_t index_dim;
++  std::uint32_t ratio;
++  std::uint32_t top_k;
++  std::uint32_t rotary_dim;
++  float theta;
++  float eps;
++  std::uint32_t sparse;  ///< the pass ran the block selection
++  std::uint32_t ring_capacity;
++  std::uint32_t blocks;  ///< pooled complete blocks after the pass
++  std::uint32_t max_context;
++  float yarn_factor;
++  std::uint32_t yarn_enabled;
++  float yarn_low;
++  float yarn_high;
++  float yarn_inv_factor;
++  float yarn_mscale;
++  std::uint32_t flags;  ///< kKeysLeftOut
++  std::uint32_t reserved;
++};
++struct AttentionLayerHeader {
++  std::uint32_t layer;
++  std::uint32_t flags;
++  std::uint32_t heads;
++  std::uint32_t kv_heads;
++  std::uint32_t head_dim;
++  std::uint32_t first_row;
++  std::uint32_t n_rows;
++  std::uint32_t mask_words;       ///< stored per row
++  std::uint32_t mask_words_full;  ///< of the engine's mask row
++  std::uint32_t key_rows;
++  std::uint32_t ring_rows;
++  std::uint32_t block_rows;
++};
++#pragma pack(pop)
++static_assert(sizeof(AttentionFileHeader) == 160);
++static_assert(sizeof(AttentionLayerHeader) == 48);
++
++struct AttentionFlag {
++  // Layer flags.
++  static constexpr std::uint32_t kRows = 1;        ///< x and q are there
++  static constexpr std::uint32_t kIndexQuery = 2;  ///< iq and mask are there
++  static constexpr std::uint32_t kKeys = 4;        ///< keys, ring and blocks
++  static constexpr std::uint32_t kMaskCut = 8;     ///< mask_words < the full row
++  static constexpr std::uint32_t kGraph = 16;      ///< stored by a graph kernel
++  // File flags.
++  static constexpr std::uint32_t kKeysLeftOut = 1;  ///< they passed the limit
++};
++
++/// One layer's arrays, on the host. A null pointer goes with a zero count.
++struct AttentionLayerData {
++  const float* x{nullptr};
++  const float* q{nullptr};
++  const float* iq{nullptr};
++  const std::uint32_t* mask{nullptr};
++  const void* keys{nullptr};
++  const float* ring{nullptr};
++  const void* blocks{nullptr};
++};
++
++/// Bytes of a layer record after its header.
++[[nodiscard]] inline std::uint64_t AttentionLayerBytes(
++    const AttentionFileHeader& file, const AttentionLayerHeader& h) {
++  const bool rows = (h.flags & AttentionFlag::kRows) != 0;
++  const bool index = (h.flags & AttentionFlag::kIndexQuery) != 0;
++  const bool keys = (h.flags & AttentionFlag::kKeys) != 0;
++  const std::uint64_t n = rows ? h.n_rows : 0;
++  std::uint64_t bytes =
++      n * (std::uint64_t{file.hidden} + std::uint64_t{h.heads} * h.head_dim) *
++      sizeof(float);
++  if (index) {
++    bytes += n * std::uint64_t{file.index_heads} * file.index_dim *
++             sizeof(float);
++    bytes += n * std::uint64_t{h.mask_words} * sizeof(std::uint32_t);
++  }
++  if (keys) {
++    bytes += std::uint64_t{h.key_rows} * h.kv_heads * h.head_dim *
++             sizeof(std::uint16_t);
++    bytes += std::uint64_t{h.ring_rows} * file.index_dim * sizeof(float);
++    bytes += std::uint64_t{h.block_rows} * file.index_dim *
++             sizeof(std::uint16_t);
++  }
++  return bytes;
++}
++
++/// Writes `name`.tmp in `dir` and renames it to `name` once complete.
++class AttentionFileWriter {
++public:
++  AttentionFileWriter(const std::filesystem::path& dir, const std::string& name,
++                      const AttentionFileHeader& header)
++      : header_(header),
++        tmp_(dir / (name + ".tmp")),
++        final_(dir / name),
++        file_(tmp_, std::ios::binary | std::ios::trunc) {
++    Write(&header_, sizeof(header_));
++  }
++
++  void Layer(const AttentionLayerHeader& h, const AttentionLayerData& d) {
++    const bool rows = (h.flags & AttentionFlag::kRows) != 0;
++    const bool index = (h.flags & AttentionFlag::kIndexQuery) != 0;
++    const bool keys = (h.flags & AttentionFlag::kKeys) != 0;
++    const std::uint64_t n = rows ? h.n_rows : 0;
++    Write(&h, sizeof(h));
++    Write(d.x, n * header_.hidden * sizeof(float));
++    Write(d.q, n * h.heads * h.head_dim * sizeof(float));
++    if (index) {
++      Write(d.iq, n * header_.index_heads * header_.index_dim * sizeof(float));
++      Write(d.mask, n * h.mask_words * sizeof(std::uint32_t));
++    }
++    if (keys) {
++      Write(d.keys, std::uint64_t{h.key_rows} * h.kv_heads * h.head_dim *
++                        sizeof(std::uint16_t));
++      Write(d.ring,
++            std::uint64_t{h.ring_rows} * header_.index_dim * sizeof(float));
++      Write(d.blocks, std::uint64_t{h.block_rows} * header_.index_dim *
++                          sizeof(std::uint16_t));
++    }
++    ++layers_;
++  }
++
++  /// False when a write failed, a pointer was missing, the layer count is
++  /// not the header's or the rename failed.
++  [[nodiscard]] bool Close() {
++    file_.close();
++    if (!file_ || missing_ || layers_ != header_.layers) {
++      std::error_code ec;
++      std::filesystem::remove(tmp_, ec);
++      return false;
++    }
++    std::error_code ec;
++    std::filesystem::rename(tmp_, final_, ec);
++    return !ec;
++  }
++
++  [[nodiscard]] std::uint64_t bytes() const noexcept { return bytes_; }
++
++private:
++  void Write(const void* data, std::uint64_t bytes) {
++    if (bytes == 0)
++      return;
++    if (data == nullptr) {
++      missing_ = true;
++      return;
++    }
++    file_.write(static_cast<const char*>(data),
++                static_cast<std::streamsize>(bytes));
++    bytes_ += bytes;
++  }
++
++  AttentionFileHeader header_;
++  std::filesystem::path tmp_;
++  std::filesystem::path final_;
++  std::ofstream file_;
++  std::uint64_t bytes_{0};
++  std::uint32_t layers_{0};
++  bool missing_{false};
++};
++
++}  // namespace gufo::models::qwen4exp::rocm
+diff --git a/src/families/qwen/qwen4exp_engine/rocm/batch.cpp b/src/families/qwen/qwen4exp_engine/rocm/batch.cpp
+--- a/src/families/qwen/qwen4exp_engine/rocm/batch.cpp
++++ b/src/families/qwen/qwen4exp_engine/rocm/batch.cpp
+@@ -995,6 +995,8 @@
+ 
+ bool Executor::ForwardBatchImpl(std::span<const BatchItem> items, bool wide,
+                                 std::string* error) const {
++  if (tap_ != nullptr)
++    tap_->SkipBatch();
+   selected_logits_ = nullptr;
+   wide_rows_ = 0;
+   lora_failed_rows_.clear();
+diff --git a/src/families/qwen/qwen4exp_engine/rocm/executor.cpp b/src/families/qwen/qwen4exp_engine/rocm/executor.cpp
+--- a/src/families/qwen/qwen4exp_engine/rocm/executor.cpp
++++ b/src/families/qwen/qwen4exp_engine/rocm/executor.cpp
+@@ -999,6 +999,27 @@
+   }
+   if (!e->CalibrateDecodeOverlap(error_msg))
+     return nullptr;
++  e->tap_ = StateTap::Create(c.num_layers, c.hidden_size, c.hc_count);
++  if (e->tap_ != nullptr) {
++    StateTap::AttentionShape shape;
++    const auto& tap_layers = e->model_->layers();
++    for (std::uint32_t il = 0; il < c.num_layers; ++il) {
++      if (!tap_layers[il].linear)
++        shape.layers.push_back(il);
++    }
++    shape.hidden = c.hidden_size;
++    shape.q_dim = c.num_heads * c.head_dim;
++    shape.heads = std::min(c.num_heads, 32U);
++    shape.index_heads = c.indexer_heads;
++    shape.index_dim = c.indexer_head_dim;
++    shape.ratio = c.compress_ratio;
++    shape.top_k = c.indexer_top_k;
++    shape.rotary_dim = c.rotary_dim;
++    shape.mask_words = e->mask_words_;
++    shape.theta = c.rope_theta;
++    shape.eps = c.rms_eps;
++    e->tap_->ConfigureAttention(std::move(shape));
++  }
+   // The weight prefetch adds cross-stream dependencies of the same kind as
+   // the shared-expert overlap; where those cost more than the overlap saves
+   // (issue #1107), the prefetch would too.
+diff --git a/src/families/qwen/qwen4exp_engine/rocm/executor.hpp b/src/families/qwen/qwen4exp_engine/rocm/executor.hpp
+--- a/src/families/qwen/qwen4exp_engine/rocm/executor.hpp
++++ b/src/families/qwen/qwen4exp_engine/rocm/executor.hpp
+@@ -31,6 +31,7 @@
+ #include "src/families/qwen/qwen4exp_engine/rocm/blaslt.hpp"
+ #include "src/families/qwen/qwen4exp_engine/rocm/device_model.hpp"
+ #include "src/families/qwen/qwen4exp_engine/rocm/kernels.hpp"
++#include "src/families/qwen/qwen4exp_engine/rocm/state_tap.hpp"
+ #include "src/families/qwen/qwen4exp_engine/stages.hpp"
+ #include "src/families/qwen/qwen4exp_kernels/qwen4exp_ops.hpp"
+ #include "src/families/qwen/qwen4exp_model/config.hpp"
+@@ -1544,6 +1545,35 @@
+     bool moe{false};
+   };
+   mutable PendingCombine pending_combine_;
++  /// The kernel the last Combine launched, for RenormAfterTap.
++  enum class CombineRoute : std::uint8_t { kMoeF16, kF16, kQ8, kF32 };
++  struct LastCombine {
++    CombineRoute route;
++    bool prior;  ///< it also applied a deferred update
++    const float* gamma;
++    const float* inject_w;
++    std::uint32_t n;
++  };
++  mutable LastCombine last_combine_{};
++  /// A tapped wide prompt combine kept the F32 residual its norm read; the
++  /// BF16 rows it would have stored are still owed.
++  mutable bool tap_round16_{false};
++  /// Taps the boundary after layer `il`; `normed` says the combine before it
++  /// also produced the next mixer's norm.
++  void TapLayer(std::uint32_t il, bool normed, bool graph) const;
++  /// Repeats the last combine with a zero block output: the residual stays
++  /// and its norm (with the inject partials) follows the edited row, through
++  /// the kernel that made the original.
++  void RenormAfterTap() const;
++  /// Writes the attention capture of the pass that just ran: what the tap
++  /// stored at each attention layer and, when asked, the session's caches.
++  /// `blocks` is the pooled block count after the pass.
++  void PublishAttentionTap(const Session& session, bool sparse,
++                           std::uint32_t blocks) const;
++  /// Null without GUFO_TAP_DIR.
++  std::unique_ptr<StateTap> tap_;
++  mutable StateTap::Pass tap_pass_;  ///< what the running Forward taps
++  mutable StateTap::Run last_run_{StateTap::Run::kEager};  ///< Run()'s route
+   mutable std::vector<std::uint32_t> hook_layers_;
+   mutable std::function<void()> hook_;
+   mutable void* hook_park_{nullptr};  ///< parked rows; allocated on first use
+diff --git a/src/families/qwen/qwen4exp_engine/rocm/executor_layers.cpp b/src/families/qwen/qwen4exp_engine/rocm/executor_layers.cpp
+--- a/src/families/qwen/qwen4exp_engine/rocm/executor_layers.cpp
++++ b/src/families/qwen/qwen4exp_engine/rocm/executor_layers.cpp
+@@ -547,6 +547,11 @@
+     const auto* down = reinterpret_cast<const __half*>(s_.down_e);
+     const float* fused_w = deferred ? fused_inject : nullptr;
+     std::uint16_t* res16 = res16_ok_ && res == s_.res ? s_.res16 : nullptr;
++    // The boundary is the F32 residual this combine's norm reads, before the
++    // BF16 store rounds it: ForwardBody rounds it once tapped.
++    const bool tap16 = res16 != nullptr && tap_pass_.active();
++    if (tap16)
++      res16 = nullptr;
+     if (res16 == nullptr)
+       EnsureRes32(n_tokens);
+     if (wide_mixer_ && MatrixRows(n_tokens) &&
+@@ -560,6 +565,9 @@
+       inject_fused_ = fused_w;
+       if (res16 != nullptr)
+         res16_live_ = true;
++      tap_round16_ = tap16;
++      last_combine_ = {CombineRoute::kMoeF16, deferred, gamma, fused_w,
++                       n_tokens};
+       return;
+     }
+     EnsureRes32(n_tokens);
+@@ -594,6 +602,7 @@
+         defer_now ? fused_inject : nullptr, read16 ? s_.res16 : nullptr);
+     if (res_deferred_)
+       inject_fused_ = fused_inject;
++    last_combine_ = {CombineRoute::kF16, false, gamma, nullptr, n_tokens};
+     return;
+   }
+   // A decode batch's next mixer quantizes xn for its down projection: the
+@@ -610,10 +619,79 @@
+                     s_.xn_q8_1, n_tokens, c.hidden_size, c.hc_count, c.rms_eps,
+                     stream_)) {
+     xn_q8_ready_ = {s_.xn, s_.xn_q8_1, n_tokens, c.HcDim()};
++    last_combine_ = {CombineRoute::kQ8, false, gamma, nullptr, n_tokens};
+     return;
+   }
+   HcCombine(res, s_.block_out, s_.inject, inject_parts_, gamma, s_.xn, n_tokens,
+             c.hidden_size, c.hc_count, c.rms_eps, stream_);
++  last_combine_ = {CombineRoute::kF32, false, gamma, nullptr, n_tokens};
++}
++
++void Executor::RenormAfterTap() const {
++  const Config& c = config();
++  const LastCombine& last = last_combine_;
++  const auto n = last.n;
++  if (last.route == CombineRoute::kMoeF16) {
++    // Zero expert weights, shared expert and deferred stream weights.
++    ZeroFloats(s_.weights, std::size_t{n} * c.num_experts_used, stream_);
++    ZeroFloats(s_.shexp_out, std::size_t{n} * c.hidden_size, stream_);
++    if (last.prior)
++      ZeroFloats(s_.hc_defer_w, std::size_t{n} * c.hc_count, stream_);
++    HcCombineMoeF16(s_.res, reinterpret_cast<const __half*>(s_.down_e),
++                    s_.weights, s_.shexp_out, s_.router + c.num_experts,
++                    c.num_experts + 1, c.num_experts_used, s_.inject,
++                    inject_parts_, last.gamma, s_.xn_half, s_.xn_q8t, n,
++                    c.hidden_size, c.hc_count, c.rms_eps, stream_,
++                    last.prior ? s_.block_out : nullptr,
++                    last.prior ? s_.hc_defer_w : nullptr, s_.inject,
++                    last.inject_w);
++    return;
++  }
++  ZeroFloats(s_.block_out, std::size_t{n} * c.hidden_size, stream_);
++  if (last.route == CombineRoute::kF16) {
++    HcCombineF16(s_.res, s_.block_out, s_.inject, inject_parts_, last.gamma,
++                 s_.xn_half, s_.xn_q8t, n, c.hidden_size, c.hc_count, c.rms_eps,
++                 stream_);
++  } else if (last.route == CombineRoute::kQ8) {
++    HcCombineQ8_1(s_.res, s_.block_out, s_.inject, inject_parts_, last.gamma,
++                  s_.xn, s_.xn_q8_1, n, c.hidden_size, c.hc_count, c.rms_eps,
++                  stream_);
++  } else {
++    HcCombine(s_.res, s_.block_out, s_.inject, inject_parts_, last.gamma, s_.xn,
++              n, c.hidden_size, c.hc_count, c.rms_eps, stream_);
++  }
++}
++
++void Executor::TapLayer(std::uint32_t il, bool normed, bool graph) const {
++  const bool changed = tap_->Boundary(tap_pass_, s_.res, il, stream_);
++  // A graph serves every edited layer, so each of its boundaries follows
++  // the row; an eager pass knows which one changed, held edits included.
++  if (normed &&
++      (changed || (tap_pass_.mode == StateTap::Mode::kIntervene &&
++                   (graph || tap_pass_.layer == static_cast<std::int32_t>(il)))))
++    RenormAfterTap();
++}
++
++void Executor::PublishAttentionTap(const Session& session, bool sparse,
++                                   std::uint32_t blocks) const {
++  const Config& c = config();
++  const auto& layers = model_->layers();
++  // One per attention layer, in trunk order: StateTap::AttentionShape's.
++  std::vector<StateTap::AttentionCache> caches;
++  for (std::uint32_t il = 0; il < c.num_layers; ++il) {
++    if (layers[il].linear)
++      continue;
++    const Session::AttentionState& s = session.attention_[il];
++    caches.push_back({s.k_cache, s.index_k, s.block_k});
++  }
++  const YarnRope& yarn = session.yarn_rope_;
++  const StateTap::AttentionSession info{
++      sparse ? 1U : 0U, session.index_capacity_, blocks,
++      session.max_context_, session.yarn_factor_, yarn.enabled,
++      yarn.low,         yarn.high,               yarn.inv_factor,
++      yarn.mscale};
++  tap_->PublishAttention(tap_pass_, last_run_, tap_pass_.token, info, caches,
++                         stream_);
+ }
+ 
+ bool Executor::HcMix(const DeviceMixer& m, const float* res, bool normed,
+@@ -1433,6 +1511,22 @@
+     }
+     mask = s_.mask;
+   }
++  // The attention capture takes what the launches below read: the mixed
++  // rows, the rotated queries and, on a sparse pass, the index queries and
++  // the selection masks. It writes nothing of the engine's.
++  if (tap_ != nullptr && tap_pass_.active() && tap_pass_.attention_layer >= 0) {
++    tap_->Attention(tap_pass_,
++                    static_cast<std::uint32_t>(tap_pass_.attention_layer),
++                    {x, s_.q, sparse ? s_.iq : nullptr, mask, mask_words_,
++                     heads.attn, heads.attn_kv, heads.attn_dim},
++                    stream_);
++  }
++  // The heads the control switches off: every launch below reads the gate.
++  if (tap_ != nullptr && tap_pass_.attention_layer >= 0) {
++    tap_->SwitchHeads(static_cast<std::uint32_t>(tap_pass_.attention_layer),
++                      s_.attn_gate, n_tokens, heads.attn, heads.attn_dim,
++                      stream_);
++  }
+   // Wide batches run the fused WMMA kernel (never inside a graph: the kv
+   // extent is a host value), output gate included, skipping the key tiles
+   // no query of a block selected; the per-token kernel covers the rest.
+diff --git a/src/families/qwen/qwen4exp_engine/rocm/executor_passes.cpp b/src/families/qwen/qwen4exp_engine/rocm/executor_passes.cpp
+--- a/src/families/qwen/qwen4exp_engine/rocm/executor_passes.cpp
++++ b/src/families/qwen/qwen4exp_engine/rocm/executor_passes.cpp
+@@ -23,6 +23,7 @@
+   };
+   // A batch shape runs eagerly once before it is captured: the first pass
+   // grows the GEMM tier's arena, which capture forbids.
++  last_run_ = StateTap::Run::kEager;
+   if (graph && session.warmed_.contains(key)) {
+     hipGraphExec_t exec = nullptr;
+     bool enqueued = false;
+@@ -93,6 +94,7 @@
+       }
+       session.graphs_.emplace(key, exec);
+     }
++    last_run_ = enqueued ? StateTap::Run::kRecorded : StateTap::Run::kReplay;
+     if (!enqueued &&
+         !Check(hipGraphLaunch(exec, stream_), "graph launch", error_msg)) {
+       return false;
+@@ -215,6 +217,7 @@
+         executor->defer_residual_ = false;
+         executor->res_deferred_ = false;
+         executor->moe_pending_ = false;
++        executor->tap_round16_ = false;
+         executor->DropReadyQ8();
+       }
+     }
+@@ -306,15 +309,40 @@
+   // request adapter plan runs eagerly.
+   const hip::DeviceLoraPlan* const plan = session.lora_.get();
+   const std::uint32_t graph_pool_grid = n / std::max(c.compress_ratio, 1u) + 1;
+-  const bool graph = plan == nullptr && !prefill_phase && n <= kVecBatch &&
++  // The tap's control block is queued here, ahead of every launch below. A
++  // decode inside a prompt's layer hook hides the prompt's tap meanwhile.
++  struct TapScope {
++    const Executor* executor;
++    StateTap::Pass outer;
++    std::int32_t token{0};
++    bool done{false};
++    ~TapScope() {
++      if (executor->tap_ != nullptr)
++        executor->tap_->End(executor->tap_pass_, done, executor->last_run_,
++                            token);
++      executor->tap_pass_ = outer;
++    }
++  } tap_scope{this, tap_pass_};
++  tap_pass_ = {};
++  if (tap_ != nullptr) {
++    tap_pass_ = tap_->Begin(&session, start_pos, n, prefill_phase,
++                            speculative || session.mtp_enabled_, stream_);
++    if (tap_pass_.active())
++      tap_pass_.token = tap_scope.token = tokens[tap_pass_.row];
++  }
++  const bool graph = plan == nullptr && !prefill_phase &&
++                     !tap_pass_.reference && n <= kVecBatch &&
+                      pool_grid <= graph_pool_grid &&
+                      session.position_ >= session.VisionLayout().PrefixLength();
++  // The attention capture of a pass a graph may run goes through a kernel.
++  tap_pass_.graph = graph;
+   const std::uint64_t key = static_cast<std::uint64_t>(n) |
+                             (static_cast<std::uint64_t>(n_logits) << 16) |
+                             (static_cast<std::uint64_t>(speculative) << 32) |
+                             (static_cast<std::uint64_t>(sparse) << 33) |
+                             (std::uint64_t{logits != nullptr} << 34) |
+-                            (std::uint64_t{chain} << 36);
++                            (std::uint64_t{chain} << 36) |
++                            (static_cast<std::uint64_t>(tap_pass_.mode) << 37);
+   // PLE first consumes the disk rows at its injection layer. Queue the
+   // preceding layers before waiting, including on captured graph replay.
+   // Both pieces use the same stream and arithmetic as the unsplit graph.
+@@ -354,6 +382,9 @@
+       return false;
+     }
+   }
++  tap_scope.done = true;
++  if (tap_ != nullptr && tap_pass_.active() && tap_->AttentionLevel() != 0)
++    PublishAttentionTap(session, sparse, sparse ? complete : session.blocks_);
+   if (chain) {
+     if (flush) {
+       session.chain_start_ =
+@@ -688,7 +719,10 @@
+     // Preserve all K/V/indexer rows and the final query's original tile.
+     const bool last_attention = prefill_phase && !session.mtp_enabled_ &&
+                                 il + 1 == c.num_layers && n_logits == 1 &&
+-                                checkpoints.empty();
++                                checkpoints.empty() &&
++                                !(tap_pass_.active() &&
++                                  (tap_pass_.row + 1 != n ||
++                                   tap_->AttentionKeepsRows()));
+     if (l.linear) {
+       GdnCheckpoint capture;
+       for (const auto* checkpoint : checkpoints) {
+@@ -701,12 +735,17 @@
+                            speculative, error_msg, false, true, capture)) {
+         return false;
+       }
+-    } else if (!Attention(l, session.attention_[il], s_.mixed, s_.block_out, n,
+-                          &session.control_->position,
+-                          &session.control_->blocks, start_pos, pool_grid,
+-                          session.max_context_, sparse, error_msg,
+-                          last_attention, false, true, pass_rows)) {
+-      return false;
++    } else {
++      // The layer the attention capture names what it stores with.
++      tap_pass_.attention_layer = static_cast<std::int32_t>(il);
++      const bool attended =
++          Attention(l, session.attention_[il], s_.mixed, s_.block_out, n,
++                    &session.control_->position, &session.control_->blocks,
++                    start_pos, pool_grid, session.max_context_, sparse,
++                    error_msg, last_attention, false, true, pass_rows);
++      tap_pass_.attention_layer = -1;
++      if (!attended)
++        return false;
+     }
+ 
+     const float* next_norm =
+@@ -720,10 +759,13 @@
+     // and each checkpoint's frontier row consume the final layer's residual.
+     // Keep aligned tiles and at least 96 rows to retain the wide arithmetic.
+     const auto needed = std::max(96U, n_logits);
+-    const auto skipped = prefill_phase && !session.mtp_enabled_ &&
++    auto skipped = prefill_phase && !session.mtp_enabled_ &&
+                                  il + 1 == c.num_layers && n > needed
+                              ? (n - needed) / 128 * 128
+                              : 0U;
++    // A tapped row outside the requested tail keeps the whole pass.
++    if (tap_pass_.active() && tap_pass_.row < skipped)
++      skipped = 0;
+     const auto finish = [&](std::uint32_t rows) {
+       defer_residual_ =
+           stages_->MoeDefersEpilogue(StageCtx(&l, rows, error_msg));
+@@ -742,7 +784,8 @@
+       mix_next_ = nullptr;
+       // A decode pass's MoE epilogue runs in the next layer's fused mixer
+       // when the combine below joins it.
+-      moe_defer_ok_ = !prefill_phase && next_norm != nullptr &&
++      moe_defer_ok_ = !prefill_phase && !tap_pass_.active() &&
++                      next_norm != nullptr &&
+                       il + 1 < end_layer &&
+                       FusedMixer(layers[il + 1].hc_attn, rows);
+       const bool moe_ok =
+@@ -758,7 +801,9 @@
+       // The next layer's mixer follows in this pass (without a PLE step:
+       // next_norm is null before a PLE layer).
+       Combine(s_.res, next_norm, rows, next_inject,
+-              il + 1 < end_layer ? &layers[il + 1].hc_attn : nullptr);
++              il + 1 < end_layer && !tap_pass_.active()
++                  ? &layers[il + 1].hc_attn
++                  : nullptr);
+       return true;
+     };
+     if (skipped != 0) {
+@@ -801,6 +846,14 @@
+       return false;
+     }
+     normed = next_norm != nullptr;
++    if (tap_pass_.active()) {
++      EnsureRes32(n);
++      TapLayer(il, normed, !prefill_phase);
++      if (std::exchange(tap_round16_, false)) {
++        RoundRes16(s_.res, s_.res16, std::size_t{n} * c.HcDim(), stream_);
++        res16_live_ = true;
++      }
++    }
+     // A pass whose n-gram rows were not prefetched (a prompt's first) waits
+     // for the table read at the PLE layer: yield right after it as well.
+     if (hook_ && prefill_phase && il + 1 < c.num_layers &&
+diff --git a/src/families/qwen/qwen4exp_engine/rocm/kernels.hip.cpp b/src/families/qwen/qwen4exp_engine/rocm/kernels.hip.cpp
+--- a/src/families/qwen/qwen4exp_engine/rocm/kernels.hip.cpp
++++ b/src/families/qwen/qwen4exp_engine/rocm/kernels.hip.cpp
+@@ -1712,6 +1712,160 @@
+   return false;
+ }
+ 
++/// grid (dim / kThreads): one residual element per thread.
++__global__ void TapBoundaryKernel(float* res, std::uint32_t dim,
++                                  std::uint32_t hidden, std::uint32_t layer,
++                                  const TapControl* control,
++                                  const float* inject, float* capture,
++                                  float* before, TapCounters* counters) {
++  const TapControl c = *control;
++  const bool first = blockIdx.x == 0 && threadIdx.x == 0;
++  if (first) {
++    ++counters->launches;
++  }
++  if (c.row < 0) {
++    return;
++  }
++  const bool edit =
++      c.op != TapOp::kNone && c.layer == static_cast<std::int32_t>(layer);
++  if (first && edit) {
++    ++counters->applied;
++  }
++  const std::uint32_t i = blockIdx.x * blockDim.x + threadIdx.x;
++  if (i >= dim) {
++    return;
++  }
++  float* x = res + static_cast<std::size_t>(c.row) * dim + i;
++  float v = *x;
++  if (edit) {
++    before[i] = v;
++    if ((c.streams >> (i / hidden) & 1U) != 0) {
++      if (c.op == TapOp::kReplace) {
++        v = inject[i];
++      } else if (c.op == TapOp::kAdd) {
++        v = __fmaf_rn(c.alpha, inject[i], v);
++      } else if (c.op == TapOp::kScale) {
++        v = __fmul_rn(v, c.alpha);
++      }
++      *x = v;
++    }
++  }
++  if (c.capture != 0) {
++    capture[static_cast<std::size_t>(layer) * dim + i] = v;
++  }
++}
++
++void TapBoundary(float* res, std::uint32_t dim, std::uint32_t hidden,
++                 std::uint32_t layer, const TapControl* control,
++                 const float* inject, float* capture, float* before,
++                 TapCounters* counters, hipStream_t stream) {
++  hipLaunchKernelGGL(TapBoundaryKernel, dim3(Blocks(dim)), dim3(kThreads), 0,
++                     stream, res, dim, hidden, layer, control, inject, capture,
++                     before, counters);
++}
++
++__global__ void RoundRes16Kernel(const float* src, std::uint16_t* dst,
++                                 std::size_t count4) {
++  const std::size_t i =
++      static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
++  if (i < count4) {
++    StoreRes4(dst + (i * 4), *reinterpret_cast<const float4*>(src + (i * 4)));
++  }
++}
++
++void RoundRes16(const float* src, std::uint16_t* dst, std::size_t count,
++                hipStream_t stream) {
++  const std::size_t count4 = count / 4;
++  hipLaunchKernelGGL(
++      RoundRes16Kernel,
++      dim3(static_cast<unsigned>((count4 + kThreads - 1) / kThreads)),
++      dim3(kThreads), 0, stream, src, dst, count4);
++}
++
++__global__ void ZeroFloatsKernel(float* x, std::size_t count) {
++  const std::size_t i =
++      static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
++  if (i < count) {
++    x[i] = 0.0F;
++  }
++}
++
++void ZeroFloats(float* x, std::size_t count, hipStream_t stream) {
++  hipLaunchKernelGGL(ZeroFloatsKernel, dim3(Blocks(count)), dim3(kThreads), 0,
++                     stream, x, count);
++}
++
++/// grid (n_tokens * heads * head_dim / kThreads): one gate value per thread.
++__global__ void HeadsOffKernel(float* gate, std::size_t count,
++                               std::uint32_t heads, std::uint32_t head_dim,
++                               const std::uint32_t* mask, std::uint32_t* hits) {
++  const std::uint32_t off = *mask;
++  if (off == 0) {
++    return;
++  }
++  const std::size_t i =
++      static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
++  if (i == 0) {
++    *hits += __popc(off);
++  }
++  if (i < count && (off >> (i / head_dim % heads) & 1U) != 0) {
++    gate[i] = -80.0F;
++  }
++}
++
++void HeadsOff(float* gate, std::uint32_t n_tokens, std::uint32_t heads,
++              std::uint32_t head_dim, const std::uint32_t* mask,
++              std::uint32_t* hits, hipStream_t stream) {
++  const std::size_t count = std::size_t{n_tokens} * heads * head_dim;
++  hipLaunchKernelGGL(HeadsOffKernel, dim3(Blocks(count)), dim3(kThreads), 0,
++                     stream, gate, count, heads, head_dim, mask, hits);
++}
++
++/// grid ((x_dim + q_dim + iq_dim + mask_keep) / kThreads): one stored word
++/// per thread.
++__global__ void TapAttentionKernel(TapAttentionArgs a) {
++  const TapControl c = *a.control;
++  if (c.row < 0 || c.attention == 0) {
++    return;
++  }
++  const std::size_t i =
++      static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
++  const auto row = static_cast<std::size_t>(c.row);
++  const std::uint32_t kept =
++      a.mask_words < a.mask_keep ? a.mask_words : a.mask_keep;
++  if (i == 0) {
++    a.meta[0] = c.stamp;
++    a.meta[1] = static_cast<std::uint32_t>(c.row);
++    a.meta[2] = a.iq != nullptr ? 1U : 0U;
++    a.meta[3] = a.heads;
++    a.meta[4] = a.kv_heads;
++    a.meta[5] = a.head_dim;
++    a.meta[6] = kept;
++    a.meta[7] = a.mask_words;
++  }
++  const std::size_t q0 = a.x_dim;
++  const std::size_t iq0 = q0 + a.q_dim;
++  const std::size_t mask0 = iq0 + a.iq_dim;
++  if (i < q0) {
++    a.out[i] = a.x[row * a.x_dim + i];
++  } else if (i < iq0) {
++    a.out[i] = a.q[row * a.q_dim + (i - q0)];
++  } else if (i < mask0) {
++    a.out[i] = a.iq != nullptr ? a.iq[row * a.iq_dim + (i - iq0)] : 0.0F;
++  } else if (i < mask0 + a.mask_keep) {
++    const std::size_t w = i - mask0;
++    a.out_mask[w] =
++        a.mask != nullptr && w < kept ? a.mask[row * a.mask_words + w] : 0U;
++  }
++}
++
++void TapAttention(const TapAttentionArgs& args, hipStream_t stream) {
++  const std::size_t count = std::size_t{args.x_dim} + args.q_dim +
++                            args.iq_dim + args.mask_keep;
++  hipLaunchKernelGGL(TapAttentionKernel, dim3(Blocks(count)), dim3(kThreads), 0,
++                     stream, args);
++}
++
+ void SiluScale(float* x, float scale, std::size_t count, hipStream_t stream) {
+   hipLaunchKernelGGL(SiluScaleKernel, dim3(Blocks(count)), dim3(kThreads), 0,
+                      stream, x, scale, count);
+diff --git a/src/families/qwen/qwen4exp_engine/rocm/kernels.hpp b/src/families/qwen/qwen4exp_engine/rocm/kernels.hpp
+--- a/src/families/qwen/qwen4exp_engine/rocm/kernels.hpp
++++ b/src/families/qwen/qwen4exp_engine/rocm/kernels.hpp
+@@ -225,6 +225,73 @@
+     float* inject_out = nullptr, const float* inject_w = nullptr,
+     std::uint16_t* res16 = nullptr, bool res16_in = false);
+ 
++/// What the state tap does to the tapped row (state_tap.hpp).
++struct TapOp {
++  static constexpr std::uint32_t kNone = 0;
++  static constexpr std::uint32_t kReplace = 1;  ///< x = v
++  static constexpr std::uint32_t kAdd = 2;      ///< x = x + alpha * v
++  static constexpr std::uint32_t kScale = 3;    ///< x = x * alpha
++};
++/// Read on the device by every TapBoundary launch, graph replays included.
++struct TapControl {
++  std::int32_t row;       ///< tapped token row of the pass; -1 for none
++  std::int32_t layer;     ///< the boundary `op` acts on
++  std::uint32_t op;       ///< TapOp
++  std::uint32_t streams;  ///< bit s edits residual stream s
++  float alpha;
++  std::uint32_t capture;  ///< whether to store the row of every boundary
++  std::uint32_t attention;  ///< whether TapAttention stores the row
++  std::uint32_t stamp;      ///< the pass, stored with what TapAttention keeps
++};
++/// Counted on the device.
++struct TapCounters {
++  std::uint32_t launches;
++  std::uint32_t applied;
++};
++/// Taps the residual [tokens][dim] at the boundary after `layer`: applies the
++/// control's edit when it names this boundary, with the row before it stored
++/// to `before`, and stores the resulting row to capture[layer].
++void TapBoundary(float* res, std::uint32_t dim, std::uint32_t hidden,
++                 std::uint32_t layer, const TapControl* control,
++                 const float* inject, float* capture, float* before,
++                 TapCounters* counters, hipStream_t stream);
++/// The BF16 rows a wide prompt combine stores for this F32 residual
++/// (`count` % 4 == 0): the inverse direction of ExpandRes16.
++void RoundRes16(const float* src, std::uint16_t* dst, std::size_t count,
++                hipStream_t stream);
++/// x[i] = 0 over `count` floats, as a kernel a graph can capture.
++void ZeroFloats(float* x, std::size_t count, hipStream_t stream);
++/// What an attention layer is about to read, and where its tapped row goes.
++struct TapAttentionArgs {
++  const TapControl* control;  ///< read on the device by every launch
++  const float* x;             ///< [tokens][x_dim] mixed rows
++  const float* q;             ///< [tokens][q_dim] normalized, rotated queries
++  const float* iq;            ///< [tokens][iq_dim] index queries, or null
++  const std::uint32_t* mask;  ///< [tokens][mask_words] selection, or null
++  float* out;                 ///< x_dim + q_dim + iq_dim floats
++  std::uint32_t* out_mask;    ///< mask_keep words
++  /// stamp, row, index, heads, kv_heads, head_dim, kept and full mask words.
++  std::uint32_t* meta;
++  std::uint32_t x_dim;
++  std::uint32_t q_dim;
++  std::uint32_t iq_dim;
++  std::uint32_t mask_words;
++  std::uint32_t mask_keep;
++  std::uint32_t heads;
++  std::uint32_t kv_heads;
++  std::uint32_t head_dim;
++};
++/// Copies the control's row of x, q, iq and mask to `out`, `out_mask` and
++/// `meta` when the control asks for the attention capture. It only reads the
++/// engine's rows. As a kernel, so a captured graph follows a new control.
++void TapAttention(const TapAttentionArgs& args, hipStream_t stream);
++/// Closes the output gate [tokens][heads][head_dim] of every head whose bit is
++/// set in *mask, and adds their number to *hits. The mask is read on the device
++/// by every launch, graph replays included.
++void HeadsOff(float* gate, std::uint32_t n_tokens, std::uint32_t heads,
++              std::uint32_t head_dim, const std::uint32_t* mask,
++              std::uint32_t* hits, hipStream_t stream);
++
+ /// x[i] = silu(x[i] * scale), in place over `count` floats.
+ void SiluScale(float* x, float scale, std::size_t count, hipStream_t stream);
+ /// SiluScale over `rows` rows of `k` that also writes x's Q8_1 rows, each
+diff --git a/src/families/qwen/qwen4exp_engine/rocm/state_tap.hpp b/src/families/qwen/qwen4exp_engine/rocm/state_tap.hpp
+new file mode 100644
+--- /dev/null
++++ b/src/families/qwen/qwen4exp_engine/rocm/state_tap.hpp
+@@ -0,0 +1,1383 @@
++#pragma once
++
++#include <hip/hip_runtime_api.h>
++
++#include <algorithm>
++#include <bit>
++#include <chrono>
++#include <cmath>
++#include <cstddef>
++#include <cstdint>
++#include <cstdlib>
++#include <cstring>
++#include <filesystem>
++#include <fstream>
++#include <limits>
++#include <map>
++#include <memory>
++#include <optional>
++#include <span>
++#include <sstream>
++#include <string>
++#include <thread>
++#include <utility>
++#include <vector>
++
++#include "src/families/qwen/qwen4exp_engine/rocm/attention_file.hpp"
++#include "src/families/qwen/qwen4exp_engine/rocm/kernels.hpp"
++
++namespace gufo::models::qwen4exp::rocm {
++
++/// Captures and edits the trunk residual at layer boundaries, for one token
++/// row per pass. Boundary L is the full residual (every stream) after layer
++/// L's last update and before layer L+1, or the output head, reads it.
++///
++/// Enabled by GUFO_TAP_DIR. Files in that directory:
++///   control      `key value` lines, replaced atomically by the outside and
++///                read at the start of every pass; a new `seq` applies it
++///   inject.bin   hc_dim float32, read when a new seq asks for replace or add
++///   capture.bin  the last captured pass: FileHeader, then num_layers rows of
++///                hc_dim float32 (after each boundary, edits included), then
++///                the row before the edit at the edited boundary, or zeros
++///   capture.log  with `log 1`: every record since that seq, concatenated
++///   status       what was applied, counters and the last error
++///
++/// Attention capture: `attention 1` in the control also stores, for every
++/// attention layer of a matching pass, what the layer is about to read: the
++/// mixed row its projections take, its normalized and rotated query and, on a
++/// pass that runs the block selection, the index query and the selection
++/// mask. `attention 2` adds the caches the queries are scored against, as the
++/// session holds them after the pass: the keys up to the tapped position, the
++/// raw index keys and the pooled block keys. Nothing is written to the model.
++///   attention.bin  attention_file.hpp's layout, replaced at every such pass
++/// `attention_rows N` keeps the N rows of the pass that end at the tapped one
++/// (a pass that a graph runs keeps one); `attention_layers 3,7` keeps only
++/// those layers.
++///
++/// Heads off: `heads_off 27:0,27:5` closes the output gate of those attention
++/// heads (layer:head) at every token of every pass while the control stands,
++/// whatever `op`, `pos` and `phase` say. The status counts the heads closed on
++/// the device, once per pass.
++///
++/// Breakpoints: `stop all` or `stop 3,20` in the control runs its passes
++/// without a graph and holds each one at those boundaries, with the device
++/// idle. While held:
++///   stop.bin     capture.bin's layout; boundaries not reached yet are zeros
++///   event        `key value` lines, replaced at every change: a new `id`,
++///                `kind` stop, run or timeout, the `reason`, layer, position
++///   events.log   every event since the start, one line each, tab separated
++///   command      written by the outside: the `id` it answers and `do`
++///                  edit      op, streams, alpha and inject.bin as in the
++///                            control, applied here; it stays held (new id)
++///                  step      runs to the next boundary, over passes too
++///                  continue  runs to the next breakpoint
++///                  detach    runs on without stopping
++/// Without a command for `wait` seconds (default 300) it detaches. Touching the
++/// file `alive` while held starts that wait again.
++///
++/// Decode graphs capture the kernels of kernels.hpp's TapBoundary, which read
++/// their control block and inject row from fixed device addresses, so a new
++/// control needs no new graph. A failure is reported in `status`; it never
++/// fails the pass.
++class StateTap {
++public:
++  enum class Mode : std::uint8_t {
++    kOff,        ///< the pass runs exactly as without a tap
++    kCapture,    ///< boundaries are only read
++    kIntervene,  ///< boundaries may be written: norms are recomputed
++  };
++  enum class Run : std::uint32_t { kEager, kRecorded, kReplay, kReference };
++
++  /// What one forward pass does. Default: nothing.
++  struct Pass {
++    Mode mode{Mode::kOff};
++    /// Run without a graph. The boundaries are then read and edited on the
++    /// host, between synchronizations, instead of by the device kernels.
++    bool reference{false};
++    bool owner{false};  ///< End() must follow
++    std::uint32_t row{0};
++    std::int32_t layer{-1};
++    std::uint32_t rows{0};
++    std::uint32_t start{0};
++    std::uint64_t session{0};
++    bool prompt{false};
++    std::int32_t token{0};
++    std::uint32_t stamp{0};  ///< the pass, in what the attention capture stores
++    bool graph{false};       ///< Forward may record or replay it as a graph
++    /// The trunk attention layer ForwardBody is running; -1 outside one.
++    std::int32_t attention_layer{-1};
++
++    [[nodiscard]] bool active() const noexcept { return mode != Mode::kOff; }
++  };
++
++#pragma pack(push, 1)
++  struct FileHeader {
++    char magic[8];  ///< "GUFOTAP\0"
++    std::uint32_t version;
++    std::uint32_t header_bytes;
++    std::uint64_t seq;
++    std::uint64_t pass;
++    std::uint64_t session;
++    std::int64_t position;
++    std::uint32_t phase;  ///< 0 prompt, 1 generation
++    std::uint32_t run;    ///< Run; 2 is a graph replay
++    std::uint32_t row;
++    std::uint32_t rows;
++    std::int32_t token;
++    std::uint32_t num_layers;
++    std::uint32_t hc_dim;
++    std::uint32_t hc_count;
++    std::uint32_t applied;
++    std::int32_t layer;  ///< edited boundary, -1 without an edit
++    std::uint32_t op;    ///< TapOp of the edit
++    std::uint32_t streams;
++    float alpha;
++    std::uint32_t reserved;
++  };
++#pragma pack(pop)
++  static_assert(sizeof(FileHeader) == 104);
++
++  /// The attention layers' geometry.
++  struct AttentionShape {
++    std::vector<std::uint32_t> layers;  ///< trunk index of each attention layer
++    std::uint32_t hidden{0};
++    std::uint32_t q_dim{0};  ///< heads * head_dim of the widest layer
++    std::uint32_t heads{0};  ///< at most 32: a mask holds a bit per head
++    std::uint32_t index_heads{0};
++    std::uint32_t index_dim{0};
++    std::uint32_t ratio{0};
++    std::uint32_t top_k{0};
++    std::uint32_t rotary_dim{0};
++    std::uint32_t mask_words{0};  ///< words of a selection mask row
++    float theta{0.0F};
++    float eps{0.0F};
++  };
++  /// What an attention layer is about to read, a row per token of the pass.
++  struct AttentionRead {
++    const float* x;   ///< [rows][hidden] the mixed rows the projections take
++    const float* q;   ///< [rows][heads * head_dim] normalized, rotated
++    const float* iq;  ///< [rows][index_heads * index_dim]; null on a dense pass
++    const std::uint32_t* mask;  ///< [rows][mask_words]; null on a dense pass
++    std::uint32_t mask_words;
++    std::uint32_t heads;
++    std::uint32_t kv_heads;
++    std::uint32_t head_dim;
++  };
++  /// One attention layer's caches in the session, on the device.
++  struct AttentionCache {
++    const void* keys;    ///< binary16 [max_context][kv_heads * head_dim]
++    const float* ring;   ///< raw index keys [ring capacity][index_dim], or null
++    const void* blocks;  ///< binary16 pooled block keys, or null
++  };
++  /// The session after the pass.
++  struct AttentionSession {
++    std::uint32_t sparse{0};
++    std::uint32_t ring_capacity{0};
++    std::uint32_t blocks{0};
++    std::uint32_t max_context{0};
++    float yarn_factor{1.0F};
++    std::uint32_t yarn_enabled{0};
++    float yarn_low{0.0F};
++    float yarn_high{0.0F};
++    float yarn_inv_factor{1.0F};
++    float yarn_mscale{1.0F};
++  };
++
++  /// Null without GUFO_TAP_DIR.
++  [[nodiscard]] static std::unique_ptr<StateTap> Create(
++      std::uint32_t layers, std::uint32_t hidden, std::uint32_t streams) {
++    const char* dir = std::getenv("GUFO_TAP_DIR");
++    if (dir == nullptr || *dir == '\0')
++      return nullptr;
++    std::unique_ptr<StateTap> tap(new StateTap(dir, layers, hidden, streams));
++    if (!tap->Allocate()) {
++      tap->broken_ = true;
++      tap->error_ = "tap buffers could not be allocated";
++    }
++    // Event ids start over: a command of an earlier run must not answer.
++    for (const char* name : {"command", "event", "events.log", "alive", "stop.bin"}) {
++      std::error_code ec;
++      std::filesystem::remove(tap->dir_ / name, ec);
++    }
++    tap->WriteStatus();
++    return tap;
++  }
++  ~StateTap() {
++    for (void* p : {static_cast<void*>(control_), static_cast<void*>(inject_),
++                    static_cast<void*>(capture_),
++                    static_cast<void*>(counters_),
++                    static_cast<void*>(attn_rows_),
++                    static_cast<void*>(attn_mask_),
++                    static_cast<void*>(attn_meta_),
++                    static_cast<void*>(heads_off_),
++                    static_cast<void*>(heads_hits_)}) {
++      if (p != nullptr)
++        (void)hipFree(p);
++    }
++    if (control_host_ != nullptr)
++      (void)hipHostFree(control_host_);
++  }
++  StateTap(const StateTap&) = delete;
++  StateTap& operator=(const StateTap&) = delete;
++
++  /// Starts a pass of `rows` tokens from position `start`: follows the
++  /// control file and queues the device control block on `stream`, ahead of
++  /// the pass. A pass that runs inside another one (a decode between a
++  /// prompt's layers) gets no tap.
++  [[nodiscard]] Pass Begin(const void* session, std::uint32_t start,
++                           std::uint32_t rows, bool prompt, bool speculative,
++                           hipStream_t stream) {
++    Pass pass;
++    ++passes_;
++    if (broken_ || busy_) {
++      nested_ += busy_ ? 1 : 0;
++      return pass;
++    }
++    Poll(stream);
++    busy_ = pass.owner = true;
++    pass.stamp = static_cast<std::uint32_t>(passes_);
++    attn_pass_bytes_ = 0;
++    pass.start = start;
++    pass.rows = rows;
++    pass.prompt = prompt;
++    pass.session =
++        sessions_.try_emplace(session, sessions_.size()).first->second;
++    if (speculative) {
++      if (Wanted())
++        Report("speculative drafting (MTP) is enabled: the tap does nothing");
++      return pass;
++    }
++    pass.reference = now_.reference;
++    if (!Wanted() || (now_.phase == Phase::kPrompt && !prompt) ||
++        (now_.phase == Phase::kGeneration && prompt))
++      return pass;
++    const std::int64_t row =
++        now_.position < 0 ? std::int64_t{rows} - 1
++                          : now_.position - std::int64_t{start};
++    if (row < 0 || row >= std::int64_t{rows}) {
++      ++unmatched_;
++      dirty_ = true;
++      return pass;
++    }
++    pass.row = static_cast<std::uint32_t>(row);
++    pass.mode = now_.op == TapOp::kNone ? Mode::kCapture : Mode::kIntervene;
++    pass.layer = now_.op == TapOp::kNone ? -1 : now_.layer;
++    host_applied_ = false;
++    if (pass.reference)
++      return pass;
++    *control_host_ = {static_cast<std::int32_t>(pass.row), pass.layer, now_.op,
++                      now_.streams, now_.alpha, now_.capture ? 1U : 0U,
++                      now_.attention != 0 ? 1U : 0U, pass.stamp};
++    if (hipMemcpyAsync(control_, control_host_, sizeof(TapControl),
++                       hipMemcpyHostToDevice, stream) != hipSuccess) {
++      Report("tap control upload failed");
++      pass.mode = Mode::kOff;
++    }
++    return pass;
++  }
++
++  /// Queues boundary `layer` of the pass on `stream`. True when the host
++  /// changed the row, so what was derived from it must be computed again.
++  [[nodiscard]] bool Boundary(const Pass& pass, float* res,
++                              std::uint32_t layer, hipStream_t stream) {
++    if (!pass.reference) {
++      TapBoundary(res, dim_, hidden_, layer, control_, inject_, capture_,
++                  capture_ + std::size_t{layers_} * dim_, counters_, stream);
++      return false;
++    }
++    // The reference implementation: nothing of the kernel is involved.
++    float* at = res + std::size_t{pass.row} * dim_;
++    float* row = Row(layer);
++    if (hipStreamSynchronize(stream) != hipSuccess ||
++        hipMemcpy(row, at, RowBytes(), hipMemcpyDeviceToHost) != hipSuccess) {
++      Report("reference capture failed");
++      return false;
++    }
++    bool changed = false;
++    if (pass.layer == static_cast<std::int32_t>(layer)) {
++      std::copy_n(row, dim_, Row(layers_));
++      Edit(row, now_);
++      if (hipMemcpy(at, row, RowBytes(), hipMemcpyHostToDevice) != hipSuccess) {
++        Report("reference intervention failed");
++        return false;
++      }
++      changed = host_applied_ = true;
++    }
++    if (!finished_ && !now_.stops.empty() && (step_ || now_.stops[layer]))
++      changed = Hold(pass, at, layer, stream) || changed;
++    return changed;
++  }
++
++  /// Sizes the attention capture. Without it `attention` is refused.
++  void ConfigureAttention(AttentionShape shape) {
++    shape_ = std::move(shape);
++    const std::size_t slots = shape_.layers.size();
++    if (slots == 0 || shape_.hidden == 0 || shape_.q_dim == 0)
++      return;
++    attn_row_floats_ = shape_.hidden + shape_.q_dim + IndexQueryDim();
++    attn_mask_keep_ = std::min(shape_.mask_words, kMaxMaskWords);
++    const std::vector<std::uint32_t> zero(slots * kAttentionMetaWords);
++    // Fixed for the executor's life, as the buffers of Allocate().
++    const bool ok =
++        hipMalloc(reinterpret_cast<void**>(&attn_rows_),
++                  slots * attn_row_floats_ * sizeof(float)) == hipSuccess &&
++        hipMalloc(reinterpret_cast<void**>(&attn_mask_),
++                  std::max<std::size_t>(slots * attn_mask_keep_, 1) *
++                      sizeof(std::uint32_t)) == hipSuccess &&
++        hipMalloc(reinterpret_cast<void**>(&attn_meta_),
++                  zero.size() * sizeof(std::uint32_t)) == hipSuccess &&
++        hipMemcpy(attn_meta_, zero.data(), zero.size() * sizeof(std::uint32_t),
++                  hipMemcpyHostToDevice) == hipSuccess &&
++        hipMalloc(reinterpret_cast<void**>(&heads_off_),
++                  slots * sizeof(std::uint32_t)) == hipSuccess &&
++        hipMalloc(reinterpret_cast<void**>(&heads_hits_),
++                  sizeof(std::uint32_t)) == hipSuccess &&
++        hipMemcpy(heads_off_, zero.data(), slots * sizeof(std::uint32_t),
++                  hipMemcpyHostToDevice) == hipSuccess &&
++        hipMemcpy(heads_hits_, zero.data(), sizeof(std::uint32_t),
++                  hipMemcpyHostToDevice) == hipSuccess;
++    slots_.clear();
++    slots_.resize(slots);
++    attention_ready_ = ok;
++  }
++
++  /// Queues the switch of attention layer `layer`, between the launches that
++  /// produce its gate and the ones that read it.
++  void SwitchHeads(std::uint32_t layer, float* gate, std::uint32_t n_tokens,
++                   std::uint32_t heads, std::uint32_t head_dim,
++                   hipStream_t stream) const {
++    const auto at = std::ranges::find(shape_.layers, layer);
++    if (!attention_ready_ || at == shape_.layers.end())
++      return;
++    HeadsOff(gate, n_tokens, heads, head_dim,
++             heads_off_ + (at - shape_.layers.begin()), heads_hits_, stream);
++  }
++
++  /// 0 off, 1 rows, 2 rows and keys, as the current control asks.
++  [[nodiscard]] std::uint32_t AttentionLevel() const noexcept {
++    return finished_ ? 0 : now_.attention;
++  }
++  /// The capture wants rows before the tapped one: the pass keeps them all.
++  [[nodiscard]] bool AttentionKeepsRows() const noexcept {
++    return AttentionLevel() != 0 && now_.attention_rows > 1;
++  }
++
++  /// Captures what attention layer `layer` is about to read. Call it once
++  /// the launches that produce `read` are queued on `stream` and before the
++  /// attention launches. A pass a graph may run (pass.graph) queues the
++  /// kernel that follows the device control; any other pass is read here.
++  void Attention(const Pass& pass, std::uint32_t layer,
++                 const AttentionRead& read, hipStream_t stream) {
++    if (!attention_ready_)
++      return;
++    const auto at = std::ranges::find(shape_.layers, layer);
++    if (at == shape_.layers.end())
++      return;
++    const auto slot = static_cast<std::size_t>(at - shape_.layers.begin());
++    const std::uint32_t q_dim = read.heads * read.head_dim;
++    if (q_dim > shape_.q_dim) {
++      Report("attention capture: a layer is wider than the model's geometry");
++      return;
++    }
++    if (pass.graph) {
++      TapAttention({.control = control_,
++                    .x = read.x,
++                    .q = read.q,
++                    .iq = read.iq,
++                    .mask = read.mask,
++                    .out = attn_rows_ + slot * attn_row_floats_,
++                    .out_mask = attn_mask_ + slot * attn_mask_keep_,
++                    .meta = attn_meta_ + slot * kAttentionMetaWords,
++                    .x_dim = shape_.hidden,
++                    .q_dim = q_dim,
++                    .iq_dim = IndexQueryDim(),
++                    .mask_words = read.mask != nullptr ? read.mask_words : 0,
++                    .mask_keep = attn_mask_keep_,
++                    .heads = read.heads,
++                    .kv_heads = read.kv_heads,
++                    .head_dim = read.head_dim},
++                   stream);
++      return;
++    }
++    if (now_.attention == 0 || !LayerWanted(slot))
++      return;
++    const std::uint32_t want = std::max<std::uint32_t>(now_.attention_rows, 1);
++    const std::uint32_t first = pass.row + 1 > want ? pass.row + 1 - want : 0;
++    const std::size_t n = pass.row + 1 - first;
++    const std::uint32_t mask_words =
++        read.mask != nullptr ? std::min(read.mask_words, kMaxMaskWords) : 0;
++    const bool index = read.iq != nullptr;
++    const std::uint64_t bytes =
++        n * (std::uint64_t{shape_.hidden} + q_dim +
++             (index ? IndexQueryDim() : 0) + mask_words) *
++        sizeof(float);
++    if (attn_pass_bytes_ + bytes > kMaxAttentionBytes) {
++      Report("attention capture: the rows of one pass pass 2 GiB");
++      return;
++    }
++    attn_pass_bytes_ += bytes;
++    AttentionSlot& s = slots_[slot];
++    s.stamp = 0;
++    s.x.resize(n * shape_.hidden);
++    s.q.resize(n * q_dim);
++    s.iq.resize(index ? n * IndexQueryDim() : 0);
++    s.mask.resize(n * mask_words);
++    bool ok = hipStreamSynchronize(stream) == hipSuccess &&
++              hipMemcpy(s.x.data(), read.x + std::size_t{first} * shape_.hidden,
++                        s.x.size() * sizeof(float),
++                        hipMemcpyDeviceToHost) == hipSuccess &&
++              hipMemcpy(s.q.data(), read.q + std::size_t{first} * q_dim,
++                        s.q.size() * sizeof(float),
++                        hipMemcpyDeviceToHost) == hipSuccess &&
++              (!index ||
++               hipMemcpy(s.iq.data(),
++                         read.iq + std::size_t{first} * IndexQueryDim(),
++                         s.iq.size() * sizeof(float),
++                         hipMemcpyDeviceToHost) == hipSuccess);
++    // The engine's mask rows may be wider than what is kept.
++    for (std::size_t r = 0; ok && mask_words != 0 && r < n; ++r) {
++      ok = hipMemcpy(s.mask.data() + r * mask_words,
++                     read.mask + (std::size_t{first} + r) * read.mask_words,
++                     mask_words * sizeof(std::uint32_t),
++                     hipMemcpyDeviceToHost) == hipSuccess;
++    }
++    if (!ok) {
++      Report("attention capture could not be read");
++      return;
++    }
++    s.stamp = pass.stamp;
++    s.graph = false;
++    s.index = index;
++    s.first = first;
++    s.rows = static_cast<std::uint32_t>(n);
++    s.heads = read.heads;
++    s.kv_heads = read.kv_heads;
++    s.head_dim = read.head_dim;
++    s.mask_words = mask_words;
++    s.mask_words_full = read.mask != nullptr ? read.mask_words : 0;
++  }
++
++  /// Writes attention.bin for the pass that just ran: what Attention()
++  /// captured and, at level 2, the caches of `caches` (one per attention
++  /// layer, in trunk order).
++  void PublishAttention(const Pass& pass, Run run, std::int32_t token,
++                        const AttentionSession& info,
++                        std::span<const AttentionCache> caches,
++                        hipStream_t stream) {
++    if (!attention_ready_ || now_.attention == 0 ||
++        caches.size() != slots_.size())
++      return;
++    dirty_ = true;
++    if (hipStreamSynchronize(stream) != hipSuccess || !LoadGraphSlots(pass)) {
++      Report("attention capture could not be read");
++      return;
++    }
++    const std::int64_t position = std::int64_t{pass.start} + pass.row;
++    const std::uint64_t end = std::uint64_t{pass.start} + pass.rows;
++    AttentionFileHeader header{
++        .magic = {'G', 'U', 'F', 'O', 'A', 'T', 'T', '\0'},
++        .version = 1,
++        .header_bytes = sizeof(AttentionFileHeader),
++        .seq = now_.seq,
++        .pass = passes_,
++        .session = pass.session,
++        .position = position,
++        .phase = pass.prompt ? 0U : 1U,
++        .run = static_cast<std::uint32_t>(pass.reference ? Run::kReference
++                                                         : run),
++        .row = pass.row,
++        .rows = pass.rows,
++        .token = token,
++        .level = now_.attention,
++        .layers = 0,
++        .layer_header_bytes = sizeof(AttentionLayerHeader),
++        .hidden = shape_.hidden,
++        .index_heads = shape_.index_heads,
++        .index_dim = shape_.index_dim,
++        .ratio = shape_.ratio,
++        .top_k = shape_.top_k,
++        .rotary_dim = shape_.rotary_dim,
++        .theta = shape_.theta,
++        .eps = shape_.eps,
++        .sparse = info.sparse,
++        .ring_capacity = info.ring_capacity,
++        .blocks = info.blocks,
++        .max_context = info.max_context,
++        .yarn_factor = info.yarn_factor,
++        .yarn_enabled = info.yarn_enabled,
++        .yarn_low = info.yarn_low,
++        .yarn_high = info.yarn_high,
++        .yarn_inv_factor = info.yarn_inv_factor,
++        .yarn_mscale = info.yarn_mscale,
++        .flags = 0,
++        .reserved = 0};
++    // The layer headers first: they say whether the keys fit.
++    std::vector<AttentionLayerHeader> layers;
++    std::vector<std::size_t> layer_slots;
++    std::uint64_t total = sizeof(header);
++    for (std::size_t slot = 0; slot < slots_.size(); ++slot) {
++      const AttentionSlot& s = slots_[slot];
++      if (!LayerWanted(slot) || s.stamp != pass.stamp)
++        continue;
++      AttentionLayerHeader h{};
++      h.layer = shape_.layers[slot];
++      h.flags = AttentionFlag::kRows |
++                (s.index ? AttentionFlag::kIndexQuery : 0U) |
++                (s.graph ? AttentionFlag::kGraph : 0U) |
++                (s.mask_words < s.mask_words_full ? AttentionFlag::kMaskCut
++                                                  : 0U);
++      h.heads = s.heads;
++      h.kv_heads = s.kv_heads;
++      h.head_dim = s.head_dim;
++      h.first_row = s.first;
++      h.n_rows = s.rows;
++      h.mask_words = s.mask_words;
++      h.mask_words_full = s.mask_words_full;
++      total += sizeof(h) + AttentionLayerBytes(header, h);
++      layers.push_back(h);
++      layer_slots.push_back(slot);
++    }
++    if (now_.attention >= 2) {
++      std::uint64_t keys = 0;
++      for (std::size_t i = 0; i < layers.size(); ++i) {
++        AttentionLayerHeader& h = layers[i];
++        const AttentionCache& cache = caches[layer_slots[i]];
++        const std::uint64_t before = AttentionLayerBytes(header, h);
++        h.flags |= AttentionFlag::kKeys;
++        h.key_rows = cache.keys == nullptr
++                         ? 0
++                         : static_cast<std::uint32_t>(std::min<std::uint64_t>(
++                               static_cast<std::uint64_t>(position) + 1,
++                               info.max_context));
++        h.ring_rows = cache.ring == nullptr
++                          ? 0
++                          : static_cast<std::uint32_t>(std::min<std::uint64_t>(
++                                end, info.ring_capacity));
++        h.block_rows = cache.blocks == nullptr ? 0 : info.blocks;
++        keys += AttentionLayerBytes(header, h) - before;
++      }
++      if (total + keys > kMaxAttentionBytes) {
++        for (AttentionLayerHeader& h : layers) {
++          h.flags &= ~AttentionFlag::kKeys;
++          h.key_rows = h.ring_rows = h.block_rows = 0;
++        }
++        header.flags |= AttentionFlag::kKeysLeftOut;
++        Report("attention.bin would pass 2 GiB: the keys were left out");
++      }
++    }
++    header.layers = static_cast<std::uint32_t>(layers.size());
++    AttentionFileWriter out(dir_, "attention.bin", header);
++    std::vector<std::uint16_t> keys;
++    std::vector<float> ring;
++    std::vector<std::uint16_t> blocks;
++    for (std::size_t i = 0; i < layers.size(); ++i) {
++      const AttentionLayerHeader& h = layers[i];
++      const AttentionSlot& s = slots_[layer_slots[i]];
++      const AttentionCache& cache = caches[layer_slots[i]];
++      keys.resize(std::size_t{h.key_rows} * h.kv_heads * h.head_dim);
++      ring.resize(std::size_t{h.ring_rows} * shape_.index_dim);
++      blocks.resize(std::size_t{h.block_rows} * shape_.index_dim);
++      if (!Download(keys.data(), cache.keys,
++                    keys.size() * sizeof(std::uint16_t)) ||
++          !Download(ring.data(), cache.ring, ring.size() * sizeof(float)) ||
++          !Download(blocks.data(), cache.blocks,
++                    blocks.size() * sizeof(std::uint16_t))) {
++        Report("attention capture: the caches could not be read");
++        return;
++      }
++      out.Layer(h, {.x = s.x.data(),
++                    .q = s.q.data(),
++                    .iq = s.iq.data(),
++                    .mask = s.mask.data(),
++                    .keys = keys.data(),
++                    .ring = ring.data(),
++                    .blocks = blocks.data()});
++    }
++    if (!out.Close()) {
++      Report("attention.bin could not be written");
++      return;
++    }
++    ++attn_captures_;
++    attn_file_bytes_ = out.bytes();
++  }
++
++  /// Ends the pass Begin() started. `done`: it ran and was synchronized.
++  void End(const Pass& pass, bool done, Run run, std::int32_t token) {
++    if (!pass.owner)
++      return;
++    busy_ = false;
++    if (done && pass.active())
++      Finish(pass, pass.reference ? Run::kReference : run, token);
++    if (done && !now_.heads_off.empty()) {
++      if (hipMemcpy(&hits_, heads_hits_, sizeof(hits_),
++                    hipMemcpyDeviceToHost) != hipSuccess)
++        Report("the count of the heads off could not be read");
++      dirty_ = true;
++    }
++    const auto now = std::chrono::steady_clock::now();
++    if (dirty_ || now >= next_status_)
++      WriteStatus();
++  }
++
++  /// A batched pass runs without a tap.
++  void SkipBatch() {
++    ++passes_;
++    ++batched_;
++    if (!busy_ && Wanted())
++      Report("batched pass: the tap serves one conversation at a time");
++    const auto now = std::chrono::steady_clock::now();
++    if (dirty_ || now >= next_status_)
++      WriteStatus();
++  }
++
++private:
++  enum class Phase : std::uint8_t { kAny, kPrompt, kGeneration };
++  struct Request {
++    std::uint64_t seq{0};
++    std::uint32_t op{TapOp::kNone};
++    std::int32_t layer{-1};
++    std::int64_t position{-1};
++    std::uint32_t streams{0};
++    float alpha{0};
++    std::uint64_t limit{0};
++    Phase phase{Phase::kAny};
++    bool capture{false};
++    bool log{false};
++    bool reference{false};
++    std::vector<bool> stops{};  ///< per boundary; empty without breakpoints
++    std::uint32_t attention{0};       ///< 0 off, 1 rows, 2 rows and keys
++    std::uint32_t attention_rows{1};  ///< rows kept, ending at the tapped one
++    /// Per attention layer, in trunk order; empty for all of them.
++    std::vector<bool> attention_layers{};
++    /// Per attention layer, in trunk order: bit h switches head h off.
++    std::vector<std::uint32_t> heads_off{};
++    std::int64_t wait{300};   ///< seconds a stop waits for a command
++  };
++
++  static constexpr std::uint64_t kMaxLogBytes = std::uint64_t{4} << 30;
++  static constexpr std::uint64_t kMaxAttentionBytes = std::uint64_t{2} << 30;
++  /// Mask words kept per row: the blocks of a 524288-token context.
++  static constexpr std::uint32_t kMaxMaskWords = 4096;
++  /// stamp, row, index, heads, kv_heads, head_dim, kept and full mask words.
++  static constexpr std::size_t kAttentionMetaWords = 8;
++
++  /// What one attention layer's capture holds on the host.
++  struct AttentionSlot {
++    std::uint32_t stamp{0};  ///< the pass that filled it
++    bool graph{false};       ///< filled by the graph kernel
++    bool index{false};       ///< iq and mask are there
++    std::uint32_t first{0};
++    std::uint32_t rows{0};
++    std::uint32_t heads{0};
++    std::uint32_t kv_heads{0};
++    std::uint32_t head_dim{0};
++    std::uint32_t mask_words{0};
++    std::uint32_t mask_words_full{0};
++    std::vector<float> x;
++    std::vector<float> q;
++    std::vector<float> iq;
++    std::vector<std::uint32_t> mask;
++  };
++
++  [[nodiscard]] std::uint32_t IndexQueryDim() const noexcept {
++    return shape_.index_heads * shape_.index_dim;
++  }
++  [[nodiscard]] bool LayerWanted(std::size_t slot) const {
++    return now_.attention_layers.empty() || now_.attention_layers[slot];
++  }
++  [[nodiscard]] static bool Download(void* host, const void* device,
++                                     std::size_t bytes) {
++    return bytes == 0 ||
++           (device != nullptr &&
++            hipMemcpy(host, device, bytes, hipMemcpyDeviceToHost) == hipSuccess);
++  }
++
++  /// Brings to the host the slots the graph kernel stored for this pass.
++  [[nodiscard]] bool LoadGraphSlots(const Pass& pass) {
++    std::vector<std::uint32_t> meta(slots_.size() * kAttentionMetaWords);
++    if (!Download(meta.data(), attn_meta_, meta.size() * sizeof(std::uint32_t)))
++      return false;
++    std::vector<float> row(attn_row_floats_);
++    for (std::size_t slot = 0; slot < slots_.size(); ++slot) {
++      const std::uint32_t* m = meta.data() + slot * kAttentionMetaWords;
++      AttentionSlot& s = slots_[slot];
++      if (m[0] != pass.stamp || s.stamp == pass.stamp)
++        continue;
++      const std::uint32_t q_dim = m[3] * m[5];
++      if (q_dim > shape_.q_dim || m[6] > attn_mask_keep_)
++        return false;
++      s.mask.resize(m[2] != 0 ? m[6] : 0);
++      if (!Download(row.data(), attn_rows_ + slot * attn_row_floats_,
++                    row.size() * sizeof(float)) ||
++          !Download(s.mask.data(), attn_mask_ + slot * attn_mask_keep_,
++                    s.mask.size() * sizeof(std::uint32_t)))
++        return false;
++      const float* at = row.data();
++      s.x.assign(at, at + shape_.hidden);
++      at += shape_.hidden;
++      s.q.assign(at, at + q_dim);
++      at += q_dim;
++      s.iq.assign(at, at + (m[2] != 0 ? IndexQueryDim() : 0));
++      s.stamp = pass.stamp;
++      s.graph = true;
++      s.index = m[2] != 0;
++      s.first = m[1];
++      s.rows = 1;
++      s.heads = m[3];
++      s.kv_heads = m[4];
++      s.head_dim = m[5];
++      s.mask_words = static_cast<std::uint32_t>(s.mask.size());
++      s.mask_words_full = m[7];
++    }
++    return true;
++  }
++
++  StateTap(const char* dir, std::uint32_t layers, std::uint32_t hidden,
++           std::uint32_t streams)
++      : dir_(dir),
++        layers_(layers),
++        hidden_(hidden),
++        streams_(streams),
++        dim_(hidden * streams),
++        host_((std::size_t{layers} + 1) * hidden * streams),
++        inject_host_(std::size_t{hidden} * streams) {}
++
++  [[nodiscard]] int HeadCount() const noexcept {
++    int n = 0;
++    for (const std::uint32_t mask : now_.heads_off)
++      n += std::popcount(mask);
++    return n;
++  }
++  [[nodiscard]] std::size_t RowBytes() const noexcept {
++    return std::size_t{dim_} * sizeof(float);
++  }
++  [[nodiscard]] float* Row(std::uint32_t index) {
++    return host_.data() + std::size_t{index} * dim_;
++  }
++  [[nodiscard]] bool Wanted() const noexcept {
++    return !finished_ && (now_.op != TapOp::kNone || now_.capture ||
++                          !now_.stops.empty() || now_.attention != 0);
++  }
++
++  /// `request`'s edit of one residual row, as the device kernel does it.
++  void Edit(float* row, const Request& request) const {
++    for (std::uint32_t i = 0; i < dim_; ++i) {
++      if ((request.streams >> (i / hidden_) & 1U) == 0)
++        continue;
++      if (request.op == TapOp::kReplace)
++        row[i] = inject_host_[i];
++      else if (request.op == TapOp::kAdd)
++        row[i] = std::fma(request.alpha, inject_host_[i], row[i]);
++      else if (request.op == TapOp::kScale)
++        row[i] *= request.alpha;
++    }
++  }
++
++  /// Holds the pass at boundary `layer`, with the stream idle, until a
++  /// command lets it go. True when the row at `at` was edited meanwhile.
++  bool Hold(const Pass& pass, float* at, std::uint32_t layer,
++            hipStream_t stream) {
++    float* row = Row(layer);
++    std::string reason = now_.stops[layer] ? "breakpoint" : "step";
++    std::string error;
++    bool changed = false;
++    step_ = false;
++    ++stops_;
++    while (true) {
++      if (!PublishStop(pass, layer))
++        error = "stop.bin could not be written";
++      held_ = true;
++      WriteStatus();
++      Announce(pass, layer, "stop", reason, error);
++      const auto fields = Command();
++      held_ = false;
++      if (!fields) {
++        finished_ = true;
++        Announce(pass, layer, "timeout", "no command", "");
++        break;
++      }
++      const auto verb = fields->find("do");
++      const std::string what = verb == fields->end() ? "" : verb->second;
++      if (what == "continue" || what == "step" || what == "detach") {
++        step_ = what == "step";
++        finished_ = what == "detach";
++        Announce(pass, layer, "run", what, "");
++        break;
++      }
++      reason = "refused";
++      if (what != "edit") {
++        error = "command: do must be edit, step, continue or detach";
++        continue;
++      }
++      auto edit = *fields;
++      edit.erase("id");
++      edit.erase("do");
++      edit["layer"] = std::to_string(layer);
++      Request request;
++      error = edit.contains("op") ? Parse(edit, request)
++                                  : "command: edit needs an op";
++      if (error.empty() && request.op == TapOp::kNone)
++        error = "command: edit needs replace, add or scale";
++      if (error.empty() && request.op != TapOp::kScale)
++        error = LoadInject(stream);
++      if (!error.empty())
++        continue;
++      std::vector<float> next(row, row + dim_);
++      Edit(next.data(), request);
++      if (!std::ranges::all_of(next, [](float v) { return std::isfinite(v); })) {
++        error = "command: the edit gives a value that is not finite";
++        continue;
++      }
++      if (hipMemcpy(at, next.data(), RowBytes(), hipMemcpyHostToDevice) !=
++          hipSuccess) {
++        error = "command: the edit could not be written";
++        continue;
++      }
++      std::ranges::copy(next, row);
++      changed = true;
++      ++held_edits_;
++      reason = "edited";
++    }
++    WriteStatus();
++    return changed;
++  }
++
++  /// When `alive` was last touched; the minimum when it is not there.
++  [[nodiscard]] std::filesystem::file_time_type Alive() const {
++    std::error_code ec;
++    const auto time = std::filesystem::last_write_time(dir_ / "alive", ec);
++    return ec ? std::filesystem::file_time_type::min() : time;
++  }
++
++  /// Waits for the command that answers the current event.
++  std::optional<std::map<std::string, std::string>> Command() {
++    const auto wait = std::chrono::seconds(now_.wait);
++    auto end = std::chrono::steady_clock::now() + wait;
++    auto alive = Alive();
++    while (std::chrono::steady_clock::now() < end) {
++      if (const auto now = Alive(); now != alive) {
++        alive = now;
++        end = std::chrono::steady_clock::now() + wait;
++      }
++      std::ifstream file(dir_ / "command", std::ios::binary);
++      if (file) {
++        const std::string text((std::istreambuf_iterator<char>(file)), {});
++        if (!text.empty() && text.back() == '\n') {
++          auto fields = Fields(text);
++          if (fields.contains("do") && fields["id"] == std::to_string(event_))
++            return fields;
++        }
++      }
++      std::this_thread::sleep_for(std::chrono::milliseconds(2));
++    }
++    return std::nullopt;
++  }
++
++  void Announce(const Pass& pass, std::uint32_t layer, const char* kind,
++                const std::string& reason, const std::string& error) {
++    const auto time = std::chrono::duration_cast<std::chrono::milliseconds>(
++        std::chrono::system_clock::now().time_since_epoch());
++    std::ostringstream fields;
++    fields << "id " << ++event_ << "\nkind " << kind << "\nreason " << reason
++           << "\nerror " << error << "\nseq " << now_.seq << "\nlayer " << layer
++           << "\nposition " << std::int64_t{pass.start} + pass.row << "\nphase "
++           << (pass.prompt ? "prompt" : "generation") << "\ntoken " << pass.token
++           << "\npass " << passes_ << "\nsession " << pass.session << "\nwait "
++           << now_.wait << "\ntime_ms " << time.count();
++    std::string line = fields.str();
++    std::ofstream file(dir_ / "event.tmp");
++    file << line << '\n';
++    file.close();
++    std::ranges::replace(line, '\n', '\t');
++    std::ofstream(dir_ / "events.log", std::ios::app) << line << '\n';
++    std::error_code ec;
++    if (file)
++      std::filesystem::rename(dir_ / "event.tmp", dir_ / "event", ec);
++  }
++
++  bool PublishStop(const Pass& pass, std::uint32_t layer) {
++    FileHeader header = Header(pass, Run::kReference, pass.token);
++    header.layer = static_cast<std::int32_t>(layer);
++    header.reserved = 1;  // held: only boundaries up to `layer` are there
++    const std::vector<float> rest(std::size_t{layers_ - layer} * dim_);
++    std::ofstream file(dir_ / "stop.tmp", std::ios::binary);
++    file.write(reinterpret_cast<const char*>(&header), sizeof(header));
++    file.write(reinterpret_cast<const char*>(host_.data()),
++               static_cast<std::streamsize>((std::size_t{layer} + 1) *
++                                            RowBytes()));
++    file.write(reinterpret_cast<const char*>(rest.data()),
++               static_cast<std::streamsize>(rest.size() * sizeof(float)));
++    file.close();
++    std::error_code ec;
++    if (file)
++      std::filesystem::rename(dir_ / "stop.tmp", dir_ / "stop.bin", ec);
++    return file && !ec;
++  }
++
++  [[nodiscard]] FileHeader Header(const Pass& pass, Run run,
++                                  std::int32_t token) const {
++    return {{'G', 'U', 'F', 'O', 'T', 'A', 'P', '\0'},
++            1,
++            sizeof(FileHeader),
++            now_.seq,
++            passes_,
++            pass.session,
++            std::int64_t{pass.start} + pass.row,
++            pass.prompt ? 0U : 1U,
++            static_cast<std::uint32_t>(run),
++            pass.row,
++            pass.rows,
++            token,
++            layers_,
++            dim_,
++            streams_,
++            0U,
++            -1,
++            TapOp::kNone,
++            now_.streams,
++            now_.alpha,
++            0};
++  }
++
++  /// The `key value` lines of a control or command file.
++  static std::map<std::string, std::string> Fields(const std::string& text) {
++    std::map<std::string, std::string> fields;
++    std::istringstream lines(text);
++    for (std::string line; std::getline(lines, line);) {
++      std::istringstream words(line);
++      std::string key;
++      std::string value;
++      if (words >> key && key.front() != '#') {
++        words >> value;
++        fields[key] = value;
++      }
++    }
++    return fields;
++  }
++
++  bool Allocate() {
++    if (streams_ == 0 || streams_ > 32)
++      return false;
++    const TapCounters zero{};
++    return hipMalloc(reinterpret_cast<void**>(&control_), sizeof(TapControl)) ==
++               hipSuccess &&
++           hipMalloc(reinterpret_cast<void**>(&inject_), RowBytes()) ==
++               hipSuccess &&
++           hipMalloc(reinterpret_cast<void**>(&capture_),
++                     host_.size() * sizeof(float)) == hipSuccess &&
++           hipMalloc(reinterpret_cast<void**>(&counters_),
++                     sizeof(TapCounters)) == hipSuccess &&
++           hipHostMalloc(reinterpret_cast<void**>(&control_host_),
++                         sizeof(TapControl), 0) == hipSuccess &&
++           hipMemcpy(counters_, &zero, sizeof(zero), hipMemcpyHostToDevice) ==
++               hipSuccess;
++  }
++
++  void Report(std::string message) {
++    if (error_ == message)
++      return;
++    error_ = std::move(message);
++    dirty_ = true;
++  }
++
++  /// Adopts the control file once its seq changes. A file without a final
++  /// newline, `seq` or `op` is still being written: no change.
++  void Poll(hipStream_t stream) {
++    std::ifstream file(dir_ / "control", std::ios::binary);
++    if (!file)
++      return;
++    std::string text((std::istreambuf_iterator<char>(file)), {});
++    if (text.empty() || text.back() != '\n' || text == text_)
++      return;
++    auto fields = Fields(text);
++    if (!fields.contains("seq") || !fields.contains("op"))
++      return;
++    text_ = text;
++    Request next;
++    std::string error;
++    const auto seq = Integer(fields["seq"]);
++    if (seq && static_cast<std::uint64_t>(*seq) == now_.seq && seen_)
++      return;  // the same request, rewritten
++    if (!seq || *seq < 0) {
++      error = "control: seq must be a non-negative integer";
++    } else {
++      next.seq = static_cast<std::uint64_t>(*seq);
++      error = Parse(fields, next);
++    }
++    if (error.empty() &&
++        (next.op == TapOp::kReplace || next.op == TapOp::kAdd))
++      error = LoadInject(stream);
++    if (!error.empty())
++      next = Request{.seq = next.seq};  // refuse the request: tap off
++    if (attention_ready_) {
++      auto masks = next.heads_off;
++      masks.resize(shape_.layers.size());
++      // The stream is idle between passes; wait, so `masks` may go.
++      if (hipMemcpyAsync(heads_off_, masks.data(),
++                         masks.size() * sizeof(std::uint32_t),
++                         hipMemcpyHostToDevice, stream) != hipSuccess ||
++          hipStreamSynchronize(stream) != hipSuccess)
++        error = "the heads off could not be uploaded";
++    }
++    if (log_.is_open())
++      log_.close();
++    log_.clear();
++    log_bytes_ = 0;
++    if (next.log) {
++      log_.open(dir_ / "capture.log", std::ios::binary | std::ios::trunc);
++      if (!log_)
++        error = "capture.log cannot be opened";
++    }
++    now_ = next;
++    seen_ = true;
++    step_ = step_ && !now_.stops.empty();  // new breakpoints keep a step
++    finished_ = false;
++    matched_ = 0;
++    error_ = std::move(error);
++    dirty_ = true;
++  }
++
++  static std::optional<std::int64_t> Integer(const std::string& text) {
++    char* end = nullptr;
++    const long long value = std::strtoll(text.c_str(), &end, 10);
++    if (text.empty() || *end != '\0')
++      return std::nullopt;
++    return value;
++  }
++
++  [[nodiscard]] std::string Parse(
++      const std::map<std::string, std::string>& fields, Request& r) const {
++    const std::int64_t all = (std::int64_t{1} << streams_) - 1;
++    r.streams = static_cast<std::uint32_t>(all);
++    bool has_alpha = false;
++    for (const auto& [key, value] : fields) {
++      if (key == "seq")
++        continue;
++      if (key == "op") {
++        if (value == "off" || value == "capture") {
++          r.capture = r.capture || value == "capture";
++        } else if (value == "replace") {
++          r.op = TapOp::kReplace;
++        } else if (value == "add") {
++          r.op = TapOp::kAdd;
++        } else if (value == "scale") {
++          r.op = TapOp::kScale;
++        } else {
++          return "control: op must be off, capture, replace, add or scale";
++        }
++        continue;
++      }
++      if (key == "phase") {
++        if (value != "any" && value != "prompt" && value != "generation")
++          return "control: phase must be any, prompt or generation";
++        r.phase = value == "any"      ? Phase::kAny
++                  : value == "prompt" ? Phase::kPrompt
++                                      : Phase::kGeneration;
++        continue;
++      }
++      if (key == "alpha") {
++        char* end = nullptr;
++        r.alpha = std::strtof(value.c_str(), &end);
++        if (value.empty() || *end != '\0' || !std::isfinite(r.alpha))
++          return "control: alpha must be a finite number";
++        has_alpha = true;
++        continue;
++      }
++      if (key == "stop") {
++        r.stops.assign(layers_, value == "all");
++        std::istringstream list(value == "all" ? "" : value);
++        for (std::string item; std::getline(list, item, ',');) {
++          const auto layer = Integer(item);
++          if (!layer || *layer < 0 || *layer >= std::int64_t{layers_})
++            return "control: stop must be all or boundaries like 3,20";
++          r.stops[static_cast<std::size_t>(*layer)] = true;
++        }
++        if (std::ranges::find(r.stops, true) == r.stops.end())
++          return "control: stop must be all or boundaries like 3,20";
++        r.reference = true;
++        continue;
++      }
++      if (key == "attention_layers") {
++        r.attention_layers.assign(shape_.layers.size(), value == "all");
++        std::istringstream list(value == "all" ? "" : value);
++        for (std::string item; std::getline(list, item, ',');) {
++          const auto layer = Integer(item);
++          const auto at =
++              layer ? std::ranges::find(shape_.layers,
++                                        static_cast<std::uint32_t>(*layer))
++                    : shape_.layers.end();
++          if (!layer || *layer < 0 || at == shape_.layers.end())
++            return "control: attention_layers must be all or attention "
++                   "layers like 3,7";
++          r.attention_layers[static_cast<std::size_t>(
++              at - shape_.layers.begin())] = true;
++        }
++        if (std::ranges::find(r.attention_layers, true) ==
++            r.attention_layers.end())
++          return "control: attention_layers must be all or attention "
++                 "layers like 3,7";
++        continue;
++      }
++      if (key == "heads_off") {
++        constexpr const char* kUse =
++            "control: heads_off must be attention layer:head like 27:0,27:5";
++        if (!attention_ready_)
++          return "control: the heads cannot be switched off";
++        r.heads_off.assign(shape_.layers.size(), 0U);
++        std::istringstream list(value);
++        for (std::string item; std::getline(list, item, ',');) {
++          const auto colon = item.find(':');
++          if (colon == std::string::npos)
++            return kUse;
++          const auto layer = Integer(item.substr(0, colon));
++          const auto head = Integer(item.substr(colon + 1));
++          const auto at =
++              layer ? std::ranges::find(shape_.layers,
++                                        static_cast<std::uint32_t>(*layer))
++                    : shape_.layers.end();
++          if (!layer || *layer < 0 || at == shape_.layers.end() || !head ||
++              *head < 0 || *head >= std::int64_t{shape_.heads})
++            return kUse;
++          r.heads_off[static_cast<std::size_t>(at - shape_.layers.begin())] |=
++              1U << *head;
++        }
++        if (value.empty())
++          return kUse;
++        continue;
++      }
++      const auto number = Integer(value);
++      if (!number)
++        return "control: " + key + " must be an integer";
++      const auto in = [&](std::int64_t low, std::int64_t high) {
++        return *number >= low && *number <= high;
++      };
++      const std::string range = "control: " + key + " is out of range";
++      if (key == "layer") {
++        if (!in(-1, std::int64_t{layers_} - 1))
++          return range;
++        r.layer = static_cast<std::int32_t>(*number);
++      } else if (key == "pos") {
++        if (!in(-1, std::numeric_limits<std::uint32_t>::max()))
++          return range;
++        r.position = *number;
++      } else if (key == "streams") {
++        if (!in(1, all))
++          return range;
++        r.streams = static_cast<std::uint32_t>(*number);
++      } else if (key == "passes") {
++        if (!in(0, std::numeric_limits<std::int64_t>::max()))
++          return range;
++        r.limit = static_cast<std::uint64_t>(*number);
++      } else if (key == "wait") {
++        if (!in(1, 3600))
++          return range;
++        r.wait = *number;
++      } else if (key == "attention") {
++        if (!in(0, 2))
++          return range;
++        r.attention = static_cast<std::uint32_t>(*number);
++      } else if (key == "attention_rows") {
++        if (!in(1, 65536))
++          return range;
++        r.attention_rows = static_cast<std::uint32_t>(*number);
++      } else if (key == "capture" || key == "log" || key == "eager") {
++        if (!in(0, 1))
++          return range;
++        if (key == "capture")
++          r.capture = r.capture || *number == 1;
++        else if (key == "log")
++          r.log = *number == 1;
++        else
++          r.reference = r.reference || *number == 1;
++      } else {
++        return "control: unknown field " + key;
++      }
++    }
++    if (r.op != TapOp::kNone && r.layer < 0)
++      return "control: this op needs a layer";
++    if (r.attention != 0 && !attention_ready_)
++      return "control: the attention capture is not available";
++    if ((r.op == TapOp::kAdd || r.op == TapOp::kScale) && !has_alpha)
++      return "control: this op needs an alpha";
++    return {};
++  }
++
++  std::string LoadInject(hipStream_t stream) {
++    std::ifstream file(dir_ / "inject.bin", std::ios::binary);
++    std::vector<float> row(dim_);
++    file.read(reinterpret_cast<char*>(row.data()),
++              static_cast<std::streamsize>(RowBytes()));
++    if (!file || file.peek() != std::ifstream::traits_type::eof())
++      return "inject.bin must hold exactly " + std::to_string(dim_) +
++             " float32";
++    if (!std::ranges::all_of(row, [](float v) { return std::isfinite(v); }))
++      return "inject.bin holds a value that is not finite";
++    // The stream is idle between passes; wait, so `row` may go.
++    if (hipMemcpyAsync(inject_, row.data(), RowBytes(), hipMemcpyHostToDevice,
++                       stream) != hipSuccess ||
++        hipStreamSynchronize(stream) != hipSuccess)
++      return "inject.bin upload failed";
++    inject_host_ = std::move(row);
++    return {};
++  }
++
++  void Finish(const Pass& pass, Run run, std::int32_t token) {
++    dirty_ = true;
++    replays_ += run == Run::kReplay ? 1 : 0;
++    bool applied = host_applied_;
++    if (run != Run::kReference) {
++      TapCounters counters{};
++      if (hipMemcpy(&counters, counters_, sizeof(counters),
++                    hipMemcpyDeviceToHost) != hipSuccess) {
++        Report("tap counters could not be read");
++        return;
++      }
++      const auto nodes = counters.launches - device_.launches;
++      applied = counters.applied != device_.applied;
++      device_ = counters;
++      if (nodes != layers_) {
++        Report("a pass ran " + std::to_string(nodes) + " tap nodes of " +
++               std::to_string(layers_));
++        return;
++      }
++    }
++    applied_ += applied ? 1 : 0;
++    ++matched_;
++    if (now_.capture)
++      Publish(pass, run, token, applied);
++    if (now_.limit != 0 && matched_ >= now_.limit)
++      finished_ = true;
++  }
++
++  void Publish(const Pass& pass, Run run, std::int32_t token, bool applied) {
++    if (run != Run::kReference &&
++        hipMemcpy(host_.data(), capture_, host_.size() * sizeof(float),
++                  hipMemcpyDeviceToHost) != hipSuccess) {
++      Report("capture could not be read");
++      return;
++    }
++    if (!applied)
++      std::fill_n(Row(layers_), dim_, 0.0F);
++    FileHeader header = Header(pass, run, token);
++    if (applied) {
++      header.applied = 1;
++      header.layer = now_.layer;
++      header.op = now_.op;
++    }
++    const auto write = [&](std::ofstream& out) {
++      out.write(reinterpret_cast<const char*>(&header), sizeof(header));
++      out.write(reinterpret_cast<const char*>(host_.data()),
++                static_cast<std::streamsize>(host_.size() * sizeof(float)));
++    };
++    std::ofstream file(dir_ / "capture.tmp", std::ios::binary);
++    write(file);
++    file.close();
++    std::error_code ec;
++    if (file)
++      std::filesystem::rename(dir_ / "capture.tmp", dir_ / "capture.bin", ec);
++    if (!file || ec) {
++      Report("capture.bin could not be written");
++      return;
++    }
++    ++captures_;
++    if (!now_.log || !log_.is_open())
++      return;
++    const auto bytes = sizeof(header) + host_.size() * sizeof(float);
++    if (log_bytes_ + bytes > kMaxLogBytes) {
++      Report("capture.log stopped at 4 GiB");
++      return;
++    }
++    write(log_);
++    log_.flush();
++    log_bytes_ += bytes;
++    if (!log_)
++      Report("capture.log could not be written");
++  }
++
++  void WriteStatus() {
++    dirty_ = false;
++    next_status_ = std::chrono::steady_clock::now() + std::chrono::seconds(1);
++    constexpr const char* kOps[] = {"off", "replace", "add", "scale"};
++    std::ofstream file(dir_ / "status.tmp");
++    file << "enabled " << (broken_ ? 0 : 1) << "\nseq " << now_.seq << "\nop "
++         << (now_.op == TapOp::kNone && now_.capture ? "capture"
++                                                     : kOps[now_.op])
++         << "\nactive " << (Wanted() ? 1 : 0) << "\nheld " << (held_ ? 1 : 0)
++         << "\nstops " << stops_ << "\nalive 1" << "\nheld_edits " << held_edits_
++         << "\nerror " << error_
++         << "\nlayers " << layers_ << "\nhc_dim " << dim_ << "\nstreams "
++         << streams_ << "\npasses_seen " << passes_ << "\npasses_matched "
++         << matched_ << "\npasses_unmatched " << unmatched_ << "\ncaptures "
++         << captures_ << "\ninterventions " << applied_ << "\ngraph_replays "
++         << replays_ << "\ndevice_nodes " << device_.launches
++         << "\ndevice_interventions " << device_.applied << "\npasses_batched "
++         << batched_ << "\npasses_nested " << nested_ << "\nlog_bytes "
++         << log_bytes_ << "\nattention " << now_.attention
++         << "\nattention_captures " << attn_captures_ << "\nattention_bytes "
++         << attn_file_bytes_ << "\nheads_off " << HeadCount()
++         << "\nheads_off_hits " << hits_ << '\n';
++    file.close();
++    std::error_code ec;
++    if (file)
++      std::filesystem::rename(dir_ / "status.tmp", dir_ / "status", ec);
++  }
++
++  std::filesystem::path dir_;
++  std::uint32_t layers_;
++  std::uint32_t hidden_;
++  std::uint32_t streams_;
++  std::uint32_t dim_;
++  // Fixed for the executor's life: captured graphs hold these addresses.
++  TapControl* control_{nullptr};
++  float* inject_{nullptr};
++  float* capture_{nullptr};  ///< a row per boundary, then the row before
++  TapCounters* counters_{nullptr};
++  TapControl* control_host_{nullptr};  ///< pinned
++  // The attention capture of a graph pass: a row [x | q | iq], the kept mask
++  // words and kAttentionMetaWords words per attention layer.
++  float* attn_rows_{nullptr};
++  std::uint32_t* attn_mask_{nullptr};
++  std::uint32_t* attn_meta_{nullptr};
++  std::uint32_t* heads_off_{nullptr};   ///< a mask per attention layer
++  std::uint32_t* heads_hits_{nullptr};  ///< heads closed since the start
++  std::uint32_t hits_{0};               ///< *heads_hits_ after the last pass
++  AttentionShape shape_;
++  std::vector<AttentionSlot> slots_;
++  std::size_t attn_row_floats_{0};
++  std::uint32_t attn_mask_keep_{0};
++  std::uint64_t attn_pass_bytes_{0};  ///< host rows of the running pass
++  std::uint64_t attn_captures_{0};
++  std::uint64_t attn_file_bytes_{0};  ///< the last attention.bin
++  bool attention_ready_{false};
++  std::vector<float> host_;            ///< capture_'s layout
++  std::vector<float> inject_host_;
++  std::string text_;  ///< the control file last looked at
++  Request now_;
++  TapCounters device_{};  ///< counters after the last tapped pass
++  std::map<const void*, std::uint64_t> sessions_;
++  std::string error_;
++  std::ofstream log_;
++  std::uint64_t log_bytes_{0};
++  std::uint64_t passes_{0};
++  std::uint64_t matched_{0};  ///< by the current request
++  std::uint64_t unmatched_{0};
++  std::uint64_t captures_{0};
++  std::uint64_t applied_{0};
++  std::uint64_t replays_{0};
++  std::uint64_t batched_{0};
++  std::uint64_t nested_{0};
++  std::uint64_t event_{0};  ///< the last announced event
++  std::uint64_t stops_{0};
++  std::uint64_t held_edits_{0};
++  bool held_{false};
++  bool step_{false};  ///< stop at the next boundary
++  bool broken_{false};
++  bool busy_{false};
++  bool seen_{false};      ///< a control file was adopted
++  bool finished_{false};  ///< `passes` matching passes have run
++  bool host_applied_{false};
++  bool dirty_{false};
++  std::chrono::steady_clock::time_point next_status_{};
++};
++
++}  // namespace gufo::models::qwen4exp::rocm
+diff --git a/src/families/qwen/qwen4exp_model/config.hpp b/src/families/qwen/qwen4exp_model/config.hpp
+--- a/src/families/qwen/qwen4exp_model/config.hpp
++++ b/src/families/qwen/qwen4exp_model/config.hpp
+@@ -4,6 +4,7 @@
+ #include <array>
+ #include <cstddef>
+ #include <cstdint>
++#include <cstdlib>
+ #include <gufo/ext/gguf_reader.hpp>
+ #include <optional>
+ #include <string>
+@@ -194,10 +195,17 @@
+   /// Validated checks; they differ in width, layer count, head counts and
+   /// experts.
+   [[nodiscard]] std::optional<Geometry> MatchGeometry() const noexcept {
++    // GUFO_QWEN4EXP_REDUCED admits a cut-down test model: fewer whole
++    // intervals and fewer experts, which no kernel specializes on.
++    static const bool reduced = std::getenv("GUFO_QWEN4EXP_REDUCED") != nullptr;
+     for (const Geometry& g : kKnownGeometries) {
+-      if (num_layers == g.layers && hidden_size == g.hidden &&
++      const bool cut = reduced && num_layers != 0 && num_layers % 4 == 0 &&
++                       num_layers <= g.layers && num_experts >= 16 &&
++                       num_experts <= g.experts;
++      if ((cut || (num_layers == g.layers && num_experts == g.experts)) &&
++          hidden_size == g.hidden &&
+           hc_low_rank == g.hc_rank && num_heads == g.heads &&
+-          ssm_num_v_heads == g.ssm_v_heads && num_experts == g.experts &&
++          ssm_num_v_heads == g.ssm_v_heads &&
+           num_experts_used == g.experts_used && expert_ff == g.expert_ff &&
+           shared_expert_ff == g.expert_ff &&
+           (ple_layer < 0 || ple_head_dim == g.ple_head_dim)) {
