@@ -2,7 +2,7 @@
 
 Short write-ups of things we measured while building [live-weights](../README.md). Each one says what was measured, what was not, and where it fails.
 
-They are notes from one model (Qwen4-35B-A3B, Q8_0) on one machine, not peer-reviewed papers. Every number comes from our own runs; where a result depends on a single reading or a single case, the note says so.
+They are notes from one model (Qwen4-35B-A3B, Q8_0) on one machine, except the one on extra bits, which uses Qwen2.5-1.5B offline. They are not peer-reviewed papers. Every number comes from our own runs; where a result depends on a single reading or a single case, the note says so.
 
 | Note | What it shows | What it does not show |
 |---|---|---|
@@ -15,6 +15,7 @@ They are notes from one model (Qwen4-35B-A3B, Q8_0) on one machine, not peer-rev
 | [Emotion directions during the model's own reply](12-own-reply-route.md) | Satisfaction rises when the model hands over a result, right or wrong. The layer where a push enters decides how steady the sentence is (0 of 36 repeats at layer 6, 29 of 36 at layer 22). | That the model feels. Two pushed feelings mostly bring up a third one because the directions are alike, and frustration with bad input is a hint, not proof. |
 | [Reading emotions before the reply](11-reading-emotions.md) | What the writer feels is named right in 52% of 100 new reports, among 22 names (48% before one repair). Sympathy in the state foresees a sympathetic reply (AUC 0.86). Risk messages stand out, yet only 8 of 12 replies point to help. | That the directions cause the replies, or that the risk signal is a safety tool. The place of doubt stays open. |
 | [Which words belong to a theme](10-theme-threshold.md) | Similarity to the centre of a theme is right 96% of the time with one threshold for all themes. A formula fixed in advance predicted the threshold of 29 new themes. | Anything special to this model: points around one centre follow nearly the same rule. It often misses two themes joined as one. |
+| [Where extra bits matter in a 3-bit model](13-where-bits-matter.md) | Raising three matrices from 3 to 4 bits (0.53% more bytes) recovers 18.7% of the gap to 4 bits, against 2.7% for random ones. Mixing 2, 3 and 4 bits at the same size gained nothing: costs measured one matrix at a time underestimated the damage of 2 bits by 3 to 6 times. | Why the sum fails, since the setup also changed between the two measures. It is one small model, on web text only, with the same test pages in every step. |
 | [A curiosity push and a satiety brake](07-curiosity-satiety.md) | A negative result on 40 water-jug puzzles. The full circuit delivered 35, against 32 for constant curiosity without a brake, 37 for the same loop without a push and 39 with a random push. | That curiosity or satiety cannot work. Most puzzles were solved by the second attempt, so long searches were hardly tested. |
 
 Corrections are welcome on the [Live weights Discord](https://discord.gg/Xqzf6Md7jb).
