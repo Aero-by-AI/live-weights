@@ -55,6 +55,8 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `restaurar` | `t` или `tudo` за всичко | Копира оригинала обратно от файла |
 | `restauro_referencia` | | Измерва два пъти оригиналния модел с четири постоянни въпроса и го пази като еталон |
 | `restauro_verificar` | | Не променя нито едно тегло. Връща три отделни резултата: `pesos` (тегла), `saida` (отговор на модела) и `estado` (запазено състояние на панела) |
+| `conferir_escrita` | | Сравнява какво е променил последният запис в паметта с това, което е било поискано |
+| `direcao_alvos` | `arquivo` | В кои тензори би писал файл с посока, преди да го приложите |
 | `salvar`, `carregar`, `apagar_edicao` | `nome` | Запазва, зарежда или изтрива редакция |
 | `reserva` | `quem`, `oque`, `pid`, `soltar` | Резервира теглата за скрипт, който редактира с няколко заявки. Освобождава се, ако процесът `pid` приключи |
 
@@ -100,6 +102,11 @@ print(before, after, sep='\n---\n')
 | Debugger | `debugger_estado`, `_esperar`, `_rodar`, `_paradas`, `_pausar`, `_comando` |
 | Разделите Trace | `trace_estado`, `_perguntar`, `_parar`, `_modelos`, `_decidir`, `_comparar`, `_breakpoint`, `_nuvem`, `_toque` и други |
 | Agent sandbox | `agent_sandbox_*`, `grader_*`, `conhecer_*`, `caminho_*`, `sandbox_*` |
+| Изгледи на отговора | `layer_tracks_estado`, `edit_timeline_estado`, `edit_timeline_trecho`. Answer grid, Expert board и Word circuit използват маршрутите на Trace |
+| Енджин за прихващане | `attention_heads_estado`, `_ler`, `_escanear`, `_medir`, `_desligar`; `creativity_estado`, `_rodar`, `_parar`; `layer_translator_estado`, `_abrir`, `_ler`, `_coletar`, `_treinar`, `_parar`; `circuit_maker_*` |
+| Четене на модела | `model_inspection_*`, `weight_shapes_*`, `moe_scanner_*`, `tensor_map_*`, `word_set_*`, `coord_tokens_*`, `part_cards_*`, `model_manual_estado`, `retention_map_*`, `layer_twins_*`, `token_experts_*`, `ple_reader_*`, `subject_map_*` |
+| Създаване на редакция | `fix_answer_estado`, `_iniciar`, `_parar`, `_abrir`; `diff_repair_estado`, `_comparar`, `_procurar`, `_parar`, `_copiar`, `_desfazer`, `_medir`, `_salvar`, `_casos` |
+| Измерване на редакция | `damage_map_estado`, `_iniciar`, `_parar`, `_bateria`; `effect_test_*`, `edit_dose_*`, `edit_pair_*`, `edit_bisect_*`, `layer_restore_*`, `family_effect_*` |
 
 Чести глаголи: `criar` създаване, `ligar` включване или изключване, `apagar` изтриване, `testar` тестване, `medir` измерване, `iniciar` стартиране, `parar` спиране.
 
@@ -137,3 +144,4 @@ sudo venv/bin/python live_weights.py restaurar tudo                             
 | `perfil_de_capacidade`, `testar_variantes`, `sinal_de_erro` | Измерване на модела |
 | `diario`, `caderno`, `precedentes`, `placar` | Какво вече е пробвано |
 | `desligar_e_ver`, `pular_camada`, `reduzir_posto`, `confirmar_edicao` | Тестване на редакция, само в клетката |
+| `painel`, `nomes` | Четене на това, което показва даден раздел, и намиране на раздел, тензор или маршрут по име. Само когато сървърът работи на машината на самия панел |

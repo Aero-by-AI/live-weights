@@ -19,6 +19,7 @@
 - [Partial load: частично зареждане](partial-load.md)
 - [16-те правила на минималната редакция](minimal-edit-rules.md)
 - [Точки на прекъсване по слоеве за Gufo](../../../engine/gufo-debugger/README.md) и [техният протокол](../../../engine/gufo-debugger/PROTOCOL.md)
+- [Прихващане на вниманието, изключване на глави и тласък в състоянието за Gufo](../../../engine/gufo-capture/README.md)
 - [Местене на слоеве и записване на използването на експертите](../../../engine/gufo-residency/README.md)
 - [Шпионинът на слоевете](../../../engine/layer-spy/README.md)
 - [Пример: подмяна на отговор](../../../examples/answer-swap/README.md)
