@@ -266,7 +266,7 @@ Sende mehr als 0.01 USDT: Kleinere Beträge werden möglicherweise nicht gutgesc
 
 ## Lizenz
 
-Noch nicht festgelegt.
+[AGPL-3.0](../../LICENSE). Copyright (C) 2026 Aero-by-AI. Die Patches für Gufo stehen unter MIT: siehe [NOTICE](../../NOTICE).
 
 ## Warum es das gibt
 
