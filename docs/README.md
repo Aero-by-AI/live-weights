@@ -19,6 +19,7 @@ About one tool:
 - [Partial load](partial-load.md)
 - [The 16 rules of the minimal edit](minimal-edit-rules.md)
 - [Layer breakpoints for Gufo](../engine/gufo-debugger/README.md) and [their protocol](../engine/gufo-debugger/PROTOCOL.md)
+- [Attention capture, heads off and state push for Gufo](../engine/gufo-capture/README.md)
 - [Moving layers and recording expert use](../engine/gufo-residency/README.md)
 - [Layer spy](../engine/layer-spy/README.md)
 - [Example: swapping an answer](../examples/answer-swap/README.md)

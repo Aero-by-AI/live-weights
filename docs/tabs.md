@@ -24,6 +24,12 @@ Only one job at a time can use the weights, in the whole panel. If another one i
 | [Activation trace](#activation-trace) | Only when comparing an edit with the original | Your edit goes back in |
 | [Trace comparison](#trace-comparison) | No | No |
 | [Agent sandbox](#agent-sandbox) | While it tests | No |
+| [Attention heads](#look-at-one-answer), [Layer translator](#look-at-one-answer), [Creativity](#look-at-one-answer), [Make a circuit](#look-at-one-answer) | No, they work on a second copy of the model | No |
+| [Answer grid](#look-at-one-answer), [Expert board](#look-at-one-answer), [Word circuit](#look-at-one-answer), [Subjects](#read-the-model) | No | No |
+| [The tabs that read the file](#read-the-model) | No | No |
+| [Fix an answer](#make-an-edit) | While it searches | Only if you load what it saved |
+| [Compare and repair](#make-an-edit) | When you copy | Yes, until you undo |
+| [Damage map](#measure-an-edit), [Effect test](#measure-an-edit), [Edit strength](#measure-an-edit), [Two edits together](#measure-an-edit), [Tensors behind the effect](#measure-an-edit), [Restore by layer](#measure-an-edit) | While they measure | No |
 
 Not every tab has been run on Qwen4 yet: Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load and the Agent sandbox were built and measured on an earlier model. See [Limits](../README.md#limits).
 
@@ -175,3 +181,55 @@ Let a model propose edits to itself while plain code measures and decides.
 5. **Confirm on sealed set** gives the final verdict on one edit.
 
 You can also test an edit of your own with **Triage**, or run the blind search. **Try to break out of the cage** checks the isolation on your machine. No edit has passed the sealed test yet.
+
+## Look at one answer
+
+The question you write at the top of the panel is shared by these tabs.
+
+- **Answer grid:** each column is a word of the answer and each row a layer. The colour is the chance of the word that came out.
+- **Expert board:** the experts each word lit up, layer by layer. Click one to see at which other words it worked.
+- **Word circuit:** for one word, which layers pushed for it and which pushed for the second option.
+- **Attention heads:** write a sentence and click **Scan**. Pick a head to see what it reads, then measure the answer without it. Its number only means something against the other heads of the same layer, which are measured too.
+- **Layer translator:** train the translators once, in the **Prepare** card, then write a sentence and see the next word each layer points to.
+- **Creativity:** the model solves a water jug puzzle with and without a push that fades as it gets satisfied.
+- **Make a circuit:** choose the feelings that drive, brake and accompany, and what each event gives. The chart shows how long the loop lives before you run it. The ready-made recipes are in Portuguese.
+
+The last four use a second copy of the model on the [capture engine](../engine/gufo-capture/README.md).
+
+## Read the model
+
+- **Subjects:** which experts work on which subject. The model writes 300 short passages, so it stays busy for about 44 minutes.
+- **Layer tracks:** the measures you already have, one track per layer.
+- **Twin layers:** matching experts in neighbouring layers.
+- **Weight shapes:** each tensor as a cloud of points. The map of the whole model is drawn by `cli.py weight_shapes_calcular`.
+- **MoE scanner:** scans every expert in the file and points out the odd ones.
+- **Tensor map:** what can be edited, what is edited and why the rest cannot be. **Check against the file** compares the bytes.
+- **Model inspection:** vocabulary, metadata and tensors of any GGUF, and the difference between two of them.
+- **Model manual:** the path of a token through the model, in the order the engine computes it.
+- **Part cards:** what each type of tensor does. A card written by the model stays a draft until you approve it.
+- **Trail map:** how long each state head tends to remember, from the weights alone. It is a tendency, not a measured duration.
+- **Word set:** whether a group of words forms a theme for the model.
+- **Coordinates and words:** the words each coordinate of the state stands for. Only those that beat a random draw count.
+- **Extra input (PLE):** what the extra input table gives to a word, on models that have one.
+- **Words and experts:** from a word to its experts and back. Run the MoE scanner first.
+
+Apart from Subjects and Tensor map, these read the file on disk and leave the running model alone.
+
+## Make an edit
+
+- **Fix an answer:** write the question it gets wrong and the right answer, other ways to ask the same thing, and what must not get worse. It searches, shrinks and tests the edit, and saves it. If nothing passes, it says why. Nothing stays on in the model.
+- **Compare and repair:** choose the good file and the modified one. The comparison only reads the disk. Then copy the tensors you want into the loaded model, measure, and undo if it did not help.
+
+## Measure an edit
+
+Each of these starts from the original weights and puts them back at the end.
+
+- **Damage map:** breaks one tensor at a time and asks a set of questions. It shows where the model breaks and whether your quick test would have noticed. **Stop** and **Continue** keep what was measured.
+- **Effect test:** scales up to 6 tensors, compares with random siblings, and finds which tensor types your engine obeys.
+- **Edit strength:** the smallest strength that does the job. Half of the questions choose it, the other half confirms it.
+- **Two edits together:** each one alone, then both, in the two orders.
+- **Tensors behind the effect:** switches halves of an edit off until only what the effect needs is left. It can also shorten the question of a failing case.
+- **Restore by layer:** with the edit on, puts the original state back one layer at a time to see where the effect goes through. Only the first word of the answer is measured, and it needs the [Debugger's engine](../engine/gufo-debugger/README.md).
+- **Timeline:** every write to the weights, in order.
+
+**What has run on a real model** is listed in [Where it stands](../README.md#where-it-stands).

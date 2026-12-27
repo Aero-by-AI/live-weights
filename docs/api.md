@@ -55,6 +55,8 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `restaurar` | `t`, or `tudo` for everything | Copies the original back from the file |
 | `restauro_referencia` | | Measures the original model twice on four fixed questions and keeps it as the reference |
 | `restauro_verificar` | | Changes no weight. Returns three separate results: `pesos` (weights), `saida` (model output) and `estado` (saved panel state) |
+| `conferir_escrita` | | Compares what the last write changed in memory with what was asked |
+| `direcao_alvos` | `arquivo` | Which tensors a direction file would write to, before you apply it |
 | `salvar`, `carregar`, `apagar_edicao` | `nome` | Saves, loads or deletes an edit |
 | `reserva` | `quem`, `oque`, `pid`, `soltar` | Holds the weights for a script that edits in several requests. It is released if process `pid` ends |
 
@@ -100,6 +102,11 @@ Each tab has its own routes, with its name in front. `*_estado` returns the stat
 | Debugger | `debugger_estado`, `_esperar`, `_rodar`, `_paradas`, `_pausar`, `_comando` |
 | Trace tabs | `trace_estado`, `_perguntar`, `_parar`, `_modelos`, `_decidir`, `_comparar`, `_breakpoint`, `_nuvem`, `_toque` and others |
 | Agent sandbox | `agent_sandbox_*`, `grader_*`, `conhecer_*`, `caminho_*`, `sandbox_*` |
+| Answer views | `layer_tracks_estado`, `edit_timeline_estado`, `edit_timeline_trecho`. Answer grid, Expert board and Word circuit use the Trace routes |
+| Capture engine | `attention_heads_estado`, `_ler`, `_escanear`, `_medir`, `_desligar`; `creativity_estado`, `_rodar`, `_parar`; `layer_translator_estado`, `_abrir`, `_ler`, `_coletar`, `_treinar`, `_parar`; `circuit_maker_*` |
+| Reading the model | `model_inspection_*`, `weight_shapes_*`, `moe_scanner_*`, `tensor_map_*`, `word_set_*`, `coord_tokens_*`, `part_cards_*`, `model_manual_estado`, `retention_map_*`, `layer_twins_*`, `token_experts_*`, `ple_reader_*`, `subject_map_*` |
+| Making an edit | `fix_answer_estado`, `_iniciar`, `_parar`, `_abrir`; `diff_repair_estado`, `_comparar`, `_procurar`, `_parar`, `_copiar`, `_desfazer`, `_medir`, `_salvar`, `_casos` |
+| Measuring an edit | `damage_map_estado`, `_iniciar`, `_parar`, `_bateria`; `effect_test_*`, `edit_dose_*`, `edit_pair_*`, `edit_bisect_*`, `layer_restore_*`, `family_effect_*` |
 
 Common verbs: `criar` create, `ligar` switch on or off, `apagar` delete, `testar` test, `medir` measure, `iniciar` start, `parar` stop.
 
@@ -137,3 +144,4 @@ An agent connected this way can read tensors, see which experts a text uses, mea
 | `perfil_de_capacidade`, `testar_variantes`, `sinal_de_erro` | Measuring the model |
 | `diario`, `caderno`, `precedentes`, `placar` | What was already tried |
 | `desligar_e_ver`, `pular_camada`, `reduzir_posto`, `confirmar_edicao` | Testing an edit, in the cage only |
+| `painel`, `nomes` | Reading what a tab shows, and finding a tab, tensor or route by name. Only when the server runs on the panel's own machine |
