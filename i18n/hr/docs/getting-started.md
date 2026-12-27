@@ -75,6 +75,7 @@ Dok se ijedna težina razlikuje od datoteke, drugi programi na računalu ne mogu
 | Vratiti se jedan korak | **Undo**. Čuva zadnjih 40 operacija, svaku do 256 MB |
 | Vratiti jedan tenzor | **Restore this tensor** |
 | Vratiti sve | **Restore all** |
+| Provjeriti je li se sve vratilo | **Check restore**, u Weight editoru. Odvojeno prikazuje težine, odgovore modela i spremljeno stanje panela. Za odgovore prije uređivanja jednom kliknite **Save reference** |
 | Početi ispočetka, što god se dogodilo | Ponovno učitajte model. Izmjene žive samo u njegovoj memoriji |
 
 U GGUF datoteku nikad se ne piše.

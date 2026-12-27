@@ -53,6 +53,8 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `copiar` | `t`, `bloco_o`, `destino`, `bloco_d` | Kopira blok |
 | `desfazer` | | Poništava zadnju operaciju |
 | `restaurar` | `t`, ili `tudo` za sve | Kopira izvornik natrag iz datoteke |
+| `restauro_referencia` | | Dvaput mjeri izvorni model na četiri stalna pitanja i sprema to kao referencu |
+| `restauro_verificar` | | Ne mijenja nijednu težinu. Vraća tri odvojena rezultata: `pesos` (težine), `saida` (odgovor modela) i `estado` (spremljeno stanje panela) |
 | `salvar`, `carregar`, `apagar_edicao` | `nome` | Sprema, učitava ili briše izmjenu |
 | `reserva` | `quem`, `oque`, `pid`, `soltar` | Zadržava težine za skriptu koja mijenja u više zahtjeva. Otpušta se ako proces `pid` završi |
 
