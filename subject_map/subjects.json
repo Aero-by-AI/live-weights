@@ -1,0 +1,142 @@
+{
+ "Culinária": [
+  "feijoada",
+  "omelete",
+  "pão de queijo",
+  "molho de tomate",
+  "brigadeiro"
+ ],
+ "Medicina": [
+  "pressão arterial",
+  "antibiótico",
+  "diabetes",
+  "fratura",
+  "vacina"
+ ],
+ "Direito": [
+  "habeas corpus",
+  "contrato de aluguel",
+  "herança",
+  "recurso judicial",
+  "usucapião"
+ ],
+ "Futebol": [
+  "impedimento",
+  "escanteio",
+  "goleiro",
+  "pênalti",
+  "Copa do Mundo"
+ ],
+ "Música": [
+  "violão",
+  "acorde menor",
+  "samba",
+  "partitura",
+  "bateria"
+ ],
+ "Programação": [
+  "laço for em Python",
+  "ponteiro em C",
+  "banco de dados SQL",
+  "função recursiva",
+  "API REST"
+ ],
+ "Matemática": [
+  "derivada",
+  "número primo",
+  "triângulo retângulo",
+  "matriz inversa",
+  "logaritmo"
+ ],
+ "História": [
+  "Independência do Brasil",
+  "Revolução Francesa",
+  "Império Romano",
+  "Segunda Guerra Mundial",
+  "escravidão"
+ ],
+ "Astronomia": [
+  "buraco negro",
+  "eclipse lunar",
+  "planeta Marte",
+  "galáxia",
+  "estrela de nêutrons"
+ ],
+ "Finanças": [
+  "juros compostos",
+  "inflação",
+  "ação na bolsa",
+  "imposto de renda",
+  "financiamento"
+ ],
+ "Carros": [
+  "motor turbo",
+  "câmbio automático",
+  "freio a disco",
+  "suspensão",
+  "injeção eletrônica"
+ ],
+ "Religião": [
+  "oração",
+  "batismo",
+  "budismo",
+  "Antigo Testamento",
+  "peregrinação"
+ ],
+ "Biologia": [
+  "fotossíntese",
+  "DNA",
+  "célula",
+  "evolução das espécies",
+  "ecossistema"
+ ],
+ "Geografia": [
+  "rio Amazonas",
+  "deserto do Saara",
+  "cordilheira dos Andes",
+  "fuso horário",
+  "clima tropical"
+ ],
+ "Cinema": [
+  "roteiro de filme",
+  "diretor de cinema",
+  "efeitos especiais",
+  "trilha sonora",
+  "Oscar"
+ ],
+ "Química": [
+  "tabela periódica",
+  "ácido sulfúrico",
+  "ligação covalente",
+  "pH",
+  "oxidação"
+ ],
+ "Política": [
+  "eleição",
+  "Senado",
+  "Constituição",
+  "democracia",
+  "partido político"
+ ],
+ "Jogos": [
+  "RPG",
+  "xadrez",
+  "fase de chefe",
+  "pixel art",
+  "jogo de cartas"
+ ],
+ "Moda": [
+  "vestido de noiva",
+  "tecido de algodão",
+  "desfile",
+  "alfaiataria",
+  "tênis"
+ ],
+ "Agricultura": [
+  "plantio de soja",
+  "irrigação",
+  "adubo",
+  "colheita de café",
+  "pecuária"
+ ]
+}
