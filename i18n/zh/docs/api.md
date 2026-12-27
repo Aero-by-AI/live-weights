@@ -53,6 +53,8 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `copiar` | `t`、`bloco_o`、`destino`、`bloco_d` | 复制一个块 |
 | `desfazer` | | 撤销上一次操作 |
 | `restaurar` | `t`，或用 `tudo` 表示全部 | 从文件中把原始内容复制回去 |
+| `restauro_referencia` | | 用四个固定问题对原始模型测量两次，并保存为参考 |
+| `restauro_verificar` | | 不改动任何权重。返回三个独立结果：`pesos`（权重）、`saida`（模型回答）和 `estado`（面板的已保存状态） |
 | `salvar`、`carregar`、`apagar_edicao` | `nome` | 保存、加载或删除一个编辑 |
 | `reserva` | `quem`、`oque`、`pid`、`soltar` | 为需要用多个请求完成编辑的脚本占用权重。如果进程 `pid` 结束，占用会自动释放 |
 

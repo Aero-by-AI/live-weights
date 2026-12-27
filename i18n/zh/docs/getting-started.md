@@ -75,6 +75,7 @@ sudo venv/bin/python -u live_weights_server.py
 | 退回一步 | **Undo**。它保留最近 40 次操作，每次最多 256 MB |
 | 还原一个张量 | **Restore this tensor** |
 | 还原全部 | **Restore all** |
+| 检查是否全部还原 | Weight editor 中的 **Check restore**。分别报告权重、模型回答和面板的已保存状态。若要检查回答，请在编辑前点击一次 **Save reference** |
 | 不管发生了什么，从头再来 | 重新加载模型。编辑只存在于它的内存中 |
 
 GGUF 文件永远不会被写入。
