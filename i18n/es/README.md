@@ -120,6 +120,19 @@ Cada herramienta es una pestaña del mismo panel.
 | **Activation trace** | Traza de activaciones. Haz una pregunta y sigue cada palabra a través de las capas: qué diría el modelo si se detuviera ahí, qué expertos usó, qué decidió la palabra. Con una edición activa, compara con el original. |
 | **Trace comparison** | Comparación de trazas. Los mismos caminos, dibujados sobre los tensores de cada capa. |
 | **Agent sandbox** | Sandbox para agentes. Deja que el modelo estudie y edite sus propios pesos como agente, sin red y sin acceso a tus archivos. |
+| **Answer grid**, **Expert board**, **Word circuit** | Una respuesta vista de tres maneras: la probabilidad de cada palabra en cada capa, los expertos que se encendieron y qué capas empujaron hacia la palabra que salió. |
+| **Attention heads** | Cabezas de atención. Explora una frase, mira en qué se fija cada cabeza, y luego apaga una y lee cómo cambia la respuesta. Necesita el [motor de captura](../../engine/gufo-capture). |
+| **Layer translator** | Traductor por capas. Convierte el estado de cada capa en la siguiente palabra a la que ya apunta. Necesita el motor de captura. |
+| **Creativity**, **Make a circuit** | Introduce un sentimiento en el estado mientras el modelo trabaja en un acertijo, o diseña tu propio bucle de sentimientos. Necesitan el motor de captura. |
+| **Subjects**, **Layer tracks**, **Twin layers** | Qué expertos trabajan en qué tema, qué destaca en cada capa y qué expertos se corresponden entre capas vecinas. |
+| **Weight shapes**, **MoE scanner**, **Tensor map** | Los pesos como nubes de puntos, todos los expertos de un vistazo, y qué se puede editar y qué no. |
+| **Model inspection**, **Model manual**, **Part cards** | Todo lo que el GGUF dice sobre un modelo, cómo lo atraviesa un token y qué hace cada tipo de pieza. |
+| **Trail map**, **Word set**, **Coordinates and words**, **Extra input (PLE)**, **Words and experts** | Lo que los pesos por sí solos dicen sobre la memoria, las palabras y los expertos. Leen el archivo, no el modelo en ejecución. |
+| **Fix an answer** | Corregir una respuesta. De una respuesta incorrecta a una edición pequeña, probada y guardada, o al motivo por el que no fue posible. |
+| **Compare and repair** | Comparar y reparar. Compara dos archivos del mismo modelo, tensor a tensor, y copia del bueno al modelo cargado. |
+| **Damage map** | Mapa de daños. Daña un tensor cada vez, devolviéndolo siempre a su estado, para ver qué se rompe y si tu prueba rápida lo notaría. |
+| **Effect test**, **Edit strength**, **Two edits together**, **Tensors behind the effect**, **Restore by layer** | Mide una edición: si tiene efecto, qué intensidad debería tener, si choca con otra, y qué tensores y capas la sostienen. |
+| **Timeline** | Línea de tiempo. Cada escritura en los pesos, en orden. |
 
 La pestaña Agent sandbox convierte esto en un banco de pruebas para la **automejora recursiva**. El modelo propone una edición de sí mismo y pronostica el resultado; la edición se aplica, se mide y se guarda para el siguiente intento. Código corriente decide si algo mejoró. El modelo nunca se califica a sí mismo.
 
@@ -128,6 +141,7 @@ La pestaña Agent sandbox convierte esto en un banco de pruebas para la **autome
 - **Un modelo, una máquina.** Trabajamos con Qwen4-35B-A3B (Q8_0) y Gufo 0.42. El editor llega a 412 de sus 882 tensores.
 - **Usado con Qwen4 hasta ahora:** Weight editor, Pulse, las dos pestañas Trace, Outlier scan y Tensor names, además del Debugger en una copia recortada.
 - **Aún sin ejecutar con Qwen4:** Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load y el Agent sandbox. Se construyeron y midieron con un modelo anterior, Qwen3.8-Flash-Next (48 capas, 512 expertos por capa).
+- **Las 30 pestañas añadidas el 27 de diciembre de 2026:** Attention heads, Damage map y las mediciones en las que se basa Layer translator se ejecutaron con el Qwen4 completo. Model inspection, Coordinates and words, Twin layers y Trail map se ejecutaron con su archivo. Compare and repair reparó un modelo de 4B en un servidor en CPU, no en la GPU. Fix an answer, Effect test, Edit strength, Two edits together, Tensors behind the effect, Restore by layer, Creativity y Make a circuit solo se han ejecutado con modelos simulados. Esta copia pública pasó sus pruebas con modelos simulados; no la hemos ejecutado con el real.
 - **Ninguna edición ha producido todavía una mejora que sobreviviera a la prueba sellada.** Lo que funciona hoy es mirar dentro de un modelo en ejecución, cambiarlo y probar una idea al momento.
 - **También del modelo anterior:** las mediciones de [`examples/answer-swap`](../../examples/answer-swap) y de [`engine/gufo-residency`](../../engine/gufo-residency).
 
@@ -179,6 +193,10 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | `PESOS_GGML` | (ninguno) | Ruta a `libggml-base.so`; también se puede colocar en `lib/` |
 | `PESOS_SKILL` | `skill/SKILL.md` | Archivo de skill que se copia al sandbox |
 | `PESOS_AGENTE` | `claude` en el PATH | Programa de agente que se ejecuta dentro del sandbox |
+| `PESOS_MODELS` | `~/models` | Carpetas con tus archivos GGUF, separadas por `:` |
+| `PESOS_ENGINE_SOURCES` | (ninguno) | Carpetas con el código fuente de los motores, separadas por `:`. Part cards busca ahí la línea que usa un tensor |
+| `PESOS_FEELINGS` | `circuit_maker/states` | Carpeta con los estados capturados a partir de los cuales Make a circuit construye sus direcciones. No están en el repositorio |
+| `PESOS_CAPTURE_ENGINE`, `PESOS_CAPTURE_MODEL` y otras | (ninguno) | El motor de captura: consulta [su README](../../engine/gufo-capture/README.md#tell-the-panel-where-it-is) |
 
 En el primer arranque, el servidor crea una clave de propietario en `/etc/pesos-vivo/pesos-dono.chave`, que solo root puede leer. Las rutas que dejan una edición activada la exigen. [`deploy/live-weights.service`](../../deploy/live-weights.service) es una unidad systemd de ejemplo.
 </details>
@@ -205,6 +223,9 @@ Qué hace cada archivo: [`docs/files.md`](docs/files.md).
 - **Las pestañas Trace leen el mismo motor que Pulse:** Gufo 0.42.0 con Qwen4-35B-A3B; cualquier otra cosa se rechaza. El motor no lleva parche, así que cada paso se repite hasta capturar todas las capas: es más lento que una respuesta normal (16 fragmentos de texto tardaron unos 5 s en nuestra ejecución). Una palabra que el modelo considera muy improbable puede quedar sin leer, y la página lo indica.
 - **Parte del código de Trace solo se ha ejecutado con un modelo simulado en esta copia:** "Compare with the original", el punto de interrupción por expertos y el botón "See what decided" pasan sus pruebas, pero no se ejecutaron con el modelo real. Leer un camino y dibujarlo sobre los tensores, sí.
 - **Portugués en el código.** El panel, los comentarios y los mensajes están en inglés; los identificadores y las preguntas que se envían al modelo están en portugués.
+- **Cuatro pestañas necesitan el motor de captura:** Attention heads, Layer translator, Creativity y Make a circuit. Es una segunda copia de Qwen4 en Gufo 0.42.0, compilado con [`engine/gufo-capture`](../../engine/gufo-capture), y ocupa unos 38 GB de memoria de la GPU. El empujón de Creativity también necesita una dirección tuya en `creativity/push.npy`.
+- **Restore by layer necesita el motor del Debugger** y se niega a arrancar con cualquier otro.
+- **Las pestañas más nuevas están escritas en portugués en el código** y se muestran en inglés mediante un diccionario al principio de `bindings.js`. Una frase que falte en él aparece en portugués.
 
 ## Hallazgos técnicos
 
