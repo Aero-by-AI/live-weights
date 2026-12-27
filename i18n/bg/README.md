@@ -266,7 +266,7 @@ TPh1GhLk9bC9vWNHUDiBszjtZwGUcE8ZvG
 
 ## Лиценз
 
-Още не е избран.
+[AGPL-3.0](../../LICENSE). Copyright (C) 2026 Aero-by-AI. Пачовете за Gufo са под MIT: вижте [NOTICE](../../NOTICE).
 
 ## Защо съществува това
 
