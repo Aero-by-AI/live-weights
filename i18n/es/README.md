@@ -212,6 +212,7 @@ Textos breves sobre cosas que medimos mientras creábamos esta herramienta. Cada
 
 - [Un desbordamiento de 4 KB al escribir en la memoria de la GPU a través de /proc/PID/mem](../../findings/03-vram-write-spill.md): en amdgpu, una escritura que empieza fuera de un límite de 4 KB puede cambiar otro tensor. Cortar cada solicitud en ese límite lo corrigió en nuestras pruebas.
 - [Comprobación de una edición de pesos elegida por el propio modelo](../../findings/04-self-edit-controls.md): la edición supera a 10 direcciones reales sin relación y falla en la mitad de las formulaciones. Una dirección aleatoria resultó ser un control débil.
+- [Leer y escribir una respuesta de sí o no a distintas profundidades](../../findings/08-depth-read-write.md): una sola dirección añadida convierte «No» en «Yes» en 11 de 11 pares no vistos, en tres profundidades, cada una con su propio rango de fuerza; una dirección aleatoria del mismo tamaño no cambia ninguna. Sin probar: si lleva el hecho o solo favorece «Yes».
 - [Rotar neuronas elegidas frente a editar una dirección](../../findings/02-neuron-rotation.md): con las neuronas elegidas, el modelo dijo el dato esperado en 24 de 30 temas; con neuronas aleatorias, en 4, 0 y 1. Frente a la dirección, el resultado no es concluyente.
 - [Con qué acierto el indexador de la atención dispersa ordena la atención densa](../../findings/01-indexer-lens.md): los bloques que elige concentran 0.583 de la masa de atención en su propia capa y 0.506 cuatro capas más adelante.
 
