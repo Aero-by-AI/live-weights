@@ -19,6 +19,7 @@ Sobre una herramienta concreta:
 - [Carga parcial](partial-load.md)
 - [Las 16 reglas de la edición mínima](minimal-edit-rules.md)
 - [Puntos de interrupción por capa para Gufo](../../../engine/gufo-debugger/README.md) y [su protocolo](../../../engine/gufo-debugger/PROTOCOL.md)
+- [Captura de la atención, apagado de cabezas y empuje del estado para Gufo](../../../engine/gufo-capture/README.md)
 - [Mover capas y registrar el uso de expertos](../../../engine/gufo-residency/README.md)
 - [Espía de capas](../../../engine/layer-spy/README.md)
 - [Ejemplo: intercambiar una respuesta](../../../examples/answer-swap/README.md)

@@ -55,6 +55,8 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `restaurar` | `t`, o `tudo` para todo | Vuelve a copiar el original desde el archivo |
 | `restauro_referencia` | | Mide dos veces el modelo original con cuatro preguntas fijas y lo guarda como referencia |
 | `restauro_verificar` | | No cambia ningún peso. Devuelve tres resultados separados: `pesos`, `saida` (respuesta del modelo) y `estado` (estado guardado del panel) |
+| `conferir_escrita` | | Compara lo que la última escritura cambió en memoria con lo que se pidió |
+| `direcao_alvos` | `arquivo` | En qué tensores escribiría un archivo de dirección, antes de que lo apliques |
 | `salvar`, `carregar`, `apagar_edicao` | `nome` | Guarda, carga o elimina una edición |
 | `reserva` | `quem`, `oque`, `pid`, `soltar` | Reserva los pesos para un script que edita en varias solicitudes. Se libera si el proceso `pid` termina |
 
@@ -100,6 +102,11 @@ Cada pestaña tiene sus propias rutas, con su nombre delante. `*_estado` devuelv
 | Debugger | `debugger_estado`, `_esperar`, `_rodar`, `_paradas`, `_pausar`, `_comando` |
 | Pestañas Trace | `trace_estado`, `_perguntar`, `_parar`, `_modelos`, `_decidir`, `_comparar`, `_breakpoint`, `_nuvem`, `_toque` y otras |
 | Agent sandbox | `agent_sandbox_*`, `grader_*`, `conhecer_*`, `caminho_*`, `sandbox_*` |
+| Vistas de una respuesta | `layer_tracks_estado`, `edit_timeline_estado`, `edit_timeline_trecho`. Answer grid, Expert board y Word circuit usan las rutas de Trace |
+| Motor de captura | `attention_heads_estado`, `_ler`, `_escanear`, `_medir`, `_desligar`; `creativity_estado`, `_rodar`, `_parar`; `layer_translator_estado`, `_abrir`, `_ler`, `_coletar`, `_treinar`, `_parar`; `circuit_maker_*` |
+| Leer el modelo | `model_inspection_*`, `weight_shapes_*`, `moe_scanner_*`, `tensor_map_*`, `word_set_*`, `coord_tokens_*`, `part_cards_*`, `model_manual_estado`, `retention_map_*`, `layer_twins_*`, `token_experts_*`, `ple_reader_*`, `subject_map_*` |
+| Hacer una edición | `fix_answer_estado`, `_iniciar`, `_parar`, `_abrir`; `diff_repair_estado`, `_comparar`, `_procurar`, `_parar`, `_copiar`, `_desfazer`, `_medir`, `_salvar`, `_casos` |
+| Medir una edición | `damage_map_estado`, `_iniciar`, `_parar`, `_bateria`; `effect_test_*`, `edit_dose_*`, `edit_pair_*`, `edit_bisect_*`, `layer_restore_*`, `family_effect_*` |
 
 Verbos comunes: `criar` crear, `ligar` activar o desactivar, `apagar` eliminar, `testar` probar, `medir` medir, `iniciar` iniciar, `parar` detener.
 
@@ -137,3 +144,4 @@ Un agente conectado de esta forma puede leer tensores, ver qué expertos usa un 
 | `perfil_de_capacidade`, `testar_variantes`, `sinal_de_erro` | Medir el modelo |
 | `diario`, `caderno`, `precedentes`, `placar` | Saber qué se probó ya |
 | `desligar_e_ver`, `pular_camada`, `reduzir_posto`, `confirmar_edicao` | Probar una edición, solo en la jaula |
+| `painel`, `nomes` | Leer lo que muestra una pestaña y encontrar una pestaña, un tensor o una ruta por su nombre. Solo cuando el servidor se ejecuta en la propia máquina del panel |
