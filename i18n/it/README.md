@@ -212,6 +212,7 @@ Brevi testi su cose che abbiamo misurato mentre costruivamo questo strumento. Og
 
 - [Uno sconfinamento di 4 KB quando si scrive nella memoria della GPU tramite /proc/PID/mem](../../findings/03-vram-write-spill.md): su amdgpu, una scrittura che non inizia su un confine di 4 KB può cambiare un altro tensore. Spezzare ogni richiesta su quel confine ha risolto il problema nei nostri test.
 - [Verifica di una modifica dei pesi scelta dal modello stesso](../../findings/04-self-edit-controls.md): la modifica batte 10 direzioni reali non correlate e fallisce in metà delle formulazioni. Una direzione casuale si è rivelata un controllo debole.
+- [Leggere e scrivere una risposta sì/no a profondità diverse](../../findings/08-depth-read-write.md): una sola direzione aggiunta trasforma «No» in «Yes» in 11 coppie su 11 mai viste, a tre profondità, ciascuna con il proprio intervallo di forza; una direzione casuale della stessa grandezza non ne cambia nessuna. Non verificato: se porta il fatto o favorisce soltanto «Yes».
 - [Ruotare neuroni scelti o modificare una direzione: un confronto](../../findings/02-neuron-rotation.md): con i neuroni scelti il modello ha detto il fatto atteso in 24 argomenti su 30, con neuroni casuali in 4, 0 e 1. Rispetto alla direzione il risultato non è conclusivo.
 - [Quanto bene l'indicizzatore dell'attenzione sparsa ordina l'attenzione densa](../../findings/01-indexer-lens.md): i blocchi che sceglie contengono 0.583 della massa di attenzione nel suo stesso layer e 0.506 quattro layer più avanti.
 
