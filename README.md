@@ -215,6 +215,7 @@ Short write-ups of things we measured while building this tool. Each one says wh
 - [Reading and writing a yes/no answer at different depths](findings/08-depth-read-write.md): one added direction turns "No" into "Yes" on 11 of 11 unseen pairs at three depths, each with its own range of force; a random direction of the same size flips none. Not tested: whether it carries the fact or only favours "Yes".
 - [Rotating chosen neurons versus editing one direction](findings/02-neuron-rotation.md): with the chosen neurons the model told 24 of 30 subjects, with random ones 4, 0 and 1. Against the direction the result is inconclusive.
 - [How well the sparse-attention indexer ranks dense attention](findings/01-indexer-lens.md): the blocks it picks hold 0.583 of the attention mass in its own layer and 0.506 four layers ahead.
+- [A curiosity push and a satiety brake](findings/07-curiosity-satiety.md): a negative result on 40 water-jug puzzles. The full circuit delivered 35, the same loop without a push 37, and with a random push 39. The puzzles were too easy to test long searches.
 
 ## Related
 
