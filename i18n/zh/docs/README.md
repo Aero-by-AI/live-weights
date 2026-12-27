@@ -19,6 +19,7 @@
 - [Partial load（部分加载）](partial-load.md)
 - [最小编辑的 16 条规则](minimal-edit-rules.md)
 - [Gufo 的层断点](../../../engine/gufo-debugger/README.md)及[其协议](../../../engine/gufo-debugger/PROTOCOL.md)
+- [Gufo 的注意力捕获、关闭注意力头和状态推动](../../../engine/gufo-capture/README.md)
 - [移动层和记录专家使用情况](../../../engine/gufo-residency/README.md)
 - [层监视器](../../../engine/layer-spy/README.md)
 - [示例：替换一个回答](../../../examples/answer-swap/README.md)

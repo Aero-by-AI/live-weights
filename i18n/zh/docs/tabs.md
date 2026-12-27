@@ -24,6 +24,12 @@
 | [Activation trace](#activation-trace) | 仅在把编辑与原始模型对比时 | 你的编辑会放回去 |
 | [Trace comparison](#trace-comparison) | 不会 | 不会 |
 | [Agent sandbox](#agent-sandbox) | 测试期间 | 不会 |
+| [Attention heads](#查看一个回答)、[Layer translator](#查看一个回答)、[Creativity](#查看一个回答)、[Make a circuit](#查看一个回答) | 不会，它们使用模型的第二份副本 | 不会 |
+| [Answer grid](#查看一个回答)、[Expert board](#查看一个回答)、[Word circuit](#查看一个回答)、[Subjects](#解读模型) | 不会 | 不会 |
+| [读取文件的标签页](#解读模型) | 不会 | 不会 |
+| [Fix an answer](#进行编辑) | 搜索期间 | 仅当你加载它保存的编辑时 |
+| [Compare and repair](#进行编辑) | 复制时 | 会，直到你撤销 |
+| [Damage map](#测量编辑)、[Effect test](#测量编辑)、[Edit strength](#测量编辑)、[Two edits together](#测量编辑)、[Tensors behind the effect](#测量编辑)、[Restore by layer](#测量编辑) | 测量期间 | 不会 |
 
 并非所有标签页都在 Qwen4 上运行过：Targeted answer edit、Steering directions、State map、Validation、Expert pruning、Edit presets、Persistent edits、Partial load 和 Agent sandbox 是在早期模型上开发和测量的。见[局限](../README.md#局限)。
 
@@ -175,3 +181,55 @@
 5. **Confirm on sealed set** 对一个编辑给出最终结论。
 
 你也可以用 **Triage** 测试自己的编辑，或运行盲搜。**Try to break out of the cage** 检查你的机器上的隔离是否有效。目前还没有编辑通过封存测试。
+
+## 查看一个回答
+
+你在面板顶部写的问题由这些标签页共用。
+
+- **Answer grid：** 回答网格。每一列是回答中的一个词，每一行是一层。颜色表示最终输出的那个词的概率。
+- **Expert board：** 专家面板。逐层显示每个词激活的专家。点击一个专家，可以看到它还在哪些词上工作过。
+- **Word circuit：** 单词回路。对某一个词，显示哪些层推动了它，哪些层推动了第二选项。
+- **Attention heads：** 注意力头。写一个句子，点击 **Scan**。选一个头查看它读取什么，然后测量没有它时的回答。它的数值只有与同一层的其他头相比才有意义，那些头也会一并测量。
+- **Layer translator：** 逐层翻译器。先在 **Prepare** 卡片中训练一次翻译器，然后写一个句子，查看每一层指向的下一个词。
+- **Creativity：** 创造力。模型解一道水壶倒水题，一次有推动，一次没有；推动会随着它得到满足而减弱。
+- **Make a circuit：** 制作回路。选择起驱动、刹车和伴随作用的情绪，以及每个事件带来什么。运行之前，图表就会显示这个循环能持续多久。现成的配方是葡萄牙语的。
+
+后四个标签页使用[捕获引擎](../../../engine/gufo-capture/README.md)上的模型第二份副本。
+
+## 解读模型
+
+- **Subjects：** 主题。哪些专家处理哪个主题。模型要写 300 段短文，所以会忙碌约 44 分钟。
+- **Layer tracks：** 层轨道。你已有的测量结果，每层一条轨道。
+- **Twin layers：** 孪生层。相邻层中相互对应的专家。
+- **Weight shapes：** 权重形状。每个张量显示为一团点云。整个模型的地图由 `cli.py weight_shapes_calcular` 绘制。
+- **MoE scanner：** MoE 扫描器。扫描文件中的每个专家，并指出异常的专家。
+- **Tensor map：** 张量地图。哪些可以编辑，哪些已被编辑，以及其余的为什么不能编辑。**Check against the file** 会比较字节。
+- **Model inspection：** 模型检查。任意 GGUF 的词表、元数据和张量，以及两个 GGUF 之间的差异。
+- **Model manual：** 模型手册。一个 token 穿过模型的路径，按引擎计算的顺序排列。
+- **Part cards：** 部件卡片。每类张量的作用。由模型撰写的卡片在你批准之前一直是草稿。
+- **Trail map：** 痕迹地图。每个状态头倾向于记住多久，仅根据权重得出。这是一种倾向，不是测量出的时长。
+- **Word set：** 词组。一组词对模型来说是否构成一个主题。
+- **Coordinates and words：** 坐标与词。状态的每个坐标代表哪些词。只有胜过随机抽取的才算数。
+- **Extra input (PLE)：** 额外输入。在带有额外输入表的模型上，这张表给一个词带来什么。
+- **Words and experts：** 词与专家。从一个词找到它的专家，也可以反过来查。请先运行 MoE scanner。
+
+除 Subjects 和 Tensor map 之外，这些标签页都读取磁盘上的文件，不触碰运行中的模型。
+
+## 进行编辑
+
+- **Fix an answer：** 修正一个回答。写下模型答错的问题和正确答案、同一问题的其他问法，以及哪些方面不能变差。它会搜索、缩小并测试编辑，然后保存。如果没有任何编辑通过，它会说明原因。模型中不会留下任何生效的编辑。
+- **Compare and repair：** 比较与修复。选择好的文件和被修改过的文件。比较时只读取磁盘。然后把你想要的张量复制到已加载的模型中，进行测量，如果没有帮助就撤销。
+
+## 测量编辑
+
+这里的每个标签页都从原始权重开始，结束时再把它们放回去。
+
+- **Damage map：** 损伤地图。每次破坏一个张量，并提出一组问题。它显示模型在哪里会坏掉，以及你的快速测试能否发现。**Stop** 和 **Continue** 会保留已经测量的结果。
+- **Effect test：** 效果测试。按比例缩放最多 6 个张量，与随机选取的同类张量比较，并找出你的引擎会响应哪些类型的张量。
+- **Edit strength：** 编辑强度。能达到目的的最小强度。一半问题用来选出它，另一半用来确认它。
+- **Two edits together：** 两个编辑同时生效。先分别单独测试，再按两种顺序同时测试。
+- **Tensors behind the effect：** 效果背后的张量。反复关闭编辑的一半，直到只剩下产生效果所必需的部分。它还可以缩短失败案例的问题。
+- **Restore by layer：** 逐层还原。在编辑生效的情况下，每次把一层的状态恢复为原始状态，查看效果经过哪里。只测量回答的第一个词，并且需要 [Debugger 的引擎](../../../engine/gufo-debugger/README.md)。
+- **Timeline：** 时间线。按顺序列出对权重的每一次写入。
+
+**哪些已在真实模型上运行过，** 见[现状](../README.md#现状)。

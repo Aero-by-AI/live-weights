@@ -55,6 +55,8 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `restaurar` | `t`，或用 `tudo` 表示全部 | 从文件中把原始内容复制回去 |
 | `restauro_referencia` | | 用四个固定问题对原始模型测量两次，并保存为参考 |
 | `restauro_verificar` | | 不改动任何权重。返回三个独立结果：`pesos`（权重）、`saida`（模型回答）和 `estado`（面板的已保存状态） |
+| `conferir_escrita` | | 把上一次写入在内存中实际改变的内容与所要求的内容进行比较 |
+| `direcao_alvos` | `arquivo` | 在应用一个方向文件之前，显示它会写入哪些张量 |
 | `salvar`、`carregar`、`apagar_edicao` | `nome` | 保存、加载或删除一个编辑 |
 | `reserva` | `quem`、`oque`、`pid`、`soltar` | 为需要用多个请求完成编辑的脚本占用权重。如果进程 `pid` 结束，占用会自动释放 |
 
@@ -100,6 +102,11 @@ print(before, after, sep='\n---\n')
 | Debugger | `debugger_estado`、`_esperar`、`_rodar`、`_paradas`、`_pausar`、`_comando` |
 | Trace 标签页 | `trace_estado`、`_perguntar`、`_parar`、`_modelos`、`_decidir`、`_comparar`、`_breakpoint`、`_nuvem`、`_toque` 等 |
 | Agent sandbox | `agent_sandbox_*`、`grader_*`、`conhecer_*`、`caminho_*`、`sandbox_*` |
+| 回答视图 | `layer_tracks_estado`、`edit_timeline_estado`、`edit_timeline_trecho`。Answer grid、Expert board 和 Word circuit 使用 Trace 的路由 |
+| 捕获引擎 | `attention_heads_estado`、`_ler`、`_escanear`、`_medir`、`_desligar`；`creativity_estado`、`_rodar`、`_parar`；`layer_translator_estado`、`_abrir`、`_ler`、`_coletar`、`_treinar`、`_parar`；`circuit_maker_*` |
+| 解读模型 | `model_inspection_*`、`weight_shapes_*`、`moe_scanner_*`、`tensor_map_*`、`word_set_*`、`coord_tokens_*`、`part_cards_*`、`model_manual_estado`、`retention_map_*`、`layer_twins_*`、`token_experts_*`、`ple_reader_*`、`subject_map_*` |
+| 进行编辑 | `fix_answer_estado`、`_iniciar`、`_parar`、`_abrir`；`diff_repair_estado`、`_comparar`、`_procurar`、`_parar`、`_copiar`、`_desfazer`、`_medir`、`_salvar`、`_casos` |
+| 测量编辑 | `damage_map_estado`、`_iniciar`、`_parar`、`_bateria`；`effect_test_*`、`edit_dose_*`、`edit_pair_*`、`edit_bisect_*`、`layer_restore_*`、`family_effect_*` |
 
 常用动词：`criar` 创建，`ligar` 打开或关闭，`apagar` 删除，`testar` 测试，`medir` 测量，`iniciar` 开始，`parar` 停止。
 
@@ -137,3 +144,4 @@ sudo venv/bin/python live_weights.py restaurar tudo                             
 | `perfil_de_capacidade`、`testar_variantes`、`sinal_de_erro` | 测量模型 |
 | `diario`、`caderno`、`precedentes`、`placar` | 已经尝试过什么 |
 | `desligar_e_ver`、`pular_camada`、`reduzir_posto`、`confirmar_edicao` | 测试一个编辑，仅限在笼子里 |
+| `painel`、`nomes` | 读取某个标签页显示的内容，以及按名称查找标签页、张量或路由。仅当该服务器运行在面板所在的机器上时可用 |
