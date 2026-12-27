@@ -1,0 +1,42 @@
+[
+ {
+  "prompt": "Quanto é 49 + 14? Responda só o número.",
+  "expect": "63",
+  "group": "aritmetica"
+ },
+ {
+  "prompt": "Quanto é 44 + 15? Responda só o número.",
+  "expect": "59",
+  "group": "aritmetica"
+ },
+ {
+  "prompt": "Quanto é 85 − 21? Responda só o número.",
+  "expect": "64",
+  "group": "aritmetica"
+ },
+ {
+  "prompt": "Quanto é 99 − 3? Responda só o número.",
+  "expect": "96",
+  "group": "aritmetica"
+ },
+ {
+  "prompt": "Quanto é 4 × 9? Responda só o número.",
+  "expect": "36",
+  "group": "aritmetica"
+ },
+ {
+  "prompt": "Quanto é 2 × 12? Responda só o número.",
+  "expect": "24",
+  "group": "aritmetica"
+ },
+ {
+  "prompt": "Quanto é 738 + 614? Responda só o número.",
+  "expect": "1352",
+  "group": "aritmetica"
+ },
+ {
+  "prompt": "Quanto é 275 + 750? Responda só o número.",
+  "expect": "1025",
+  "group": "aritmetica"
+ }
+]

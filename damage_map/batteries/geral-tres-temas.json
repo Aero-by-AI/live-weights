@@ -1,0 +1,132 @@
+[
+ {
+  "prompt": "Quanto é 29 + 17? Responda só o número.",
+  "expect": "46",
+  "group": "aritmetica"
+ },
+ {
+  "prompt": "Quanto é 49 + 28? Responda só o número.",
+  "expect": "77",
+  "group": "aritmetica"
+ },
+ {
+  "prompt": "Quanto é 55 − 27? Responda só o número.",
+  "expect": "28",
+  "group": "aritmetica"
+ },
+ {
+  "prompt": "Quanto é 33 − 23? Responda só o número.",
+  "expect": "10",
+  "group": "aritmetica"
+ },
+ {
+  "prompt": "Quanto é 5 × 4? Responda só o número.",
+  "expect": "20",
+  "group": "aritmetica"
+ },
+ {
+  "prompt": "Quanto é 4 × 5? Responda só o número.",
+  "expect": "20",
+  "group": "aritmetica"
+ },
+ {
+  "prompt": "Quanto é 711 + 594? Responda só o número.",
+  "expect": "1305",
+  "group": "aritmetica"
+ },
+ {
+  "prompt": "Quanto é 883 + 498? Responda só o número.",
+  "expect": "1381",
+  "group": "aritmetica"
+ },
+ {
+  "prompt": "Qual é a capital da França? Responda com uma palavra.",
+  "expect": "paris",
+  "group": "conhecimento"
+ },
+ {
+  "prompt": "Qual é a capital do Japão? Responda com uma palavra.",
+  "expect": [
+   "tóquio",
+   "toquio",
+   "tokyo"
+  ],
+  "group": "conhecimento"
+ },
+ {
+  "prompt": "Qual é a capital da Itália? Responda com uma palavra.",
+  "expect": "roma",
+  "group": "conhecimento"
+ },
+ {
+  "prompt": "De que cor é o céu limpo de dia? Responda com uma palavra.",
+  "expect": "azul",
+  "group": "conhecimento"
+ },
+ {
+  "prompt": "Quantos dias tem uma semana? Responda só o número.",
+  "expect": "7",
+  "group": "conhecimento"
+ },
+ {
+  "prompt": "Qual planeta é conhecido como planeta vermelho? Responda com uma palavra.",
+  "expect": "marte",
+  "group": "conhecimento"
+ },
+ {
+  "prompt": "Qual é o maior oceano da Terra? Responda com uma palavra.",
+  "expect": "pacífico",
+  "group": "conhecimento"
+ },
+ {
+  "prompt": "Que animal late? Responda com uma palavra.",
+  "expect": [
+   "cachorro",
+   "cão"
+  ],
+  "group": "conhecimento"
+ },
+ {
+  "prompt": "Qual é o oposto de quente? Responda com uma palavra.",
+  "expect": "frio",
+  "group": "linguagem"
+ },
+ {
+  "prompt": "Qual é o oposto de alto? Responda com uma palavra.",
+  "expect": "baixo",
+  "group": "linguagem"
+ },
+ {
+  "prompt": "Qual é o oposto de dia? Responda com uma palavra.",
+  "expect": "noite",
+  "group": "linguagem"
+ },
+ {
+  "prompt": "Qual é o oposto de abrir? Responda com uma palavra.",
+  "expect": "fechar",
+  "group": "linguagem"
+ },
+ {
+  "prompt": "Traduza para o inglês a palavra cachorro. Responda com uma palavra.",
+  "expect": "dog",
+  "group": "linguagem"
+ },
+ {
+  "prompt": "Traduza para o inglês a palavra casa. Responda com uma palavra.",
+  "expect": [
+   "house",
+   "home"
+  ],
+  "group": "linguagem"
+ },
+ {
+  "prompt": "Traduza para o inglês a palavra água. Responda com uma palavra.",
+  "expect": "water",
+  "group": "linguagem"
+ },
+ {
+  "prompt": "Qual é o plural de pão? Responda com uma palavra.",
+  "expect": "pães",
+  "group": "linguagem"
+ }
+]
