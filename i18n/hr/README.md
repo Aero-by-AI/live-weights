@@ -120,6 +120,19 @@ Svaki je alat kartica istog panela.
 | **Activation trace** | Trag aktivacije: postavite pitanje i pratite svaku riječ kroz slojeve: što bi model rekao da ondje stane, koje je eksperte koristio, što je odlučilo o riječi. Kad je izmjena uključena, usporedite s izvornikom. |
 | **Trace comparison** | Usporedba tragova: iste putanje nacrtane preko tenzora svakog sloja. |
 | **Agent sandbox** | Sandbox za agenta: pustite model da kao agent proučava i mijenja vlastite težine, bez mreže i bez pristupa vašim datotekama. |
+| **Answer grid**, **Expert board**, **Word circuit** | Jedan odgovor viđen na tri načina: vjerojatnost svake riječi u svakom sloju, eksperti koji su se aktivirali i slojevi koji su gurali prema riječi koja je izašla. |
+| **Attention heads** | Pregledajte rečenicu, vidite što gleda svaka glava pažnje, a zatim jednu isključite i pročitajte kako se odgovor mijenja. Potreban je [engine za snimanje](../../engine/gufo-capture). |
+| **Layer translator** | Pretvorite stanje svakog sloja u sljedeću riječ na koju već upućuje. Potreban je engine za snimanje. |
+| **Creativity**, **Make a circuit** | Ugurajte osjećaj u stanje dok model rješava zagonetku ili osmislite vlastitu petlju osjećaja. Objema je potreban engine za snimanje. |
+| **Subjects**, **Layer tracks**, **Twin layers** | Koji eksperti rade na kojoj temi, što se ističe u svakom sloju i koji se eksperti podudaraju u susjednim slojevima. |
+| **Weight shapes**, **MoE scanner**, **Tensor map** | Težine kao oblaci točaka, svi eksperti na jedan pogled te što se može, a što ne može mijenjati. |
+| **Model inspection**, **Model manual**, **Part cards** | Sve što GGUF govori o modelu, kako token prolazi kroz njega i što radi svaka vrsta dijela. |
+| **Trail map**, **Word set**, **Coordinates and words**, **Extra input (PLE)**, **Words and experts** | Što same težine govore o pamćenju, riječima i ekspertima. Ove kartice čitaju datoteku, a ne model koji radi. |
+| **Fix an answer** | Od pogrešnog odgovora do male, ispitane i spremljene izmjene, ili do razloga zašto to nije bilo moguće. |
+| **Compare and repair** | Usporedite dvije datoteke istog modela, tenzor po tenzor, i kopirajte iz ispravne u učitani model. |
+| **Damage map** | Oštećujte jedan po jedan tenzor, uvijek ga vraćajući, da vidite što se pokvari i bi li vaš brzi test to primijetio. |
+| **Effect test**, **Edit strength**, **Two edits together**, **Tensors behind the effect**, **Restore by layer** | Izmjerite jednu izmjenu: ima li učinak, koliko jaka treba biti, sukobljava li se s nekom drugom te koji je tenzori i slojevi nose. |
+| **Timeline** | Svaki upis u težine, redom. |
 
 Kartica Agent sandbox čini ovo ispitnim okruženjem za **rekurzivno samopoboljšanje**. Model predlaže izmjenu samoga sebe i predviđa rezultat; izmjena se primjenjuje, mjeri i sprema za sljedeći pokušaj. O tome je li se išta poboljšalo odlučuje običan kod. Model nikad ne ocjenjuje sam sebe.
 
@@ -128,6 +141,7 @@ Kartica Agent sandbox čini ovo ispitnim okruženjem za **rekurzivno samopobolj�
 - **Jedan model, jedno računalo.** Radimo na modelu Qwen4-35B-A3B (Q8_0) s Gufom 0.42. Uređivač doseže 412 od njegova 882 tenzora.
 - **Dosad korišteno na modelu Qwen4:** Weight editor, Pulse, obje kartice Trace, Outlier scan i Tensor names te Debugger na skraćenoj kopiji.
 - **Još nije pokrenuto na modelu Qwen4:** Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load i Agent sandbox. Izrađeni su i izmjereni na ranijem modelu, Qwen3.8-Flash-Next (48 slojeva, 512 eksperata po sloju).
+- **30 kartica dodanih 27. prosinca 2026.:** Attention heads, Damage map i mjerenja iza kartice Layer translator pokrenuti su na cijelom modelu Qwen4. Model inspection, Coordinates and words, Twin layers i Trail map pokrenuti su na njegovoj datoteci. Compare and repair popravio je model od 4B na CPU poslužitelju, a ne na GPU-u. Fix an answer, Effect test, Edit strength, Two edits together, Tensors behind the effect, Restore by layer, Creativity i Make a circuit dosad su radili samo sa simuliranim modelima. Ova je javna kopija prošla svoje testove na simuliranim modelima; na stvarnom je nismo pokrenuli.
 - **Nijedna izmjena još nije donijela poboljšanje koje je izdržalo zapečaćeni test.** Ono što danas radi jest pogled u unutrašnjost modela dok radi, njegovo mijenjanje i trenutačno isprobavanje ideje.
 - **Također s ranijeg modela:** mjerenja u [`examples/answer-swap`](../../examples/answer-swap) i u [`engine/gufo-residency`](../../engine/gufo-residency).
 
@@ -179,6 +193,10 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | `PESOS_GGML` | (ništa) | Putanja do `libggml-base.so`; može se staviti i u `lib/` |
 | `PESOS_SKILL` | `skill/SKILL.md` | Datoteka skilla koja se kopira u sandbox |
 | `PESOS_AGENTE` | `claude` u PATH-u | Program agenta koji se pokreće u sandboxu |
+| `PESOS_MODELS` | `~/models` | Mape s vašim GGUF datotekama, odvojene znakom `:` |
+| `PESOS_ENGINE_SOURCES` | (ništa) | Mape s izvornim kodom enginea, odvojene znakom `:`. Part cards ondje traži redak koji koristi neki tenzor |
+| `PESOS_FEELINGS` | `circuit_maker/states` | Mapa sa snimljenim stanjima iz kojih Make a circuit gradi svoje smjerove. Nisu u repozitoriju |
+| `PESOS_CAPTURE_ENGINE`, `PESOS_CAPTURE_MODEL` i druge | (ništa) | Engine za snimanje: pogledajte [njegov README](../../engine/gufo-capture/README.md#tell-the-panel-where-it-is) |
 
 Pri prvom pokretanju poslužitelj stvara vlasnički ključ u `/etc/pesos-vivo/pesos-dono.chave`, koji može čitati samo root. Traže ga rute koje ostavljaju izmjenu uključenom. [`deploy/live-weights.service`](../../deploy/live-weights.service) primjer je jedinice za systemd.
 </details>
@@ -205,6 +223,9 @@ Pri prvom pokretanju poslužitelj stvara vlasnički ključ u `/etc/pesos-vivo/pe
 - **Kartice Trace čitaju isti engine kao Pulse:** Gufo 0.42.0 s modelom Qwen4-35B-A3B; sve se ostalo odbija. Engine nema zakrpu, pa se svaki korak ponavlja dok se ne uhvate svi slojevi: sporije je od običnog odgovora (16 dijelova teksta trajalo je u našem pokretanju oko 5 s). Riječ koju model smatra vrlo malo vjerojatnom može ostati nepročitana, a stranica to i kaže.
 - **Dio koda za Trace u ovoj je kopiji radio samo sa simuliranim modelom:** "Compare with the original", točka prekida na ekspertima i gumb "See what decided" prolaze svoje testove, ali nisu pokrenuti na stvarnom modelu. Čitanje putanje i njezino crtanje preko tenzora jesu.
 - **Portugalski u kodu.** Panel, komentari i poruke na engleskom su; identifikatori i pitanja koja se šalju modelu na portugalskom su.
+- **Četiri kartice traže engine za snimanje:** Attention heads, Layer translator, Creativity i Make a circuit. To je druga kopija modela Qwen4 na Gufu 0.42.0, izgrađena sa zakrpom iz [`engine/gufo-capture`](../../engine/gufo-capture), i zauzima oko 38 GB memorije GPU-a. Poticaj u kartici Creativity traži i vaš vlastiti smjer u `creativity/push.npy`.
+- **Restore by layer traži engine kartice Debugger** i odbija se pokrenuti na bilo kojem drugom.
+- **Novije su kartice u kodu napisane na portugalskom,** a na engleskom se prikazuju pomoću rječnika na vrhu datoteke `bindings.js`. Rečenica koja u njemu nedostaje prikazuje se na portugalskom.
 
 ## Tehnički nalazi
 
