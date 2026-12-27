@@ -65,6 +65,8 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `copiar` | `t`، `bloco_o`، `destino`، `bloco_d` | ينسخ كتلة |
 | `desfazer` | | يتراجع عن العملية الأخيرة |
 | `restaurar` | `t`، أو `tudo` لكل شيء | ينسخ الأصل من الملف إلى مكانه |
+| `restauro_referencia` | | يقيس النموذج الأصلي مرتين بأربعة أسئلة ثابتة ويحفظ ذلك مرجعًا |
+| `restauro_verificar` | | لا يغيّر أي وزن. يعيد ثلاث نتائج منفصلة: `pesos` (الأوزان) و`saida` (إجابة النموذج) و`estado` (الحالة المحفوظة للوحة) |
 | `salvar`، `carregar`، `apagar_edicao` | `nome` | يحفظ تعديلًا أو يحمّله أو يحذفه |
 | `reserva` | `quem`، `oque`، `pid`، `soltar` | يحجز الأوزان لسكربت يعدّل في عدة طلبات. ويُلغى الحجز إذا انتهت العملية `pid` |
 
