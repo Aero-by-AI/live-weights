@@ -171,6 +171,9 @@ class Testes(unittest.TestCase):
         self.assertAlmostEqual(lo,-hi)
         self.assertGreater(measurements.intervalo(0,0,15)[1],10)
         self.assertLess(measurements.intervalo(30,2,120)[1],0)
+        lo, hi = measurements.intervalo(275,275,1100)        # large battery: the integer tail used to overflow
+        self.assertAlmostEqual(lo,-hi)
+        self.assertTrue(4 < hi < 7)
 
     @unittest.skipUnless((Path(__file__).resolve().parents[1]/'dossie.txt').exists(), 'dossie.txt is not part of this repository')
     def test_nomes(self):

@@ -534,12 +534,26 @@ def checar_editavel(t, ini, n):
     return e, b
 
 
+def conferir_saida(s, nome, tipo, novo, saida, gravou):
+    """The numbers the model will read from the output bytes. Stops BEFORE the write if any is not a number:
+    the math can give infinity or NaN, and the tensor type may not hold the value (F16 above 65504 becomes infinity).
+    gravou = this operation already wrote to this tensor: the edited mark stays, so that restore can reach it."""
+    lido = para_numeros(tipo, saida) if np.all(np.isfinite(novo)) else None
+    if lido is None or not np.all(np.isfinite(lido)):
+        if gravou:
+            s.est['editados'].setdefault(nome, []).append(time.strftime('%d/%m %H:%M:%S ') + 'edit stopped midway: value that is not a number')
+            s.salvar()
+        fim(f'{nome}: the value is not a number or does not fit the tensor type {tipo} (it would become infinity); '
+            + ('the edit stopped midway, restore the tensor.' if gravou else 'nothing was written.'))
+    return lido
+
+
 def percorrer(s, nome, linha, bloco, funcao=None):
     """Reads the range in chunks; if funcao is given, writes funcao(numbers) back. Returns statistics."""
     t, end = s.tensor(nome)
     ini, n = faixa(t, linha, bloco)
     e, b = checar_editavel(t, ini, n)
-    mudados, primeiro = 0, None
+    mudados, primeiro, gravou = 0, None, False
     for p in range(ini, ini + n, PEDACO):
         q = min(PEDACO, ini + n - p)
         pos, tam = p // e * b, q // e * b
@@ -548,11 +562,14 @@ def percorrer(s, nome, linha, bloco, funcao=None):
         if primeiro is None:
             primeiro = x
         if funcao is not None:
-            novo = funcao(x.copy()).astype(np.float32)
-            saida = para_bytes(t['tipo'], novo, x, bruto)
+            with np.errstate(over='ignore', invalid='ignore'):
+                novo = np.asarray(funcao(x.copy())).astype(np.float32)
+                saida = para_bytes(t['tipo'], novo, x, bruto)
             if saida != bruto:
+                lido = conferir_saida(s, nome, t['tipo'], novo, saida, gravou)
                 s.mem.gravar(end + pos, saida)
-                mudados += int((novo != x).sum())
+                gravou = True
+                mudados += int((lido != x).sum())    # counts what was stored, not what was asked for (the type rounds)
     return t, primeiro, mudados
 
 
@@ -584,7 +601,7 @@ def editar_indices(s, nome, idx, funcao):
     t, end = s.tensor(nome)
     e, b = checar_editavel(t, 0, t['n'])
     idx = np.asarray(idx, dtype=np.int64)
-    mudados = 0
+    mudados, gravou = 0, False
     for p in range(0, t['n'], PEDACO):
         q = min(PEDACO, t['n'] - p)
         sel = idx[(idx >= p) & (idx < p + q)] - p
@@ -594,11 +611,15 @@ def editar_indices(s, nome, idx, funcao):
         bruto = s.mem.ler(end + pos, tam)
         x = para_numeros(t['tipo'], bruto)
         novo = x.copy()
-        novo[sel] = funcao(x[sel])
-        saida = para_bytes(t['tipo'], novo.astype(np.float32), x, bruto)
+        with np.errstate(over='ignore', invalid='ignore'):
+            novo[sel] = funcao(x[sel])
+            novo = novo.astype(np.float32)
+            saida = para_bytes(t['tipo'], novo, x, bruto)
         if saida != bruto:
+            lido = conferir_saida(s, nome, t['tipo'], novo, saida, gravou)
             s.mem.gravar(end + pos, saida)
-            mudados += int((novo != x).sum())
+            gravou = True
+            mudados += int((lido != x).sum())        # counts what was stored, not what was asked for (the type rounds)
     return mudados
 
 
@@ -658,12 +679,26 @@ def localizar_pequenos(s, progresso=None):
     return achados, len(faltam), len(faltam) - len(unicos)
 
 
-def restaurar(s, nome):
+def copiar_do_disco(s, nome):
+    """Copies the whole tensor from the file to memory. Checks the file size before the first write and requires
+    every chunk in full; if something is missing it stops with an error and the caller does NOT clear the edited mark."""
     t, end = s.tensor(nome)
     with open(t['arq'], 'rb') as f:
+        tem = f.seek(0, 2) - t['pos']
+        if tem < t['bytes']:
+            fim(f'{nome}: the model file only has {max(tem, 0)} of the {t["bytes"]} bytes of this tensor; nothing was restored.')
         f.seek(t['pos'])
         for p in range(0, t['bytes'], 64 << 20):
-            s.mem.gravar(end + p, f.read(min(64 << 20, t['bytes'] - p)))
+            n = min(64 << 20, t['bytes'] - p)
+            d = f.read(n)
+            if len(d) != n:
+                fim(f'{nome}: the file read came short ({p + len(d)} of {t["bytes"]} bytes); '
+                    + ('incomplete restore, the tensor stays marked as edited.' if p else 'nothing was restored.'))
+            s.mem.gravar(end + p, d)
+
+
+def restaurar(s, nome):
+    copiar_do_disco(s, nome)
     s.est['editados'].pop(nome, None)
     s.salvar()
 
@@ -759,11 +794,7 @@ def cmd_restaurar(a):
     s = Sessao(a.pid, escrever=True)
     nomes = list(s.est['editados']) if a.tensor == 'tudo' else [a.tensor]
     for n in nomes:
-        t, end = s.tensor(n)
-        with open(t['arq'], 'rb') as f:
-            f.seek(t['pos'])
-            for p in range(0, t['bytes'], 64 << 20):
-                s.mem.gravar(end + p, f.read(min(64 << 20, t['bytes'] - p)))
+        copiar_do_disco(s, n)
         resto = difere(s, n)
         s.est['editados'].pop(n, None)
         s.salvar()
@@ -777,7 +808,27 @@ def aplicar_direcao(s, r, forca, alvos, quieto=False):
     Always starts from the ORIGINAL bytes on disk, so repeating with another strength does not accumulate.
     r with several rows = several directions together on the same matrix (made orthonormal first, so a shared part does not count twice); forca can be one per direction."""
     varias = np.ndim(r) == 2
-    r = (np.linalg.qr(np.asarray(r, np.float64).T)[0].T if varias else r / np.linalg.norm(r)).astype(np.float32)
+    r0 = np.asarray(r)                           # as given: a single direction is normalized in its own type
+    r = np.asarray(r, np.float64)                # everything is checked here, before the first write
+    if not np.all(np.isfinite(r)):
+        fim('The direction has a value that is not a number (NaN or infinity). Nothing was written.')
+    if not np.all(np.isfinite(np.asarray(forca, np.float64))):
+        fim('The strength has a value that is not a number (NaN or infinity). Nothing was written.')
+    if varias:
+        if np.size(forca) not in (1, len(r)):
+            fim(f'{len(r)} directions and {np.size(forca)} strengths: give one strength, or one per direction. Nothing was written.')
+        if not np.all(np.linalg.norm(r, axis=1) > 0):
+            fim('One of the directions is null. Nothing was written.')
+        forca = float(np.ravel(forca)[0]) if np.size(forca) == 1 else np.ravel(forca)
+        r = np.linalg.qr(r.T)[0].T.astype(np.float32)
+    else:
+        if np.size(forca) != 1:
+            fim(f'A single direction takes one strength, {np.size(forca)} were given. Nothing was written.')
+        forca = float(np.ravel(forca)[0])
+        n = np.linalg.norm(r0)
+        if not n:
+            fim('The direction is null. Nothing was written.')
+        r = (r0 / n).astype(np.float32)
     feitos, sobrou = 0, []
     for nome in sorted(s.ende):
         t = s.tensores[nome]
@@ -790,16 +841,28 @@ def aplicar_direcao(s, r, forca, alvos, quieto=False):
         W = x.reshape(t['dims'][1], t['dims'][0])
         proj = r @ W
         novo = (W - (r.T @ (np.reshape(forca, (-1, 1)) * proj) if varias else forca * np.outer(r, proj))).astype(np.float32).ravel()
-        saida = para_bytes(t['tipo'], novo, x, bruto)
+        with np.errstate(over='ignore'):
+            saida = para_bytes(t['tipo'], novo, x, bruto)
+        lido = para_numeros(t['tipo'], saida) if np.all(np.isfinite(novo)) else None    # what the model will really read
+        if lido is None or not np.all(np.isfinite(lido)):                               # e.g. F16 above 65504 becomes infinity
+            s.salvar()                           # the earlier tensors were written and stay in the record
+            fim(f'{nome}: the value is not a number or does not fit the tensor type {t["tipo"]} (it would become infinity); '
+                f'this tensor was not written ({feitos} already written before it).')
         s.mem.gravar(s.ende[nome], saida)
-        depois = r @ para_numeros(t['tipo'], saida).reshape(W.shape)
+        depois = r @ lido.reshape(W.shape)
         sobrou.append(float(np.linalg.norm(depois) / max(np.linalg.norm(proj), 1e-12)))
         s.est['editados'].setdefault(nome, []).append(time.strftime('%d/%m %H:%M:%S ') + f'direction strength {forca}')
         feitos += 1
     s.salvar()
     if not quieto:
-        print(f'{feitos} tensors edited (strength {forca}); component along the direction is now '
-              f'{np.mean(sobrou) * 100:.1f}% of the original (expected {abs(1 - forca) * 100:.1f}%)')
+        fs = np.ravel(forca)
+        ficou = f'{np.mean(sobrou) * 100:.1f}%' if sobrou else 'not measured'
+        if len(fs) == 1:
+            espera = f'expected {abs(1 - fs[0]) * 100:.1f}%'
+        else:
+            espera = 'expected per direction: ' + ', '.join(f'{abs(1 - f) * 100:.1f}%' for f in fs)
+        print(f'{feitos} tensors edited (strength {", ".join(f"{f:g}" for f in fs)}); '
+              f'component along the direction is now {ficou} of the original ({espera})')
     return feitos, sobrou
 
 
@@ -875,13 +938,16 @@ def intervalo(perdas, ganhos, n):
     """Conservative bounds for gain minus loss, in percentage points.
     Two exact 95% binomial intervals, joint coverage of at least 90%.
     """
+    lc = [math.lgamma(n+1) - math.lgamma(i+1) - math.lgamma(n-i+1) for i in range(n+1)]   # log of comb(n, i): as an integer it overflows with a large n
+
     def inferior(k):
         if not k:
             return 0.
         a, b = 0., 1.
         for _ in range(45):
             p = (a + b) / 2
-            cauda = sum(math.comb(n, i)*p**i*(1-p)**(n-i) for i in range(k, n+1))
+            lp, lq = math.log(p), math.log1p(-p)
+            cauda = math.fsum(math.exp(lc[i] + i*lp + (n-i)*lq) for i in range(k, n+1))
             if cauda < .025:
                 a = p
             else:
@@ -1268,9 +1334,18 @@ def devolver(s, aba, nome, so=None, menos=(), solta=True):
     if solta and not resto and len(livro(s)[nome]) == 1:             # last owner leaving: check the whole tensor against disk
         return posse_restaurar(s, nome)
     t, end = s.tensor(nome)
-    for a, b in em_bytes(s, nome, diferentes(s, nome, fora)):
+    volta = em_bytes(s, nome, diferentes(s, nome, fora))
+    tem = os.path.getsize(t['arq']) - t['pos']                       # checks the file before the first write
+    if volta and tem < volta[-1][1]:
+        fim(f'{nome}: the model file only has {max(tem, 0)} of the {volta[-1][1]} bytes this give-back needs; '
+            'nothing was given back and the ownership stays.')
+    for a, b in volta:
         for q in range(a, b, 64 << 20):
-            s.mem.gravar(end + q, amostra_disco(t, q, min(64 << 20, b - q)))
+            n = min(64 << 20, b - q)
+            d = amostra_disco(t, q, n)
+            if len(d) != n:                                          # short read: stops before writing the chunk; ownership only leaves at the end
+                fim(f'{nome}: the file read came short ({len(d)} of {n} bytes); incomplete give-back, the ownership stays.')
+            s.mem.gravar(end + q, d)
     if solta:
         _guarda(s, nome, aba, resto)
 
