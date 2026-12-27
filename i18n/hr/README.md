@@ -215,6 +215,7 @@ Kratki zapisi o onome što smo izmjerili dok smo izrađivali ovaj alat. Svaki na
 - [Čitanje i pisanje odgovora da/ne na različitim dubinama](../../findings/08-depth-read-write.md): jedan dodani smjer pretvara „No” u „Yes” u 11 od 11 neviđenih parova na tri dubine, svaka sa svojim rasponom jačine; nasumični smjer iste veličine ne mijenja nijedan. Nije ispitano: nosi li činjenicu ili samo pogoduje odgovoru „Yes”.
 - [Rotiranje odabranih neurona u usporedbi s izmjenom jednog smjera](../../findings/02-neuron-rotation.md): s odabranim neuronima model je naveo očekivanu činjenicu u 24 od 30 tema, a s nasumičnima u 4, 0 i 1. U usporedbi sa smjerom rezultat nije konačan.
 - [Koliko dobro indekser rijetke (sparse) pažnje rangira gustu (dense) pažnju](../../findings/01-indexer-lens.md): blokovi koje odabere nose 0.583 mase pažnje u njegovu vlastitom sloju i 0.506 četiri sloja dalje.
+- [Poticaj znatiželje i kočnica sitosti](../../findings/07-curiosity-satiety.md): negativan rezultat na 40 zagonetki s vrčevima vode. Cijeli sklop dao je 35 točnih odgovora, ista petlja bez poticaja 37, a s nasumičnim poticajem 39. Zagonetke su bile prelagane da bi se ispitala duga pretraživanja.
 
 ## Povezano
 
