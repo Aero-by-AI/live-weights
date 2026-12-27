@@ -215,6 +215,7 @@ Textos breves sobre cosas que medimos mientras creábamos esta herramienta. Cada
 - [Leer y escribir una respuesta de sí o no a distintas profundidades](../../findings/08-depth-read-write.md): una sola dirección añadida convierte «No» en «Yes» en 11 de 11 pares no vistos, en tres profundidades, cada una con su propio rango de fuerza; una dirección aleatoria del mismo tamaño no cambia ninguna. Sin probar: si lleva el hecho o solo favorece «Yes».
 - [Rotar neuronas elegidas frente a editar una dirección](../../findings/02-neuron-rotation.md): con las neuronas elegidas, el modelo dijo el dato esperado en 24 de 30 temas; con neuronas aleatorias, en 4, 0 y 1. Frente a la dirección, el resultado no es concluyente.
 - [Con qué acierto el indexador de la atención dispersa ordena la atención densa](../../findings/01-indexer-lens.md): los bloques que elige concentran 0.583 de la masa de atención en su propia capa y 0.506 cuatro capas más adelante.
+- [Un empujón de curiosidad y un freno de saciedad](../../findings/07-curiosity-satiety.md): resultado negativo en 40 acertijos de jarras de agua. El circuito completo entregó 35 respuestas correctas; el mismo bucle sin empujón, 37; con un empujón aleatorio, 39. Los acertijos eran demasiado fáciles para poner a prueba búsquedas largas.
 
 ## Proyectos relacionados
 
