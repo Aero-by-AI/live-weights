@@ -19,6 +19,7 @@
 - [Partial load](partial-load.md)
 - [सबसे छोटे edit के 16 नियम](minimal-edit-rules.md)
 - [Gufo के लिए लेयर breakpoints](../../../engine/gufo-debugger/README.md) और [उनका protocol](../../../engine/gufo-debugger/PROTOCOL.md)
+- [Gufo के लिए attention capture, heads बंद करना और state में धक्का](../../../engine/gufo-capture/README.md)
 - [लेयर को इधर-उधर ले जाना और expert का इस्तेमाल record करना](../../../engine/gufo-residency/README.md)
 - [Layer spy](../../../engine/layer-spy/README.md)
 - [उदाहरण: एक जवाब को दूसरे से बदलना](../../../examples/answer-swap/README.md)

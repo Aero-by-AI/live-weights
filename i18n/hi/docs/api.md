@@ -55,6 +55,8 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `restaurar` | `t`, या सब कुछ के लिए `tudo` | फ़ाइल से मूल वापस copy करता है |
 | `restauro_referencia` | | मूल मॉडल को चार तय सवालों पर दो बार मापता है और उसे reference के रूप में सहेजता है |
 | `restauro_verificar` | | कोई weight नहीं बदलता। तीन अलग नतीजे देता है: `pesos` (weights), `saida` (मॉडल का जवाब) और `estado` (panel की सहेजी हुई स्थिति) |
+| `conferir_escrita` | | पिछले write ने मेमोरी में जो बदला, उसकी तुलना माँगे गए बदलाव से करता है |
+| `direcao_alvos` | `arquivo` | दिशा वाली कोई फ़ाइल किन tensor में लिखेगी, उसे लगाने से पहले |
 | `salvar`, `carregar`, `apagar_edicao` | `nome` | Edit को save, लोड या delete करता है |
 | `reserva` | `quem`, `oque`, `pid`, `soltar` | ऐसी स्क्रिप्ट के लिए weights रोककर रखता है जो कई requests में edit करती है। Process `pid` ख़त्म होने पर यह छूट जाता है |
 
@@ -100,6 +102,11 @@ print(before, after, sep='\n---\n')
 | Debugger | `debugger_estado`, `_esperar`, `_rodar`, `_paradas`, `_pausar`, `_comando` |
 | Trace टैब | `trace_estado`, `_perguntar`, `_parar`, `_modelos`, `_decidir`, `_comparar`, `_breakpoint`, `_nuvem`, `_toque` और दूसरे |
 | Agent sandbox | `agent_sandbox_*`, `grader_*`, `conhecer_*`, `caminho_*`, `sandbox_*` |
+| जवाब देखने वाले टैब | `layer_tracks_estado`, `edit_timeline_estado`, `edit_timeline_trecho`। Answer grid, Expert board और Word circuit Trace के routes इस्तेमाल करते हैं |
+| Capture इंजन | `attention_heads_estado`, `_ler`, `_escanear`, `_medir`, `_desligar`; `creativity_estado`, `_rodar`, `_parar`; `layer_translator_estado`, `_abrir`, `_ler`, `_coletar`, `_treinar`, `_parar`; `circuit_maker_*` |
+| मॉडल को पढ़ना | `model_inspection_*`, `weight_shapes_*`, `moe_scanner_*`, `tensor_map_*`, `word_set_*`, `coord_tokens_*`, `part_cards_*`, `model_manual_estado`, `retention_map_*`, `layer_twins_*`, `token_experts_*`, `ple_reader_*`, `subject_map_*` |
+| Edit करना | `fix_answer_estado`, `_iniciar`, `_parar`, `_abrir`; `diff_repair_estado`, `_comparar`, `_procurar`, `_parar`, `_copiar`, `_desfazer`, `_medir`, `_salvar`, `_casos` |
+| Edit को मापना | `damage_map_estado`, `_iniciar`, `_parar`, `_bateria`; `effect_test_*`, `edit_dose_*`, `edit_pair_*`, `edit_bisect_*`, `layer_restore_*`, `family_effect_*` |
 
 आम verbs: `criar` बनाना, `ligar` चालू या बंद करना, `apagar` delete करना, `testar` test करना, `medir` मापना, `iniciar` शुरू करना, `parar` रोकना।
 
@@ -137,3 +144,4 @@ sudo venv/bin/python live_weights.py restaurar tudo                             
 | `perfil_de_capacidade`, `testar_variantes`, `sinal_de_erro` | मॉडल को मापना |
 | `diario`, `caderno`, `precedentes`, `placar` | पहले क्या-क्या आज़माया जा चुका है |
 | `desligar_e_ver`, `pular_camada`, `reduzir_posto`, `confirmar_edicao` | किसी edit को test करना, सिर्फ़ cage के अंदर |
+| `painel`, `nomes` | कोई टैब क्या दिखा रहा है यह पढ़ना, और नाम से टैब, tensor या route ढूँढना। सिर्फ़ तब, जब सर्वर पैनल वाली मशीन पर ही चल रहा हो |
