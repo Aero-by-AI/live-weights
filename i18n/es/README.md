@@ -266,7 +266,7 @@ Envía más de 0.01 USDT: es posible que las cantidades menores no se acrediten.
 
 ## Licencia
 
-Aún sin elegir.
+[AGPL-3.0](../../LICENSE). Copyright (C) 2026 Aero-by-AI. Los parches para Gufo son MIT: consulta [NOTICE](../../NOTICE).
 
 ## Por qué existe esto
 
