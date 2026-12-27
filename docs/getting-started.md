@@ -75,6 +75,7 @@ While any weight differs from the file, other programs on the machine cannot rea
 | Go back one step | **Undo**. It keeps the last 40 operations, up to 256 MB each |
 | Put one tensor back | **Restore this tensor** |
 | Put everything back | **Restore all** |
+| Check that everything went back | **Check restore**, in the Weight editor. It reports the weights, the model's answers and the saved panel state separately. For the answers, click **Save reference** once, before editing |
 | Start over, whatever happened | Reload the model. Edits live only in its memory |
 
 The GGUF file is never written.

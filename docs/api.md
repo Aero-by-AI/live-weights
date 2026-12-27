@@ -53,6 +53,8 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `copiar` | `t`, `bloco_o`, `destino`, `bloco_d` | Copies a block |
 | `desfazer` | | Undoes the last operation |
 | `restaurar` | `t`, or `tudo` for everything | Copies the original back from the file |
+| `restauro_referencia` | | Measures the original model twice on four fixed questions and keeps it as the reference |
+| `restauro_verificar` | | Changes no weight. Returns three separate results: `pesos` (weights), `saida` (model output) and `estado` (saved panel state) |
 | `salvar`, `carregar`, `apagar_edicao` | `nome` | Saves, loads or deletes an edit |
 | `reserva` | `quem`, `oque`, `pid`, `soltar` | Holds the weights for a script that edits in several requests. It is released if process `pid` ends |
 
