@@ -75,6 +75,7 @@ Finché un peso qualsiasi differisce dal file, gli altri programmi della macchin
 | Tornare indietro di un passo | **Undo**. Conserva le ultime 40 operazioni, fino a 256 MB ciascuna |
 | Rimettere a posto un tensore | **Restore this tensor** |
 | Rimettere a posto tutto | **Restore all** |
+| Verificare che tutto sia tornato a posto | **Check restore**, nel Weight editor. Riporta separatamente i pesi, le risposte del modello e lo stato salvato del pannello. Per le risposte, fai clic una volta su **Save reference** prima di modificare |
 | Ricominciare da capo, qualunque cosa sia successa | Ricarica il modello. Le modifiche vivono solo nella sua memoria |
 
 Il file GGUF non viene mai scritto.
