@@ -1,0 +1,4221 @@
+{
+ "versao": 1,
+ "quando": "27/12/2026",
+ "desconhecido": "Peça sem papel conhecido",
+ "cuidado_geral": {
+  "texto": "Depois de editar qualquer peça, limpar o contexto e reler o texto do zero: o cache, o estado e os históricos foram feitos com os pesos de antes.",
+  "fonte": [
+   "a_kv_k",
+   "s_grava",
+   "p_hist"
+  ]
+ },
+ "raizes": {
+  "gufo": "gufo 0.42.0/",
+  "llama": "llama.cpp/src/"
+ },
+ "familias": [
+  "Atenção",
+  "FFN denso",
+  "MoE",
+  "SSM (recorrente)",
+  "Apoio"
+ ],
+ "fichas": {
+  "output": {
+   "nome": "Saída de palavras",
+   "familia": "Apoio",
+   "le": {
+    "texto": "O vetor final, já misturado e normalizado.",
+    "fonte": [
+     "head",
+     "logits"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Dá uma nota para cada palavra do vocabulário.",
+    "fonte": [
+     "logits"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Não guarda nada por conta própria.",
+    "fonte": [
+     "logits"
+    ]
+   },
+   "conta": {
+    "texto": "nota[palavra] = W[palavra] · x_final",
+    "fonte": [
+     "logits"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "Mesma ordem de palavras, com mais certeza na primeira.",
+    "descer": "Mesma ordem, com notas mais próximas; o sorteio varia mais.",
+    "zerar": "Todas as palavras empatam.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "logits"
+    ]
+   },
+   "cuidado": {
+    "texto": "Mexer numa linha só muda a nota daquela palavra, em qualquer assunto.",
+    "fonte": [
+     "logits"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp",
+    "qwen35",
+    "qwen3",
+    "llama"
+   ],
+   "nao_confirmado": [],
+   "medido": null,
+   "por_arquitetura": {
+    "qwen35": {
+     "conta": {
+      "texto": "nota[palavra] = W[palavra] · norm(x)",
+      "fonte": [
+       "35_logits"
+      ]
+     }
+    },
+    "qwen3": {
+     "conta": {
+      "texto": "nota[palavra] = W[palavra] · norm(x)",
+      "fonte": [
+       "ll_out"
+      ]
+     }
+    },
+    "llama": {
+     "conta": {
+      "texto": "nota[palavra] = W[palavra] · norm(x)",
+      "fonte": [
+       "ll_out"
+      ]
+     }
+    }
+   }
+  },
+  "output_hc_down": {
+   "nome": "Descida dos canais de saída",
+   "familia": "Apoio",
+   "le": {
+    "texto": "Os 4 canais já ajustados.",
+    "fonte": [
+     "hc_down"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Resume os canais numa lista curta, que a peça _up transforma em porta.",
+    "fonte": [
+     "hc_down",
+     "hc_silu",
+     "hc_up"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Não guarda nada por conta própria.",
+    "fonte": [
+     "hc_down"
+    ]
+   },
+   "conta": {
+    "texto": "r = SiLU(W·x̂ / 4)",
+    "fonte": [
+     "hc_down",
+     "hc_silu"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "Porta mais radical: abre ou fecha mais cada coordenada. Aproximado, porque a SiLU não é linear.",
+    "descer": "Porta mais neutra, perto de 0,5.",
+    "zerar": "Porta fixa em 0,5: os canais entram por igual.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "hc_silu",
+     "hc_up",
+     "hc_mix"
+    ]
+   },
+   "cuidado": {
+    "texto": "Muda o que se lê dos canais, não o que se escreve neles.",
+    "fonte": [
+     "hc_mix"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [],
+   "medido": null
+  },
+  "output_hc_norm": {
+   "nome": "Ajuste dos canais de saída",
+   "familia": "Apoio",
+   "le": {
+    "texto": "Os 4 canais do vetor principal, depois da última camada.",
+    "fonte": [
+     "head"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Prepara os 4 canais para a saída de palavras.",
+    "fonte": [
+     "hc_norm",
+     "hc_mix"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Não guarda nada por conta própria.",
+    "fonte": [
+     "hc_norm"
+    ]
+   },
+   "conta": {
+    "texto": "x̂ = γ · x / rms(x), canal por canal",
+    "fonte": [
+     "hc_norm"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "o valor direto",
+    "subir": "A coordenada fica mais forte no que a saída lê, e também na porta que decide a mistura.",
+    "descer": "A coordenada fica mais fraca nessa leitura.",
+    "zerar": "A saída lê zero.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "hc_norm",
+     "hc_down",
+     "hc_mix"
+    ]
+   },
+   "cuidado": {
+    "texto": "O mesmo γ entra em mais de uma conta: a leitura e a porta.",
+    "fonte": [
+     "hc_down",
+     "hc_mix"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [],
+   "medido": null
+  },
+  "output_hc_up": {
+   "nome": "Subida dos canais de saída",
+   "familia": "Apoio",
+   "le": {
+    "texto": "A lista curta feita pela peça _down.",
+    "fonte": [
+     "hc_up"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Abre ou fecha cada coordenada de cada canal antes da saída de palavras.",
+    "fonte": [
+     "hc_up",
+     "hc_mix"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Não guarda nada por conta própria.",
+    "fonte": [
+     "hc_up"
+    ]
+   },
+   "conta": {
+    "texto": "porta = σ(W·r)\nleitura = média dos 4 canais de (x̂ · porta)",
+    "fonte": [
+     "hc_up",
+     "hc_mix"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "Cada porta se afasta de 0,5 para o lado em que já estava.",
+    "descer": "As portas voltam para perto de 0,5.",
+    "zerar": "Porta fixa em 0,5: os canais entram por igual.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "hc_up",
+     "hc_mix"
+    ]
+   },
+   "cuidado": {
+    "texto": "Zerar não desliga a camada: ela passa a ler metade da média dos canais.",
+    "fonte": [
+     "hc_mix"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [],
+   "medido": null
+  },
+  "per_layer_token_embd": {
+   "nome": "Representação de palavras por camada",
+   "familia": "Apoio",
+   "le": {
+    "texto": "A palavra atual com a anterior, e com as duas anteriores.",
+    "fonte": [
+     "p_hash",
+     "p_linha"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Entrega as linhas achadas para ple_key e ple_value.",
+    "fonte": [
+     "p_le",
+     "p_key",
+     "p_val"
+    ]
+   },
+   "pegada": {
+    "tipo": "histórico do PLE",
+    "texto": "O resultado entra no histórico das últimas 9 palavras.",
+    "fonte": [
+     "p_nc",
+     "p_hist"
+    ]
+   },
+   "conta": {
+    "texto": "linha = mistura(palavras) mod tamanho\ne = 16 linhas da tabela, emendadas",
+    "fonte": [
+     "p_linha",
+     "p_le"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "O valor injetado cresce; a chave não muda, porque é normalizada.",
+    "descer": "O valor injetado diminui.",
+    "zerar": "O PLE não escreve nada.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "p_key",
+     "p_nk",
+     "p_val",
+     "p_porta",
+     "p_soma"
+    ]
+   },
+   "cuidado": {
+    "texto": "O motor lê esta tabela do arquivo no disco, com cache próprio. Editar a memória da GPU não alcança estas linhas.",
+    "fonte": [
+     "p_disco"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [],
+   "medido": null
+  },
+  "token_embd": {
+   "nome": "Representação das palavras",
+   "familia": "Apoio",
+   "le": {
+    "texto": "O número da palavra (token).",
+    "fonte": [
+     "embd"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "sim",
+    "texto": "Começa o vetor principal: a linha da palavra é copiada nos 4 canais.",
+    "fonte": [
+     "embd",
+     "embd_4"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Não guarda nada por conta própria.",
+    "fonte": [
+     "embd"
+    ]
+   },
+   "conta": {
+    "texto": "x₀ = E[token], repetido nos 4 canais",
+    "fonte": [
+     "embd",
+     "embd_4"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "A palavra original pesa mais diante do que as camadas somam depois.",
+    "descer": "As camadas encobrem a palavra original mais cedo.",
+    "zerar": "Todas as palavras entram iguais.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "embd_4",
+     "hc_norm",
+     "hc_soma"
+    ]
+   },
+   "cuidado": {
+    "texto": "Se o arquivo não tiver output.weight, esta mesma tabela também escolhe a palavra de saída.",
+    "fonte": [
+     "atado"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp",
+    "qwen35",
+    "qwen3",
+    "llama"
+   ],
+   "nao_confirmado": [],
+   "medido": null,
+   "por_arquitetura": {
+    "qwen35": {
+     "escreve": {
+      "no_vetor": "sim",
+      "texto": "Começa o vetor principal.",
+      "fonte": [
+       "35_embd"
+      ]
+     },
+     "conta": {
+      "texto": "x₀ = E[token]",
+      "fonte": [
+       "35_embd"
+      ]
+     }
+    },
+    "qwen3": {
+     "escreve": {
+      "no_vetor": "sim",
+      "texto": "Começa o vetor principal.",
+      "fonte": [
+       "lg_e"
+      ]
+     },
+     "conta": {
+      "texto": "x₀ = E[token]",
+      "fonte": [
+       "lg_e"
+      ]
+     }
+    },
+    "llama": {
+     "escreve": {
+      "no_vetor": "sim",
+      "texto": "Começa o vetor principal.",
+      "fonte": [
+       "lg_e"
+      ]
+     },
+     "conta": {
+      "texto": "x₀ = E[token]",
+      "fonte": [
+       "lg_e"
+      ]
+     }
+    }
+   }
+  },
+  "attn_gate": {
+   "nome": "Porta da atenção",
+   "familia": "SSM (recorrente)",
+   "le": {
+    "texto": "A entrada da camada.",
+    "fonte": [
+     "s_gate"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Porta final do SSM: multiplica o que foi lido do estado.",
+    "fonte": [
+     "s_gate",
+     "s_porta"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Age depois da leitura; não altera o estado.",
+    "fonte": [
+     "s_porta"
+    ]
+   },
+   "conta": {
+    "texto": "z = W·x\nsaída = leitura · σ(z)",
+    "fonte": [
+     "s_gate",
+     "s_porta"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "Porta mais radical: aberta abre mais, fechada fecha mais.",
+    "descer": "Porta perto de 0,5.",
+    "zerar": "Porta fixa em 0,5.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "s_porta"
+    ]
+   },
+   "cuidado": {
+    "texto": "No Qwen4 a porta vai de 0 a 1. No qwen35 a função é outra (SiLU).",
+    "fonte": [
+     "s_porta",
+     "35_porta"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp",
+    "qwen35"
+   ],
+   "nao_confirmado": [],
+   "medido": null,
+   "por_arquitetura": {
+    "qwen35": {
+     "conta": {
+      "texto": "z = W·x\nsaída = leitura · SiLU(z)",
+      "fonte": [
+       "35_porta"
+      ]
+     },
+     "esperado": {
+      "mexe_em": "a escala (multiplicar a peça inteira)",
+      "subir": "O que passa cresce onde a porta é positiva.",
+      "descer": "Passa menos.",
+      "zerar": "O SSM da camada não escreve nada.",
+      "base": "deduzido da conta",
+      "fonte": [
+       "35_porta",
+       "35_out"
+      ]
+     }
+    }
+   }
+  },
+  "attn_qkv": {
+   "nome": "Consulta, chave e valor juntos",
+   "familia": "SSM (recorrente)",
+   "le": {
+    "texto": "A entrada da camada.",
+    "fonte": [
+     "s_qkv"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Produz consulta, chave e valor juntos; seguem para o filtro local.",
+    "fonte": [
+     "s_qkv",
+     "s_conv"
+    ]
+   },
+   "pegada": {
+    "tipo": "trilha do estado",
+    "texto": "Guarda as 3 últimas projeções e, pela chave e pelo valor, grava no estado.",
+    "fonte": [
+     "s_conv_guarda",
+     "s_grava"
+    ]
+   },
+   "conta": {
+    "texto": "[q | k | v] = W·x",
+    "fonte": [
+     "s_qkv"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "Quase nada: q, k e a saída são normalizados. O que conta é a direção.",
+    "descer": "Quase nada, pelo mesmo motivo.",
+    "zerar": "O SSM da camada não escreve nada.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "s_l2",
+     "s_norm",
+     "s_conv_silu"
+    ]
+   },
+   "cuidado": {
+    "texto": "Consulta, chave e valor estão em faixas diferentes de linhas; saber qual faixa se está editando.",
+    "fonte": [
+     "s_qkv",
+     "s_l2"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp",
+    "qwen35"
+   ],
+   "nao_confirmado": [],
+   "medido": null,
+   "por_arquitetura": {
+    "qwen35": {
+     "conta": {
+      "texto": "[q | k | v] = W·x",
+      "fonte": [
+       "35_qkv"
+      ]
+     }
+    }
+   }
+  },
+  "ffn_down_exps": {
+   "nome": "Descida dos especialistas por rota",
+   "familia": "MoE",
+   "le": {
+    "texto": "Os neurônios do especialista escolhido.",
+    "fonte": [
+     "m_gu",
+     "m_d"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "sim",
+    "texto": "É a escrita dos especialistas por rota no vetor principal.",
+    "fonte": [
+     "m_d",
+     "m_out",
+     "hc_soma"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Não guarda nada por conta própria.",
+    "fonte": [
+     "m_d"
+    ]
+   },
+   "conta": {
+    "texto": "saída = Σ 8 escolhidos p · (W·neurônios)\ncanal += w[canal] · saída",
+    "fonte": [
+     "m_d",
+     "m_out",
+     "hc_soma"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "A saída cresce na mesma proporção.",
+    "descer": "A saída diminui na mesma proporção.",
+    "zerar": "Os especialistas por rota não escrevem nada; o comum continua.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "m_d",
+     "m_out"
+    ]
+   },
+   "cuidado": {
+    "texto": "Cada coluna é o que um neurônio escreve no vetor que as camadas seguintes leem.",
+    "fonte": [
+     "m_d",
+     "hc_soma"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [],
+   "medido": null
+  },
+  "ffn_down_shexp": {
+   "nome": "Descida do especialista comum",
+   "familia": "MoE",
+   "le": {
+    "texto": "Os neurônios do especialista comum.",
+    "fonte": [
+     "c_gu",
+     "c_d"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "sim",
+    "texto": "É a escrita do especialista comum no vetor principal.",
+    "fonte": [
+     "c_d",
+     "c_out",
+     "hc_soma"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Não guarda nada por conta própria.",
+    "fonte": [
+     "c_d"
+    ]
+   },
+   "conta": {
+    "texto": "saída = σ(seleção) · (W·neurônios)\ncanal += w[canal] · saída",
+    "fonte": [
+     "c_d",
+     "c_out",
+     "hc_soma"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "A saída cresce na mesma proporção.",
+    "descer": "A saída diminui na mesma proporção.",
+    "zerar": "O especialista comum não escreve nada; os por rota continuam.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "c_d",
+     "c_out"
+    ]
+   },
+   "cuidado": {
+    "texto": "Cada coluna é o que um neurônio escreve no vetor que as camadas seguintes leem.",
+    "fonte": [
+     "c_d",
+     "hc_soma"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [],
+   "medido": null
+  },
+  "ffn_gate_exps": {
+   "nome": "Porta dos especialistas por rota",
+   "familia": "MoE",
+   "le": {
+    "texto": "A entrada do bloco.",
+    "fonte": [
+     "m_g"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Decide quais neurônios do especialista escolhido acendem.",
+    "fonte": [
+     "m_g",
+     "m_gu"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Não guarda nada por conta própria.",
+    "fonte": [
+     "m_g"
+    ]
+   },
+   "conta": {
+    "texto": "neurônio = SiLU(W·x) · subida",
+    "fonte": [
+     "m_g",
+     "m_gu"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "O que está aceso acende mais. O apagado só some mais se já estava bem negativo.",
+    "descer": "O que está aceso acende menos. O que estava bem apagado volta a vazar um pouco.",
+    "zerar": "Os especialistas por rota não escrevem nada; o comum continua.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "m_gu",
+     "m_d"
+    ]
+   },
+   "cuidado": {
+    "texto": "A SiLU deixa passar pouco do lado negativo: inverter o sinal não é o mesmo que inverter o efeito.",
+    "fonte": [
+     "m_gu"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [],
+   "medido": null
+  },
+  "ffn_gate_inp": {
+   "nome": "Seleção dos especialistas por rota",
+   "familia": "MoE",
+   "le": {
+    "texto": "A entrada do bloco de especialistas.",
+    "fonte": [
+     "m_rota"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Escolhe quais especialistas trabalham e com que peso.",
+    "fonte": [
+     "m_rota",
+     "m_top",
+     "m_peso"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Não guarda nada por conta própria.",
+    "fonte": [
+     "m_rota"
+    ]
+   },
+   "conta": {
+    "texto": "p = softmax(W·x)\nficam os 8 maiores, com pesos que somam 1",
+    "fonte": [
+     "m_rota",
+     "m_top",
+     "m_peso"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "Os mesmos 8, com o peso mais concentrado no primeiro.",
+    "descer": "Os mesmos 8, com pesos mais parecidos.",
+    "zerar": "Todos empatam: a escolha deixa de depender do texto.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "m_top",
+     "m_peso"
+    ]
+   },
+   "cuidado": {
+    "texto": "Cada linha é um especialista: mexer numa linha muda quando ele é chamado, não o que ele sabe.",
+    "fonte": [
+     "m_rota",
+     "m_g"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [
+    "Zerada, todos os especialistas empatam; quais 8 a GPU escolhe não foi conferido."
+   ],
+   "medido": null
+  },
+  "ffn_gate_inp_shexp": {
+   "nome": "Seleção do especialista comum",
+   "familia": "MoE",
+   "le": {
+    "texto": "A entrada do bloco.",
+    "fonte": [
+     "c_inp"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Dá um único número: o volume do especialista comum naquela palavra.",
+    "fonte": [
+     "c_inp",
+     "c_sg",
+     "c_out"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Não guarda nada por conta própria.",
+    "fonte": [
+     "c_inp"
+    ]
+   },
+   "conta": {
+    "texto": "volume = σ(w · x)",
+    "fonte": [
+     "c_inp",
+     "c_sg"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "Volume mais radical: perto de 0 ou de 1.",
+    "descer": "Volume perto de 0,5 em toda palavra.",
+    "zerar": "Volume fixo em 0,5.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "c_sg",
+     "c_out"
+    ]
+   },
+   "cuidado": {
+    "texto": "Não desliga o especialista comum: zerada, ele fica pela metade.",
+    "fonte": [
+     "c_sg",
+     "c_out"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [],
+   "medido": null
+  },
+  "ffn_gate_shexp": {
+   "nome": "Porta do especialista comum",
+   "familia": "MoE",
+   "le": {
+    "texto": "A entrada do bloco.",
+    "fonte": [
+     "c_g"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Decide quais neurônios do especialista comum acendem.",
+    "fonte": [
+     "c_g",
+     "c_gu"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Não guarda nada por conta própria.",
+    "fonte": [
+     "c_g"
+    ]
+   },
+   "conta": {
+    "texto": "neurônio = SiLU(W·x) · subida",
+    "fonte": [
+     "c_g",
+     "c_gu"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "O que está aceso acende mais. O apagado só some mais se já estava bem negativo.",
+    "descer": "O que está aceso acende menos. O que estava bem apagado volta a vazar um pouco.",
+    "zerar": "O especialista comum não escreve nada; os por rota continuam.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "c_gu",
+     "c_d"
+    ]
+   },
+   "cuidado": {
+    "texto": "A SiLU deixa passar pouco do lado negativo: inverter o sinal não é o mesmo que inverter o efeito.",
+    "fonte": [
+     "c_gu"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [],
+   "medido": null
+  },
+  "ffn_up_exps": {
+   "nome": "Subida dos especialistas por rota",
+   "familia": "MoE",
+   "le": {
+    "texto": "A entrada do bloco.",
+    "fonte": [
+     "m_u"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Dá o valor que cada neurônio do especialista escolhido carrega.",
+    "fonte": [
+     "m_u",
+     "m_gu"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Não guarda nada por conta própria.",
+    "fonte": [
+     "m_u"
+    ]
+   },
+   "conta": {
+    "texto": "neurônio = SiLU(porta) · (W·x)",
+    "fonte": [
+     "m_u",
+     "m_gu"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "A saída cresce na mesma proporção.",
+    "descer": "A saída diminui na mesma proporção.",
+    "zerar": "Os especialistas por rota não escrevem nada; o comum continua.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "m_gu",
+     "m_d"
+    ]
+   },
+   "cuidado": {
+    "texto": "Inverter o sinal inverte o que o neurônio escreve.",
+    "fonte": [
+     "m_gu",
+     "m_d"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [],
+   "medido": null
+  },
+  "ffn_up_shexp": {
+   "nome": "Subida do especialista comum",
+   "familia": "MoE",
+   "le": {
+    "texto": "A entrada do bloco.",
+    "fonte": [
+     "c_u"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Dá o valor que cada neurônio do especialista comum carrega.",
+    "fonte": [
+     "c_u",
+     "c_gu"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Não guarda nada por conta própria.",
+    "fonte": [
+     "c_u"
+    ]
+   },
+   "conta": {
+    "texto": "neurônio = SiLU(porta) · (W·x)",
+    "fonte": [
+     "c_u",
+     "c_gu"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "A saída cresce na mesma proporção.",
+    "descer": "A saída diminui na mesma proporção.",
+    "zerar": "O especialista comum não escreve nada; os por rota continuam.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "c_gu",
+     "c_d"
+    ]
+   },
+   "cuidado": {
+    "texto": "Inverter o sinal inverte o que o neurônio escreve.",
+    "fonte": [
+     "c_gu",
+     "c_d"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [],
+   "medido": null
+  },
+  "hc_attn_down": {
+   "nome": "Descida dos canais da atenção",
+   "familia": "Apoio",
+   "le": {
+    "texto": "Os 4 canais já ajustados.",
+    "fonte": [
+     "hc_down"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Resume os canais numa lista curta, que a peça _up transforma em porta.",
+    "fonte": [
+     "hc_down",
+     "hc_silu",
+     "hc_up"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Não guarda nada por conta própria.",
+    "fonte": [
+     "hc_down"
+    ]
+   },
+   "conta": {
+    "texto": "r = SiLU(W·x̂ / 4)",
+    "fonte": [
+     "hc_down",
+     "hc_silu"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "Porta mais radical: abre ou fecha mais cada coordenada. Aproximado, porque a SiLU não é linear.",
+    "descer": "Porta mais neutra, perto de 0,5.",
+    "zerar": "Porta fixa em 0,5: os canais entram por igual.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "hc_silu",
+     "hc_up",
+     "hc_mix"
+    ]
+   },
+   "cuidado": {
+    "texto": "Muda o que se lê dos canais, não o que se escreve neles.",
+    "fonte": [
+     "hc_mix"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [],
+   "medido": null
+  },
+  "hc_attn_inject": {
+   "nome": "Entrada nos canais da atenção",
+   "familia": "Apoio",
+   "le": {
+    "texto": "Os 4 canais já ajustados.",
+    "fonte": [
+     "hc_inj"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Decide quanto do resultado da camada entra em cada canal.",
+    "fonte": [
+     "hc_inj",
+     "hc_soma"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Não guarda nada por conta própria.",
+    "fonte": [
+     "hc_inj"
+    ]
+   },
+   "conta": {
+    "texto": "w[canal] = 2 · σ(W·x̂ / 4)\ncanal += w[canal] · resultado",
+    "fonte": [
+     "hc_inj",
+     "hc_w",
+     "hc_soma"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "Pesos mais longe de 1, até o limite de 0 ou 2.",
+    "descer": "Pesos mais perto de 1.",
+    "zerar": "Todos os pesos viram 1: soma simples em cada canal.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "hc_w",
+     "hc_soma"
+    ]
+   },
+   "cuidado": {
+    "texto": "Só regula o volume da escrita. O conteúdo vem da atenção, do SSM ou do FFN.",
+    "fonte": [
+     "hc_soma"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [],
+   "medido": null
+  },
+  "hc_attn_norm": {
+   "nome": "Ajuste dos canais da atenção",
+   "familia": "Apoio",
+   "le": {
+    "texto": "Os 4 canais do vetor principal, no começo da camada.",
+    "fonte": [
+     "hc_atn"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Prepara os 4 canais para a atenção ou o SSM da camada.",
+    "fonte": [
+     "hc_norm",
+     "hc_mix"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Não guarda nada por conta própria.",
+    "fonte": [
+     "hc_norm"
+    ]
+   },
+   "conta": {
+    "texto": "x̂ = γ · x / rms(x), canal por canal",
+    "fonte": [
+     "hc_norm"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "o valor direto",
+    "subir": "A coordenada fica mais forte no que a atenção (ou o SSM) lê, e também na porta que decide a mistura.",
+    "descer": "A coordenada fica mais fraca nessa leitura.",
+    "zerar": "A atenção (ou o SSM) lê zero.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "hc_norm",
+     "hc_down",
+     "hc_mix"
+    ]
+   },
+   "cuidado": {
+    "texto": "O mesmo γ entra em mais de uma conta: a leitura, a porta e o peso da escrita.",
+    "fonte": [
+     "hc_down",
+     "hc_mix",
+     "hc_inj"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [],
+   "medido": null
+  },
+  "hc_attn_up": {
+   "nome": "Subida dos canais da atenção",
+   "familia": "Apoio",
+   "le": {
+    "texto": "A lista curta feita pela peça _down.",
+    "fonte": [
+     "hc_up"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Abre ou fecha cada coordenada de cada canal antes da atenção ou do SSM da camada.",
+    "fonte": [
+     "hc_up",
+     "hc_mix"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Não guarda nada por conta própria.",
+    "fonte": [
+     "hc_up"
+    ]
+   },
+   "conta": {
+    "texto": "porta = σ(W·r)\nleitura = média dos 4 canais de (x̂ · porta)",
+    "fonte": [
+     "hc_up",
+     "hc_mix"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "Cada porta se afasta de 0,5 para o lado em que já estava.",
+    "descer": "As portas voltam para perto de 0,5.",
+    "zerar": "Porta fixa em 0,5: os canais entram por igual.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "hc_up",
+     "hc_mix"
+    ]
+   },
+   "cuidado": {
+    "texto": "Zerar não desliga a camada: ela passa a ler metade da média dos canais.",
+    "fonte": [
+     "hc_mix"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [],
+   "medido": null
+  },
+  "hc_ffn_down": {
+   "nome": "Descida dos canais de transformação",
+   "familia": "Apoio",
+   "le": {
+    "texto": "Os 4 canais já ajustados.",
+    "fonte": [
+     "hc_down"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Resume os canais numa lista curta, que a peça _up transforma em porta.",
+    "fonte": [
+     "hc_down",
+     "hc_silu",
+     "hc_up"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Não guarda nada por conta própria.",
+    "fonte": [
+     "hc_down"
+    ]
+   },
+   "conta": {
+    "texto": "r = SiLU(W·x̂ / 4)",
+    "fonte": [
+     "hc_down",
+     "hc_silu"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "Porta mais radical: abre ou fecha mais cada coordenada. Aproximado, porque a SiLU não é linear.",
+    "descer": "Porta mais neutra, perto de 0,5.",
+    "zerar": "Porta fixa em 0,5: os canais entram por igual.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "hc_silu",
+     "hc_up",
+     "hc_mix"
+    ]
+   },
+   "cuidado": {
+    "texto": "Muda o que se lê dos canais, não o que se escreve neles.",
+    "fonte": [
+     "hc_mix"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [],
+   "medido": null
+  },
+  "hc_ffn_inject": {
+   "nome": "Entrada nos canais de transformação",
+   "familia": "Apoio",
+   "le": {
+    "texto": "Os 4 canais já ajustados.",
+    "fonte": [
+     "hc_inj"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Decide quanto do resultado da camada entra em cada canal.",
+    "fonte": [
+     "hc_inj",
+     "hc_soma"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Não guarda nada por conta própria.",
+    "fonte": [
+     "hc_inj"
+    ]
+   },
+   "conta": {
+    "texto": "w[canal] = 2 · σ(W·x̂ / 4)\ncanal += w[canal] · resultado",
+    "fonte": [
+     "hc_inj",
+     "hc_w",
+     "hc_soma"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "Pesos mais longe de 1, até o limite de 0 ou 2.",
+    "descer": "Pesos mais perto de 1.",
+    "zerar": "Todos os pesos viram 1: soma simples em cada canal.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "hc_w",
+     "hc_soma"
+    ]
+   },
+   "cuidado": {
+    "texto": "Só regula o volume da escrita. O conteúdo vem da atenção, do SSM ou do FFN.",
+    "fonte": [
+     "hc_soma"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [],
+   "medido": null
+  },
+  "hc_ffn_norm": {
+   "nome": "Ajuste dos canais de transformação",
+   "familia": "Apoio",
+   "le": {
+    "texto": "Os 4 canais do vetor principal, depois da atenção ou do SSM.",
+    "fonte": [
+     "hc_ffn"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Prepara os 4 canais para os especialistas da camada.",
+    "fonte": [
+     "hc_norm",
+     "hc_mix"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Não guarda nada por conta própria.",
+    "fonte": [
+     "hc_norm"
+    ]
+   },
+   "conta": {
+    "texto": "x̂ = γ · x / rms(x), canal por canal",
+    "fonte": [
+     "hc_norm"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "o valor direto",
+    "subir": "A coordenada fica mais forte no que o bloco de especialistas lê, e também na porta que decide a mistura.",
+    "descer": "A coordenada fica mais fraca nessa leitura.",
+    "zerar": "O bloco de especialistas lê zero.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "hc_norm",
+     "hc_down",
+     "hc_mix"
+    ]
+   },
+   "cuidado": {
+    "texto": "O mesmo γ entra em mais de uma conta: a leitura, a porta e o peso da escrita.",
+    "fonte": [
+     "hc_down",
+     "hc_mix",
+     "hc_inj"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [],
+   "medido": null
+  },
+  "hc_ffn_up": {
+   "nome": "Subida dos canais de transformação",
+   "familia": "Apoio",
+   "le": {
+    "texto": "A lista curta feita pela peça _down.",
+    "fonte": [
+     "hc_up"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Abre ou fecha cada coordenada de cada canal antes dos especialistas da camada.",
+    "fonte": [
+     "hc_up",
+     "hc_mix"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Não guarda nada por conta própria.",
+    "fonte": [
+     "hc_up"
+    ]
+   },
+   "conta": {
+    "texto": "porta = σ(W·r)\nleitura = média dos 4 canais de (x̂ · porta)",
+    "fonte": [
+     "hc_up",
+     "hc_mix"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "Cada porta se afasta de 0,5 para o lado em que já estava.",
+    "descer": "As portas voltam para perto de 0,5.",
+    "zerar": "Porta fixa em 0,5: os canais entram por igual.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "hc_up",
+     "hc_mix"
+    ]
+   },
+   "cuidado": {
+    "texto": "Zerar não desliga a camada: ela passa a ler metade da média dos canais.",
+    "fonte": [
+     "hc_mix"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [],
+   "medido": null
+  },
+  "ssm_a": {
+   "nome": "Parâmetro A do estado",
+   "familia": "SSM (recorrente)",
+   "le": {
+    "texto": "Nada do texto: é um número fixo por cabeça.",
+    "fonte": [
+     "s_decay"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Dá o ritmo de esquecimento de cada cabeça.",
+    "fonte": [
+     "s_decay"
+    ]
+   },
+   "pegada": {
+    "tipo": "trilha do estado",
+    "texto": "Decide quanto do estado sobrevive a cada palavra.",
+    "fonte": [
+     "s_decay",
+     "s_apaga"
+    ]
+   },
+   "conta": {
+    "texto": "retenção = exp(a · softplus(α + dt)), com a < 0",
+    "fonte": [
+     "s_decay",
+     "s_a_neg"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "o valor direto",
+    "subir": "Mais perto de zero: lembra por mais tempo.",
+    "descer": "Mais negativo: esquece mais rápido.",
+    "zerar": "Nunca esquece; só regrava por cima.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "s_decay",
+     "s_apaga",
+     "s_a_neg"
+    ]
+   },
+   "cuidado": {
+    "texto": "Não passar de zero: com a positivo o estado cresce a cada palavra.",
+    "fonte": [
+     "s_decay",
+     "s_apaga"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp",
+    "qwen35"
+   ],
+   "nao_confirmado": [],
+   "medido": null,
+   "por_arquitetura": {
+    "qwen35": {
+     "conta": {
+      "texto": "retenção = exp(a · softplus(α + dt)), com a < 0",
+      "fonte": [
+       "35_decay",
+       "s_a_neg"
+      ]
+     }
+    }
+   }
+  },
+  "ssm_alpha": {
+   "nome": "Parâmetro alfa do estado",
+   "familia": "SSM (recorrente)",
+   "le": {
+    "texto": "A entrada da camada.",
+    "fonte": [
+     "s_alpha"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Dá a parte do esquecimento que depende da palavra atual.",
+    "fonte": [
+     "s_alpha",
+     "s_decay"
+    ]
+   },
+   "pegada": {
+    "tipo": "trilha do estado",
+    "texto": "Decide quanto do estado sobrevive a cada palavra.",
+    "fonte": [
+     "s_decay",
+     "s_apaga"
+    ]
+   },
+   "conta": {
+    "texto": "α = W·x\nretenção = exp(a · softplus(α + dt))",
+    "fonte": [
+     "s_alpha",
+     "s_decay"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "O esquecimento depende mais da palavra: α positivo esquece mais rápido, negativo segura mais.",
+    "descer": "O esquecimento fica mais parecido em toda palavra.",
+    "zerar": "Retenção fixa, dada só por a e dt.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "s_decay",
+     "s_a_neg"
+    ]
+   },
+   "cuidado": {
+    "texto": "A direção vale porque ssm_a é sempre negativo.",
+    "fonte": [
+     "s_a_neg"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp",
+    "qwen35"
+   ],
+   "nao_confirmado": [],
+   "medido": null,
+   "por_arquitetura": {
+    "qwen35": {
+     "conta": {
+      "texto": "α = W·x\nretenção = exp(a · softplus(α + dt))",
+      "fonte": [
+       "35_ap",
+       "35_decay"
+      ]
+     }
+    }
+   }
+  },
+  "ssm_beta": {
+   "nome": "Parâmetro beta do estado",
+   "familia": "SSM (recorrente)",
+   "le": {
+    "texto": "A entrada da camada.",
+    "fonte": [
+     "s_beta"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Regula a força da gravação no estado.",
+    "fonte": [
+     "s_beta",
+     "s_b",
+     "s_delta"
+    ]
+   },
+   "pegada": {
+    "tipo": "trilha do estado",
+    "texto": "Decide quanto da palavra atual é gravado.",
+    "fonte": [
+     "s_b",
+     "s_delta",
+     "s_grava"
+    ]
+   },
+   "conta": {
+    "texto": "b = σ(W·x)\nS += b · (v − S·k) · kᵀ",
+    "fonte": [
+     "s_beta",
+     "s_b",
+     "s_delta",
+     "s_grava"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "Gravação mais radical: b mais perto de 1 (troca o que havia naquela chave) ou de 0 (não grava).",
+    "descer": "b perto de 0,5 em toda palavra.",
+    "zerar": "b fixo em 0,5.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "s_b",
+     "s_delta",
+     "s_grava"
+    ]
+   },
+   "cuidado": {
+    "texto": "Regula gravar, não esquecer. O esquecimento é de ssm_a, ssm_alpha e ssm_dt.",
+    "fonte": [
+     "s_decay",
+     "s_b"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp",
+    "qwen35"
+   ],
+   "nao_confirmado": [],
+   "medido": null,
+   "por_arquitetura": {
+    "qwen35": {
+     "conta": {
+      "texto": "b = σ(W·x)\nS += b · (v − S·k) · kᵀ",
+      "fonte": [
+       "35_b",
+       "35_delta"
+      ]
+     }
+    }
+   }
+  },
+  "ssm_conv1d": {
+   "nome": "Filtro local do estado",
+   "familia": "SSM (recorrente)",
+   "le": {
+    "texto": "As projeções da palavra atual e das 3 anteriores.",
+    "fonte": [
+     "s_conv"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Mistura as 4 últimas palavras antes de entrar no estado.",
+    "fonte": [
+     "s_conv",
+     "s_conv_silu"
+    ]
+   },
+   "pegada": {
+    "tipo": "trilha do estado",
+    "texto": "Muda a chave e o valor que são gravados no estado.",
+    "fonte": [
+     "s_conv_silu",
+     "s_grava"
+    ]
+   },
+   "conta": {
+    "texto": "c = SiLU(Σ peso[k] · projeção[t−3+k])",
+    "fonte": [
+     "s_conv",
+     "s_conv_silu"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "o valor direto",
+    "subir": "Aquela posição pesa mais na mistura local, com o sinal que já tinha.",
+    "descer": "Pesa menos; abaixo de zero, inverte o sinal.",
+    "zerar": "O SSM da camada não escreve nada.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "s_conv",
+     "s_conv_silu"
+    ]
+   },
+   "cuidado": {
+    "texto": "O último dos 4 valores é a palavra atual.",
+    "fonte": [
+     "s_conv"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp",
+    "qwen35"
+   ],
+   "nao_confirmado": [],
+   "medido": null,
+   "por_arquitetura": {
+    "qwen35": {
+     "conta": {
+      "texto": "c = SiLU(Σ peso[k] · projeção[t−3+k])",
+      "fonte": [
+       "35_conv"
+      ]
+     }
+    }
+   }
+  },
+  "ssm_dt.bias": {
+   "nome": "Ajuste do passo do estado",
+   "familia": "SSM (recorrente)",
+   "le": {
+    "texto": "Nada do texto: é um número fixo por cabeça.",
+    "fonte": [
+     "s_decay"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Regula a trilha do estado.",
+    "fonte": [
+     "s_decay"
+    ]
+   },
+   "pegada": {
+    "tipo": "trilha do estado",
+    "texto": "Decide quanto do estado sobrevive a cada palavra.",
+    "fonte": [
+     "s_decay",
+     "s_apaga"
+    ]
+   },
+   "conta": {
+    "texto": "retenção = exp(a · softplus(α + dt)), com a < 0",
+    "fonte": [
+     "s_decay",
+     "s_a_neg"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "o valor direto",
+    "subir": "Esquece o passado mais rápido.",
+    "descer": "Lembra por mais tempo.",
+    "zerar": "O ritmo passa a depender só de a e da palavra atual.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "s_decay",
+     "s_apaga",
+     "s_a_neg"
+    ]
+   },
+   "cuidado": {
+    "texto": "A trilha já gravada foi feita com o valor antigo: limpar o contexto e reler o texto do zero.",
+    "fonte": [
+     "s_apaga",
+     "s_grava"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp",
+    "qwen35"
+   ],
+   "nao_confirmado": [],
+   "medido": null,
+   "por_arquitetura": {
+    "qwen35": {
+     "conta": {
+      "texto": "retenção = exp(a · softplus(α + dt)), com a < 0",
+      "fonte": [
+       "35_ap",
+       "35_decay",
+       "s_a_neg"
+      ]
+     }
+    }
+   }
+  },
+  "ssm_norm": {
+   "nome": "Ajuste de escala do estado",
+   "familia": "SSM (recorrente)",
+   "le": {
+    "texto": "O que cada cabeça leu do estado.",
+    "fonte": [
+     "s_le",
+     "s_norm"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Iguala o volume das cabeças antes da porta.",
+    "fonte": [
+     "s_norm",
+     "s_porta"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Age depois da leitura; não altera o estado.",
+    "fonte": [
+     "s_norm"
+    ]
+   },
+   "conta": {
+    "texto": "o = γ · o / rms(o), cabeça por cabeça",
+    "fonte": [
+     "s_norm"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "o valor direto",
+    "subir": "A coordenada sai mais forte em todas as cabeças.",
+    "descer": "A coordenada sai mais fraca.",
+    "zerar": "O SSM da camada não escreve nada.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "s_norm",
+     "s_out"
+    ]
+   },
+   "cuidado": {
+    "texto": "Os mesmos valores servem a todas as cabeças da camada.",
+    "fonte": [
+     "s_norm"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp",
+    "qwen35"
+   ],
+   "nao_confirmado": [],
+   "medido": null,
+   "por_arquitetura": {
+    "qwen35": {
+     "conta": {
+      "texto": "o = γ · o / rms(o), cabeça por cabeça",
+      "fonte": [
+       "35_norm"
+      ]
+     }
+    }
+   }
+  },
+  "ssm_out": {
+   "nome": "Saída do estado",
+   "familia": "SSM (recorrente)",
+   "le": {
+    "texto": "As cabeças do SSM, já normalizadas e com a porta aplicada.",
+    "fonte": [
+     "s_porta",
+     "s_out"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "sim",
+    "texto": "É a escrita do SSM no vetor principal.",
+    "fonte": [
+     "s_out",
+     "hc_soma"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "O estado continua sendo gravado, mesmo com esta peça zerada.",
+    "fonte": [
+     "s_grava",
+     "s_out"
+    ]
+   },
+   "conta": {
+    "texto": "saída = W·o\ncanal += w[canal] · saída",
+    "fonte": [
+     "s_out",
+     "hc_soma"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "O SSM da camada fala mais alto.",
+    "descer": "Fala mais baixo.",
+    "zerar": "O SSM da camada não escreve nada.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "s_out",
+     "hc_soma"
+    ]
+   },
+   "cuidado": {
+    "texto": "Escreve no vetor que todas as camadas seguintes leem.",
+    "fonte": [
+     "hc_soma"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp",
+    "qwen35"
+   ],
+   "nao_confirmado": [],
+   "medido": null,
+   "por_arquitetura": {
+    "qwen35": {
+     "escreve": {
+      "no_vetor": "sim",
+      "texto": "É a escrita do SSM no vetor principal.",
+      "fonte": [
+       "35_soma"
+      ]
+     },
+     "conta": {
+      "texto": "saída = W·o\nx += saída",
+      "fonte": [
+       "35_out",
+       "35_soma"
+      ]
+     }
+    }
+   }
+  },
+  "ple_conv1d": {
+   "nome": "Filtro local da entrada por camada",
+   "familia": "Apoio",
+   "le": {
+    "texto": "A palavra atual e as de 3, 6 e 9 posições atrás.",
+    "fonte": [
+     "p_dil",
+     "p_conv"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "sim",
+    "texto": "O resultado do filtro é somado direto nos 4 canais.",
+    "fonte": [
+     "p_soma"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Lê o histórico do PLE, mas não grava nele.",
+    "fonte": [
+     "p_conv",
+     "p_hist"
+    ]
+   },
+   "conta": {
+    "texto": "canal += SiLU(Σ peso[k] · n[t − 3·(3−k)])",
+    "fonte": [
+     "p_dil",
+     "p_conv",
+     "p_soma"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "o valor direto",
+    "subir": "Com entrada positiva, a posição pesa mais no que entra; com negativa, empurra para baixo.",
+    "descer": "O contrário.",
+    "zerar": "A parte do filtro some; a direta continua.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "p_conv",
+     "p_soma"
+    ]
+   },
+   "cuidado": {
+    "texto": "O quarto valor é a palavra atual; os outros três olham para trás.",
+    "fonte": [
+     "p_dil"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [],
+   "medido": null
+  },
+  "ple_key": {
+   "nome": "Chave da entrada por camada",
+   "familia": "Apoio",
+   "le": {
+    "texto": "As 16 linhas achadas na tabela por camada.",
+    "fonte": [
+     "p_le",
+     "p_key"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Faz a chave que é comparada com o vetor principal.",
+    "fonte": [
+     "p_key",
+     "p_sim"
+    ]
+   },
+   "pegada": {
+    "tipo": "histórico do PLE",
+    "texto": "O resultado entra no histórico das últimas 9 palavras.",
+    "fonte": [
+     "p_nc",
+     "p_hist"
+    ]
+   },
+   "conta": {
+    "texto": "chave = norm(W·e)\nsemelhança = chave · consulta / √largura\nporta = σ(sinal · √|semelhança|)",
+    "fonte": [
+     "p_key",
+     "p_nk",
+     "p_sim"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "Nada muda: a escala some na normalização. Só mudar a direção tem efeito.",
+    "descer": "Nada muda, pelo mesmo motivo.",
+    "zerar": "Porta fixa em 0,5: o valor entra pela metade em toda palavra.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "p_nk",
+     "p_sim",
+     "p_porta"
+    ]
+   },
+   "cuidado": {
+    "texto": "Zerar não desliga o PLE; quem desliga é ple_value.",
+    "fonte": [
+     "p_sim",
+     "p_porta",
+     "p_soma"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [],
+   "medido": null
+  },
+  "ple_norm_conv": {
+   "nome": "Ajuste do filtro por camada",
+   "familia": "Apoio",
+   "le": {
+    "texto": "O valor já multiplicado pela porta.",
+    "fonte": [
+     "p_nc"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Alimenta o filtro ple_conv1d.",
+    "fonte": [
+     "p_nc",
+     "p_conv"
+    ]
+   },
+   "pegada": {
+    "tipo": "histórico do PLE",
+    "texto": "O que ele produz é guardado para as próximas 9 palavras.",
+    "fonte": [
+     "p_hist"
+    ]
+   },
+   "conta": {
+    "texto": "n = γ · g / rms(g), canal por canal",
+    "fonte": [
+     "p_nc"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "o valor direto",
+    "subir": "A coordenada fica mais forte na parte do filtro.",
+    "descer": "A coordenada fica mais fraca nessa parte.",
+    "zerar": "A parte do filtro some; a direta continua.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "p_nc",
+     "p_conv",
+     "p_soma"
+    ]
+   },
+   "cuidado": {
+    "texto": "Não mexe na parte direta do PLE.",
+    "fonte": [
+     "p_soma"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [],
+   "medido": null
+  },
+  "ple_norm_key": {
+   "nome": "Ajuste da chave por camada",
+   "familia": "Apoio",
+   "le": {
+    "texto": "A chave feita por ple_key.",
+    "fonte": [
+     "p_nk"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Ajusta a chave antes da comparação.",
+    "fonte": [
+     "p_nk",
+     "p_sim"
+    ]
+   },
+   "pegada": {
+    "tipo": "histórico do PLE",
+    "texto": "O resultado entra no histórico das últimas 9 palavras.",
+    "fonte": [
+     "p_nc",
+     "p_hist"
+    ]
+   },
+   "conta": {
+    "texto": "chave = γ · k / rms(k), canal por canal",
+    "fonte": [
+     "p_nk"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "o valor direto",
+    "subir": "A coordenada pesa mais na comparação que abre a porta.",
+    "descer": "A coordenada pesa menos.",
+    "zerar": "Porta fixa em 0,5.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "p_nk",
+     "p_sim"
+    ]
+   },
+   "cuidado": {
+    "texto": "Para que lado a porta vai depende do sinal da comparação.",
+    "fonte": [
+     "p_sim"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [],
+   "medido": null
+  },
+  "ple_norm_query": {
+   "nome": "Ajuste da consulta por camada",
+   "familia": "Apoio",
+   "le": {
+    "texto": "Os 4 canais do vetor principal.",
+    "fonte": [
+     "p_nq"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Prepara a consulta que se compara com a chave.",
+    "fonte": [
+     "p_nq",
+     "p_sim"
+    ]
+   },
+   "pegada": {
+    "tipo": "histórico do PLE",
+    "texto": "O resultado entra no histórico das últimas 9 palavras.",
+    "fonte": [
+     "p_nc",
+     "p_hist"
+    ]
+   },
+   "conta": {
+    "texto": "consulta = γ · x / rms(x), canal por canal",
+    "fonte": [
+     "p_nq"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "o valor direto",
+    "subir": "A coordenada pesa mais na comparação que abre a porta.",
+    "descer": "A coordenada pesa menos.",
+    "zerar": "Porta fixa em 0,5.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "p_nq",
+     "p_sim"
+    ]
+   },
+   "cuidado": {
+    "texto": "Para que lado a porta vai depende do sinal da comparação.",
+    "fonte": [
+     "p_sim"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [],
+   "medido": null
+  },
+  "ple_value": {
+   "nome": "Valor da entrada por camada",
+   "familia": "Apoio",
+   "le": {
+    "texto": "As 16 linhas achadas na tabela por camada.",
+    "fonte": [
+     "p_le",
+     "p_val"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "sim",
+    "texto": "O valor, vezes a porta, é somado direto nos 4 canais.",
+    "fonte": [
+     "p_porta",
+     "p_soma"
+    ]
+   },
+   "pegada": {
+    "tipo": "histórico do PLE",
+    "texto": "O resultado entra no histórico das últimas 9 palavras.",
+    "fonte": [
+     "p_nc",
+     "p_hist"
+    ]
+   },
+   "conta": {
+    "texto": "valor = W·e\ncanal += valor · porta + SiLU(filtro)",
+    "fonte": [
+     "p_val",
+     "p_porta",
+     "p_soma"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "A parte direta cresce; a do filtro fica igual, porque é normalizada.",
+    "descer": "A parte direta diminui.",
+    "zerar": "O PLE não escreve nada.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "p_porta",
+     "p_nc",
+     "p_soma"
+    ]
+   },
+   "cuidado": {
+    "texto": "Escreve antes de a camada ler, então a própria camada já lê o efeito.",
+    "fonte": [
+     "p_antes",
+     "hc_atn"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [],
+   "medido": null
+  },
+  "attn_k": {
+   "nome": "Chave da atenção",
+   "familia": "Atenção",
+   "le": {
+    "texto": "A entrada da camada.",
+    "fonte": [
+     "a_k"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Etiqueta de cada posição, comparada com a consulta.",
+    "fonte": [
+     "a_k",
+     "a_nota"
+    ]
+   },
+   "pegada": {
+    "tipo": "cache KV",
+    "texto": "A chave de cada palavra fica guardada.",
+    "fonte": [
+     "a_kv_k"
+    ]
+   },
+   "conta": {
+    "texto": "k = norm(W·x)\npeso = softmax(q·k / √d)",
+    "fonte": [
+     "a_k",
+     "a_kn",
+     "a_nota"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "Nada muda: a escala some na normalização.",
+    "descer": "Nada muda, pelo mesmo motivo.",
+    "zerar": "Atenção igual para todas as posições.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "a_kn",
+     "a_nota"
+    ]
+   },
+   "cuidado": {
+    "texto": "O cache antigo foi feito com os pesos de antes: limpar o contexto e reler o texto do zero.",
+    "fonte": [
+     "a_kv_k"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp",
+    "qwen35",
+    "qwen3",
+    "llama"
+   ],
+   "nao_confirmado": [],
+   "medido": null,
+   "por_arquitetura": {
+    "qwen35": {
+     "conta": {
+      "texto": "k = norm(W·x)\npeso = softmax(q·k / √d)",
+      "fonte": [
+       "35_k",
+       "35_kn",
+       "35_kv"
+      ]
+     }
+    },
+    "qwen3": {
+     "conta": {
+      "texto": "k = norm(W·x)\npeso = softmax(q·k / √d)",
+      "fonte": [
+       "q3_kn",
+       "lg_sm",
+       "lg_ck"
+      ]
+     }
+    },
+    "llama": {
+     "conta": {
+      "texto": "k = W·x\npeso = softmax(q·k / √d)",
+      "fonte": [
+       "ll_qkv",
+       "lg_sm",
+       "lg_ck"
+      ]
+     },
+     "esperado": {
+      "mexe_em": "a escala (multiplicar a peça inteira)",
+      "subir": "Atenção mais concentrada em poucas posições.",
+      "descer": "Atenção mais espalhada.",
+      "zerar": "Atenção igual para todas as posições.",
+      "base": "deduzido da conta",
+      "fonte": [
+       "ll_qkv",
+       "lg_sm"
+      ]
+     }
+    }
+   }
+  },
+  "attn_k_norm": {
+   "nome": "Ajuste da chave da atenção",
+   "familia": "Atenção",
+   "le": {
+    "texto": "A chave de cada cabeça.",
+    "fonte": [
+     "a_kn"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Ajusta a chave antes da comparação.",
+    "fonte": [
+     "a_kn",
+     "a_nota"
+    ]
+   },
+   "pegada": {
+    "tipo": "cache KV",
+    "texto": "A chave é guardada já ajustada.",
+    "fonte": [
+     "a_kn",
+     "a_kv_k"
+    ]
+   },
+   "conta": {
+    "texto": "k = γ · k / rms(k)",
+    "fonte": [
+     "a_kn"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "o valor direto",
+    "subir": "A coordenada pesa mais na comparação. Todas juntas: atenção mais concentrada.",
+    "descer": "Pesa menos. Todas juntas: atenção mais espalhada.",
+    "zerar": "Atenção igual para todas as posições.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "a_kn",
+     "a_nota"
+    ]
+   },
+   "cuidado": {
+    "texto": "O cache antigo foi feito com os pesos de antes: limpar o contexto e reler o texto do zero.",
+    "fonte": [
+     "a_kn",
+     "a_kv_k"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp",
+    "qwen35",
+    "qwen3"
+   ],
+   "nao_confirmado": [],
+   "medido": null,
+   "por_arquitetura": {
+    "qwen35": {
+     "conta": {
+      "texto": "k = γ · k / rms(k)",
+      "fonte": [
+       "35_kn",
+       "35_kv"
+      ]
+     }
+    },
+    "qwen3": {
+     "conta": {
+      "texto": "k = γ · k / rms(k)",
+      "fonte": [
+       "q3_kn",
+       "lg_ck"
+      ]
+     }
+    }
+   }
+  },
+  "attn_output": {
+   "nome": "Saída da atenção",
+   "familia": "Atenção",
+   "le": {
+    "texto": "O que as cabeças trouxeram, já com a porta aplicada.",
+    "fonte": [
+     "a_porta",
+     "a_out"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "sim",
+    "texto": "É a escrita da atenção no vetor principal.",
+    "fonte": [
+     "a_out",
+     "hc_soma"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "O cache KV é gravado antes desta peça.",
+    "fonte": [
+     "a_kv_k",
+     "a_out"
+    ]
+   },
+   "conta": {
+    "texto": "saída = W·(lido · σ(porta))\ncanal += w[canal] · saída",
+    "fonte": [
+     "a_porta",
+     "a_out",
+     "hc_soma"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "A atenção da camada fala mais alto.",
+    "descer": "Fala mais baixo.",
+    "zerar": "A atenção da camada não escreve nada.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "a_out",
+     "hc_soma"
+    ]
+   },
+   "cuidado": {
+    "texto": "Escreve no vetor que todas as camadas seguintes leem.",
+    "fonte": [
+     "hc_soma"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp",
+    "qwen35",
+    "qwen3",
+    "llama"
+   ],
+   "nao_confirmado": [],
+   "medido": null,
+   "por_arquitetura": {
+    "qwen35": {
+     "conta": {
+      "texto": "saída = W·(lido · σ(porta))\nx += saída",
+      "fonte": [
+       "35_ctxg",
+       "35_ao",
+       "35_soma"
+      ]
+     }
+    },
+    "qwen3": {
+     "le": {
+      "texto": "O que as cabeças trouxeram.",
+      "fonte": [
+       "lg_v"
+      ]
+     },
+     "conta": {
+      "texto": "saída = W·lido\nx += saída",
+      "fonte": [
+       "lg_wo",
+       "q3_soma"
+      ]
+     }
+    },
+    "llama": {
+     "le": {
+      "texto": "O que as cabeças trouxeram.",
+      "fonte": [
+       "lg_v"
+      ]
+     },
+     "conta": {
+      "texto": "saída = W·lido\nx += saída",
+      "fonte": [
+       "lg_wo",
+       "ll_soma"
+      ]
+     }
+    }
+   }
+  },
+  "attn_q": {
+   "nome": "Consulta da atenção",
+   "familia": "Atenção",
+   "le": {
+    "texto": "A entrada da camada.",
+    "fonte": [
+     "a_q"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Pergunta o que procurar no texto; no Qwen4 traz também a porta de saída.",
+    "fonte": [
+     "a_q",
+     "a_qg"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "A consulta não vai para o cache.",
+    "fonte": [
+     "a_kv_k",
+     "a_kv_v"
+    ]
+   },
+   "conta": {
+    "texto": "[q | porta] = W·x, alternados por cabeça\npeso = softmax(norm(q)·k / √d)",
+    "fonte": [
+     "a_q",
+     "a_qg",
+     "a_qn",
+     "a_nota"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "Na metade q, nada muda (é normalizada). Na metade porta, ela fica mais radical.",
+    "descer": "Na metade q, nada muda. A porta vai para perto de 0,5.",
+    "zerar": "Atenção igual para todas as posições, com metade do volume.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "a_qn",
+     "a_nota",
+     "a_porta"
+    ]
+   },
+   "cuidado": {
+    "texto": "Metade das linhas é consulta e metade é porta; não tratar a peça como uma coisa só.",
+    "fonte": [
+     "a_qg"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp",
+    "qwen35",
+    "qwen3",
+    "llama"
+   ],
+   "nao_confirmado": [],
+   "medido": null,
+   "por_arquitetura": {
+    "qwen35": {
+     "conta": {
+      "texto": "[q | porta] = W·x, alternados por cabeça\npeso = softmax(norm(q)·k / √d)",
+      "fonte": [
+       "35_qg",
+       "35_qn",
+       "35_ctxg"
+      ]
+     }
+    },
+    "qwen3": {
+     "escreve": {
+      "no_vetor": "não",
+      "texto": "Pergunta o que procurar no texto.",
+      "fonte": [
+       "q3_qn"
+      ]
+     },
+     "conta": {
+      "texto": "q = norm(W·x)\npeso = softmax(q·k / √d)",
+      "fonte": [
+       "q3_qn",
+       "lg_sm"
+      ]
+     },
+     "cuidado": {
+      "texto": "A escala some na normalização; só a direção conta.",
+      "fonte": [
+       "q3_qn"
+      ]
+     },
+     "esperado": {
+      "mexe_em": "a escala (multiplicar a peça inteira)",
+      "subir": "Nada muda: a escala some na normalização.",
+      "descer": "Nada muda, pelo mesmo motivo.",
+      "zerar": "Atenção igual para todas as posições.",
+      "base": "deduzido da conta",
+      "fonte": [
+       "q3_qn",
+       "lg_sm"
+      ]
+     }
+    },
+    "llama": {
+     "escreve": {
+      "no_vetor": "não",
+      "texto": "Pergunta o que procurar no texto.",
+      "fonte": [
+       "ll_qkv"
+      ]
+     },
+     "conta": {
+      "texto": "q = W·x\npeso = softmax(q·k / √d)",
+      "fonte": [
+       "ll_qkv",
+       "lg_sm"
+      ]
+     },
+     "cuidado": {
+      "texto": "Aqui a consulta não é normalizada: a escala conta.",
+      "fonte": [
+       "ll_qkv"
+      ]
+     },
+     "esperado": {
+      "mexe_em": "a escala (multiplicar a peça inteira)",
+      "subir": "Atenção mais concentrada em poucas posições.",
+      "descer": "Atenção mais espalhada.",
+      "zerar": "Atenção igual para todas as posições.",
+      "base": "deduzido da conta",
+      "fonte": [
+       "ll_qkv",
+       "lg_sm"
+      ]
+     }
+    }
+   }
+  },
+  "attn_q_norm": {
+   "nome": "Ajuste da consulta da atenção",
+   "familia": "Atenção",
+   "le": {
+    "texto": "A consulta de cada cabeça.",
+    "fonte": [
+     "a_qn"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Ajusta a consulta antes da comparação.",
+    "fonte": [
+     "a_qn",
+     "a_nota"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "A consulta não vai para o cache.",
+    "fonte": [
+     "a_kv_k",
+     "a_kv_v"
+    ]
+   },
+   "conta": {
+    "texto": "q = γ · q / rms(q)",
+    "fonte": [
+     "a_qn"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "o valor direto",
+    "subir": "A coordenada pesa mais na comparação. Todas juntas: atenção mais concentrada.",
+    "descer": "Pesa menos. Todas juntas: atenção mais espalhada.",
+    "zerar": "Atenção igual para todas as posições.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "a_qn",
+     "a_nota"
+    ]
+   },
+   "cuidado": {
+    "texto": "Os mesmos valores servem a todas as cabeças da camada.",
+    "fonte": [
+     "a_qn"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp",
+    "qwen35",
+    "qwen3"
+   ],
+   "nao_confirmado": [],
+   "medido": null,
+   "por_arquitetura": {
+    "qwen35": {
+     "conta": {
+      "texto": "q = γ · q / rms(q)",
+      "fonte": [
+       "35_qn"
+      ]
+     }
+    },
+    "qwen3": {
+     "conta": {
+      "texto": "q = γ · q / rms(q)",
+      "fonte": [
+       "q3_qn"
+      ]
+     }
+    }
+   }
+  },
+  "attn_v": {
+   "nome": "Valor da atenção",
+   "familia": "Atenção",
+   "le": {
+    "texto": "A entrada da camada.",
+    "fonte": [
+     "a_v"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "É o conteúdo que a atenção carrega; quem escreve é attn_output.",
+    "fonte": [
+     "a_v",
+     "a_soma",
+     "a_out"
+    ]
+   },
+   "pegada": {
+    "tipo": "cache KV",
+    "texto": "O valor de cada palavra fica guardado.",
+    "fonte": [
+     "a_kv_v"
+    ]
+   },
+   "conta": {
+    "texto": "v = W·x\nlido = Σ peso · v",
+    "fonte": [
+     "a_v",
+     "a_soma"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "A atenção traz mais volume, na mesma proporção.",
+    "descer": "Traz menos volume.",
+    "zerar": "A atenção da camada não escreve nada.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "a_soma",
+     "a_out"
+    ]
+   },
+   "cuidado": {
+    "texto": "O cache antigo foi feito com os pesos de antes: limpar o contexto e reler o texto do zero.",
+    "fonte": [
+     "a_kv_v"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp",
+    "qwen35",
+    "qwen3",
+    "llama"
+   ],
+   "nao_confirmado": [],
+   "medido": null,
+   "por_arquitetura": {
+    "qwen35": {
+     "conta": {
+      "texto": "v = W·x\nlido = Σ peso · v",
+      "fonte": [
+       "35_v",
+       "35_kvv"
+      ]
+     }
+    },
+    "qwen3": {
+     "conta": {
+      "texto": "v = W·x\nlido = Σ peso · v",
+      "fonte": [
+       "lg_v",
+       "lg_cv"
+      ]
+     }
+    },
+    "llama": {
+     "conta": {
+      "texto": "v = W·x\nlido = Σ peso · v",
+      "fonte": [
+       "ll_qkv",
+       "lg_v",
+       "lg_cv"
+      ]
+     }
+    }
+   }
+  },
+  "indexer.k_norm": {
+   "nome": "Ajuste da chave do índice",
+   "familia": "Atenção",
+   "le": {
+    "texto": "A média das chaves de cada bloco.",
+    "fonte": [
+     "i_media",
+     "i_kn"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Ajusta a chave do bloco antes da nota.",
+    "fonte": [
+     "i_kn",
+     "i_nota"
+    ]
+   },
+   "pegada": {
+    "tipo": "cache do índice",
+    "texto": "A chave do bloco é guardada já ajustada.",
+    "fonte": [
+     "i_kn",
+     "i_bk"
+    ]
+   },
+   "conta": {
+    "texto": "k[bloco] = γ · média / rms(média)",
+    "fonte": [
+     "i_kn"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "o valor direto",
+    "subir": "A coordenada pesa mais na nota dos blocos. Todas juntas: nada muda, a ordem é a mesma.",
+    "descer": "Pesa menos na nota.",
+    "zerar": "Todos os blocos empatam.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "i_kn",
+     "i_nota",
+     "i_top"
+    ]
+   },
+   "cuidado": {
+    "texto": "Só age com 2.052 posições ou mais. Em texto curto a atenção lê tudo e editar aqui não muda nada.",
+    "fonte": [
+     "i_tudo"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [
+    "Zerada, todos os blocos empatam. No código de referência ficam os mais antigos; o desempate na GPU não foi conferido."
+   ],
+   "medido": null
+  },
+  "indexer.k_proj": {
+   "nome": "Chave do índice",
+   "familia": "Atenção",
+   "le": {
+    "texto": "A entrada da camada.",
+    "fonte": [
+     "i_k"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Etiqueta de cada bloco de 4 posições.",
+    "fonte": [
+     "i_k",
+     "i_media"
+    ]
+   },
+   "pegada": {
+    "tipo": "cache do índice",
+    "texto": "A chave de cada palavra e a de cada bloco ficam guardadas.",
+    "fonte": [
+     "i_kv",
+     "i_bk"
+    ]
+   },
+   "conta": {
+    "texto": "k[bloco] = norm(média de W·x em 4 posições)",
+    "fonte": [
+     "i_k",
+     "i_media",
+     "i_kn"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "Nada muda: a escala some na normalização.",
+    "descer": "Nada muda, pelo mesmo motivo.",
+    "zerar": "Todos os blocos empatam: a escolha deixa de depender do texto.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "i_kn",
+     "i_nota"
+    ]
+   },
+   "cuidado": {
+    "texto": "Só age com 2.052 posições ou mais. Em texto curto a atenção lê tudo e editar aqui não muda nada.",
+    "fonte": [
+     "i_tudo"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [
+    "Zerada, todos os blocos empatam. No código de referência ficam os mais antigos; o desempate na GPU não foi conferido."
+   ],
+   "medido": null
+  },
+  "indexer.q_norm": {
+   "nome": "Ajuste da consulta do índice",
+   "familia": "Atenção",
+   "le": {
+    "texto": "A consulta do índice, cabeça por cabeça.",
+    "fonte": [
+     "i_qn"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Ajusta a consulta antes de dar nota aos blocos.",
+    "fonte": [
+     "i_qn",
+     "i_nota"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "A consulta do índice não é guardada.",
+    "fonte": [
+     "i_q",
+     "i_kv"
+    ]
+   },
+   "conta": {
+    "texto": "q = γ · q / rms(q)",
+    "fonte": [
+     "i_qn"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "o valor direto",
+    "subir": "A coordenada pesa mais na nota dos blocos. Todas juntas: nada muda, a ordem é a mesma.",
+    "descer": "Pesa menos na nota.",
+    "zerar": "Todos os blocos empatam.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "i_qn",
+     "i_nota",
+     "i_top"
+    ]
+   },
+   "cuidado": {
+    "texto": "Só age com 2.052 posições ou mais. Em texto curto a atenção lê tudo e editar aqui não muda nada.",
+    "fonte": [
+     "i_tudo"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [
+    "Zerada, todos os blocos empatam. No código de referência ficam os mais antigos; o desempate na GPU não foi conferido."
+   ],
+   "medido": null
+  },
+  "indexer.q_proj": {
+   "nome": "Consulta do índice",
+   "familia": "Atenção",
+   "le": {
+    "texto": "A entrada da camada.",
+    "fonte": [
+     "i_q"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Pergunta quais blocos do texto a atenção deve ler.",
+    "fonte": [
+     "i_q",
+     "i_nota"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "A consulta do índice não é guardada.",
+    "fonte": [
+     "i_q",
+     "i_kv"
+    ]
+   },
+   "conta": {
+    "texto": "nota[bloco] = Σ cabeças max(0, norm(W·x)·k[bloco])\nficam os 512 blocos de maior nota",
+    "fonte": [
+     "i_q",
+     "i_qn",
+     "i_nota",
+     "i_top"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "Nada muda: a escala some na normalização.",
+    "descer": "Nada muda, pelo mesmo motivo.",
+    "zerar": "Todos os blocos empatam: a escolha deixa de depender do texto.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "i_qn",
+     "i_nota"
+    ]
+   },
+   "cuidado": {
+    "texto": "Só age com 2.052 posições ou mais. Em texto curto a atenção lê tudo e editar aqui não muda nada.",
+    "fonte": [
+     "i_tudo"
+    ]
+   },
+   "conferida_em": [
+    "qwen4exp"
+   ],
+   "nao_confirmado": [
+    "Zerada, todos os blocos empatam. No código de referência ficam os mais antigos; o desempate na GPU não foi conferido."
+   ],
+   "medido": null
+  },
+  "ffn_down": {
+   "nome": "Descida da transformação",
+   "familia": "FFN denso",
+   "le": {
+    "texto": "Os neurônios acesos.",
+    "fonte": [
+     "35_fd"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "sim",
+    "texto": "É a escrita do FFN no vetor principal.",
+    "fonte": [
+     "35_fd",
+     "35_somaf"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Não guarda nada por conta própria.",
+    "fonte": [
+     "35_fd"
+    ]
+   },
+   "conta": {
+    "texto": "saída = W·neurônios\nx += saída",
+    "fonte": [
+     "35_fd",
+     "35_somaf"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "O FFN da camada fala mais alto.",
+    "descer": "Fala mais baixo.",
+    "zerar": "O FFN da camada não escreve nada.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "35_fd"
+    ]
+   },
+   "cuidado": {
+    "texto": "Cada coluna é o que um neurônio escreve no vetor que as camadas seguintes leem.",
+    "fonte": [
+     "35_fd",
+     "35_somaf"
+    ]
+   },
+   "conferida_em": [
+    "qwen35",
+    "qwen3",
+    "llama"
+   ],
+   "nao_confirmado": [],
+   "medido": null,
+   "por_arquitetura": {
+    "qwen3": {
+     "conta": {
+      "texto": "saída = W·neurônios\nx += saída",
+      "fonte": [
+       "q3_ffn",
+       "lg_up",
+       "lg_glu",
+       "q3_soma"
+      ]
+     }
+    },
+    "llama": {
+     "conta": {
+      "texto": "saída = W·neurônios\nx += saída",
+      "fonte": [
+       "ll_ffn",
+       "lg_up",
+       "lg_glu",
+       "ll_soma"
+      ]
+     }
+    }
+   }
+  },
+  "ffn_gate": {
+   "nome": "Porta da transformação",
+   "familia": "FFN denso",
+   "le": {
+    "texto": "A entrada do FFN, já normalizada.",
+    "fonte": [
+     "35_fg",
+     "35_fgu"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Decide quais neurônios acendem.",
+    "fonte": [
+     "35_fg",
+     "35_fgu"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Não guarda nada por conta própria.",
+    "fonte": [
+     "35_fg"
+    ]
+   },
+   "conta": {
+    "texto": "neurônio = SiLU(W·x) · subida",
+    "fonte": [
+     "35_fg",
+     "35_fgu"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "O que está aceso acende mais. O apagado só some mais se já estava bem negativo.",
+    "descer": "O que está aceso acende menos. O que estava bem apagado volta a vazar um pouco.",
+    "zerar": "O FFN da camada não escreve nada.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "35_fg",
+     "35_fgu"
+    ]
+   },
+   "cuidado": {
+    "texto": "A SiLU deixa passar pouco do lado negativo: inverter o sinal não é o mesmo que inverter o efeito.",
+    "fonte": [
+     "35_fg"
+    ]
+   },
+   "conferida_em": [
+    "qwen35",
+    "qwen3",
+    "llama"
+   ],
+   "nao_confirmado": [],
+   "medido": null,
+   "por_arquitetura": {
+    "qwen3": {
+     "conta": {
+      "texto": "neurônio = SiLU(W·x) · subida",
+      "fonte": [
+       "q3_ffn",
+       "lg_up",
+       "lg_glu"
+      ]
+     }
+    },
+    "llama": {
+     "conta": {
+      "texto": "neurônio = SiLU(W·x) · subida",
+      "fonte": [
+       "ll_ffn",
+       "lg_up",
+       "lg_glu"
+      ]
+     }
+    }
+   }
+  },
+  "ffn_up": {
+   "nome": "Subida da transformação",
+   "familia": "FFN denso",
+   "le": {
+    "texto": "A entrada do FFN, já normalizada.",
+    "fonte": [
+     "35_fgu"
+    ]
+   },
+   "escreve": {
+    "no_vetor": "não",
+    "texto": "Dá o valor que cada neurônio carrega.",
+    "fonte": [
+     "35_fgu"
+    ]
+   },
+   "pegada": {
+    "tipo": "nenhuma",
+    "texto": "Não guarda nada por conta própria.",
+    "fonte": [
+     "35_fgu"
+    ]
+   },
+   "conta": {
+    "texto": "neurônio = SiLU(porta) · (W·x)",
+    "fonte": [
+     "35_fgu"
+    ]
+   },
+   "esperado": {
+    "mexe_em": "a escala (multiplicar a peça inteira)",
+    "subir": "A saída cresce na mesma proporção.",
+    "descer": "A saída diminui na mesma proporção.",
+    "zerar": "O FFN da camada não escreve nada.",
+    "base": "deduzido da conta",
+    "fonte": [
+     "35_fgu"
+    ]
+   },
+   "cuidado": {
+    "texto": "Inverter o sinal inverte o que o neurônio escreve.",
+    "fonte": [
+     "35_fgu",
+     "35_fd"
+    ]
+   },
+   "conferida_em": [
+    "qwen35",
+    "qwen3",
+    "llama"
+   ],
+   "nao_confirmado": [],
+   "medido": null,
+   "por_arquitetura": {
+    "qwen3": {
+     "conta": {
+      "texto": "neurônio = SiLU(porta) · (W·x)",
+      "fonte": [
+       "q3_ffn",
+       "lg_up",
+       "lg_glu"
+      ]
+     }
+    },
+    "llama": {
+     "conta": {
+      "texto": "neurônio = SiLU(porta) · (W·x)",
+      "fonte": [
+       "ll_ffn",
+       "lg_up",
+       "lg_glu"
+      ]
+     }
+    }
+   }
+  }
+ },
+ "junções": {
+  "attn_qkv_gate": {
+   "partes": [
+    {
+     "tipo": "attn_qkv",
+     "linhas": "canais_qkv",
+     "fonte": "qg_par_q"
+    },
+    {
+     "tipo": "attn_gate",
+     "linhas": "canais_v",
+     "fonte": "qg_par_g"
+    }
+   ],
+   "fonte": [
+    "ssm_par"
+   ]
+  },
+  "ssm_beta_alpha": {
+   "partes": [
+    {
+     "tipo": "ssm_beta",
+     "linhas": "cabecas_v",
+     "fonte": "ba_par_b"
+    },
+    {
+     "tipo": "ssm_alpha",
+     "linhas": "cabecas_v",
+     "fonte": "ba_par_a"
+    }
+   ],
+   "fonte": [
+    "ssm_par"
+   ]
+  },
+  "hc_attn_down_inject": {
+   "partes": [
+    {
+     "tipo": "hc_attn_down",
+     "linhas": "posto_hc",
+     "fonte": "hc_par_d"
+    },
+    {
+     "tipo": "hc_attn_inject",
+     "linhas": "canais_hc",
+     "fonte": "hc_par_i"
+    }
+   ],
+   "fonte": [
+    "hc_par"
+   ]
+  },
+  "hc_ffn_down_inject": {
+   "partes": [
+    {
+     "tipo": "hc_ffn_down",
+     "linhas": "posto_hc",
+     "fonte": "hc_par_d"
+    },
+    {
+     "tipo": "hc_ffn_inject",
+     "linhas": "canais_hc",
+     "fonte": "hc_par_i"
+    }
+   ],
+   "fonte": [
+    "hc_par"
+   ]
+  }
+ },
+ "fontes": {
+  "embd": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 589,
+   "trecho": "cpu::DequantizeRow(w_.token_embd, 0, static_cast<std::uint64_t>(token),"
+  },
+  "embd_4": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 587,
+   "trecho": "// The wide residual starts as hc identical copies of the embedding."
+  },
+  "logits": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 622,
+   "trecho": "MatVec(w_.output, 0, mixed, logits);"
+  },
+  "atado": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/weights.cpp",
+   "linha": 325,
+   "trecho": "w.output = w.token_embd;"
+  },
+  "head": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 621,
+   "trecho": "HcMix(w_.hc_head, res, mixed, {});"
+  },
+  "hc_norm": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 113,
+   "trecho": "GroupedNorm(c_, xn, static_cast<const float*>(m.norm.data));"
+  },
+  "hc_down": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 116,
+   "trecho": "MatVec(m.down, 0, xn, lo);"
+  },
+  "hc_silu": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 118,
+   "trecho": "v = Silu(v / static_cast<float>(c_.hc_count));"
+  },
+  "hc_up": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 121,
+   "trecho": "MatVec(m.up, 0, lo, gate);"
+  },
+  "hc_mix": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 127,
+   "trecho": "mixed[i] += xn[base + i] * Sigmoid(gate[base + i]);"
+  },
+  "hc_inj": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 134,
+   "trecho": "MatVec(m.inject, 0, xn, inject);"
+  },
+  "hc_w": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 144,
+   "trecho": "const float w = 2.0F * Sigmoid(inject[s] / static_cast<float>(c_.hc_count));"
+  },
+  "hc_soma": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 147,
+   "trecho": "dst[i] += block_out[i] * w;"
+  },
+  "hc_atn": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 605,
+   "trecho": "HcMix(l.hc_attn, res, mixed, inject);"
+  },
+  "hc_ffn": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 613,
+   "trecho": "HcMix(l.hc_ffn, res, mixed, inject);"
+  },
+  "hc_par": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/weights.cpp",
+   "linha": 143,
+   "trecho": "// Newer converters write [down | inject] as one weight, since both read"
+  },
+  "ssm_par": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/weights.cpp",
+   "linha": 183,
+   "trecho": "// Newer converters write [qkv | gate] and [beta | alpha] as one weight"
+  },
+  "hc_par_d": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/weights.cpp",
+   "linha": 150,
+   "trecho": "m.down = Slice(fused, 0, c.hc_low_rank);"
+  },
+  "hc_par_i": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/weights.cpp",
+   "linha": 151,
+   "trecho": "m.inject = Slice(fused, c.hc_low_rank, c.hc_count);"
+  },
+  "qg_par_q": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/weights.cpp",
+   "linha": 189,
+   "trecho": "l.ssm_qkv = Slice(fused, 0, c.SsmConvChannels());"
+  },
+  "qg_par_g": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/weights.cpp",
+   "linha": 190,
+   "trecho": "l.ssm_gate = Slice(fused, c.SsmConvChannels(), c.SsmValueDim());"
+  },
+  "ba_par_b": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/weights.cpp",
+   "linha": 205,
+   "trecho": "l.ssm_beta = Slice(fused, 0, c.ssm_num_v_heads);"
+  },
+  "ba_par_a": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/weights.cpp",
+   "linha": 206,
+   "trecho": "l.ssm_alpha = Slice(fused, c.ssm_num_v_heads, c.ssm_num_v_heads);"
+  },
+  "s_qkv": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 245,
+   "trecho": "MatVec(l.ssm_qkv, 0, x, qkv);"
+  },
+  "s_gate": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 246,
+   "trecho": "MatVec(l.ssm_gate, 0, x, z);"
+  },
+  "s_alpha": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 247,
+   "trecho": "MatVec(l.ssm_alpha, 0, x, alpha);"
+  },
+  "s_beta": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 248,
+   "trecho": "MatVec(l.ssm_beta, 0, x, beta);"
+  },
+  "s_conv": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 250,
+   "trecho": "// Causal depthwise conv over the last `kern` projections, then SiLU."
+  },
+  "s_conv_silu": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 260,
+   "trecho": "conv[ch] = Silu(acc);"
+  },
+  "s_conv_guarda": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 264,
+   "trecho": "std::copy(qkv.begin(), qkv.end(), s.conv.end() - channels);"
+  },
+  "s_l2": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 271,
+   "trecho": "cpu::L2Norm(std::span<float>(q + static_cast<std::size_t>(h) * d, d),"
+  },
+  "s_decay": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 290,
+   "trecho": "const float decay = std::exp(a[h] * cpu::Softplus(alpha[h] + dt[h]));"
+  },
+  "s_b": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 291,
+   "trecho": "const float b = Sigmoid(beta[h]);"
+  },
+  "s_apaga": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 297,
+   "trecho": "row[i] *= decay;"
+  },
+  "s_delta": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 304,
+   "trecho": "const float delta = (vh[j] - u[j]) * b;"
+  },
+  "s_grava": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 308,
+   "trecho": "row[i] += delta * kh[i];"
+  },
+  "s_le": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 309,
+   "trecho": "acc += static_cast<double>(row[i]) * qh[i];"
+  },
+  "s_norm": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 314,
+   "trecho": "cpu::RmsNorm(std::span<float>(o, d), norm_w, c_.rms_eps);"
+  },
+  "s_porta": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 316,
+   "trecho": "o[j] *= Sigmoid(z[static_cast<std::size_t>(h) * d + j]);"
+  },
+  "s_out": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 319,
+   "trecho": "MatVec(l.ssm_out, 0, attn, out);"
+  },
+  "s_a_neg": {
+   "base": "llama",
+   "arquivo": "conversion/qwen.py",
+   "linha": 426,
+   "trecho": "data_torch = -torch.exp(data_torch)"
+  },
+  "a_q": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 335,
+   "trecho": "MatVec(l.attn_q, 0, x, qg);"
+  },
+  "a_qg": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 339,
+   "trecho": "// wq interleaves [q | gate] per head."
+  },
+  "a_k": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 336,
+   "trecho": "MatVec(l.attn_k, 0, x, k);"
+  },
+  "a_v": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 337,
+   "trecho": "MatVec(l.attn_v, 0, x, v);"
+  },
+  "a_qn": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 349,
+   "trecho": "static_cast<const float*>(l.attn_q_norm.data), c_.rms_eps);"
+  },
+  "a_kn": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 354,
+   "trecho": "static_cast<const float*>(l.attn_k_norm.data), c_.rms_eps);"
+  },
+  "a_kv_k": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 395,
+   "trecho": "s.k.insert(s.k.end(), k.begin(), k.end());"
+  },
+  "a_kv_v": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 396,
+   "trecho": "s.v.insert(s.v.end(), v.begin(), v.end());"
+  },
+  "a_nota": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 486,
+   "trecho": "scores[j] = static_cast<float>(dot) * scale;"
+  },
+  "a_soma": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 500,
+   "trecho": "oh[i] += p * vj[i];"
+  },
+  "a_porta": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 504,
+   "trecho": "oh[i] *= Sigmoid(gate[static_cast<std::size_t>(h) * hd + i]);"
+  },
+  "a_out": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 507,
+   "trecho": "MatVec(l.attn_out, 0, ctx, out);"
+  },
+  "i_q": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 402,
+   "trecho": "MatVec(l.indexer_q, 0, x, iq);"
+  },
+  "i_k": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 403,
+   "trecho": "MatVec(l.indexer_k, 0, x, ik);"
+  },
+  "i_kv": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 404,
+   "trecho": "s.index_k.insert(s.index_k.end(), ik.begin(), ik.end());"
+  },
+  "i_qn": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 408,
+   "trecho": "static_cast<const float*>(l.indexer_q_norm.data), c_.rms_eps);"
+  },
+  "i_kn": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 425,
+   "trecho": "cpu::RmsNorm(pooled, static_cast<const float*>(l.indexer_k_norm.data),"
+  },
+  "i_media": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 422,
+   "trecho": "pooled[i] += src[i] / static_cast<float>(ratio);"
+  },
+  "i_bk": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 431,
+   "trecho": "s.block_k.insert(s.block_k.end(), pooled.begin(), pooled.end());"
+  },
+  "i_tudo": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 439,
+   "trecho": "if (complete <= block_budget) {"
+  },
+  "i_nota": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 452,
+   "trecho": "score[b] += std::max(0.0F, static_cast<float>(dot));"
+  },
+  "i_top": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 460,
+   "trecho": "order.resize(block_budget);"
+  },
+  "m_rota": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 513,
+   "trecho": "MatVec(l.router, 0, x, logits, true);"
+  },
+  "m_top": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 514,
+   "trecho": "// Softmax over every expert, top-k of the probabilities, renormalized."
+  },
+  "m_peso": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 541,
+   "trecho": "const float weight = logits[e] / sum;"
+  },
+  "m_g": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 542,
+   "trecho": "MatVec(l.ffn_gate_exps, e, x, gate);"
+  },
+  "m_u": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 543,
+   "trecho": "MatVec(l.ffn_up_exps, e, x, up);"
+  },
+  "m_gu": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 545,
+   "trecho": "gate[j] = Silu(gate[j]) * up[j];"
+  },
+  "m_d": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 547,
+   "trecho": "MatVec(l.ffn_down_exps, e, gate, down);"
+  },
+  "m_out": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 549,
+   "trecho": "out[j] += weight * down[j];"
+  },
+  "c_g": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 556,
+   "trecho": "MatVec(l.shexp_gate, 0, x, sgate);"
+  },
+  "c_u": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 557,
+   "trecho": "MatVec(l.shexp_up, 0, x, sup);"
+  },
+  "c_gu": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 559,
+   "trecho": "sgate[j] = Silu(sgate[j]) * sup[j];"
+  },
+  "c_d": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 561,
+   "trecho": "MatVec(l.shexp_down, 0, sgate, down);"
+  },
+  "c_inp": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 563,
+   "trecho": "MatVec(l.shexp_gate_inp, 0, x, shared_gate, true);"
+  },
+  "c_sg": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 564,
+   "trecho": "const float sg = Sigmoid(shared_gate[0]);"
+  },
+  "c_out": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 566,
+   "trecho": "out[j] += sg * down[j];"
+  },
+  "p_hash": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 156,
+   "trecho": "HashNgramRows(c_, ngram_history_, std::span<const std::int32_t>(&token, 1),"
+  },
+  "p_linha": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/ngram.cpp",
+   "linha": 93,
+   "trecho": "mixed ^= ctx[j] * c.ple_multipliers[j];"
+  },
+  "p_le": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 159,
+   "trecho": "if (ngram_ == nullptr || !ngram_->Read(rows, emb)) {"
+  },
+  "p_disco": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/ngram.hpp",
+   "linha": 94,
+   "trecho": "/// Reads n-gram embedding rows from the model file through the OS cache, with"
+  },
+  "p_key": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 168,
+   "trecho": "MatVec(l.ple_key, 0, emb, key);"
+  },
+  "p_val": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 169,
+   "trecho": "MatVec(l.ple_value, 0, emb, value);"
+  },
+  "p_nk": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 170,
+   "trecho": "GroupedNorm(c_, key, static_cast<const float*>(l.ple_norm_key.data));"
+  },
+  "p_nq": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 172,
+   "trecho": "GroupedNorm(c_, query, static_cast<const float*>(l.ple_norm_query.data));"
+  },
+  "p_sim": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 174,
+   "trecho": "// Per-stream similarity, signed square root, sigmoid gate on the value."
+  },
+  "p_porta": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 188,
+   "trecho": "gated[base + i] = value[i] * gate;"
+  },
+  "p_nc": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 193,
+   "trecho": "GroupedNorm(c_, normalized, static_cast<const float*>(l.ple_norm_conv.data));"
+  },
+  "p_conv": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 216,
+   "trecho": "conv_out[ch] += conv_w[static_cast<std::size_t>(ch) * kern + k] * src[ch];"
+  },
+  "p_dil": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 195,
+   "trecho": "// Depthwise causal conv over tokens, dilated by the n-gram size: tap k"
+  },
+  "p_hist": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 219,
+   "trecho": "// Shift history and append the current normalized vector."
+  },
+  "p_soma": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 227,
+   "trecho": "res[ch] += gated[ch] + Silu(conv_out[ch]);"
+  },
+  "p_antes": {
+   "base": "gufo",
+   "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+   "linha": 602,
+   "trecho": "if (c_.IsPleLayer(il) && !Ple(l, token, res, error_msg)) {"
+  },
+  "35_embd": {
+   "base": "gufo",
+   "arquivo": "src/models/qwen/forward.cpp",
+   "linha": 308,
+   "trecho": "qwen::EmbedForward(module_ctx, token_id, weights.token_embd,"
+  },
+  "35_logits": {
+   "base": "gufo",
+   "arquivo": "src/models/qwen/modules/unembed.cpp",
+   "linha": 18,
+   "trecho": "TensorGEMV(output_weight, scratch.normed, config.vocab_size,"
+  },
+  "35_decay": {
+   "base": "gufo",
+   "arquivo": "src/models/qwen/ssm.cpp",
+   "linha": 265,
+   "trecho": "const float alpha_h = std::exp(alpha_softplus * a_val);"
+  },
+  "35_ap": {
+   "base": "gufo",
+   "arquivo": "src/models/qwen/ssm.cpp",
+   "linha": 261,
+   "trecho": "const float alpha_biased = alpha_buf[h] + dt;"
+  },
+  "35_b": {
+   "base": "gufo",
+   "arquivo": "src/models/qwen/ssm.cpp",
+   "linha": 266,
+   "trecho": "const float beta_h = Sigmoid(beta_buf[h]);"
+  },
+  "35_porta": {
+   "base": "gufo",
+   "arquivo": "src/models/qwen/ssm.cpp",
+   "linha": 329,
+   "trecho": "ssm_out_scratch[i] *= SiLU(ssm_gate_scratch[i]);"
+  },
+  "35_out": {
+   "base": "gufo",
+   "arquivo": "src/models/qwen/ssm.cpp",
+   "linha": 334,
+   "trecho": "TensorGEMV(parameters.output, ssm_out_scratch.subspan(0, gate_dim),"
+  },
+  "35_qkv": {
+   "base": "gufo",
+   "arquivo": "src/models/qwen/ssm.cpp",
+   "linha": 186,
+   "trecho": "TensorGEMV(parameters.qkv, x_normed, qkv_dim, hidden_size, ssm_qkv_scratch);"
+  },
+  "35_conv": {
+   "base": "gufo",
+   "arquivo": "src/models/qwen/ssm.cpp",
+   "linha": 230,
+   "trecho": "conv_out[c] = SiLU(dot);"
+  },
+  "35_norm": {
+   "base": "gufo",
+   "arquivo": "src/models/qwen/ssm.cpp",
+   "linha": 316,
+   "trecho": "// 5. Per-Head Output RMSNorm (128 elements per head norm)"
+  },
+  "35_delta": {
+   "base": "gufo",
+   "arquivo": "src/models/qwen/ssm.cpp",
+   "linha": 293,
+   "trecho": "d_h[j] = (v_h[j] - u_j) * beta_h;"
+  },
+  "35_soma": {
+   "base": "gufo",
+   "arquivo": "src/models/qwen/forward.cpp",
+   "linha": 289,
+   "trecho": "qwen::ResidualAdd(ctx, hidden, arena.attn_out);"
+  },
+  "35_somaf": {
+   "base": "gufo",
+   "arquivo": "src/models/qwen/forward.cpp",
+   "linha": 300,
+   "trecho": "qwen::ResidualAdd(ctx, hidden, arena.mlp_out);"
+  },
+  "35_qg": {
+   "base": "gufo",
+   "arquivo": "src/models/qwen/modules/attention.cpp",
+   "linha": 29,
+   "trecho": "if (q_projection_size == 2 * q_size) {"
+  },
+  "35_k": {
+   "base": "gufo",
+   "arquivo": "src/models/qwen/modules/attention.cpp",
+   "linha": 51,
+   "trecho": "TensorGEMV(view.k, x, kv_size, hidden_size, arena.k);"
+  },
+  "35_v": {
+   "base": "gufo",
+   "arquivo": "src/models/qwen/modules/attention.cpp",
+   "linha": 54,
+   "trecho": "TensorGEMV(view.v, x, kv_size, hidden_size, arena.v);"
+  },
+  "35_qn": {
+   "base": "gufo",
+   "arquivo": "src/models/qwen/modules/attention.cpp",
+   "linha": 62,
+   "trecho": "ForwardRMSNorm(q_head, view.q_norm, 1e-6F, q_head);"
+  },
+  "35_kn": {
+   "base": "gufo",
+   "arquivo": "src/models/qwen/modules/attention.cpp",
+   "linha": 69,
+   "trecho": "ForwardRMSNorm(k_head, view.k_norm, 1e-6F, k_head);"
+  },
+  "35_kv": {
+   "base": "gufo",
+   "arquivo": "src/models/qwen/forward.cpp",
+   "linha": 176,
+   "trecho": "std::ranges::copy(k_src, k_dst.begin());"
+  },
+  "35_kvv": {
+   "base": "gufo",
+   "arquivo": "src/models/qwen/forward.cpp",
+   "linha": 177,
+   "trecho": "std::ranges::copy(v_src, v_dst.begin());"
+  },
+  "35_ctxg": {
+   "base": "gufo",
+   "arquivo": "src/models/qwen/forward.cpp",
+   "linha": 239,
+   "trecho": "context[i] *= sig;"
+  },
+  "35_ao": {
+   "base": "gufo",
+   "arquivo": "src/models/qwen/forward.cpp",
+   "linha": 245,
+   "trecho": "TensorGEMV(o_weight, context, hidden_size, ctx_dim, attn_out);"
+  },
+  "35_fg": {
+   "base": "gufo",
+   "arquivo": "src/models/qwen/modules/ffn.cpp",
+   "linha": 29,
+   "trecho": "const float silu_g = g / (1.0F + std::exp(-g));"
+  },
+  "35_fgu": {
+   "base": "gufo",
+   "arquivo": "src/models/qwen/modules/ffn.cpp",
+   "linha": 30,
+   "trecho": "act_scratch[i] = silu_g * up_scratch[i];"
+  },
+  "35_fd": {
+   "base": "gufo",
+   "arquivo": "src/models/qwen/modules/ffn.cpp",
+   "linha": 34,
+   "trecho": "TensorGEMV(view.down, act_scratch, view.hidden_size, view.intermediate_size,"
+  },
+  "ll_qkv": {
+   "base": "llama",
+   "arquivo": "src/models/llama.cpp",
+   "linha": 140,
+   "trecho": "auto [Qcur, Kcur, Vcur] = build_qkv(model.layers[il], cur,"
+  },
+  "q3_qn": {
+   "base": "llama",
+   "arquivo": "src/models/qwen3.cpp",
+   "linha": 102,
+   "trecho": "Qcur = build_norm(Qcur, model.layers[il].attn_q_norm, NULL, LLM_NORM_RMS, il);"
+  },
+  "q3_kn": {
+   "base": "llama",
+   "arquivo": "src/models/qwen3.cpp",
+   "linha": 107,
+   "trecho": "Kcur = build_norm(Kcur, model.layers[il].attn_k_norm, NULL, LLM_NORM_RMS, il);"
+  },
+  "lg_sm": {
+   "base": "llama",
+   "arquivo": "src/llama-graph.cpp",
+   "linha": 3284,
+   "trecho": "kq = ggml_soft_max_ext(ctx0, kq, kq_mask, kq_scale, hparams.f_max_alibi_bias);"
+  },
+  "lg_v": {
+   "base": "llama",
+   "arquivo": "src/llama-graph.cpp",
+   "linha": 3294,
+   "trecho": "ggml_tensor * kqv = ggml_mul_mat(ctx0, v, kq);"
+  },
+  "lg_wo": {
+   "base": "llama",
+   "arquivo": "src/llama-graph.cpp",
+   "linha": 3391,
+   "trecho": "cur = build_lora_mm(wo, cur, wo_s);"
+  },
+  "lg_ck": {
+   "base": "llama",
+   "arquivo": "src/llama-graph.cpp",
+   "linha": 3525,
+   "trecho": "ggml_build_forward_expand(gf, mctx_cur->cpy_k(ctx0, k_cur, k_idxs, il));"
+  },
+  "lg_cv": {
+   "base": "llama",
+   "arquivo": "src/llama-graph.cpp",
+   "linha": 3526,
+   "trecho": "ggml_build_forward_expand(gf, mctx_cur->cpy_v(ctx0, v_cur, v_idxs, il));"
+  },
+  "lg_e": {
+   "base": "llama",
+   "arquivo": "src/llama-graph.cpp",
+   "linha": 2849,
+   "trecho": "embd0 = ggml_get_rows(ctx0, tok_embd, inp->tokens);"
+  },
+  "lg_glu": {
+   "base": "llama",
+   "arquivo": "src/llama-graph.cpp",
+   "linha": 2209,
+   "trecho": "cur = ggml_swiglu_split(ctx0, cur, tmp);"
+  },
+  "lg_up": {
+   "base": "llama",
+   "arquivo": "src/llama-graph.cpp",
+   "linha": 2144,
+   "trecho": "ggml_tensor * tmp = up ? build_lora_mm(up, cur) : cur;"
+  },
+  "ll_ffn": {
+   "base": "llama",
+   "arquivo": "src/models/llama.cpp",
+   "linha": 182,
+   "trecho": "LLM_FFN_SILU, LLM_FFN_PAR, il);"
+  },
+  "q3_ffn": {
+   "base": "llama",
+   "arquivo": "src/models/qwen3.cpp",
+   "linha": 138,
+   "trecho": "LLM_FFN_SILU, LLM_FFN_PAR, il);"
+  },
+  "ll_soma": {
+   "base": "llama",
+   "arquivo": "src/models/llama.cpp",
+   "linha": 166,
+   "trecho": "ggml_tensor * ffn_inp = ggml_add(ctx0, cur, inpSA);"
+  },
+  "q3_soma": {
+   "base": "llama",
+   "arquivo": "src/models/qwen3.cpp",
+   "linha": 124,
+   "trecho": "ggml_tensor * ffn_inp = ggml_add(ctx0, cur, inpSA);"
+  },
+  "ll_out": {
+   "base": "llama",
+   "arquivo": "src/models/llama.cpp",
+   "linha": 228,
+   "trecho": "cur = build_lora_mm(model.output, cur, model.output_s);"
+  }
+ }
+}
