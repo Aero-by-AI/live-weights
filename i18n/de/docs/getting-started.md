@@ -75,6 +75,7 @@ Solange irgendein Gewicht von der Datei abweicht, erreichen andere Programme auf
 | Einen Schritt zurückgehen | **Undo**. Es merkt sich die letzten 40 Operationen, jeweils bis zu 256 MB |
 | Einen Tensor zurücksetzen | **Restore this tensor** |
 | Alles zurücksetzen | **Restore all** |
+| Prüfen, ob alles zurückgesetzt ist | **Check restore** im Weight editor. Zeigt Gewichte, Antworten des Modells und gespeicherten Zustand des Panels getrennt an. Für die Antworten vor dem Bearbeiten einmal auf **Save reference** klicken |
 | Von vorn anfangen, egal was passiert ist | Lade das Modell neu. Änderungen existieren nur in seinem Speicher |
 
 In die GGUF-Datei wird nie geschrieben.
