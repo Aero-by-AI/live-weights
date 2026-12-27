@@ -215,6 +215,7 @@ Kurze Texte über Dinge, die wir beim Bau dieses Tools gemessen haben. Jeder sag
 - [Eine Ja/Nein-Antwort in verschiedenen Tiefen lesen und schreiben](../../findings/08-depth-read-write.md): Eine einzige hinzugefügte Richtung macht aus „No“ ein „Yes“, bei 11 von 11 ungesehenen Paaren in drei Tiefen, jede mit eigenem Stärkebereich; eine zufällige Richtung gleicher Größe kippt keine Antwort. Nicht getestet: ob sie die Tatsache trägt oder nur „Yes“ begünstigt.
 - [Ausgewählte Neuronen drehen oder eine Richtung bearbeiten: ein Vergleich](../../findings/02-neuron-rotation.md): Mit den ausgewählten Neuronen nannte das Modell bei 24 von 30 Themen den erwarteten Fakt, mit zufälligen bei 4, 0 und 1. Gegenüber der Richtung ist das Ergebnis nicht eindeutig.
 - [Wie gut der Indexer der Sparse Attention die Dense Attention ordnet](../../findings/01-indexer-lens.md): Die Blöcke, die er auswählt, enthalten 0.583 der Attention-Masse in seiner eigenen Schicht und 0.506 vier Schichten weiter.
+- [Ein Neugier-Schub und eine Sättigungs-Bremse](../../findings/07-curiosity-satiety.md): ein negatives Ergebnis bei 40 Umfüllrätseln mit Wasserkrügen. Der vollständige Schaltkreis lieferte 35 richtige Antworten, dieselbe Schleife ohne Schub 37 und mit zufälligem Schub 39. Die Rätsel waren zu leicht, um lange Suchen zu prüfen.
 
 ## Verwandte Projekte
 
