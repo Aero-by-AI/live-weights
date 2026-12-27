@@ -1,0 +1,1498 @@
+{
+ "quando": "27/12/2026",
+ "arquiteturas": {
+  "qwen4exp": {
+   "canais": true,
+   "motor": "gufo 0.42",
+   "laco": {
+    "base": "gufo",
+    "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+    "linha": 600,
+    "trecho": "for (std::uint32_t il = 0; il < c_.num_layers; ++il) {"
+   },
+   "atado": {
+    "base": "gufo",
+    "arquivo": "src/families/qwen/qwen4exp_model/weights.cpp",
+    "linha": 325,
+    "trecho": "w.output = w.token_embd;"
+   },
+   "escritas_com": {
+    "expert_used_count": 8,
+    "hyper_connection.count": 4,
+    "ssm.conv_kernel": 4,
+    "ple.ngram_size": 3,
+    "ple.heads_per_ngram": 8,
+    "ple.conv_kernel": 4,
+    "attention.indexer.top_k": 2048
+   },
+   "passos": [
+    {
+     "id": "entrada",
+     "titulo": "Entrada",
+     "onde": "antes",
+     "faz": "A palavra vira um vetor pela tabela de entrada, repetido em cada canal.",
+     "volta": null,
+     "chamada": {
+      "base": "gufo",
+      "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+      "linha": 589,
+      "trecho": "cpu::DequantizeRow(w_.token_embd, 0, static_cast<std::uint64_t>(token),"
+     },
+     "pecas": [
+      {
+       "tipo": "token_embd",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 589,
+        "trecho": "cpu::DequantizeRow(w_.token_embd, 0, static_cast<std::uint64_t>(token),"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ple",
+     "titulo": "Entrada extra de palavras (PLE)",
+     "onde": "camada",
+     "faz": "Procura numa tabela a palavra atual junto com as anteriores e soma o que achou nos canais.",
+     "volta": null,
+     "chamada": {
+      "base": "gufo",
+      "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+      "linha": 602,
+      "trecho": "if (c_.IsPleLayer(il) && !Ple(l, token, res, error_msg)) {"
+     },
+     "pecas": [
+      {
+       "tipo": "per_layer_token_embd",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 159,
+        "trecho": "if (ngram_ == nullptr || !ngram_->Read(rows, emb)) {"
+       }
+      },
+      {
+       "tipo": "ple_key",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 168,
+        "trecho": "MatVec(l.ple_key, 0, emb, key);"
+       }
+      },
+      {
+       "tipo": "ple_value",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 169,
+        "trecho": "MatVec(l.ple_value, 0, emb, value);"
+       }
+      },
+      {
+       "tipo": "ple_norm_key",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 170,
+        "trecho": "GroupedNorm(c_, key, static_cast<const float*>(l.ple_norm_key.data));"
+       }
+      },
+      {
+       "tipo": "ple_norm_query",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 172,
+        "trecho": "GroupedNorm(c_, query, static_cast<const float*>(l.ple_norm_query.data));"
+       }
+      },
+      {
+       "tipo": "ple_norm_conv",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 193,
+        "trecho": "GroupedNorm(c_, normalized, static_cast<const float*>(l.ple_norm_conv.data));"
+       }
+      },
+      {
+       "tipo": "ple_conv1d",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 204,
+        "trecho": "cpu::DequantizeRow(l.ple_conv1d, 0, ch,"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ler_mistura",
+     "titulo": "Ler os canais",
+     "onde": "camada",
+     "faz": "Junta os canais num vetor só e calcula com que peso o resultado volta para cada um.",
+     "volta": null,
+     "chamada": {
+      "base": "gufo",
+      "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+      "linha": 605,
+      "trecho": "HcMix(l.hc_attn, res, mixed, inject);"
+     },
+     "pecas": [
+      {
+       "tipo": "hc_attn_norm",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 113,
+        "trecho": "GroupedNorm(c_, xn, static_cast<const float*>(m.norm.data));"
+       }
+      },
+      {
+       "tipo": "hc_attn_down",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 116,
+        "trecho": "MatVec(m.down, 0, xn, lo);"
+       }
+      },
+      {
+       "tipo": "hc_attn_up",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 121,
+        "trecho": "MatVec(m.up, 0, lo, gate);"
+       }
+      },
+      {
+       "tipo": "hc_attn_inject",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 134,
+        "trecho": "MatVec(m.inject, 0, xn, inject);"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ssm",
+     "titulo": "SSM (recorrente)",
+     "onde": "mistura",
+     "faz": "Atualiza com a palavra atual um estado de tamanho fixo e lê a resposta dele.",
+     "volta": {
+      "base": "gufo",
+      "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+      "linha": 611,
+      "trecho": "HcCombine(res, block_out, inject);"
+     },
+     "chamada": {
+      "base": "gufo",
+      "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+      "linha": 607,
+      "trecho": "LinearAttention(l, linear_[il], mixed, block_out);"
+     },
+     "pecas": [
+      {
+       "tipo": "attn_qkv",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 245,
+        "trecho": "MatVec(l.ssm_qkv, 0, x, qkv);"
+       }
+      },
+      {
+       "tipo": "attn_gate",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 246,
+        "trecho": "MatVec(l.ssm_gate, 0, x, z);"
+       }
+      },
+      {
+       "tipo": "ssm_alpha",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 247,
+        "trecho": "MatVec(l.ssm_alpha, 0, x, alpha);"
+       }
+      },
+      {
+       "tipo": "ssm_beta",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 248,
+        "trecho": "MatVec(l.ssm_beta, 0, x, beta);"
+       }
+      },
+      {
+       "tipo": "ssm_conv1d",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 250,
+        "trecho": "// Causal depthwise conv over the last `kern` projections, then SiLU."
+       }
+      },
+      {
+       "tipo": "ssm_a",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 290,
+        "trecho": "const float decay = std::exp(a[h] * cpu::Softplus(alpha[h] + dt[h]));"
+       }
+      },
+      {
+       "tipo": "ssm_dt.bias",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 290,
+        "trecho": "const float decay = std::exp(a[h] * cpu::Softplus(alpha[h] + dt[h]));"
+       }
+      },
+      {
+       "tipo": "ssm_norm",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 314,
+        "trecho": "cpu::RmsNorm(std::span<float>(o, d), norm_w, c_.rms_eps);"
+       }
+      },
+      {
+       "tipo": "ssm_out",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 319,
+        "trecho": "MatVec(l.ssm_out, 0, attn, out);"
+       }
+      }
+     ]
+    },
+    {
+     "id": "atencao",
+     "titulo": "Atenção",
+     "onde": "mistura",
+     "faz": "Compara a palavra atual com as anteriores e traz o que elas guardam.",
+     "volta": {
+      "base": "gufo",
+      "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+      "linha": 611,
+      "trecho": "HcCombine(res, block_out, inject);"
+     },
+     "chamada": {
+      "base": "gufo",
+      "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+      "linha": 609,
+      "trecho": "Attention(l, attention_[il], mixed, position_, block_out);"
+     },
+     "pecas": [
+      {
+       "tipo": "attn_q",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 335,
+        "trecho": "MatVec(l.attn_q, 0, x, qg);"
+       }
+      },
+      {
+       "tipo": "attn_k",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 336,
+        "trecho": "MatVec(l.attn_k, 0, x, k);"
+       }
+      },
+      {
+       "tipo": "attn_v",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 337,
+        "trecho": "MatVec(l.attn_v, 0, x, v);"
+       }
+      },
+      {
+       "tipo": "attn_q_norm",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 349,
+        "trecho": "static_cast<const float*>(l.attn_q_norm.data), c_.rms_eps);"
+       }
+      },
+      {
+       "tipo": "attn_k_norm",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 354,
+        "trecho": "static_cast<const float*>(l.attn_k_norm.data), c_.rms_eps);"
+       }
+      },
+      {
+       "tipo": "indexer.q_proj",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 402,
+        "trecho": "MatVec(l.indexer_q, 0, x, iq);"
+       }
+      },
+      {
+       "tipo": "indexer.k_proj",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 403,
+        "trecho": "MatVec(l.indexer_k, 0, x, ik);"
+       }
+      },
+      {
+       "tipo": "indexer.q_norm",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 408,
+        "trecho": "static_cast<const float*>(l.indexer_q_norm.data), c_.rms_eps);"
+       }
+      },
+      {
+       "tipo": "indexer.k_norm",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 425,
+        "trecho": "cpu::RmsNorm(pooled, static_cast<const float*>(l.indexer_k_norm.data),"
+       }
+      },
+      {
+       "tipo": "attn_output",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 507,
+        "trecho": "MatVec(l.attn_out, 0, ctx, out);"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ler_ffn",
+     "titulo": "Ler os canais de novo",
+     "onde": "camada",
+     "faz": "Junta os canais num vetor só e calcula com que peso o resultado volta para cada um.",
+     "volta": null,
+     "chamada": {
+      "base": "gufo",
+      "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+      "linha": 613,
+      "trecho": "HcMix(l.hc_ffn, res, mixed, inject);"
+     },
+     "pecas": [
+      {
+       "tipo": "hc_ffn_norm",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 113,
+        "trecho": "GroupedNorm(c_, xn, static_cast<const float*>(m.norm.data));"
+       }
+      },
+      {
+       "tipo": "hc_ffn_down",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 116,
+        "trecho": "MatVec(m.down, 0, xn, lo);"
+       }
+      },
+      {
+       "tipo": "hc_ffn_up",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 121,
+        "trecho": "MatVec(m.up, 0, lo, gate);"
+       }
+      },
+      {
+       "tipo": "hc_ffn_inject",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 134,
+        "trecho": "MatVec(m.inject, 0, xn, inject);"
+       }
+      }
+     ]
+    },
+    {
+     "id": "moe",
+     "titulo": "Especialistas",
+     "onde": "camada",
+     "faz": "Escolhe alguns especialistas para esta palavra e junta as respostas deles com a do comum.",
+     "volta": {
+      "base": "gufo",
+      "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+      "linha": 615,
+      "trecho": "HcCombine(res, block_out, inject);"
+     },
+     "chamada": {
+      "base": "gufo",
+      "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+      "linha": 614,
+      "trecho": "Moe(l, mixed, block_out);"
+     },
+     "pecas": [
+      {
+       "tipo": "ffn_gate_inp",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 513,
+        "trecho": "MatVec(l.router, 0, x, logits, true);"
+       }
+      },
+      {
+       "tipo": "ffn_gate_exps",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 542,
+        "trecho": "MatVec(l.ffn_gate_exps, e, x, gate);"
+       }
+      },
+      {
+       "tipo": "ffn_up_exps",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 543,
+        "trecho": "MatVec(l.ffn_up_exps, e, x, up);"
+       }
+      },
+      {
+       "tipo": "ffn_down_exps",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 547,
+        "trecho": "MatVec(l.ffn_down_exps, e, gate, down);"
+       }
+      },
+      {
+       "tipo": "ffn_gate_shexp",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 556,
+        "trecho": "MatVec(l.shexp_gate, 0, x, sgate);"
+       }
+      },
+      {
+       "tipo": "ffn_up_shexp",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 557,
+        "trecho": "MatVec(l.shexp_up, 0, x, sup);"
+       }
+      },
+      {
+       "tipo": "ffn_down_shexp",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 561,
+        "trecho": "MatVec(l.shexp_down, 0, sgate, down);"
+       }
+      },
+      {
+       "tipo": "ffn_gate_inp_shexp",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 563,
+        "trecho": "MatVec(l.shexp_gate_inp, 0, x, shared_gate, true);"
+       }
+      }
+     ]
+    },
+    {
+     "id": "saida",
+     "titulo": "Saída",
+     "onde": "depois",
+     "faz": "Junta os canais e dá uma nota para cada palavra do vocabulário.",
+     "volta": null,
+     "chamada": {
+      "base": "gufo",
+      "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+      "linha": 621,
+      "trecho": "HcMix(w_.hc_head, res, mixed, {});"
+     },
+     "pecas": [
+      {
+       "tipo": "output_hc_norm",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 113,
+        "trecho": "GroupedNorm(c_, xn, static_cast<const float*>(m.norm.data));"
+       }
+      },
+      {
+       "tipo": "output_hc_down",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 116,
+        "trecho": "MatVec(m.down, 0, xn, lo);"
+       }
+      },
+      {
+       "tipo": "output_hc_up",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 121,
+        "trecho": "MatVec(m.up, 0, lo, gate);"
+       }
+      },
+      {
+       "tipo": "output",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+        "linha": 622,
+        "trecho": "MatVec(w_.output, 0, mixed, logits);"
+       }
+      }
+     ]
+    }
+   ],
+   "guarda": {
+    "cache KV": {
+     "guarda": "A chave e o valor de cada palavra lida.",
+     "perde": "Fica até o contexto ser limpo. Cresce a cada token.",
+     "fonte": {
+      "base": "gufo",
+      "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+      "linha": 395,
+      "trecho": "s.k.insert(s.k.end(), k.begin(), k.end());"
+     }
+    },
+    "cache do índice": {
+     "guarda": "Uma chave menor de cada palavra e de cada bloco de palavras, para escolher quais blocos a atenção lê.",
+     "perde": "Fica até o contexto ser limpo. Cresce a cada token.",
+     "fonte": {
+      "base": "gufo",
+      "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+      "linha": 431,
+      "trecho": "s.block_k.insert(s.block_k.end(), pooled.begin(), pooled.end());"
+     }
+    },
+    "trilha do estado": {
+     "guarda": "Um estado único, atualizado a cada palavra, e as últimas projeções.",
+     "perde": "Aos poucos, a cada token. O tamanho não cresce com o texto.",
+     "fonte": {
+      "base": "gufo",
+      "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+      "linha": 297,
+      "trecho": "row[i] *= decay;"
+     }
+    },
+    "histórico do PLE": {
+     "guarda": "O resultado do PLE nas últimas palavras.",
+     "perde": "A cada token novo, o mais antigo sai.",
+     "fonte": {
+      "base": "gufo",
+      "arquivo": "src/families/qwen/qwen4exp_model/reference.cpp",
+      "linha": 219,
+      "trecho": "// Shift history and append the current normalized vector."
+     }
+    }
+   }
+  },
+  "qwen35": {
+   "canais": false,
+   "motor": "gufo 0.42",
+   "laco": {
+    "base": "gufo",
+    "arquivo": "src/models/qwen/forward.cpp",
+    "linha": 311,
+    "trecho": "for (std::uint32_t l = 0; l < weights.config.num_layers; ++l) {"
+   },
+   "atado": {
+    "base": "gufo",
+    "arquivo": "src/models/qwen/weights.cpp",
+    "linha": 157,
+    "trecho": "weights.output = weights.token_embd;"
+   },
+   "escritas_com": {
+    "ssm.conv_kernel": 4
+   },
+   "passos": [
+    {
+     "id": "entrada",
+     "titulo": "Entrada",
+     "onde": "antes",
+     "faz": "A palavra vira um vetor pela tabela de entrada.",
+     "volta": null,
+     "chamada": {
+      "base": "gufo",
+      "arquivo": "src/models/qwen/forward.cpp",
+      "linha": 308,
+      "trecho": "qwen::EmbedForward(module_ctx, token_id, weights.token_embd,"
+     },
+     "pecas": [
+      {
+       "tipo": "token_embd",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/models/qwen/forward.cpp",
+        "linha": 308,
+        "trecho": "qwen::EmbedForward(module_ctx, token_id, weights.token_embd,"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ler_mistura",
+     "titulo": "Ajustar a entrada",
+     "onde": "camada",
+     "faz": "Acerta o tamanho do vetor antes da conta. O vetor sem o ajuste fica de lado para a soma.",
+     "volta": null,
+     "chamada": {
+      "base": "gufo",
+      "arquivo": "src/models/qwen/forward.cpp",
+      "linha": 275,
+      "trecho": "ForwardRMSNorm(hidden, layer.attn_norm, 1e-6F, arena.normed);"
+     },
+     "pecas": [
+      {
+       "tipo": "attn_norm",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/models/qwen/forward.cpp",
+        "linha": 275,
+        "trecho": "ForwardRMSNorm(hidden, layer.attn_norm, 1e-6F, arena.normed);"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ssm",
+     "titulo": "SSM (recorrente)",
+     "onde": "mistura",
+     "faz": "Atualiza com a palavra atual um estado de tamanho fixo e lê a resposta dele.",
+     "volta": {
+      "base": "gufo",
+      "arquivo": "src/models/qwen/forward.cpp",
+      "linha": 289,
+      "trecho": "qwen::ResidualAdd(ctx, hidden, arena.attn_out);"
+     },
+     "chamada": {
+      "base": "gufo",
+      "arquivo": "src/models/qwen/forward.cpp",
+      "linha": 283,
+      "trecho": "ForwardSSM(arena.normed, layer, config, ssm_cache, layer_idx, arena.ssm_qkv,"
+     },
+     "pecas": [
+      {
+       "tipo": "attn_qkv",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/models/qwen/ssm.cpp",
+        "linha": 186,
+        "trecho": "TensorGEMV(parameters.qkv, x_normed, qkv_dim, hidden_size, ssm_qkv_scratch);"
+       }
+      },
+      {
+       "tipo": "attn_gate",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/models/qwen/ssm.cpp",
+        "linha": 192,
+        "trecho": "TensorGEMV(parameters.gate, x_normed, gate_dim, hidden_size,"
+       }
+      },
+      {
+       "tipo": "ssm_alpha",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/models/qwen/ssm.cpp",
+        "linha": 201,
+        "trecho": "TensorGEMV(parameters.alpha, x_normed, num_v_heads, hidden_size, alpha_buf);"
+       }
+      },
+      {
+       "tipo": "ssm_beta",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/models/qwen/ssm.cpp",
+        "linha": 204,
+        "trecho": "TensorGEMV(parameters.beta, x_normed, num_v_heads, hidden_size, beta_buf);"
+       }
+      },
+      {
+       "tipo": "ssm_conv1d",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/models/qwen/ssm.cpp",
+        "linha": 224,
+        "trecho": "parameters.conv1d.Get((c * conv_kernel) + k);"
+       }
+      },
+      {
+       "tipo": "ssm_dt.bias",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/models/qwen/ssm.cpp",
+        "linha": 255,
+        "trecho": "dt = parameters.dt.Get(h);"
+       }
+      },
+      {
+       "tipo": "ssm_a",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/models/qwen/ssm.cpp",
+        "linha": 259,
+        "trecho": "a_val = parameters.a.Get(h);"
+       }
+      },
+      {
+       "tipo": "ssm_norm",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/models/qwen/ssm.cpp",
+        "linha": 322,
+        "trecho": "ForwardRMSNorm(slice, parameters.norm, 1e-6F, slice);"
+       }
+      },
+      {
+       "tipo": "ssm_out",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/models/qwen/ssm.cpp",
+        "linha": 334,
+        "trecho": "TensorGEMV(parameters.output, ssm_out_scratch.subspan(0, gate_dim),"
+       }
+      }
+     ]
+    },
+    {
+     "id": "atencao",
+     "titulo": "Atenção",
+     "onde": "mistura",
+     "faz": "Compara a palavra atual com as anteriores e traz o que elas guardam.",
+     "volta": {
+      "base": "gufo",
+      "arquivo": "src/models/qwen/forward.cpp",
+      "linha": 289,
+      "trecho": "qwen::ResidualAdd(ctx, hidden, arena.attn_out);"
+     },
+     "chamada": {
+      "base": "gufo",
+      "arquivo": "src/models/qwen/forward.cpp",
+      "linha": 281,
+      "trecho": "qwen::AttnForward(actx, av, arena.normed, kv_cache, pos, arena.attn_out);"
+     },
+     "pecas": [
+      {
+       "tipo": "attn_q",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/models/qwen/modules/attention.cpp",
+        "linha": 30,
+        "trecho": "TensorGEMV(view.q, x, q_projection_size, hidden_size, arena.ssm_qkv);"
+       }
+      },
+      {
+       "tipo": "attn_k",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/models/qwen/modules/attention.cpp",
+        "linha": 51,
+        "trecho": "TensorGEMV(view.k, x, kv_size, hidden_size, arena.k);"
+       }
+      },
+      {
+       "tipo": "attn_v",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/models/qwen/modules/attention.cpp",
+        "linha": 54,
+        "trecho": "TensorGEMV(view.v, x, kv_size, hidden_size, arena.v);"
+       }
+      },
+      {
+       "tipo": "attn_q_norm",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/models/qwen/modules/attention.cpp",
+        "linha": 62,
+        "trecho": "ForwardRMSNorm(q_head, view.q_norm, 1e-6F, q_head);"
+       }
+      },
+      {
+       "tipo": "attn_k_norm",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/models/qwen/modules/attention.cpp",
+        "linha": 69,
+        "trecho": "ForwardRMSNorm(k_head, view.k_norm, 1e-6F, k_head);"
+       }
+      },
+      {
+       "tipo": "attn_output",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/models/qwen/modules/attention.cpp",
+        "linha": 78,
+        "trecho": "view.output, kv,"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ler_ffn",
+     "titulo": "Ajustar de novo",
+     "onde": "camada",
+     "faz": "Acerta o tamanho do vetor antes da conta. O vetor sem o ajuste fica de lado para a soma.",
+     "volta": null,
+     "chamada": {
+      "base": "gufo",
+      "arquivo": "src/models/qwen/forward.cpp",
+      "linha": 292,
+      "trecho": "ForwardRMSNorm(hidden, layer.ffn_norm, 1e-6F, arena.normed);"
+     },
+     "pecas": [
+      {
+       "tipo": "post_attention_norm",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/models/qwen/forward.cpp",
+        "linha": 292,
+        "trecho": "ForwardRMSNorm(hidden, layer.ffn_norm, 1e-6F, arena.normed);"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ffn",
+     "titulo": "Transformação (FFN)",
+     "onde": "camada",
+     "faz": "Transforma o vetor desta palavra, sem olhar para as outras.",
+     "volta": {
+      "base": "gufo",
+      "arquivo": "src/models/qwen/forward.cpp",
+      "linha": 300,
+      "trecho": "qwen::ResidualAdd(ctx, hidden, arena.mlp_out);"
+     },
+     "chamada": {
+      "base": "gufo",
+      "arquivo": "src/models/qwen/forward.cpp",
+      "linha": 295,
+      "trecho": "ForwardFFN(arena.normed, layer.ffn_gate, layer.ffn_up, layer.ffn_down,"
+     },
+     "pecas": [
+      {
+       "tipo": "ffn_gate",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/models/qwen/modules/ffn.cpp",
+        "linha": 19,
+        "trecho": "TensorGEMV(view.gate, x, view.intermediate_size, view.hidden_size,"
+       }
+      },
+      {
+       "tipo": "ffn_up",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/models/qwen/modules/ffn.cpp",
+        "linha": 23,
+        "trecho": "TensorGEMV(view.up, x, view.intermediate_size, view.hidden_size,"
+       }
+      },
+      {
+       "tipo": "ffn_down",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/models/qwen/modules/ffn.cpp",
+        "linha": 34,
+        "trecho": "TensorGEMV(view.down, act_scratch, view.hidden_size, view.intermediate_size,"
+       }
+      }
+     ]
+    },
+    {
+     "id": "saida",
+     "titulo": "Saída",
+     "onde": "depois",
+     "faz": "Acerta o vetor e dá uma nota para cada palavra do vocabulário.",
+     "volta": null,
+     "chamada": {
+      "base": "gufo",
+      "arquivo": "src/models/qwen/forward.cpp",
+      "linha": 317,
+      "trecho": "qwen::UnembedForward(layer_ctx, weights.output_norm, weights.output,"
+     },
+     "pecas": [
+      {
+       "tipo": "output_norm",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/models/qwen/modules/unembed.cpp",
+        "linha": 16,
+        "trecho": "ForwardRMSNorm(hidden, output_norm, 1e-6F, scratch.normed);"
+       }
+      },
+      {
+       "tipo": "output",
+       "fonte": {
+        "base": "gufo",
+        "arquivo": "src/models/qwen/modules/unembed.cpp",
+        "linha": 18,
+        "trecho": "TensorGEMV(output_weight, scratch.normed, config.vocab_size,"
+       }
+      }
+     ]
+    }
+   ],
+   "guarda": {
+    "cache KV": {
+     "guarda": "A chave e o valor de cada palavra lida.",
+     "perde": "Fica até o contexto ser limpo. Cresce a cada token.",
+     "fonte": {
+      "base": "gufo",
+      "arquivo": "src/models/qwen/forward.cpp",
+      "linha": 176,
+      "trecho": "std::ranges::copy(k_src, k_dst.begin());"
+     }
+    },
+    "trilha do estado": {
+     "guarda": "Um estado único, atualizado a cada palavra, e as últimas projeções.",
+     "perde": "Aos poucos, a cada token. O tamanho não cresce com o texto.",
+     "fonte": {
+      "base": "gufo",
+      "arquivo": "src/models/qwen/ssm.cpp",
+      "linha": 282,
+      "trecho": "s_matrix[idx] *= alpha_h;"
+     }
+    }
+   }
+  },
+  "qwen3": {
+   "canais": false,
+   "motor": "llama.cpp",
+   "laco": {
+    "base": "llama",
+    "arquivo": "src/models/qwen3.cpp",
+    "linha": 85,
+    "trecho": "for (int il = 0; il < n_layer; ++il) {"
+   },
+   "atado": {
+    "base": "llama",
+    "arquivo": "src/models/qwen3.cpp",
+    "linha": 25,
+    "trecho": "output = create_tensor(tn(LLM_TENSOR_TOKEN_EMBD, \"weight\"), {n_embd, n_vocab}, TENSOR_DUPLICATED);"
+   },
+   "escritas_com": {},
+   "passos": [
+    {
+     "id": "entrada",
+     "titulo": "Entrada",
+     "onde": "antes",
+     "faz": "A palavra vira um vetor pela tabela de entrada.",
+     "volta": null,
+     "chamada": {
+      "base": "llama",
+      "arquivo": "src/models/qwen3.cpp",
+      "linha": 76,
+      "trecho": "inpL = build_inp_embd(model.tok_embd);"
+     },
+     "pecas": [
+      {
+       "tipo": "token_embd",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/qwen3.cpp",
+        "linha": 76,
+        "trecho": "inpL = build_inp_embd(model.tok_embd);"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ler_mistura",
+     "titulo": "Ajustar a entrada",
+     "onde": "camada",
+     "faz": "Acerta o tamanho do vetor antes da conta. O vetor sem o ajuste fica de lado para a soma.",
+     "volta": null,
+     "chamada": {
+      "base": "llama",
+      "arquivo": "src/models/qwen3.cpp",
+      "linha": 91,
+      "trecho": "cur = build_norm(inpL,"
+     },
+     "pecas": [
+      {
+       "tipo": "attn_norm",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/qwen3.cpp",
+        "linha": 92,
+        "trecho": "model.layers[il].attn_norm, NULL,"
+       }
+      }
+     ]
+    },
+    {
+     "id": "atencao",
+     "titulo": "Atenção",
+     "onde": "mistura",
+     "faz": "Compara a palavra atual com as anteriores e traz o que elas guardam.",
+     "volta": {
+      "base": "llama",
+      "arquivo": "src/models/qwen3.cpp",
+      "linha": 124,
+      "trecho": "ggml_tensor * ffn_inp = ggml_add(ctx0, cur, inpSA);"
+     },
+     "chamada": {
+      "base": "llama",
+      "arquivo": "src/models/qwen3.cpp",
+      "linha": 116,
+      "trecho": "cur = build_attn(inp_attn,"
+     },
+     "pecas": [
+      {
+       "tipo": "attn_q",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/qwen3.cpp",
+        "linha": 99,
+        "trecho": "auto [Qcur, Kcur, Vcur] = build_qkv(model.layers[il], cur,"
+       }
+      },
+      {
+       "tipo": "attn_k",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/qwen3.cpp",
+        "linha": 99,
+        "trecho": "auto [Qcur, Kcur, Vcur] = build_qkv(model.layers[il], cur,"
+       }
+      },
+      {
+       "tipo": "attn_v",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/qwen3.cpp",
+        "linha": 99,
+        "trecho": "auto [Qcur, Kcur, Vcur] = build_qkv(model.layers[il], cur,"
+       }
+      },
+      {
+       "tipo": "attn_q_norm",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/qwen3.cpp",
+        "linha": 102,
+        "trecho": "Qcur = build_norm(Qcur, model.layers[il].attn_q_norm, NULL, LLM_NORM_RMS, il);"
+       }
+      },
+      {
+       "tipo": "attn_k_norm",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/qwen3.cpp",
+        "linha": 107,
+        "trecho": "Kcur = build_norm(Kcur, model.layers[il].attn_k_norm, NULL, LLM_NORM_RMS, il);"
+       }
+      },
+      {
+       "tipo": "attn_output",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/qwen3.cpp",
+        "linha": 117,
+        "trecho": "model.layers[il].wo, model.layers[il].wo_b, model.layers[il].wo_s,"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ler_ffn",
+     "titulo": "Ajustar de novo",
+     "onde": "camada",
+     "faz": "Acerta o tamanho do vetor antes da conta. O vetor sem o ajuste fica de lado para a soma.",
+     "volta": null,
+     "chamada": {
+      "base": "llama",
+      "arquivo": "src/models/qwen3.cpp",
+      "linha": 128,
+      "trecho": "cur = build_norm(ffn_inp,"
+     },
+     "pecas": [
+      {
+       "tipo": "ffn_norm",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/qwen3.cpp",
+        "linha": 129,
+        "trecho": "model.layers[il].ffn_norm, NULL,"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ffn",
+     "titulo": "Transformação (FFN)",
+     "onde": "camada",
+     "faz": "Transforma o vetor desta palavra, sem olhar para as outras.",
+     "volta": {
+      "base": "llama",
+      "arquivo": "src/models/qwen3.cpp",
+      "linha": 141,
+      "trecho": "cur = ggml_add(ctx0, cur, ffn_inp);"
+     },
+     "chamada": {
+      "base": "llama",
+      "arquivo": "src/models/qwen3.cpp",
+      "linha": 133,
+      "trecho": "cur = build_ffn(cur,"
+     },
+     "pecas": [
+      {
+       "tipo": "ffn_up",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/qwen3.cpp",
+        "linha": 134,
+        "trecho": "model.layers[il].ffn_up,   NULL, model.layers[il].ffn_up_s,"
+       }
+      },
+      {
+       "tipo": "ffn_gate",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/qwen3.cpp",
+        "linha": 135,
+        "trecho": "model.layers[il].ffn_gate, NULL, model.layers[il].ffn_gate_s,"
+       }
+      },
+      {
+       "tipo": "ffn_down",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/qwen3.cpp",
+        "linha": 136,
+        "trecho": "model.layers[il].ffn_down, NULL, model.layers[il].ffn_down_s,"
+       }
+      }
+     ]
+    },
+    {
+     "id": "saida",
+     "titulo": "Saída",
+     "onde": "depois",
+     "faz": "Acerta o vetor e dá uma nota para cada palavra do vocabulário.",
+     "volta": null,
+     "chamada": {
+      "base": "llama",
+      "arquivo": "src/models/qwen3.cpp",
+      "linha": 151,
+      "trecho": "cur = build_norm(cur,"
+     },
+     "pecas": [
+      {
+       "tipo": "output_norm",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/qwen3.cpp",
+        "linha": 152,
+        "trecho": "model.output_norm, NULL,"
+       }
+      },
+      {
+       "tipo": "output",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/qwen3.cpp",
+        "linha": 61,
+        "trecho": "cur = build_lora_mm(model.output, cur, model.output_s);"
+       }
+      }
+     ]
+    }
+   ],
+   "guarda": {
+    "cache KV": {
+     "guarda": "A chave e o valor de cada palavra lida.",
+     "perde": "Fica até o contexto ser limpo. Cresce a cada token.",
+     "fonte": {
+      "base": "llama",
+      "arquivo": "src/llama-graph.cpp",
+      "linha": 3525,
+      "trecho": "ggml_build_forward_expand(gf, mctx_cur->cpy_k(ctx0, k_cur, k_idxs, il));"
+     }
+    }
+   }
+  },
+  "llama": {
+   "canais": false,
+   "motor": "llama.cpp",
+   "laco": {
+    "base": "llama",
+    "arquivo": "src/models/llama.cpp",
+    "linha": 126,
+    "trecho": "for (int il = 0; il < n_layer; ++il) {"
+   },
+   "atado": {
+    "base": "llama",
+    "arquivo": "src/models/llama.cpp",
+    "linha": 45,
+    "trecho": "output = create_tensor(tn(LLM_TENSOR_TOKEN_EMBD, \"weight\"), {n_embd, n_vocab}, TENSOR_DUPLICATED);"
+   },
+   "escritas_com": {},
+   "passos": [
+    {
+     "id": "entrada",
+     "titulo": "Entrada",
+     "onde": "antes",
+     "faz": "A palavra vira um vetor pela tabela de entrada.",
+     "volta": null,
+     "chamada": {
+      "base": "llama",
+      "arquivo": "src/models/llama.cpp",
+      "linha": 108,
+      "trecho": "inpL = build_inp_embd(model.tok_embd);"
+     },
+     "pecas": [
+      {
+       "tipo": "token_embd",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/llama.cpp",
+        "linha": 108,
+        "trecho": "inpL = build_inp_embd(model.tok_embd);"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ler_mistura",
+     "titulo": "Ajustar a entrada",
+     "onde": "camada",
+     "faz": "Acerta o tamanho do vetor antes da conta. O vetor sem o ajuste fica de lado para a soma.",
+     "volta": null,
+     "chamada": {
+      "base": "llama",
+      "arquivo": "src/models/llama.cpp",
+      "linha": 132,
+      "trecho": "cur = build_norm(inpL,"
+     },
+     "pecas": [
+      {
+       "tipo": "attn_norm",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/llama.cpp",
+        "linha": 133,
+        "trecho": "model.layers[il].attn_norm, NULL,"
+       }
+      }
+     ]
+    },
+    {
+     "id": "atencao",
+     "titulo": "Atenção",
+     "onde": "mistura",
+     "faz": "Compara a palavra atual com as anteriores e traz o que elas guardam.",
+     "volta": {
+      "base": "llama",
+      "arquivo": "src/models/llama.cpp",
+      "linha": 166,
+      "trecho": "ggml_tensor * ffn_inp = ggml_add(ctx0, cur, inpSA);"
+     },
+     "chamada": {
+      "base": "llama",
+      "arquivo": "src/models/llama.cpp",
+      "linha": 157,
+      "trecho": "cur = build_attn(inp_attn,"
+     },
+     "pecas": [
+      {
+       "tipo": "attn_q",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/llama.cpp",
+        "linha": 140,
+        "trecho": "auto [Qcur, Kcur, Vcur] = build_qkv(model.layers[il], cur,"
+       }
+      },
+      {
+       "tipo": "attn_k",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/llama.cpp",
+        "linha": 140,
+        "trecho": "auto [Qcur, Kcur, Vcur] = build_qkv(model.layers[il], cur,"
+       }
+      },
+      {
+       "tipo": "attn_v",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/llama.cpp",
+        "linha": 140,
+        "trecho": "auto [Qcur, Kcur, Vcur] = build_qkv(model.layers[il], cur,"
+       }
+      },
+      {
+       "tipo": "attn_output",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/llama.cpp",
+        "linha": 158,
+        "trecho": "model.layers[il].wo, model.layers[il].wo_b, model.layers[il].wo_s,"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ler_ffn",
+     "titulo": "Ajustar de novo",
+     "onde": "camada",
+     "faz": "Acerta o tamanho do vetor antes da conta. O vetor sem o ajuste fica de lado para a soma.",
+     "volta": null,
+     "chamada": {
+      "base": "llama",
+      "arquivo": "src/models/llama.cpp",
+      "linha": 172,
+      "trecho": "cur = build_norm(ffn_inp,"
+     },
+     "pecas": [
+      {
+       "tipo": "ffn_norm",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/llama.cpp",
+        "linha": 173,
+        "trecho": "model.layers[il].ffn_norm, NULL,"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ffn",
+     "titulo": "Transformação (FFN)",
+     "onde": "camada",
+     "faz": "Transforma o vetor desta palavra, sem olhar para as outras.",
+     "volta": {
+      "base": "llama",
+      "arquivo": "src/models/llama.cpp",
+      "linha": 208,
+      "trecho": "cur = ggml_add(ctx0, cur, ffn_inp);"
+     },
+     "chamada": {
+      "base": "llama",
+      "arquivo": "src/models/llama.cpp",
+      "linha": 177,
+      "trecho": "cur = build_ffn(cur,"
+     },
+     "pecas": [
+      {
+       "tipo": "ffn_up",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/llama.cpp",
+        "linha": 178,
+        "trecho": "model.layers[il].ffn_up,   model.layers[il].ffn_up_b,   model.layers[il].ffn_up_s,"
+       }
+      },
+      {
+       "tipo": "ffn_gate",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/llama.cpp",
+        "linha": 179,
+        "trecho": "model.layers[il].ffn_gate, model.layers[il].ffn_gate_b, model.layers[il].ffn_gate_s,"
+       }
+      },
+      {
+       "tipo": "ffn_down",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/llama.cpp",
+        "linha": 180,
+        "trecho": "model.layers[il].ffn_down, model.layers[il].ffn_down_b, model.layers[il].ffn_down_s,"
+       }
+      }
+     ]
+    },
+    {
+     "id": "saida",
+     "titulo": "Saída",
+     "onde": "depois",
+     "faz": "Acerta o vetor e dá uma nota para cada palavra do vocabulário.",
+     "volta": null,
+     "chamada": {
+      "base": "llama",
+      "arquivo": "src/models/llama.cpp",
+      "linha": 219,
+      "trecho": "cur = build_norm(cur,"
+     },
+     "pecas": [
+      {
+       "tipo": "output_norm",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/llama.cpp",
+        "linha": 220,
+        "trecho": "model.output_norm, NULL,"
+       }
+      },
+      {
+       "tipo": "output",
+       "fonte": {
+        "base": "llama",
+        "arquivo": "src/models/llama.cpp",
+        "linha": 228,
+        "trecho": "cur = build_lora_mm(model.output, cur, model.output_s);"
+       }
+      }
+     ]
+    }
+   ],
+   "guarda": {
+    "cache KV": {
+     "guarda": "A chave e o valor de cada palavra lida.",
+     "perde": "Fica até o contexto ser limpo. Cresce a cada token.",
+     "fonte": {
+      "base": "llama",
+      "arquivo": "src/llama-graph.cpp",
+      "linha": 3525,
+      "trecho": "ggml_build_forward_expand(gf, mctx_cur->cpy_k(ctx0, k_cur, k_idxs, il));"
+     }
+    }
+   }
+  }
+ }
+}
