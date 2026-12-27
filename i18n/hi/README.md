@@ -120,6 +120,19 @@ Live जवाब का एक शब्द, Qwen4 की 40 लेयर स�
 | **Activation trace** | एक सवाल पूछें और हर शब्द को लेयर-दर-लेयर देखें: वहीं रुक जाता तो मॉडल क्या कहता, उसने कौन-से expert इस्तेमाल किए, शब्द किस चीज़ से तय हुआ। कोई edit चालू हो तो मूल मॉडल से तुलना करें। |
 | **Trace comparison** | वही रास्ते, हर लेयर के tensor के ऊपर बने हुए। |
 | **Agent sandbox** | मॉडल को agent की तरह अपने ही weights पढ़ने और edit करने दें, बिना नेटवर्क और आपकी फ़ाइलों तक पहुँच के। |
+| **Answer grid**, **Expert board**, **Word circuit** | एक ही जवाब तीन तरह से: हर लेयर पर हर शब्द की संभावना, कौन-से expert सक्रिय हुए, और जो शब्द निकला उसकी ओर किन लेयर ने धक्का दिया। |
+| **Attention heads** | एक वाक्य scan करें, देखें कि हर head किस पर ध्यान देता है, फिर एक head बंद करें और पढ़ें कि जवाब कैसे बदलता है। इसके लिए [capture इंजन](../../engine/gufo-capture) चाहिए। |
+| **Layer translator** | हर लेयर की state को उस अगले शब्द में बदलें जिसकी ओर वह पहले से इशारा कर रही है। इसके लिए capture इंजन चाहिए। |
+| **Creativity**, **Make a circuit** | मॉडल जब कोई पहेली हल कर रहा हो, तब उसकी state में किसी भावना का धक्का दें, या भावनाओं का अपना loop बनाएँ। इनके लिए capture इंजन चाहिए। |
+| **Subjects**, **Layer tracks**, **Twin layers** | कौन-से expert किस विषय पर काम करते हैं, हर लेयर में क्या अलग से उभरता है, और पड़ोसी लेयर के कौन-से expert आपस में मेल खाते हैं। |
+| **Weight shapes**, **MoE scanner**, **Tensor map** | Weights बिंदुओं के cloud के रूप में, सारे expert एक नज़र में, और क्या edit हो सकता है और क्या नहीं। |
+| **Model inspection**, **Model manual**, **Part cards** | GGUF मॉडल के बारे में जो कुछ बताता है, वह सब; token मॉडल से कैसे गुज़रता है; और हर तरह का हिस्सा क्या करता है। |
+| **Trail map**, **Word set**, **Coordinates and words**, **Extra input (PLE)**, **Words and experts** | सिर्फ़ weights याददाश्त, शब्दों और expert के बारे में क्या बताते हैं। ये फ़ाइल पढ़ते हैं, चलता हुआ मॉडल नहीं। |
+| **Fix an answer** | ग़लत जवाब से एक छोटे, test किए और save किए हुए edit तक, या यह वजह कि ऐसा क्यों नहीं हो सका। |
+| **Compare and repair** | एक ही मॉडल की दो फ़ाइलों की tensor-दर-tensor तुलना करें, और अच्छी फ़ाइल से लोड किए गए मॉडल में copy करें। |
+| **Damage map** | एक बार में एक tensor को नुक़सान पहुँचाएँ, और हर बार उसे वापस लौटाएँ, ताकि दिखे कि क्या टूटता है और क्या आपका छोटा test इसे पकड़ पाता। |
+| **Effect test**, **Edit strength**, **Two edits together**, **Tensors behind the effect**, **Restore by layer** | एक edit को मापें: उसका असर है या नहीं, उसकी strength कितनी होनी चाहिए, क्या वह किसी दूसरे edit से टकराता है, और असर किन tensor और लेयर से आता है। |
+| **Timeline** | Weights में हुआ हर write, क्रम से। |
 
 Agent sandbox टैब इसे **recursive self-improvement** का testbed बनाता है। मॉडल खुद में एक edit सुझाता है और नतीजे का पूर्वानुमान देता है; edit लगाया जाता है, मापा जाता है और अगली कोशिश के लिए store किया जाता है। कुछ बेहतर हुआ या नहीं, यह सीधा-सादा कोड तय करता है। मॉडल खुद को कभी नंबर नहीं देता।
 
@@ -128,6 +141,7 @@ Agent sandbox टैब इसे **recursive self-improvement** का testbed 
 - **एक मॉडल, एक मशीन।** हम Gufo 0.42 के साथ Qwen4-35B-A3B (Q8_0) पर काम करते हैं। Editor इसके 882 में से 412 tensor तक पहुँचता है।
 - **Qwen4 पर अब तक इस्तेमाल हुए:** Weight editor, Pulse, दोनों Trace टैब, Outlier scan और Tensor names, और छोटी की गई copy पर Debugger।
 - **Qwen4 पर अभी नहीं चलाए गए:** Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load और Agent sandbox। ये एक पिछले मॉडल, Qwen3.8-Flash-Next (48 लेयर, हर लेयर में 512 expert), पर बने और मापे गए थे।
+- **27 दिसंबर 2026 को जोड़े गए 30 टैब:** Attention heads, Damage map और Layer translator के पीछे के माप पूरे Qwen4 पर चले। Model inspection, Coordinates and words, Twin layers और Trail map उसकी फ़ाइल पर चले। Compare and repair ने एक 4B मॉडल को CPU सर्वर पर ठीक किया, GPU पर नहीं। Fix an answer, Effect test, Edit strength, Two edits together, Tensors behind the effect, Restore by layer, Creativity और Make a circuit अब तक सिर्फ़ simulated मॉडल पर चले हैं। इस public copy ने simulated मॉडल पर अपने tests पास किए; हमने इसे असली मॉडल पर नहीं चलाया है।
 - **अब तक किसी edit से ऐसा सुधार नहीं आया जो sealed test में टिका हो।** आज जो काम करता है वह है: चलते हुए मॉडल के अंदर देखना, उसे बदलना और किसी आइडिया को तुरंत test करना।
 - **ये भी पिछले मॉडल से हैं:** [`examples/answer-swap`](../../examples/answer-swap) और [`engine/gufo-residency`](../../engine/gufo-residency) के माप।
 
@@ -179,6 +193,10 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | `PESOS_GGML` | (कुछ नहीं) | `libggml-base.so` का path; इसे `lib/` में भी रखा जा सकता है |
 | `PESOS_SKILL` | `skill/SKILL.md` | Skill फ़ाइल जो sandbox में copy होती है |
 | `PESOS_AGENTE` | PATH में मौजूद `claude` | Sandbox के अंदर चलने वाला agent प्रोग्राम |
+| `PESOS_MODELS` | `~/models` | आपकी GGUF फ़ाइलों वाले folders, `:` से अलग |
+| `PESOS_ENGINE_SOURCES` | (कुछ नहीं) | इंजनों के source folders, `:` से अलग। Part cards वहाँ वह line ढूँढता है जो किसी tensor को इस्तेमाल करती है |
+| `PESOS_FEELINGS` | `circuit_maker/states` | Capture की गई states का folder, जिनसे Make a circuit अपनी दिशाएँ बनाता है। वे repository में नहीं हैं |
+| `PESOS_CAPTURE_ENGINE`, `PESOS_CAPTURE_MODEL` और दूसरे | (कुछ नहीं) | Capture इंजन: [उसका README](../../engine/gufo-capture/README.md#tell-the-panel-where-it-is) देखें |
 
 पहली बार चालू होने पर सर्वर `/etc/pesos-vivo/pesos-dono.chave` में एक owner key बनाता है, जिसे सिर्फ़ root पढ़ सकता है। जो routes किसी edit को चालू छोड़ते हैं, वे यह key माँगते हैं। [`deploy/live-weights.service`](../../deploy/live-weights.service) systemd unit का एक उदाहरण है।
 </details>
@@ -205,6 +223,9 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 - **Trace टैब वही इंजन पढ़ते हैं जो Pulse पढ़ता है:** Qwen4-35B-A3B के साथ Gufo 0.42.0; बाकी सबको मना कर दिया जाता है। इंजन में कोई patch नहीं है, इसलिए हर step तब तक दोहराया जाता है जब तक हर लेयर पकड़ में न आ जाए: यह आम जवाब से धीमा है (हमारे run में टेक्स्ट के 16 टुकड़ों में करीब 5 s लगे)। जो शब्द मॉडल को बहुत असंभाव्य लगता है, वह बिना पढ़ा रह सकता है, और पेज यह बता देता है।
 - **इस copy में Trace कोड का एक हिस्सा सिर्फ़ simulated मॉडल पर चला है:** "Compare with the original", expert breakpoint और "See what decided" बटन अपने tests पास करते हैं, पर असली मॉडल पर नहीं चलाए गए। रास्ता पढ़ना और उसे tensor के ऊपर बनाना असली मॉडल पर चलाया गया है।
 - **कोड में पुर्तगाली।** पैनल, comments और messages अंग्रेज़ी में हैं; identifiers और मॉडल को भेजे जाने वाले सवाल पुर्तगाली में हैं।
+- **चार टैब को capture इंजन चाहिए:** Attention heads, Layer translator, Creativity और Make a circuit। यह Gufo 0.42.0 पर Qwen4 की एक दूसरी copy है, जो [`engine/gufo-capture`](../../engine/gufo-capture) के साथ build होती है और करीब 38 GB GPU मेमोरी लेती है। Creativity के धक्के के लिए `creativity/push.npy` में आपकी अपनी एक दिशा भी चाहिए।
+- **Restore by layer को Debugger वाला इंजन चाहिए,** और किसी दूसरे इंजन पर वह शुरू होने से मना कर देता है।
+- **नए टैब कोड में पुर्तगाली में लिखे हैं** और `bindings.js` के शुरू में रखी एक dictionary के ज़रिए अंग्रेज़ी में दिखाए जाते हैं। जो वाक्य उसमें नहीं है, वह पुर्तगाली में दिखता है।
 
 ## तकनीकी निष्कर्ष
 
