@@ -55,6 +55,8 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `restaurar` | `t` oder `tudo` für alles | Kopiert das Original aus der Datei zurück |
 | `restauro_referencia` | | Misst das Originalmodell zweimal mit vier festen Fragen und speichert das als Referenz |
 | `restauro_verificar` | | Ändert kein Gewicht. Liefert drei getrennte Ergebnisse: `pesos` (Gewichte), `saida` (Antwort des Modells) und `estado` (gespeicherter Zustand des Panels) |
+| `conferir_escrita` | | Vergleicht, was der letzte Schreibzugriff im Speicher geändert hat, mit dem, was verlangt war |
+| `direcao_alvos` | `arquivo` | In welche Tensoren eine Richtungsdatei schreiben würde, bevor du sie anwendest |
 | `salvar`, `carregar`, `apagar_edicao` | `nome` | Speichert, lädt oder löscht eine Änderung |
 | `reserva` | `quem`, `oque`, `pid`, `soltar` | Reserviert die Gewichte für ein Skript, das in mehreren Anfragen bearbeitet. Die Reservierung wird frei, wenn der Prozess `pid` endet |
 
@@ -100,6 +102,11 @@ Jeder Tab hat eigene Routen, denen sein Name vorangestellt ist. `*_estado` liefe
 | Debugger | `debugger_estado`, `_esperar`, `_rodar`, `_paradas`, `_pausar`, `_comando` |
 | Trace-Tabs | `trace_estado`, `_perguntar`, `_parar`, `_modelos`, `_decidir`, `_comparar`, `_breakpoint`, `_nuvem`, `_toque` und weitere |
 | Agent sandbox | `agent_sandbox_*`, `grader_*`, `conhecer_*`, `caminho_*`, `sandbox_*` |
+| Ansichten einer Antwort | `layer_tracks_estado`, `edit_timeline_estado`, `edit_timeline_trecho`. Answer grid, Expert board und Word circuit benutzen die Trace-Routen |
+| Capture-Engine | `attention_heads_estado`, `_ler`, `_escanear`, `_medir`, `_desligar`; `creativity_estado`, `_rodar`, `_parar`; `layer_translator_estado`, `_abrir`, `_ler`, `_coletar`, `_treinar`, `_parar`; `circuit_maker_*` |
+| Das Modell lesen | `model_inspection_*`, `weight_shapes_*`, `moe_scanner_*`, `tensor_map_*`, `word_set_*`, `coord_tokens_*`, `part_cards_*`, `model_manual_estado`, `retention_map_*`, `layer_twins_*`, `token_experts_*`, `ple_reader_*`, `subject_map_*` |
+| Eine Änderung machen | `fix_answer_estado`, `_iniciar`, `_parar`, `_abrir`; `diff_repair_estado`, `_comparar`, `_procurar`, `_parar`, `_copiar`, `_desfazer`, `_medir`, `_salvar`, `_casos` |
+| Eine Änderung messen | `damage_map_estado`, `_iniciar`, `_parar`, `_bateria`; `effect_test_*`, `edit_dose_*`, `edit_pair_*`, `edit_bisect_*`, `layer_restore_*`, `family_effect_*` |
 
 Häufige Verben: `criar` erstellen, `ligar` ein- oder ausschalten, `apagar` löschen, `testar` testen, `medir` messen, `iniciar` starten, `parar` anhalten.
 
@@ -137,3 +144,4 @@ Ein so angebundener Agent kann Tensoren lesen, sehen, welche Experten ein Text b
 | `perfil_de_capacidade`, `testar_variantes`, `sinal_de_erro` | Das Modell messen |
 | `diario`, `caderno`, `precedentes`, `placar` | Was schon versucht wurde |
 | `desligar_e_ver`, `pular_camada`, `reduzir_posto`, `confirmar_edicao` | Eine Änderung testen, nur im Käfig |
+| `painel`, `nomes` | Lesen, was ein Tab anzeigt, und einen Tab, einen Tensor oder eine Route nach Namen finden. Nur wenn der Server auf dem Rechner des Panels selbst läuft |

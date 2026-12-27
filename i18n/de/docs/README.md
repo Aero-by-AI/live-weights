@@ -19,6 +19,7 @@ Zu einzelnen Tools:
 - [Partial load](partial-load.md)
 - [Die 16 Regeln der minimalen Änderung](minimal-edit-rules.md)
 - [Schicht-Breakpoints für Gufo](../../../engine/gufo-debugger/README.md) und [ihr Protokoll](../../../engine/gufo-debugger/PROTOCOL.md)
+- [Attention-Aufzeichnung, abgeschaltete Köpfe und Zustandsschub für Gufo](../../../engine/gufo-capture/README.md)
 - [Schichten verschieben und die Expertennutzung aufzeichnen](../../../engine/gufo-residency/README.md)
 - [Layer Spy](../../../engine/layer-spy/README.md)
 - [Beispiel: eine Antwort austauschen](../../../examples/answer-swap/README.md)

@@ -24,6 +24,12 @@ Im ganzen Panel kann immer nur ein Job die Gewichte benutzen. Läuft schon ein a
 | [Activation trace](#activation-trace) | Nur beim Vergleich einer Änderung mit dem Original | Deine Änderung wird wieder eingesetzt |
 | [Trace comparison](#trace-comparison) | Nein | Nein |
 | [Agent sandbox](#agent-sandbox) | Während des Tests | Nein |
+| [Attention heads](#eine-antwort-ansehen), [Layer translator](#eine-antwort-ansehen), [Creativity](#eine-antwort-ansehen), [Make a circuit](#eine-antwort-ansehen) | Nein, sie arbeiten an einer zweiten Kopie des Modells | Nein |
+| [Answer grid](#eine-antwort-ansehen), [Expert board](#eine-antwort-ansehen), [Word circuit](#eine-antwort-ansehen), [Subjects](#das-modell-lesen) | Nein | Nein |
+| [Die Tabs, die die Datei lesen](#das-modell-lesen) | Nein | Nein |
+| [Fix an answer](#eine-änderung-machen) | Während der Suche | Nur wenn du lädst, was er gespeichert hat |
+| [Compare and repair](#eine-änderung-machen) | Wenn du kopierst | Ja, bis du es rückgängig machst |
+| [Damage map](#eine-änderung-messen), [Effect test](#eine-änderung-messen), [Edit strength](#eine-änderung-messen), [Two edits together](#eine-änderung-messen), [Tensors behind the effect](#eine-änderung-messen), [Restore by layer](#eine-änderung-messen) | Während der Messung | Nein |
 
 Noch nicht alle Tabs sind mit Qwen4 gelaufen: Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load und die Agent sandbox wurden mit einem früheren Modell gebaut und gemessen. Siehe [Grenzen](../README.md#grenzen).
 
@@ -175,3 +181,55 @@ Agenten-Sandbox: Ein Modell schlägt Änderungen an sich selbst vor, während ge
 5. **Confirm on sealed set** fällt das endgültige Urteil über eine Änderung.
 
 Mit **Triage** kannst du auch eine eigene Änderung testen, oder du startest die blinde Suche. **Try to break out of the cage** prüft die Isolation auf deinem Rechner. Bisher hat keine Änderung den versiegelten Test bestanden.
+
+## Eine Antwort ansehen
+
+Die Frage, die du oben im Panel eingibst, gilt für alle diese Tabs.
+
+- **Answer grid:** Jede Spalte ist ein Wort der Antwort und jede Zeile eine Schicht. Die Farbe ist die Wahrscheinlichkeit des ausgegebenen Wortes.
+- **Expert board:** die Experten, die bei jedem Wort zum Einsatz kamen, Schicht für Schicht. Klick einen an, um zu sehen, bei welchen anderen Wörtern er gearbeitet hat.
+- **Word circuit:** für ein Wort, welche Schichten darauf hingewirkt haben und welche auf die zweite Möglichkeit.
+- **Attention heads:** Schreib einen Satz und klick auf **Scan**. Wähle einen Kopf, um zu sehen, was er liest, und miss dann die Antwort ohne ihn. Seine Zahl sagt nur etwas aus im Vergleich mit den anderen Köpfen derselben Schicht, die ebenfalls gemessen werden.
+- **Layer translator:** Trainiere die Übersetzer einmal, in der Karte **Prepare**. Schreib dann einen Satz und sieh dir an, auf welches nächste Wort jede Schicht hindeutet.
+- **Creativity:** Das Modell löst ein Umfüllrätsel mit Wasserkrügen, mit und ohne einen Schub, der nachlässt, während es zufriedener wird.
+- **Make a circuit:** Wähle die Gefühle, die antreiben, bremsen und begleiten, und was jedes Ereignis bringt. Das Diagramm zeigt, wie lange die Schleife lebt, bevor du sie ausführst. Die fertigen Rezepte sind auf Portugiesisch.
+
+Die letzten vier benutzen eine zweite Kopie des Modells auf der [Capture-Engine](../../../engine/gufo-capture/README.md).
+
+## Das Modell lesen
+
+- **Subjects:** welche Experten an welchem Thema arbeiten. Das Modell schreibt 300 kurze Texte und ist deshalb etwa 44 Minuten beschäftigt.
+- **Layer tracks:** die Messwerte, die du schon hast, eine Spur pro Schicht.
+- **Twin layers:** Experten, die sich in benachbarten Schichten entsprechen.
+- **Weight shapes:** jeder Tensor als Punktwolke. Die Karte des ganzen Modells zeichnet `cli.py weight_shapes_calcular`.
+- **MoE scanner:** durchsucht jeden Experten in der Datei und zeigt die auffälligen.
+- **Tensor map:** was sich bearbeiten lässt, was bearbeitet ist und warum der Rest nicht geht. **Check against the file** vergleicht die Bytes.
+- **Model inspection:** Vokabular, Metadaten und Tensoren jeder GGUF-Datei und der Unterschied zwischen zweien davon.
+- **Model manual:** der Weg eines Tokens durch das Modell, in der Reihenfolge, in der die Engine ihn berechnet.
+- **Part cards:** was jede Tensorart tut. Eine Karte, die das Modell geschrieben hat, bleibt ein Entwurf, bis du sie freigibst.
+- **Trail map:** wie lange sich jeder Zustandskopf tendenziell erinnert, allein aus den Gewichten. Das ist eine Tendenz, keine gemessene Dauer.
+- **Word set:** ob eine Gruppe von Wörtern für das Modell ein Thema bildet.
+- **Coordinates and words:** die Wörter, für die jede Koordinate des Zustands steht. Es zählen nur die, die besser sind als eine Zufallsziehung.
+- **Extra input (PLE):** was die zusätzliche Eingabetabelle einem Wort mitgibt, bei Modellen, die eine haben.
+- **Words and experts:** von einem Wort zu seinen Experten und zurück. Führe zuerst den MoE scanner aus.
+
+Außer Subjects und Tensor map lesen diese Tabs die Datei auf der Festplatte und lassen das laufende Modell in Ruhe.
+
+## Eine Änderung machen
+
+- **Fix an answer:** Schreib die Frage, die das Modell falsch beantwortet, und die richtige Antwort, andere Formulierungen derselben Frage und was nicht schlechter werden darf. Der Tab sucht, verkleinert und testet die Änderung und speichert sie. Wenn nichts besteht, sagt er, warum. Im Modell bleibt nichts eingeschaltet.
+- **Compare and repair:** Wähle die gute Datei und die geänderte. Der Vergleich liest nur die Festplatte. Kopiere dann die gewünschten Tensoren in das geladene Modell, miss, und mach es rückgängig, wenn es nicht geholfen hat.
+
+## Eine Änderung messen
+
+Jeder dieser Tabs geht von den Originalgewichten aus und setzt sie am Ende wieder ein.
+
+- **Damage map:** macht einen Tensor nach dem anderen kaputt und stellt eine Reihe von Fragen. Du siehst, wo das Modell versagt und ob dein Schnelltest es bemerkt hätte. **Stop** und **Continue** behalten, was schon gemessen wurde.
+- **Effect test:** skaliert bis zu 6 Tensoren, vergleicht sie mit zufälligen Geschwistern und findet heraus, auf welche Tensorarten deine Engine reagiert.
+- **Edit strength:** die kleinste Stärke, die ausreicht. Die eine Hälfte der Fragen wählt sie aus, die andere bestätigt sie.
+- **Two edits together:** jede allein, dann beide, in beiden Reihenfolgen.
+- **Tensors behind the effect:** schaltet immer wieder Hälften einer Änderung ab, bis nur noch übrig ist, was die Wirkung braucht. Der Tab kann auch die Frage eines fehlschlagenden Falls kürzen.
+- **Restore by layer:** setzt bei eingeschalteter Änderung den ursprünglichen Zustand Schicht für Schicht wieder ein, um zu sehen, wo die Wirkung durchläuft. Gemessen wird nur das erste Wort der Antwort, und der Tab braucht die [Engine des Debuggers](../../../engine/gufo-debugger/README.md).
+- **Timeline:** jeder Schreibzugriff auf die Gewichte, der Reihe nach.
+
+**Was auf einem echten Modell gelaufen ist,** steht unter [Aktueller Stand](../README.md#aktueller-stand).
