@@ -24,6 +24,12 @@ U cijelom panelu težine istodobno može koristiti samo jedan posao. Ako već ra
 | [Activation trace](#activation-trace) | Samo kad uspoređuje izmjenu s izvornikom | Vaša se izmjena vraća |
 | [Trace comparison](#trace-comparison) | Ne | Ne |
 | [Agent sandbox](#agent-sandbox) | Dok ispituje | Ne |
+| [Attention heads](#pogled-na-jedan-odgovor), [Layer translator](#pogled-na-jedan-odgovor), [Creativity](#pogled-na-jedan-odgovor), [Make a circuit](#pogled-na-jedan-odgovor) | Ne, rade na drugoj kopiji modela | Ne |
+| [Answer grid](#pogled-na-jedan-odgovor), [Expert board](#pogled-na-jedan-odgovor), [Word circuit](#pogled-na-jedan-odgovor), [Subjects](#čitanje-modela) | Ne | Ne |
+| [Kartice koje čitaju datoteku](#čitanje-modela) | Ne | Ne |
+| [Fix an answer](#izrada-izmjene) | Tijekom pretrage | Samo ako učitate ono što je spremila |
+| [Compare and repair](#izrada-izmjene) | Kad kopirate | Da, dok ne poništite |
+| [Damage map](#mjerenje-izmjene), [Effect test](#mjerenje-izmjene), [Edit strength](#mjerenje-izmjene), [Two edits together](#mjerenje-izmjene), [Tensors behind the effect](#mjerenje-izmjene), [Restore by layer](#mjerenje-izmjene) | Dok mjere | Ne |
 
 Još nisu sve kartice pokrenute na modelu Qwen4: Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load i Agent sandbox izrađeni su i izmjereni na ranijem modelu. Pogledajte [Ograničenja](../README.md#ograničenja).
 
@@ -175,3 +181,55 @@ Sandbox za agenta: pustite model da predlaže izmjene samoga sebe, a običan kod
 5. **Confirm on sealed set** daje konačnu presudu o jednoj izmjeni.
 
 Možete ispitati i vlastitu izmjenu s **Triage** ili pokrenuti slijepu pretragu. **Try to break out of the cage** provjerava izolaciju na vašem računalu. Nijedna izmjena još nije prošla zapečaćeni test.
+
+## Pogled na jedan odgovor
+
+Pitanje koje upišete na vrhu panela zajedničko je ovim karticama.
+
+- **Answer grid:** svaki je stupac riječ odgovora, a svaki redak sloj. Boja je vjerojatnost riječi koja je izašla.
+- **Expert board:** eksperti koje je svaka riječ aktivirala, sloj po sloj. Kliknite nekoga da vidite na kojim je drugim riječima radio.
+- **Word circuit:** za jednu riječ, koji su slojevi gurali prema njoj, a koji prema drugoj mogućnosti.
+- **Attention heads:** upišite rečenicu i kliknite **Scan**. Odaberite glavu da vidite što čita, a zatim izmjerite odgovor bez nje. Njezin broj nešto znači samo u usporedbi s ostalim glavama istog sloja, koje se također mjere.
+- **Layer translator:** jednom istrenirajte prevoditelje, u okviru **Prepare**, a zatim upišite rečenicu i pogledajte na koju sljedeću riječ upućuje svaki sloj.
+- **Creativity:** model rješava zagonetku s vrčevima vode, s poticajem koji slabi kako model postaje zadovoljniji i bez njega.
+- **Make a circuit:** odaberite osjećaje koji pokreću, koče i prate te što donosi svaki događaj. Grafikon pokazuje koliko dugo petlja živi prije nego što je pokrenete. Gotovi su recepti na portugalskom.
+
+Zadnje četiri koriste drugu kopiju modela na [engineu za snimanje](../../../engine/gufo-capture/README.md).
+
+## Čitanje modela
+
+- **Subjects:** koji eksperti rade na kojoj temi. Model piše 300 kratkih odlomaka, pa je zauzet oko 44 minute.
+- **Layer tracks:** mjere koje već imate, jedna traka po sloju.
+- **Twin layers:** eksperti koji se podudaraju u susjednim slojevima.
+- **Weight shapes:** svaki tenzor kao oblak točaka. Kartu cijelog modela crta `cli.py weight_shapes_calcular`.
+- **MoE scanner:** pregledava svakog eksperta u datoteci i ističe neobične.
+- **Tensor map:** što se može mijenjati, što je izmijenjeno i zašto se ostalo ne može. **Check against the file** uspoređuje bajtove.
+- **Model inspection:** vokabular, metapodaci i tenzori bilo kojeg GGUF-a te razlika između dvaju njih.
+- **Model manual:** put tokena kroz model, redoslijedom kojim ga engine računa.
+- **Part cards:** što radi svaka vrsta tenzora. Opis koji je napisao model ostaje skica dok ga ne odobrite.
+- **Trail map:** koliko je dugo svaka glava stanja sklona pamtiti, samo na temelju težina. To je sklonost, a ne izmjereno trajanje.
+- **Word set:** čini li skupina riječi za model jednu temu.
+- **Coordinates and words:** riječi koje predstavlja svaka koordinata stanja. Računaju se samo one koje su bolje od nasumičnog izvlačenja.
+- **Extra input (PLE):** što dodatna ulazna tablica daje riječi, na modelima koji je imaju.
+- **Words and experts:** od riječi do njezinih eksperata i natrag. Najprije pokrenite MoE scanner.
+
+Osim kartica Subjects i Tensor map, ove čitaju datoteku na disku i ne diraju model koji radi.
+
+## Izrada izmjene
+
+- **Fix an answer:** upišite pitanje na koje model griješi i točan odgovor, druge načine da se pita isto te što se ne smije pogoršati. Kartica traži, smanjuje i ispituje izmjenu pa je sprema. Ako ništa ne prođe, kaže zašto. U modelu ništa ne ostaje uključeno.
+- **Compare and repair:** odaberite ispravnu datoteku i izmijenjenu. Usporedba samo čita disk. Zatim kopirajte željene tenzore u učitani model, izmjerite i poništite ako nije pomoglo.
+
+## Mjerenje izmjene
+
+Svaka od ovih kartica kreće od izvornih težina i na kraju ih vraća.
+
+- **Damage map:** kvari jedan po jedan tenzor i postavlja skup pitanja. Pokazuje gdje se model kvari i bi li vaš brzi test to primijetio. **Stop** i **Continue** čuvaju ono što je izmjereno.
+- **Effect test:** skalira do 6 tenzora, uspoređuje ih s nasumičnim srodnim tenzorima i otkriva koje vrste tenzora vaš engine sluša.
+- **Edit strength:** najmanja jačina koja obavlja posao. Polovica pitanja je bira, a druga je polovica potvrđuje.
+- **Two edits together:** svaka zasebno, a zatim obje, u oba redoslijeda.
+- **Tensors behind the effect:** isključuje polovice izmjene dok ne ostane samo ono što je učinku potrebno. Može i skratiti pitanje slučaja koji ne prolazi.
+- **Restore by layer:** dok je izmjena uključena, vraća izvorno stanje sloj po sloj da se vidi kuda učinak prolazi. Mjeri se samo prva riječ odgovora, a potreban je [engine kartice Debugger](../../../engine/gufo-debugger/README.md).
+- **Timeline:** svaki upis u težine, redom.
+
+**Što je pokrenuto na stvarnom modelu** navedeno je u odjeljku [Dokle smo stigli](../README.md#dokle-smo-stigli).

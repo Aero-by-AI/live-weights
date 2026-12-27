@@ -19,6 +19,7 @@ O pojedinim alatima:
 - [Djelomično učitavanje](partial-load.md)
 - [16 pravila najmanje izmjene](minimal-edit-rules.md)
 - [Točke prekida na slojevima za Gufo](../../../engine/gufo-debugger/README.md) i [njihov protokol](../../../engine/gufo-debugger/PROTOCOL.md)
+- [Snimanje pažnje, isključivanje glava i guranje stanja za Gufo](../../../engine/gufo-capture/README.md)
 - [Premještanje slojeva i snimanje korištenja eksperata](../../../engine/gufo-residency/README.md)
 - [Špijun slojeva](../../../engine/layer-spy/README.md)
 - [Primjer: zamjena odgovora](../../../examples/answer-swap/README.md)

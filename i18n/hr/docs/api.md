@@ -55,6 +55,8 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `restaurar` | `t`, ili `tudo` za sve | Kopira izvornik natrag iz datoteke |
 | `restauro_referencia` | | Dvaput mjeri izvorni model na četiri stalna pitanja i sprema to kao referencu |
 | `restauro_verificar` | | Ne mijenja nijednu težinu. Vraća tri odvojena rezultata: `pesos` (težine), `saida` (odgovor modela) i `estado` (spremljeno stanje panela) |
+| `conferir_escrita` | | Uspoređuje ono što je zadnji upis promijenio u memoriji s onim što je zatraženo |
+| `direcao_alvos` | `arquivo` | U koje bi tenzore datoteka smjera pisala, prije nego što je primijenite |
 | `salvar`, `carregar`, `apagar_edicao` | `nome` | Sprema, učitava ili briše izmjenu |
 | `reserva` | `quem`, `oque`, `pid`, `soltar` | Zadržava težine za skriptu koja mijenja u više zahtjeva. Otpušta se ako proces `pid` završi |
 
@@ -100,6 +102,11 @@ Svaka kartica ima vlastite rute, s njezinim nazivom na početku. `*_estado` vra�
 | Debugger | `debugger_estado`, `_esperar`, `_rodar`, `_paradas`, `_pausar`, `_comando` |
 | Kartice Trace | `trace_estado`, `_perguntar`, `_parar`, `_modelos`, `_decidir`, `_comparar`, `_breakpoint`, `_nuvem`, `_toque` i druge |
 | Agent sandbox | `agent_sandbox_*`, `grader_*`, `conhecer_*`, `caminho_*`, `sandbox_*` |
+| Prikazi odgovora | `layer_tracks_estado`, `edit_timeline_estado`, `edit_timeline_trecho`. Answer grid, Expert board i Word circuit koriste rute kartica Trace |
+| Engine za snimanje | `attention_heads_estado`, `_ler`, `_escanear`, `_medir`, `_desligar`; `creativity_estado`, `_rodar`, `_parar`; `layer_translator_estado`, `_abrir`, `_ler`, `_coletar`, `_treinar`, `_parar`; `circuit_maker_*` |
+| Čitanje modela | `model_inspection_*`, `weight_shapes_*`, `moe_scanner_*`, `tensor_map_*`, `word_set_*`, `coord_tokens_*`, `part_cards_*`, `model_manual_estado`, `retention_map_*`, `layer_twins_*`, `token_experts_*`, `ple_reader_*`, `subject_map_*` |
+| Izrada izmjene | `fix_answer_estado`, `_iniciar`, `_parar`, `_abrir`; `diff_repair_estado`, `_comparar`, `_procurar`, `_parar`, `_copiar`, `_desfazer`, `_medir`, `_salvar`, `_casos` |
+| Mjerenje izmjene | `damage_map_estado`, `_iniciar`, `_parar`, `_bateria`; `effect_test_*`, `edit_dose_*`, `edit_pair_*`, `edit_bisect_*`, `layer_restore_*`, `family_effect_*` |
 
 Česti glagoli: `criar` stvoriti, `ligar` uključiti ili isključiti, `apagar` izbrisati, `testar` ispitati, `medir` izmjeriti, `iniciar` pokrenuti, `parar` zaustaviti.
 
@@ -137,3 +144,4 @@ Tako povezan agent može čitati tenzore, vidjeti koje eksperte neki tekst koris
 | `perfil_de_capacidade`, `testar_variantes`, `sinal_de_erro` | Mjerenje modela |
 | `diario`, `caderno`, `precedentes`, `placar` | Što je već isprobano |
 | `desligar_e_ver`, `pular_camada`, `reduzir_posto`, `confirmar_edicao` | Ispitivanje izmjene, samo u kavezu |
+| `painel`, `nomes` | Čitanje onoga što kartica prikazuje i pronalaženje kartice, tenzora ili rute po nazivu. Samo kad poslužitelj radi na istom računalu kao i panel |
