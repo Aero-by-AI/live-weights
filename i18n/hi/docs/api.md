@@ -53,6 +53,8 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `copiar` | `t`, `bloco_o`, `destino`, `bloco_d` | एक block copy करता है |
 | `desfazer` | | पिछला operation undo करता है |
 | `restaurar` | `t`, या सब कुछ के लिए `tudo` | फ़ाइल से मूल वापस copy करता है |
+| `restauro_referencia` | | मूल मॉडल को चार तय सवालों पर दो बार मापता है और उसे reference के रूप में सहेजता है |
+| `restauro_verificar` | | कोई weight नहीं बदलता। तीन अलग नतीजे देता है: `pesos` (weights), `saida` (मॉडल का जवाब) और `estado` (panel की सहेजी हुई स्थिति) |
 | `salvar`, `carregar`, `apagar_edicao` | `nome` | Edit को save, लोड या delete करता है |
 | `reserva` | `quem`, `oque`, `pid`, `soltar` | ऐसी स्क्रिप्ट के लिए weights रोककर रखता है जो कई requests में edit करती है। Process `pid` ख़त्म होने पर यह छूट जाता है |
 
