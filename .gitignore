@@ -19,6 +19,7 @@ presets/
 outlier_scan/
 expert_pruning/
 persistent_edits/
+restore_check/
 experiments/*.json
 partial_load/
 debugger/

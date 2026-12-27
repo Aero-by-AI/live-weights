@@ -998,6 +998,10 @@ textarea { width:100%; resize:vertical; flex:none; }
 #dlg { background:var(--f); border:1px solid var(--b); box-shadow:4px 4px 0 rgba(0,0,0,.3); width:min(1360px,96vw); max-height:94vh; display:flex; flex-direction:column; }
 #dlg h3 { margin:0; padding:5px 8px; background:var(--sel); color:#fff; font:bold 12px var(--fonte); display:flex; justify-content:space-between; }
 #dlg h3 a { color:#fff; cursor:pointer; padding:0 6px; }
+#vrFundo { position:fixed; inset:0; background:rgba(0,0,0,.35); display:none; z-index:10; align-items:center; justify-content:center; }
+#vrDlg { background:var(--f); border:1px solid var(--b); box-shadow:4px 4px 0 rgba(0,0,0,.3); width:min(760px,96vw); max-height:94vh; display:flex; flex-direction:column; }
+#vrDlg h3 { margin:0; padding:5px 8px; background:var(--sel); color:#fff; font:bold 12px var(--fonte); display:flex; justify-content:space-between; } #vrDlg h3 a { color:#fff; cursor:pointer; padding:0 6px; }
+#vrCorpo { padding:8px; overflow:auto; } #vrCorpo .veredito { white-space:normal; overflow-wrap:anywhere; }
 #dCorpo { padding:8px; overflow:auto; display:grid; grid-template-columns:330px minmax(0,1fr); gap:10px; }
 .passo { font-weight:bold; margin:8px 0 3px; } .passo:first-child { margin-top:0; }
 .passo i { font-style:normal; display:inline-block; width:18px; height:18px; background:var(--sel); color:#fff; text-align:center; margin-right:5px; }
@@ -1016,6 +1020,7 @@ textarea { width:100%; resize:vertical; flex:none; }
   <button id="bEdit" style="display:none" onclick="tornarEditavel()"><b>Make editable…</b></button>
   <button id="bDesf" onclick="desfazer()" disabled>Undo</button>
   <button onclick="restaurar('tudo')">Restore all</button>
+  <button onclick="verificarRestauro()" title="checks, separately, the weights against the disk, the model's answers and the panel's saved state; changes no weight">Check restore</button>
   <button onclick="tudo()">Refresh</button>
 </header>
 <main>
@@ -1097,6 +1102,11 @@ textarea { width:100%; resize:vertical; flex:none; }
  const d=document.createElement('details');d.id='avanc';d.innerHTML='<summary>Search by value (advanced)</summary>';d.appendChild(document.getElementById('dir'));l.appendChild(d);})();
 </script>
 
+<div id="vrFundo"><div id="vrDlg">
+  <h3><span>Check restore</span><a onclick="$('vrFundo').style.display='none'">✕</a></h3>
+  <div id="vrCorpo"></div>
+  <div class="barra"><button id="vrB" onclick="verificarRestauro()"><b>Check again</b></button><button id="vrR" onclick="guardarReferencia()">Save reference</button><span id="vrM" class="fraco"></span></div>
+</div></div>
 <div id="fundo"><div id="dlg">
   <h3><span id="dTit">Concept</span><a onclick="fecha()">✕</a></h3>
   <div id="dCorpo">
@@ -1344,6 +1354,44 @@ async function copiarBloco() {
   await depois(`block ${b} is now a copy of block ${+o}`);
 }
 async function restaurar(nome) { if (!nome) return; rod('restoring…'); const r = await api('restaurar', {t:nome}); await depois(`${r.restaurados} tensor(s) restored from disk`); }
+// restore check: three independent results; "no evidence" is never a pass
+const VRN = {ok: 'Passed', falhou: 'Failed', 'sem evidencia': 'No evidence'};
+function vrLinhas(r) {
+  const n = x => x.toLocaleString('en-US'), pl = (k, a, b) => `${n(k)} ${k === 1 ? a : b}`, p = r.pesos, s = r.saida, e = r.estado;
+  const lista = (x, f) => x.slice(0, 8).map(f).join('; ') + (x.length > 8 ? `; and ${x.length - 8} more` : '');
+  let tp = !p.conferidos && !p.nao_lidos.length ? `No edit on record since ${p.desde || 'the panel opened'}: nothing to compare.`
+    : `${pl(p.iguais, 'tensor matches', 'tensors match')} the GGUF, of ${n(p.conferidos + p.nao_lidos.length)} edited since ${p.desde}, compared in full (${n(p.mb)} MB). The other tensors of the model were not read.`;
+  if (p.diferentes.length) tp += ' Different: ' + lista(p.diferentes, x => `${x.tensor} (${pl(x.bytes, 'byte', 'bytes')})`) + '.';
+  if (p.nao_lidos.length) tp += ' Not checked: ' + lista(p.nao_lidos, x => `${x.tensor}: ${x.erro}`) + '.';
+  const MOT = {'sem referencia': 'No reference saved for this model. With the original model, click “Save reference”; it serves the next checks.',
+    'referencia de outro arquivo': `The reference from ${s.quando} belongs to another file or other questions. Save a new one with the original model.`,
+    recarregou: 'The model reloaded during the measurement.', motor: `The model did not answer the measurement: ${s.erro}`,
+    instavel: 'No question repeated identically even within the reference: nothing to compare.'};
+  let ts = MOT[s.motivo];
+  if (!ts) {
+    const c = k => s.casos.filter(x => x.resultado === k), vale = s.casos.length - c('instavel').length;
+    ts = `${n(c('igual').length)} of ${pl(vale, 'question', 'questions')} with the same text and the same chances as the reference from ${s.quando}${s.mesma_carga ? '' : ', measured in another load of the model'}.`;
+    if (c('chances').length) ts += ` In ${n(c('chances').length)}, only the chances changed.`;
+    if (c('texto').length) ts += ' Different text: ' + c('texto').map(x => `“${x.pergunta}” before “${x.antes}”, now “${x.agora}”`).join('; ') + '.';
+    if (c('instavel').length) ts += ` ${pl(c('instavel').length, 'question left out for not repeating', 'questions left out for not repeating')} within the reference.`;
+  }
+  const NO = {editados: 'edits', conceitos: 'concepts', posse: 'tensor owners'};
+  let te = e.motivo === 'ilegivel' ? `The state file did not open: ${e.erro}` : e.motivo === 'outra carga' ? 'The saved file belongs to another load of the model.'
+    : e.motivo === 'sobras' ? 'Still saved in the file: ' + Object.entries(e.sobras).map(([k, v]) => `${NO[k]} (${lista(v, x => x)})`).join('; ') + '.'
+    : e.motivo === 'memoria e disco' ? `The panel and the saved file disagree on: ${e.difere.map(k => NO[k]).join(', ')}.` : 'The file, read again, has no edit, concept or tensor owner. Reopening the panel shows the original model.';
+  if (e.fixas && e.fixas.length) te += ` Note: ${pl(e.fixas.length, 'persistent edit comes', 'persistent edits come')} back when the model reloads (Persistent edits tab).`;
+  return [['Weights', p.veredito, tp], ['Model output', s.veredito, ts], ['Saved panel state', e.veredito, te]];
+}
+function vrDesenha(r) {
+  $('vrCorpo').innerHTML = vrLinhas(r).map(([t, v, x]) => `<div class="veredito ${v === 'ok' ? 'bom' : v === 'falhou' ? 'ruim' : ''}"><b>${t}: ${VRN[v]}</b><br>${esc(x)}</div>`).join('');
+}
+async function vrRoda(msg, f) {
+  $('vrFundo').style.display = 'flex'; $('vrB').disabled = $('vrR').disabled = true; $('vrM').textContent = msg;
+  try { $('vrM').textContent = await f(); } catch (e) { $('vrM').textContent = e.message; }
+  $('vrB').disabled = $('vrR').disabled = false;
+}
+function verificarRestauro() { $('vrCorpo').innerHTML = ''; return vrRoda('checking…', async () => { const r = await api('restauro_verificar', {}); vrDesenha(r); return 'checked at ' + r.quando.slice(6); }); }
+function guardarReferencia() { return vrRoda('measuring the original model twice…', async () => { const r = await api('restauro_referencia', {}); return `reference saved: ${r.estaveis} of ${r.perguntas} questions repeated identically`; }); }
 async function desfazer() { const r = await api('desfazer', {}); await depois('undone: ' + r.desfeito); }
 
 // ---------- search ----------

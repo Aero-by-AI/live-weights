@@ -576,12 +576,167 @@ def a_buscar(s, q):
 
 
 def a_restaurar(s, q):
-    if q['t'] == 'tudo':
-        s.est.pop('conceitos', None)
     nomes = list(s.est['editados']) if q['t'] == 'tudo' else [q['t']]
     for n in nomes:
         pv.posse_restaurar(s, n)
+    if q['t'] == 'tudo':
+        s.est.pop('conceitos', None)             # only after everything went back: if it stops halfway, the concepts stay on record
+        pv.livro(s)
+        s.salvar()                               # the saved state is the clean one: reopening the session does not bring old strengths back
     return {'restaurados': len(nomes)}
+
+
+# ---------- restore check: weights, model output and saved state, each with its own result ----------
+RESTAURO = os.path.join(AQUI, 'restore_check')
+RESTAURO_TOKENS = 24
+RESTAURO_PERGUNTAS = ['What is 17 times 6? Answer with the number only.', 'Write one short sentence about the sea.',
+                      'Translate to English: o gato dorme na janela.', 'Continue the list: Monday, Tuesday, Wednesday,']
+
+
+def _restauro_carga():
+    pid, _, inicio = pv.achar_processo(SES.get('pid'))
+    return pid, inicio
+
+
+def _restauro_mede():
+    """Text and the chance of each chosen token, on the fixed questions."""
+    r = []
+    for p in RESTAURO_PERGUNTAS:
+        txt, toks = measurements.pedir(p, RESTAURO_TOKENS)
+        r.append({'texto': txt, 'chances': [[t, round(lp, 4)] for t, lp, _ in toks]})
+    return r
+
+
+def _restauro_quem(s):
+    """Which file and engine the reference belongs to: another one does not count."""
+    arq = next(iter(s.tensores.values()))['arq']
+    try:
+        st = os.stat(arq)
+        marca = [st.st_size, int(st.st_mtime)]
+    except OSError:
+        marca = None
+    return {'modelo': s.modelo, 'motor': s.motor, 'arquivo': marca}
+
+
+def _restauro_arq(quem):
+    return os.path.join(RESTAURO, f'{zlib.crc32(json.dumps([quem["modelo"], quem["motor"]]).encode()):08x}.json')
+
+
+def _restauro_pesos(carga):
+    """Every tensor edited in this load, in full, against the GGUF. Lets go of the lock between tensors so the panel does not freeze."""
+    with TRAVA:
+        s = sessao()
+        nomes = sorted(set(s.est.get('tocados') or {}) | set(s.est['editados']))
+        desde, total = s.est.get('tocados_desde'), len(s.ende)
+    iguais, fora, sem, lidos = 0, [], [], 0
+    for n in nomes:
+        with TRAVA:
+            s = sessao()
+            if (s.pid, s.inicio) != carga:
+                pv.fim('The model reloaded in the middle of the check. Start again.')
+            try:
+                d = pv.difere(s, n)
+            except (OSError, SystemExit) as e:
+                sem.append({'tensor': n, 'erro': str(getattr(e, 'msg', e))[:200]})
+                continue
+            lidos += s.tensores[n]['bytes']
+        if d:
+            fora.append({'tensor': n, 'bytes': d})
+        else:
+            iguais += 1
+    v = 'falhou' if fora else 'sem evidencia' if sem or not nomes else 'ok'
+    return {'veredito': v, 'conferidos': iguais + len(fora), 'iguais': iguais, 'diferentes': fora, 'nao_lidos': sem, 'mb': round(lidos / 2**20, 1),
+            'desde': desde, 'editaveis': total}
+
+
+def _restauro_estado(s):
+    """Reads again the file the panel would use if it were reopened now, and compares it with what the panel holds in memory."""
+    try:
+        d = json.load(open(s.arq_estado))
+    except (OSError, ValueError) as e:
+        return {'veredito': 'falhou', 'motivo': 'ilegivel', 'erro': f'{type(e).__name__}: {e}'[:200]}
+    if d.get('inicio') != s.inicio or d.get('modelo') != s.modelo:
+        return {'veredito': 'falhou', 'motivo': 'outra carga'}
+    campos = ('editados', 'conceitos', 'posse')
+    sobras = {c: sorted(d[c]) for c in campos if d.get(c)}
+    difere = [c for c in campos if (d.get(c) or {}) != (s.est.get(c) or {})]
+    f = tabs._persistent_edits_carrega()                            # these come back by themselves when the model reloads
+    fixas = sorted(k for k, v in f['itens'].items() if v) if f['ligada'] else []
+    return {'veredito': 'falhou' if sobras or difere else 'ok', 'motivo': 'sobras' if sobras else 'memoria e disco' if difere else None,
+            'sobras': sobras, 'difere': difere, 'fixas': fixas}
+
+
+def _restauro_compara(ref, agora):
+    """Only questions that repeated identically in the reference count as evidence."""
+    casos = []
+    for p, a, b, c in zip(ref['perguntas'], ref['r1'], ref['r2'], agora):
+        if a != b:
+            r = 'instavel'
+        elif a['texto'] != c['texto']:
+            r = 'texto'
+        elif a['chances'] != c['chances']:
+            r = 'chances'
+        else:
+            r = 'igual'
+        casos.append({'pergunta': p, 'resultado': r, 'antes': a['texto'], 'agora': c['texto']})
+    vale = [c['resultado'] for c in casos if c['resultado'] != 'instavel']
+    v = 'sem evidencia' if not vale else 'falhou' if any(x != 'igual' for x in vale) else 'ok'
+    return {'veredito': v, 'motivo': None if vale else 'instavel', 'casos': casos}
+
+
+def _restauro_saida(s, carga):
+    quem = _restauro_quem(s)
+    try:
+        ref = json.load(open(_restauro_arq(quem), encoding='utf-8'))
+    except (OSError, ValueError):
+        return {'veredito': 'sem evidencia', 'motivo': 'sem referencia'}
+    if ref['quem'] != quem or ref['perguntas'] != RESTAURO_PERGUNTAS or ref['tokens'] != RESTAURO_TOKENS:
+        return {'veredito': 'sem evidencia', 'motivo': 'referencia de outro arquivo', 'quando': ref['quando']}
+    try:
+        agora = _restauro_mede()
+        if _restauro_carga() != carga:
+            return {'veredito': 'sem evidencia', 'motivo': 'recarregou'}
+    except (OSError, ValueError, KeyError, SystemExit) as e:
+        return {'veredito': 'sem evidencia', 'motivo': 'motor', 'erro': f'{type(e).__name__}: {getattr(e, "msg", e)}'[:200]}
+    return dict(_restauro_compara(ref, agora), quando=ref['quando'], mesma_carga=tuple(ref['carga']) == carga)
+
+
+def a_restauro_referencia(_, q):
+    """Measures the original model twice and keeps it: the output after a restore is compared with this."""
+    with pv.reserva('Restore check', 'measuring the reference'):
+        with TRAVA:
+            s = sessao()
+            carga = (s.pid, s.inicio)
+            if s.est['editados']:
+                pv.fim(f'{len(s.est["editados"])} tensor(s) edited. The reference only counts on the original model: use Restore all first.')
+        p = _restauro_pesos(carga)
+        if p['diferentes']:
+            pv.fim(f'{len(p["diferentes"])} tensor(s) do not match the disk ({p["diferentes"][0]["tensor"]}). The reference was not saved.')
+        r1, r2 = _restauro_mede(), _restauro_mede()
+        if _restauro_carga() != carga:
+            pv.fim('The model reloaded in the middle of the measurement. The reference was not saved.')
+        quem = _restauro_quem(s)
+        d = {'quem': quem, 'carga': list(carga), 'quando': time.strftime('%d/%m/%Y %H:%M:%S'), 'perguntas': RESTAURO_PERGUNTAS, 'tokens': RESTAURO_TOKENS, 'r1': r1, 'r2': r2}
+        os.makedirs(RESTAURO, exist_ok=True)
+        arq = _restauro_arq(quem)
+        with open(arq + '.tmp', 'w', encoding='utf-8') as f:
+            json.dump(d, f, ensure_ascii=False)
+        os.replace(arq + '.tmp', arq)
+    return {'quando': d['quando'], 'perguntas': len(r1), 'estaveis': sum(a == b for a, b in zip(r1, r2))}
+
+
+def a_restauro_verificar(_, q):
+    """Writes no weight. The reservation keeps other tabs from editing during the check."""
+    with pv.reserva('Restore check', 'checking weights, output and state'):
+        with TRAVA:
+            s = sessao()
+            carga = (s.pid, s.inicio)
+            estado = _restauro_estado(s)
+        pesos = _restauro_pesos(carga)
+        saida = _restauro_saida(s, carga)
+    r = {'pesos': pesos, 'saida': saida, 'estado': estado, 'quando': time.strftime('%d/%m %H:%M:%S')}
+    _diario(evento='restore check', **{k: r[k]['veredito'] for k in ('pesos', 'saida', 'estado')})
+    return r
 
 
 def a_direcoes(s, q):
@@ -1132,15 +1287,15 @@ ROTAS = {'reserva': a_reserva, 'linha_vetor': a_linha_vetor, 'estado': a_estado,
          'conceito_achar': a_conceito_achar, 'conceito_apagar': a_conceito_apagar, 'conceito_forca': a_conceito_forca,
          'conceito_bancada': a_conceito_bancada, 'processos': a_processos, 'processo': a_processo,
          'tornar_editavel': a_tornar_editavel, 'estat': a_estat, 'diario': a_diario,
-         'conceito_ensaio': a_conceito_ensaio}
+         'conceito_ensaio': a_conceito_ensaio, 'restauro_referencia': a_restauro_referencia, 'restauro_verificar': a_restauro_verificar}
 COM_HIST = {'linha_vetor', 'por', 'op', 'direcao', 'restaurar', 'copiar', 'carregar'}
 # Routes that leave an edit on or touch what the owner did: UI (browser) only. A guard against mistakes, not against attacks.
 SO_DONO = {'linha_vetor', 'por', 'op', 'direcao', 'conceito_forca', 'carregar', 'copiar', 'salvar', 'apagar_edicao', 'conceito_apagar', 'tornar_editavel',
-           'processo', 'desfazer', 'restaurar', 'reserva'}
+           'processo', 'desfazer', 'restaurar', 'reserva', 'restauro_referencia', 'restauro_verificar'}
 ESCREVE = COM_HIST | {'desfazer', 'tornar_editavel'}      # do not get in the middle of a job (conceito_forca checks in _forca)
 MANUAL = (COM_HIST - {'linha_vetor'}) | {'conceito_forca', 'salvar', 'apagar_edicao', 'desfazer', 'conceito_apagar', 'tornar_editavel'}   # what the owner does by hand goes to the log
 ULTIMA_BUSCA = {}
-SEM_TRAVA = {'perguntar', 'conceito_achar', 'conceito_forca', 'conceito_bancada', 'conceito_ensaio', 'reserva'}
+SEM_TRAVA = {'perguntar', 'conceito_achar', 'conceito_forca', 'conceito_bancada', 'conceito_ensaio', 'reserva', 'restauro_referencia', 'restauro_verificar'}
 
 
 import measurements

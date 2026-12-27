@@ -437,7 +437,13 @@ class Sessao:
         self.ende = est['ende']
 
     def salvar(self, est=None):
-        json.dump(est or self.est, open(self.arq_estado, 'w'))
+        e = est or self.est
+        # a tensor edited in this load stays listed after it is restored: this is the list the restore check compares
+        e.setdefault('tocados_desde', time.strftime('%d/%m %H:%M:%S'))
+        tocados = e.setdefault('tocados', {})
+        for n in e.get('editados', {}):
+            tocados.setdefault(n, time.strftime('%d/%m %H:%M:%S'))
+        json.dump(e, open(self.arq_estado, 'w'))
 
     def tensor(self, nome):
         if nome not in self.tensores:
@@ -768,6 +774,8 @@ def difere(s, nome):
         for p in range(0, t['bytes'], 64 << 20):
             n = min(64 << 20, t['bytes'] - p)
             m, d = s.mem.ler(end + p, n), f.read(n)
+            if len(d) != n:                              # file shorter than the tensor: no way to say it matches
+                fim(f'{nome}: the model file read came short ({len(d)} of {n} bytes); could not compare with disk.')
             if m != d:
                 dif += int((np.frombuffer(m, 'u1') != np.frombuffer(d, 'u1')).sum())
     return dif
@@ -1270,6 +1278,7 @@ def posse_restaurar(s, nome):
     """The whole tensor goes back to disk and has no owner."""
     restaurar(s, nome)
     livro(s)
+    s.salvar()                                   # the ownership without this tensor also goes to disk
 
 
 def _linha(s, nome):

@@ -3519,6 +3519,177 @@ GRUPOS = {
 }
 
 
+class VerificarRestauracao(teste_unificacao_Base):
+    """The three results are independent, and missing evidence never counts as a pass."""
+    SSM = 'blk.0.ssm_out.weight'
+
+    def setUp(self):
+        super().setUp()
+        for p in (patch.object(srv, 'RESTAURO', self.pasta + '/restore_check'), patch.object(srv, '_restauro_carga', lambda: (self.s.pid, self.s.inicio))):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def ve(self):
+        antes = bytes(self.s.mem.b)
+        r = srv.executa('restauro_verificar', {})
+        self.assertEqual(bytes(self.s.mem.b), antes)                                                    # read only
+        self.assertIsNone(pv.DONO)
+        return r
+
+    def tres(self, r):
+        return tuple(r[k]['veredito'] for k in ('pesos', 'saida', 'estado'))
+
+    def edita(self, t=T, v=3):
+        srv.executa('op', {'t': t, 'op': 'escala', 'v': v, 'alcance': 'tensor'})
+
+    def test_sem_edicao_e_sem_referencia_nao_aprova(self):
+        r = self.ve()
+        self.assertEqual(self.tres(r), ('sem evidencia', 'sem evidencia', 'falhou' if not os.path.exists(self.s.arq_estado) else 'ok'))
+        self.assertEqual(r['saida']['motivo'], 'sem referencia')
+
+    def test_editado_falha_nos_tres_e_restaurado_passa_nos_tres(self):
+        g = srv.executa('restauro_referencia', {})
+        self.assertEqual((g['perguntas'], g['estaveis']), (4, 4))
+        self.edita()
+        r = self.ve()
+        self.assertEqual(self.tres(r), ('falhou', 'falhou', 'falhou'))
+        self.assertEqual(r['pesos']['diferentes'][0]['tensor'], T)
+        srv.executa('restaurar', {'t': 'tudo'})
+        r = self.ve()
+        self.assertEqual(self.tres(r), ('ok', 'ok', 'ok'))
+        self.assertEqual((r['pesos']['iguais'], r['pesos']['conferidos'], r['saida']['mesma_carga']), (1, 1, True))
+
+    def test_conceito_antigo_salvo_so_reprova_o_estado(self):
+        srv.executa('restauro_referencia', {})
+        self.edita()
+        srv.executa('restaurar', {'t': 'tudo'})
+        self.s.est['conceitos'] = {'praca': 0.5}
+        self.s.salvar()
+        r = self.ve()
+        self.assertEqual(self.tres(r), ('ok', 'ok', 'falhou'))
+        self.assertEqual(r['estado']['sobras'], {'conceitos': ['praca']})
+
+    def test_disco_e_memoria_discordam(self):
+        self.edita(self.SSM)
+        srv.executa('restaurar', {'t': 'tudo'})
+        self.s.est['conceitos'] = {'c': 0.5}                                                           # in memory, never saved
+        r = self.ve()
+        self.assertEqual((r['estado']['veredito'], r['estado']['motivo'], r['estado']['difere']), ('falhou', 'memoria e disco', ['conceitos']))
+
+    def test_estado_ilegivel(self):
+        self.edita(self.SSM)
+        srv.executa('restaurar', {'t': 'tudo'})
+        open(self.s.arq_estado, 'w').write('{"ini')
+        self.assertEqual(self.ve()['estado']['motivo'], 'ilegivel')
+
+    def test_byte_trocado_depois_de_restaurar(self):
+        srv.executa('restauro_referencia', {})
+        self.edita(self.SSM)
+        srv.executa('restaurar', {'t': 'tudo'})
+        self.s.mem.b[self.s.ende[self.SSM]] ^= 1                                                       # the edited mark does not see this
+        r = self.ve()
+        self.assertEqual(self.tres(r), ('falhou', 'ok', 'ok'))                                          # this tensor plays no part in the fake model
+        self.assertEqual(r['pesos']['diferentes'], [{'tensor': self.SSM, 'bytes': 1}])
+
+    def test_tensor_que_nao_deu_para_ler_nao_passa(self):
+        self.edita(self.SSM)
+        srv.executa('restaurar', {'t': 'tudo'})
+        with patch.object(pv, 'difere', side_effect=OSError('sumiu')):
+            r = self.ve()
+        self.assertEqual((r['pesos']['veredito'], len(r['pesos']['nao_lidos'])), ('sem evidencia', 1))
+
+    def test_a_lista_dos_editados_sobrevive_a_reabertura(self):
+        self.edita(self.SSM)
+        srv.executa('restaurar', {'t': 'tudo'})
+        self.s.est = self.le(self.s.arq_estado)
+        r = self.ve()
+        self.assertEqual((r['pesos']['veredito'], r['pesos']['iguais'], r['estado']['veredito']), ('ok', 1, 'ok'))
+
+    def test_referencia_so_com_o_original(self):
+        self.edita()
+        self.recusa(lambda: srv.executa('restauro_referencia', {}), 'original model')
+        srv.executa('restaurar', {'t': 'tudo'})
+        self.s.mem.b[0] ^= 1
+        self.recusa(lambda: srv.executa('restauro_referencia', {}), 'was not saved')
+        self.assertFalse(os.path.exists(srv.RESTAURO))
+        self.assertIsNone(pv.DONO)
+
+    def test_pergunta_que_nao_se_repete_fica_fora(self):
+        srv.executa('restauro_referencia', {})
+        arq = glob.glob(srv.RESTAURO + '/*.json')[0]
+        d = self.le(arq)
+        d['r2'][0]['texto'] = 'outra'
+        self.poe(arq, d)
+        s = self.ve()['saida']
+        self.assertEqual((s['veredito'], [c['resultado'] for c in s['casos']]), ('ok', ['instavel', 'igual', 'igual', 'igual']))
+        for x in d['r2']:
+            x['texto'] = 'outra'
+        self.poe(arq, d)
+        s = self.ve()['saida']
+        self.assertEqual((s['veredito'], s['motivo']), ('sem evidencia', 'instavel'))
+
+    def test_so_as_chances_mudaram(self):
+        a = [{'texto': 'x', 'chances': [['x', -.1]]}]
+        r = srv._restauro_compara({'perguntas': ['p'], 'r1': a, 'r2': a}, [{'texto': 'x', 'chances': [['x', -.2]]}])
+        self.assertEqual((r['veredito'], r['casos'][0]['resultado']), ('falhou', 'chances'))
+
+    def test_referencia_de_outro_arquivo_nao_serve(self):
+        srv.executa('restauro_referencia', {})
+        os.utime(self.s.modelo, (1, 1))
+        self.assertEqual(self.ve()['saida']['motivo'], 'referencia de outro arquivo')
+
+    def test_motor_fora_nao_derruba_os_outros(self):
+        srv.executa('restauro_referencia', {})
+        self.edita(self.SSM)
+        srv.executa('restaurar', {'t': 'tudo'})
+        with patch.object(measurements, 'pedir', side_effect=OSError('recusou')):
+            r = self.ve()
+        self.assertEqual((self.tres(r), r['saida']['motivo']), (('ok', 'sem evidencia', 'ok'), 'motor'))
+
+    def test_ocupado_recusa_e_edicao_nao_entra_no_meio(self):
+        f = pv.pegar('Poda', 'medida')
+        self.recusa(lambda: srv.executa('restauro_verificar', {}), 'Poda')
+        pv.soltar(f)
+        visto = []
+
+        def espia(texto, n):
+            visto.append(self.recusa(lambda: self.edita(self.SSM), 'Restore check'))
+            return self.pedir(texto, n)
+        with patch.object(measurements, 'pedir', espia):
+            srv.executa('restauro_referencia', {})
+        self.assertEqual(len(visto), 8)
+
+    def test_edicao_persistente_vira_aviso(self):
+        self.edita(self.SSM)
+        srv.executa('restaurar', {'t': 'tudo'})
+        self.poe(tabs.persistent_edits_ARQ, {'ligada': True, 'itens': {'a': 1, 'b': 0}, 'carga': None})
+        e = self.ve()['estado']
+        self.assertEqual((e['veredito'], e['fixas']), ('ok', ['a']))
+
+    def test_restaurar_tudo_parado_no_meio_guarda_o_conceito(self):
+        self.edita(self.SSM)
+        self.edita('blk.3.attn_output.weight')
+        self.s.est['conceitos'] = {'c': 0.5}
+        self.s.salvar()
+        de_verdade, vez = pv.posse_restaurar, []
+
+        def quebra(s, n):
+            vez.append(n)
+            if len(vez) == 2:
+                pv.fim('stopped')
+            de_verdade(s, n)
+        with patch.object(pv, 'posse_restaurar', quebra):
+            self.recusa(lambda: srv.executa('restaurar', {'t': 'tudo'}), 'stopped')
+        d = self.le(self.s.arq_estado)
+        self.assertEqual((d.get('conceitos'), len(d['editados'])), ({'c': 0.5}, 1))
+        srv.executa('restaurar', {'t': 'tudo'})
+        d = self.le(self.s.arq_estado)
+        self.assertEqual((d.get('conceitos'), d['editados'], d['posse'], self.s.igual()), (None, {}, {}, True))
+
+
+GRUPOS['restore_check'] = ({'Base': teste_unificacao_Base, 'VerificarRestauracao': VerificarRestauracao}, dict(warnings='ignore'))
+
+
 def _roda(nome, resto):
     g = GRUPOS[nome]
     if callable(g):
