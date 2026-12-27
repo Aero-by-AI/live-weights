@@ -53,6 +53,8 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `copiar` | `t`, `bloco_o`, `destino`, `bloco_d` | Copia un bloque |
 | `desfazer` | | Deshace la última operación |
 | `restaurar` | `t`, o `tudo` para todo | Vuelve a copiar el original desde el archivo |
+| `restauro_referencia` | | Mide dos veces el modelo original con cuatro preguntas fijas y lo guarda como referencia |
+| `restauro_verificar` | | No cambia ningún peso. Devuelve tres resultados separados: `pesos`, `saida` (respuesta del modelo) y `estado` (estado guardado del panel) |
 | `salvar`, `carregar`, `apagar_edicao` | `nome` | Guarda, carga o elimina una edición |
 | `reserva` | `quem`, `oque`, `pid`, `soltar` | Reserva los pesos para un script que edita en varias solicitudes. Se libera si el proceso `pid` termina |
 
