@@ -120,6 +120,19 @@ Jedes Tool ist ein Tab desselben Panels.
 | **Activation trace** | Aktivierungsverlauf: eine Frage stellen und jedem Wort durch die Schichten folgen. Du siehst, was das Modell sagen würde, wenn es dort aufhörte, welche Experten es benutzt hat und was über das Wort entschieden hat. Ist eine Änderung aktiv, kannst du mit dem Original vergleichen. |
 | **Trace comparison** | Verlaufsvergleich: dieselben Wege, gezeichnet über die Tensoren jeder Schicht. |
 | **Agent sandbox** | Agenten-Sandbox: das Modell als Agent seine eigenen Gewichte untersuchen und bearbeiten lassen, ohne Netzwerk und ohne Zugriff auf deine Dateien. |
+| **Answer grid**, **Expert board**, **Word circuit** | Eine Antwort, auf drei Arten gesehen: die Wahrscheinlichkeit jedes Wortes in jeder Schicht, die Experten, die zum Einsatz kamen, und welche Schichten auf das ausgegebene Wort hingewirkt haben. |
+| **Attention heads** | Einen Satz scannen, sehen, worauf jeder Attention-Kopf schaut, dann einen abschalten und lesen, wie sich die Antwort ändert. Braucht die [Capture-Engine](../../engine/gufo-capture). |
+| **Layer translator** | Den Zustand jeder Schicht in das nächste Wort übersetzen, auf das er schon hindeutet. Braucht die Capture-Engine. |
+| **Creativity**, **Make a circuit** | Ein Gefühl in den Zustand schieben, während das Modell an einem Rätsel arbeitet, oder eine eigene Schleife aus Gefühlen entwerfen. Beide brauchen die Capture-Engine. |
+| **Subjects**, **Layer tracks**, **Twin layers** | Welche Experten an welchem Thema arbeiten, was in jeder Schicht heraussticht und welche Experten sich in benachbarten Schichten entsprechen. |
+| **Weight shapes**, **MoE scanner**, **Tensor map** | Die Gewichte als Punktwolken, alle Experten auf einen Blick, und was sich bearbeiten lässt und was nicht. |
+| **Model inspection**, **Model manual**, **Part cards** | Alles, was die GGUF-Datei über ein Modell aussagt, wie ein Token es durchquert und was jede Art von Teil tut. |
+| **Trail map**, **Word set**, **Coordinates and words**, **Extra input (PLE)**, **Words and experts** | Was allein die Gewichte über Gedächtnis, Wörter und Experten verraten. Diese Tabs lesen die Datei, nicht das laufende Modell. |
+| **Fix an answer** | Von einer falschen Antwort zu einer kleinen, getesteten und gespeicherten Änderung, oder zu dem Grund, warum es nicht möglich war. |
+| **Compare and repair** | Zwei Dateien desselben Modells Tensor für Tensor vergleichen und aus der guten in das geladene Modell kopieren. |
+| **Damage map** | Einen Tensor nach dem anderen beschädigen und jedes Mal wiederherstellen, um zu sehen, was kaputtgeht und ob dein Schnelltest es bemerken würde. |
+| **Effect test**, **Edit strength**, **Two edits together**, **Tensors behind the effect**, **Restore by layer** | Eine Änderung messen: ob sie eine Wirkung hat, wie stark sie sein sollte, ob sie sich mit einer anderen verträgt und welche Tensoren und Schichten sie tragen. |
+| **Timeline** | Jeder Schreibzugriff auf die Gewichte, der Reihe nach. |
 
 Der Tab Agent sandbox macht das Ganze zu einer Testumgebung für **rekursive Selbstverbesserung**. Das Modell schlägt eine Änderung an sich selbst vor und sagt das Ergebnis voraus; die Änderung wird angewendet, gemessen und für den nächsten Versuch gespeichert. Ob sich etwas verbessert hat, entscheidet gewöhnlicher Code. Das Modell bewertet sich nie selbst.
 
@@ -128,6 +141,7 @@ Der Tab Agent sandbox macht das Ganze zu einer Testumgebung für **rekursive Sel
 - **Ein Modell, ein Rechner.** Wir arbeiten mit Qwen4-35B-A3B (Q8_0) und Gufo 0.42. Der Editor erreicht 412 der 882 Tensoren.
 - **Bisher mit Qwen4 benutzt:** Weight editor, Pulse, beide Trace-Tabs, Outlier scan und Tensor names sowie der Debugger an einer gekürzten Kopie.
 - **Mit Qwen4 noch nicht ausgeführt:** Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load und die Agent sandbox. Sie wurden mit einem früheren Modell gebaut und gemessen, Qwen3.8-Flash-Next (48 Schichten, 512 Experten pro Schicht).
+- **Die 30 Tabs, die am 27. Dezember 2026 dazukamen:** Attention heads, Damage map und die Messungen hinter Layer translator liefen auf dem vollständigen Qwen4. Model inspection, Coordinates and words, Twin layers und Trail map liefen auf seiner Datei. Compare and repair hat ein 4B-Modell auf einem CPU-Server repariert, nicht auf der GPU. Fix an answer, Effect test, Edit strength, Two edits together, Tensors behind the effect, Restore by layer, Creativity und Make a circuit liefen bisher nur mit simulierten Modellen. Diese öffentliche Kopie hat ihre Tests mit simulierten Modellen bestanden; mit dem echten haben wir sie nicht ausgeführt.
 - **Bisher hat keine Änderung eine Verbesserung gebracht, die den versiegelten Test überstanden hätte.** Was heute funktioniert: in ein laufendes Modell hineinsehen, es ändern und eine Idee sofort testen.
 - **Ebenfalls vom früheren Modell:** die Messungen in [`examples/answer-swap`](../../examples/answer-swap) und in [`engine/gufo-residency`](../../engine/gufo-residency).
 
@@ -179,6 +193,10 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | `PESOS_GGML` | (nicht gesetzt) | Pfad zur `libggml-base.so`; sie kann auch in `lib/` liegen |
 | `PESOS_SKILL` | `skill/SKILL.md` | Skill-Datei, die in die Sandbox kopiert wird |
 | `PESOS_AGENTE` | `claude` im PATH | Agentenprogramm, das in der Sandbox läuft |
+| `PESOS_MODELS` | `~/models` | Ordner mit deinen GGUF-Dateien, durch `:` getrennt |
+| `PESOS_ENGINE_SOURCES` | (nicht gesetzt) | Quellcode-Ordner der Engines, durch `:` getrennt. Part cards sucht dort die Zeile, die einen Tensor benutzt |
+| `PESOS_FEELINGS` | `circuit_maker/states` | Ordner mit den aufgezeichneten Zuständen, aus denen Make a circuit seine Richtungen bildet. Sie liegen nicht im Repository |
+| `PESOS_CAPTURE_ENGINE`, `PESOS_CAPTURE_MODEL` und weitere | (nicht gesetzt) | Die Capture-Engine: siehe [ihre README](../../engine/gufo-capture/README.md#tell-the-panel-where-it-is) |
 
 Beim ersten Start legt der Server einen Eigentümerschlüssel in `/etc/pesos-vivo/pesos-dono.chave` an, den nur root lesen kann. Routen, die eine Änderung eingeschaltet lassen, verlangen ihn. [`deploy/live-weights.service`](../../deploy/live-weights.service) ist ein Beispiel für eine systemd-Unit.
 </details>
@@ -205,6 +223,9 @@ Was jede Datei tut: [`docs/files.md`](docs/files.md).
 - **Die Trace-Tabs lesen dieselbe Engine wie Pulse:** Gufo 0.42.0 mit Qwen4-35B-A3B; alles andere wird abgelehnt. Die Engine ist nicht gepatcht, deshalb wird jeder Schritt wiederholt, bis alle Schichten erfasst sind. Das ist langsamer als eine normale Antwort (16 Textstücke brauchten in unserem Lauf etwa 5 s). Ein Wort, das das Modell für sehr unwahrscheinlich hält, bleibt eventuell ungelesen, und die Seite sagt das auch.
 - **Ein Teil des Trace-Codes lief in dieser Kopie nur mit einem simulierten Modell:** „Compare with the original“, der Experten-Breakpoint und der Button „See what decided“ bestehen ihre Tests, wurden aber nicht mit dem echten Modell ausgeführt. Einen Weg zu lesen und ihn über die Tensoren zu zeichnen dagegen schon.
 - **Portugiesisch im Code.** Panel, Kommentare und Meldungen sind auf Englisch; Bezeichner und die Fragen, die an das Modell gehen, sind auf Portugiesisch.
+- **Vier Tabs brauchen die Capture-Engine:** Attention heads, Layer translator, Creativity und Make a circuit. Sie ist eine zweite Kopie von Qwen4 auf Gufo 0.42.0, gebaut mit [`engine/gufo-capture`](../../engine/gufo-capture), und belegt etwa 38 GB GPU-Speicher. Der Schub in Creativity braucht außerdem eine eigene Richtung von dir in `creativity/push.npy`.
+- **Restore by layer braucht die Engine des Debuggers** und startet mit keiner anderen.
+- **Die neueren Tabs sind im Code auf Portugiesisch geschrieben** und werden über ein Wörterbuch am Anfang von `bindings.js` auf Englisch angezeigt. Ein Satz, der dort fehlt, erscheint auf Portugiesisch.
 
 ## Technische Befunde
 
