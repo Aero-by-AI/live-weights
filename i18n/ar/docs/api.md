@@ -67,6 +67,8 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `restaurar` | `t`، أو `tudo` لكل شيء | ينسخ الأصل من الملف إلى مكانه |
 | `restauro_referencia` | | يقيس النموذج الأصلي مرتين بأربعة أسئلة ثابتة ويحفظ ذلك مرجعًا |
 | `restauro_verificar` | | لا يغيّر أي وزن. يعيد ثلاث نتائج منفصلة: `pesos` (الأوزان) و`saida` (إجابة النموذج) و`estado` (الحالة المحفوظة للوحة) |
+| `conferir_escrita` | | يقارن ما غيّرته آخر كتابة في الذاكرة بما طُلب |
+| `direcao_alvos` | `arquivo` | الموتّرات التي سيكتب عليها ملف اتجاه، قبل أن تطبّقه |
 | `salvar`، `carregar`، `apagar_edicao` | `nome` | يحفظ تعديلًا أو يحمّله أو يحذفه |
 | `reserva` | `quem`، `oque`، `pid`، `soltar` | يحجز الأوزان لسكربت يعدّل في عدة طلبات. ويُلغى الحجز إذا انتهت العملية `pid` |
 
@@ -117,6 +119,11 @@ print(before, after, sep='\n---\n')
 | Debugger | `debugger_estado`، <code dir="ltr">&#95;esperar</code>، <code dir="ltr">&#95;rodar</code>، <code dir="ltr">&#95;paradas</code>، <code dir="ltr">&#95;pausar</code>، <code dir="ltr">&#95;comando</code> |
 | تبويبا Trace | `trace_estado`، <code dir="ltr">&#95;perguntar</code>، <code dir="ltr">&#95;parar</code>، <code dir="ltr">&#95;modelos</code>، <code dir="ltr">&#95;decidir</code>، <code dir="ltr">&#95;comparar</code>، <code dir="ltr">&#95;breakpoint</code>، <code dir="ltr">&#95;nuvem</code>، <code dir="ltr">&#95;toque</code> وغيرها |
 | Agent sandbox | <code dir="ltr">agent&#95;sandbox&#95;&#42;</code>، <code dir="ltr">grader&#95;&#42;</code>، <code dir="ltr">conhecer&#95;&#42;</code>، <code dir="ltr">caminho&#95;&#42;</code>، <code dir="ltr">sandbox&#95;&#42;</code> |
+| طرق عرض الإجابة | `layer_tracks_estado`، `edit_timeline_estado`، `edit_timeline_trecho`. وتستخدم Answer grid وExpert board وWord circuit مسارات Trace |
+| محرّك الالتقاط | `attention_heads_estado`، `_ler`، `_escanear`، `_medir`، `_desligar`؛ `creativity_estado`، `_rodar`، `_parar`؛ `layer_translator_estado`، `_abrir`، `_ler`، `_coletar`، `_treinar`، `_parar`؛ <code dir="ltr">circuit_maker_*</code> |
+| قراءة النموذج | <code dir="ltr">model_inspection_*</code>، <code dir="ltr">weight_shapes_*</code>، <code dir="ltr">moe_scanner_*</code>، <code dir="ltr">tensor_map_*</code>، <code dir="ltr">word_set_*</code>، <code dir="ltr">coord_tokens_*</code>، <code dir="ltr">part_cards_*</code>، `model_manual_estado`، <code dir="ltr">retention_map_*</code>، <code dir="ltr">layer_twins_*</code>، <code dir="ltr">token_experts_*</code>، <code dir="ltr">ple_reader_*</code>، <code dir="ltr">subject_map_*</code> |
+| إجراء تعديل | `fix_answer_estado`، `_iniciar`، `_parar`، `_abrir`؛ `diff_repair_estado`، `_comparar`، `_procurar`، `_parar`، `_copiar`، `_desfazer`، `_medir`، `_salvar`، `_casos` |
+| قياس تعديل | `damage_map_estado`، `_iniciar`، `_parar`، `_bateria`؛ <code dir="ltr">effect_test_*</code>، <code dir="ltr">edit_dose_*</code>، <code dir="ltr">edit_pair_*</code>، <code dir="ltr">edit_bisect_*</code>، <code dir="ltr">layer_restore_*</code>، <code dir="ltr">family_effect_*</code> |
 
 الأفعال الشائعة: `criar` إنشاء، `ligar` تفعيل أو تعطيل، `apagar` حذف، `testar` اختبار، `medir` قياس، `iniciar` بدء، `parar` إيقاف.
 
@@ -164,5 +171,6 @@ sudo venv/bin/python live_weights.py restaurar tudo                             
 | `perfil_de_capacidade`، `testar_variantes`، `sinal_de_erro` | قياس النموذج |
 | `diario`، `caderno`، `precedentes`، `placar` | ما جُرِّب من قبل |
 | `desligar_e_ver`، `pular_camada`، `reduzir_posto`، `confirmar_edicao` | اختبار تعديل، داخل القفص فقط |
+| `painel`، `nomes` | قراءة ما يعرضه تبويب، والعثور على تبويب أو موتّر أو مسار بالاسم. فقط عندما يعمل الخادم على جهاز اللوحة نفسه |
 
 </div>

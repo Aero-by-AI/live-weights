@@ -21,6 +21,7 @@
 - [التحميل الجزئي](partial-load.md)
 - [القواعد الـ16 للتعديل الأدنى](minimal-edit-rules.md)
 - [نقاط التوقف عند الطبقات في Gufo](../../../engine/gufo-debugger/README.md) و[البروتوكول الخاص بها](../../../engine/gufo-debugger/PROTOCOL.md)
+- [التقاط الانتباه وإيقاف الرؤوس ودفع الحالة الداخلية في Gufo](../../../engine/gufo-capture/README.md)
 - [نقل الطبقات وتسجيل استخدام الخبراء](../../../engine/gufo-residency/README.md)
 - [راصد الطبقات](../../../engine/layer-spy/README.md)
 - [مثال: تبديل إجابة](../../../examples/answer-swap/README.md)
