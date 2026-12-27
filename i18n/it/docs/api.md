@@ -55,6 +55,8 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `restaurar` | `t`, oppure `tudo` per tutto | Ricopia l'originale dal file |
 | `restauro_referencia` | | Misura due volte il modello originale su quattro domande fisse e lo conserva come riferimento |
 | `restauro_verificar` | | Non cambia alcun peso. Restituisce tre risultati separati: `pesos` (pesi), `saida` (risposta del modello) ed `estado` (stato salvato del pannello) |
+| `conferir_escrita` | | Confronta ciò che l'ultima scrittura ha cambiato in memoria con ciò che era stato chiesto |
+| `direcao_alvos` | `arquivo` | In quali tensori scriverebbe un file di direzione, prima che tu lo applichi |
 | `salvar`, `carregar`, `apagar_edicao` | `nome` | Salva, carica o elimina una modifica |
 | `reserva` | `quem`, `oque`, `pid`, `soltar` | Riserva i pesi a uno script che modifica in più richieste. Viene rilasciata se il processo `pid` termina |
 
@@ -100,6 +102,11 @@ Ogni scheda ha le proprie route, con il suo nome davanti. `*_estado` restituisce
 | Debugger | `debugger_estado`, `_esperar`, `_rodar`, `_paradas`, `_pausar`, `_comando` |
 | Schede Trace | `trace_estado`, `_perguntar`, `_parar`, `_modelos`, `_decidir`, `_comparar`, `_breakpoint`, `_nuvem`, `_toque` e altre |
 | Agent sandbox | `agent_sandbox_*`, `grader_*`, `conhecer_*`, `caminho_*`, `sandbox_*` |
+| Viste di una risposta | `layer_tracks_estado`, `edit_timeline_estado`, `edit_timeline_trecho`. Answer grid, Expert board e Word circuit usano le route di Trace |
+| Motore di cattura | `attention_heads_estado`, `_ler`, `_escanear`, `_medir`, `_desligar`; `creativity_estado`, `_rodar`, `_parar`; `layer_translator_estado`, `_abrir`, `_ler`, `_coletar`, `_treinar`, `_parar`; `circuit_maker_*` |
+| Leggere il modello | `model_inspection_*`, `weight_shapes_*`, `moe_scanner_*`, `tensor_map_*`, `word_set_*`, `coord_tokens_*`, `part_cards_*`, `model_manual_estado`, `retention_map_*`, `layer_twins_*`, `token_experts_*`, `ple_reader_*`, `subject_map_*` |
+| Fare una modifica | `fix_answer_estado`, `_iniciar`, `_parar`, `_abrir`; `diff_repair_estado`, `_comparar`, `_procurar`, `_parar`, `_copiar`, `_desfazer`, `_medir`, `_salvar`, `_casos` |
+| Misurare una modifica | `damage_map_estado`, `_iniciar`, `_parar`, `_bateria`; `effect_test_*`, `edit_dose_*`, `edit_pair_*`, `edit_bisect_*`, `layer_restore_*`, `family_effect_*` |
 
 Verbi comuni: `criar` creare, `ligar` attivare o disattivare, `apagar` eliminare, `testar` provare, `medir` misurare, `iniciar` avviare, `parar` fermare.
 
@@ -137,3 +144,4 @@ Un agente collegato in questo modo può leggere i tensori, vedere quali esperti 
 | `perfil_de_capacidade`, `testar_variantes`, `sinal_de_erro` | Misurare il modello |
 | `diario`, `caderno`, `precedentes`, `placar` | Vedere che cosa è già stato tentato |
 | `desligar_e_ver`, `pular_camada`, `reduzir_posto`, `confirmar_edicao` | Provare una modifica, solo nella gabbia |
+| `painel`, `nomes` | Leggere che cosa mostra una scheda e trovare una scheda, un tensore o una route per nome. Solo quando il server gira sulla stessa macchina del pannello |

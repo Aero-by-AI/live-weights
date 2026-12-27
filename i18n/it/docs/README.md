@@ -19,6 +19,7 @@ Su singoli strumenti:
 - [Caricamento parziale](partial-load.md)
 - [Le 16 regole della modifica minima](minimal-edit-rules.md)
 - [Breakpoint sui layer per Gufo](../../../engine/gufo-debugger/README.md) e [il loro protocollo](../../../engine/gufo-debugger/PROTOCOL.md)
+- [Cattura dell'attenzione, spegnimento delle teste e spinta sullo stato per Gufo](../../../engine/gufo-capture/README.md)
 - [Spostare i layer e registrare l'uso degli esperti](../../../engine/gufo-residency/README.md)
 - [Spia dei layer](../../../engine/layer-spy/README.md)
 - [Esempio: sostituire una risposta](../../../examples/answer-swap/README.md)
