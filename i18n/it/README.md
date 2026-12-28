@@ -219,6 +219,7 @@ Appunti su cose che abbiamo misurato mentre costruivamo questo strumento, da un 
 - [partial-load](https://github.com/Aero-by-AI/partial-load): la scheda Partial load come progetto separato, con un motore simulato per provarla senza GPU.
 - [eval-mutation](https://github.com/Aero-by-AI/eval-mutation): metti alla prova i tuoi test danneggiando il modello di proposito.
 - [gguf-diff](https://github.com/Aero-by-AI/gguf-diff): che cosa è cambiato tra due file GGUF, tensore per tensore.
+- [weights-mcp](https://github.com/Aero-by-AI/weights-mcp): permette all'IA che già usi di leggere, confrontare e controllare file GGUF, e di leggere il modello in esecuzione in questo pannello.
 - [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI): impara come funziona un modello al suo interno, con pagine 3D interattive.
 
 ## Comunità
