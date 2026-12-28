@@ -219,6 +219,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 - [partial-load](https://github.com/Aero-by-AI/partial-load): Partial load टैब एक अलग प्रोजेक्ट के रूप में, साथ में एक simulated इंजन, ताकि इसे बिना GPU के आज़माया जा सके।
 - [eval-mutation](https://github.com/Aero-by-AI/eval-mutation): मॉडल को जान-बूझकर नुकसान पहुँचाकर अपने tests को परखें।
 - [gguf-diff](https://github.com/Aero-by-AI/gguf-diff): दो GGUF फ़ाइलों के बीच क्या बदला, tensor दर tensor।
+- [weights-mcp](https://github.com/Aero-by-AI/weights-mcp): आप जो AI पहले से इस्तेमाल करते हैं, उससे GGUF फ़ाइलें पढ़वाएँ, उनकी तुलना और जाँच करवाएँ, और इस पैनल में चल रहे मॉडल को पढ़वाएँ।
 - [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI): interactive 3D पेजों से सीखें कि मॉडल अंदर से कैसे काम करता है।
 
 ## Community
