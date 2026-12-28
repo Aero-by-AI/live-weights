@@ -12,7 +12,7 @@
 <a href="https://discord.gg/Xqzf6Md7jb"><img alt="chat on Discord" src="https://img.shields.io/badge/chat-Discord-5865f2?logo=discord&logoColor=white"></a>
 </p>
 
-**live-weights** 让你在本地 LLM 运行时修改它的权重。问一个问题，改一个数，再问一遍，然后撤销。不用重新加载，不用训练，磁盘上的模型文件始终不会被改动。目前它在一台 AMD 机器上运行，模型是 Qwen4-35B-A3B，一个 35B 的混合专家模型。
+**live-weights** 让你在本地 LLM 运行时修改它的权重。问一个问题，改一个数，再问一遍，然后撤销。不用重新加载，不用训练，磁盘上的模型文件始终不会被改动。目前它在一台 AMD 机器上运行，模型是 Qwen4-35B-A3B，一个 35B 的混合专家模型。权重编辑器支持两种引擎：**Gufo** 和 **llama.cpp**（`llama-server`）。
 
 <p align="center"><img src="../../docs/editor-qwen4.jpg" alt="在 Qwen4 上打开权重编辑器的面板" width="100%"></p>
 <p align="center"><sub>Qwen4 上的面板。左：全部工具，按工作阶段分组。中：张量列表和其中一个张量的数值，可直接编辑。右：向模型提问，比较编辑前后的回答。</sub></p>
@@ -100,7 +100,7 @@ Gufo 必须用 [`engine/gufo-debugger`](../../engine/gufo-debugger) 中的补丁
 
 ## 快速开始
 
-你需要 Linux、root、Python 3，以及一个已经在 **Gufo** 上运行的 GGUF 模型，本项目就是在这个引擎上开发的。基本编辑器也能配合 `llama-server` 使用，但这条路径的测试少得多。还没有人从全新克隆的仓库完整走过这些步骤，所以可能需要自行调整。
+你需要 Linux、root、Python 3，以及一个已经在 **Gufo** 或 **llama.cpp**（`llama-server`）上运行的 GGUF 模型。面板会自动找到正在运行的引擎。到目前为止大部分工作是在 Gufo 上完成的；哪些工具必须用它，见 [局限](#局限)。还没有人从全新克隆的仓库完整走过这些步骤，所以可能需要自行调整。
 
 1. 安装：
    ```
@@ -117,7 +117,7 @@ Gufo 必须用 [`engine/gufo-debugger`](../../engine/gufo-debugger) 中的补丁
 
 **Pulse** 和 **Trace** 标签页还需要安装 `gdb` 和一个 C 编译器（`gcc` 或 `clang`）。它们之一首次读取刚加载的模型时，会让引擎暂停约一秒。
 
-模型的 HTTP API 默认应在 `127.0.0.1:8091`。如果你的不同，请修改 `live_weights_server.py` 中的 `MODELO_API` 和 `sandbox.py` 中的 `PORTA_MODELO`。
+使用 `llama-server` 时，面板从引擎的命令行读取端口（没有指定则为 8080）。使用 Gufo 时，模型的 API 默认应在 `127.0.0.1:8091`；如果你的不同，请修改 `live_weights_server.py` 中的 `MODELO_API` 和 `sandbox.py` 中的 `PORTA_MODELO`。
 
 <details>
 <summary><b>命令行，不用面板</b></summary>
@@ -147,6 +147,9 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | `PESOS_SKILL` | `skill/SKILL.md` | 复制到沙箱中的技能文件 |
 | `PESOS_AGENTE` | PATH 中的 `claude` | 在沙箱内运行的智能体程序 |
 | `PESOS_MODELS` | `~/models` | 存放 GGUF 文件的文件夹，用 `:` 分隔 |
+| `LIVE_WEIGHTS_URL` | （无） | 引擎的地址，用于面板无法通过引擎自己的端口访问它的情况（容器、另一台机器）。如果引擎的进程不在本机上，可以提问，但不能编辑 |
+| `LIVE_WEIGHTS_MODEL` | （无） | 发送给引擎的模型名称，代替引擎自己报告的名称 |
+| `LIVE_WEIGHTS_API_KEY` | （无） | 引擎的 API 密钥（如果需要） |
 | `PESOS_ENGINE_SOURCES` | （无） | 引擎的源代码文件夹，用 `:` 分隔。Part cards 在其中查找使用某个张量的那一行代码 |
 | `PESOS_FEELINGS` | `circuit_maker/states` | 存放已捕获状态的文件夹，Make a circuit 用它们构建方向。仓库中不包含这些状态 |
 | `PESOS_CAPTURE_ENGINE`、`PESOS_CAPTURE_MODEL` 等 | （无） | 捕获引擎：见[它的 README](../../engine/gufo-capture/README.md#tell-the-panel-where-it-is) |
@@ -175,13 +178,14 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | **完整的 Qwen4** | Weight editor、Pulse、Activation trace、Trace comparison、Outlier scan、Tensor names、Attention heads、Damage map，以及 Layer translator 背后的测量 |
 | **Qwen4 的文件，不运行模型** | Model inspection、Coordinates and words、Twin layers、Trail map、MoE scanner、Weight shapes、Layer tracks |
 | **裁剪到 4 层的 Qwen4** | Debugger |
-| **其他模型** | Compare and repair：在 CPU 上的一个 4B 模型。Targeted answer edit、Steering directions、State map、Validation、Expert pruning、Edit presets、Persistent edits、Partial load 和 Agent sandbox：在早期模型 Qwen3.8-Flash-Next 上 |
+| **llama.cpp (`llama-server`)** | Weight editor：GPU（Vulkan）上的 Qwen3-4B，以及 CPU 上的一个微型测试模型。Compare and repair：CPU 上的 Qwen3-4B |
+| **其他模型** | Targeted answer edit、Steering directions、State map、Validation、Expert pruning、Edit presets、Persistent edits、Partial load 和 Agent sandbox：在早期模型 Qwen3.8-Flash-Next 上 |
 | **仅模拟模型** | Fix an answer、Effect test、Edit strength、Two edits together、Tensors behind the effect、Restore by layer、Creativity、Make a circuit；以及 Activation trace 中的 “Compare with the original”、专家断点和 “See what decided” |
 
 ## 局限
 
 - **不是每个张量都能编辑。** 引擎必须把权重保存在映射到自身进程的 GPU 内存中。如果 `llama-server` 通过 mmap 读取文件，请先点击 **Make editable**。
-- **大多数工具以由 Gufo 运行的混合专家模型为前提。** Pulse 和 Trace 标签页只能读取 Gufo 0.42.0 上的 Qwen4-35B-A3B，而且该构建必须保留符号。
+- **有些工具只能在 Gufo 上使用：** Pulse、Trace 标签页、Answer grid、Expert board、Word circuit、Subjects、需要打补丁的引擎的工具（见下文），以及 Weight editor 中上一个问题所用的专家和概念。Pulse 和 Trace 标签页只能读取 Gufo 0.42.0 上的 Qwen4-35B-A3B，而且该构建必须保留符号。其他使用运行中模型的工具在 `llama-server` 上没有被禁止，但只有 Weight editor 和 Compare and repair 在那里实际运行过，而且 Persistent edits 和 Agent sandbox 会在端口 8091 上寻找模型。许多工具还以混合专家模型为前提。
 - **效果只属于你测量过的问题。** 它不能指认“负责某项技能的专家”，也不能预测另一种 GGUF 格式的质量。
 - **有些工具需要打过补丁的引擎：**
 
