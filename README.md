@@ -12,7 +12,7 @@
 <a href="https://discord.gg/Xqzf6Md7jb"><img alt="chat on Discord" src="https://img.shields.io/badge/chat-Discord-5865f2?logo=discord&logoColor=white"></a>
 </p>
 
-**live-weights** lets you change the weights of a local LLM while it is running. Ask a question, change a number, ask again, undo. No reload, no training, and the model file on disk is never touched. It runs today on Qwen4-35B-A3B, a 35B mixture-of-experts model, on one AMD machine.
+**live-weights** lets you change the weights of a local LLM while it is running. Ask a question, change a number, ask again, undo. No reload, no training, and the model file on disk is never touched. It runs today on Qwen4-35B-A3B, a 35B mixture-of-experts model, on one AMD machine. The weight editor works with two engines: **Gufo** and **llama.cpp** (`llama-server`).
 
 <p align="center"><img src="docs/editor-qwen4.jpg" alt="The panel with the weight editor open on Qwen4" width="100%"></p>
 <p align="center"><sub>The panel on Qwen4. Left: every tool, grouped by the stage of the work. Centre: the tensors and the numbers of one of them, ready to edit. Right: ask the model and compare before and after.</sub></p>
@@ -100,7 +100,7 @@ This is one case, not a benchmark. The script, the full logs, the follow-up test
 
 ## Quick start
 
-You need Linux, root, Python 3 and a GGUF model already running on **Gufo**, the engine this was developed on. The basic editor also works with `llama-server`, but that path is much less tested. Nobody has run these steps from a fresh clone yet, so expect to adjust them.
+You need Linux, root, Python 3 and a GGUF model already running on **Gufo** or on **llama.cpp** (`llama-server`). The panel finds the running engine by itself. Most of the work so far was done on Gufo; [Limits](#limits) says which tools need it. Nobody has run these steps from a fresh clone yet, so expect to adjust them.
 
 1. Install:
    ```
@@ -117,7 +117,7 @@ You need Linux, root, Python 3 and a GGUF model already running on **Gufo**, the
 
 The **Pulse** and **Trace** tabs also need `gdb` and a C compiler (`gcc` or `clang`) installed. The first time one of them reads a freshly loaded model, it pauses the engine for about a second.
 
-The model's HTTP API is expected on `127.0.0.1:8091`. If yours differs, change `MODELO_API` in `live_weights_server.py` and `PORTA_MODELO` in `sandbox.py`.
+With `llama-server`, the panel reads the port from the engine's command line (8080 if none is given). With Gufo, the model's API is expected on `127.0.0.1:8091`; if yours differs, change `MODELO_API` in `live_weights_server.py` and `PORTA_MODELO` in `sandbox.py`.
 
 <details>
 <summary><b>Command line, without the panel</b></summary>
@@ -147,6 +147,9 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | `PESOS_SKILL` | `skill/SKILL.md` | Skill file copied into the sandbox |
 | `PESOS_AGENTE` | `claude` on the PATH | Agent program run inside the sandbox |
 | `PESOS_MODELS` | `~/models` | Folders with your GGUF files, separated by `:` |
+| `LIVE_WEIGHTS_URL` | (none) | Address of the engine, when the panel cannot reach it on its own port (a container, another machine). If the engine's process is not on this machine, you can ask questions but not edit |
+| `LIVE_WEIGHTS_MODEL` | (none) | Model name to send to the engine, instead of the one it reports |
+| `LIVE_WEIGHTS_API_KEY` | (none) | API key of the engine, if it asks for one |
 | `PESOS_ENGINE_SOURCES` | (none) | Source folders of the engines, separated by `:`. Part cards looks there for the line that uses a tensor |
 | `PESOS_FEELINGS` | `circuit_maker/states` | Folder with the captured states Make a circuit builds its directions from. They are not in the repository |
 | `PESOS_CAPTURE_ENGINE`, `PESOS_CAPTURE_MODEL` and others | (none) | The capture engine: see [its README](engine/gufo-capture/README.md#tell-the-panel-where-it-is) |
@@ -175,13 +178,14 @@ What each file does: [`docs/files.md`](docs/files.md).
 | **The full Qwen4** | Weight editor, Pulse, Activation trace, Trace comparison, Outlier scan, Tensor names, Attention heads, Damage map, the measurements behind Layer translator |
 | **Qwen4's file, without the running model** | Model inspection, Coordinates and words, Twin layers, Trail map, MoE scanner, Weight shapes, Layer tracks |
 | **Qwen4 cut down to 4 layers** | Debugger |
-| **Another model** | Compare and repair, on a 4B model on the CPU. Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load and Agent sandbox, on the earlier Qwen3.8-Flash-Next |
+| **llama.cpp (`llama-server`)** | Weight editor, with Qwen3-4B on the GPU (Vulkan) and a tiny test model on the CPU. Compare and repair, with Qwen3-4B on the CPU |
+| **Another model** | Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load and Agent sandbox, on the earlier Qwen3.8-Flash-Next |
 | **Simulated models only** | Fix an answer, Effect test, Edit strength, Two edits together, Tensors behind the effect, Restore by layer, Creativity, Make a circuit; in Activation trace, "Compare with the original", the expert breakpoint and "See what decided" |
 
 ## Limits
 
 - **Not every tensor can be edited.** The engine must keep the weights in GPU memory mapped into its own process. If `llama-server` reads the file through mmap, click **Make editable** first.
-- **Most tools assume a mixture-of-experts model served by Gufo.** Pulse and the Trace tabs read only Qwen4-35B-A3B on Gufo 0.42.0, from a build that keeps its symbols.
+- **Some tools work only on Gufo:** Pulse, the Trace tabs, Answer grid, Expert board, Word circuit, Subjects, the tools that need a patched engine (below) and, in the Weight editor, the experts of the last question and the concepts. Pulse and the Trace tabs read only Qwen4-35B-A3B on Gufo 0.42.0, from a build that keeps its symbols. The other tools that use the running model are not blocked on `llama-server`, but only the Weight editor and Compare and repair have been run there, and Persistent edits and Agent sandbox look for the model on port 8091. Many also assume a mixture-of-experts model.
 - **An effect belongs to the questions you measured.** It does not name "the expert responsible for a skill", nor predict the quality of another GGUF format.
 - **Some tools need a patched engine:**
 
