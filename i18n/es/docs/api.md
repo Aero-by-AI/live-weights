@@ -42,6 +42,7 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `perguntar` | `texto`, `max_tokens` | La respuesta del modelo (`resposta`) y los expertos usados (`ativ`) |
 | `diario` | `n` | Últimas líneas del registro |
 | `edicoes` | | Ediciones guardadas |
+| `exportar_estado` | `so_job` | Progreso de la exportación (`job`), las copias ya hechas y el espacio libre en disco |
 
 ## Editar
 
@@ -58,6 +59,7 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `conferir_escrita` | | Compara lo que la última escritura cambió en memoria con lo que se pidió |
 | `direcao_alvos` | `arquivo` | En qué tensores escribiría un archivo de dirección, antes de que lo apliques |
 | `salvar`, `carregar`, `apagar_edicao` | `nome` | Guarda, carga o elimina una edición |
+| `exportar` | `modo`, `nome` | Escribe la edición en un GGUF. `modo`: `nova` copia nueva, `copia` actualizar una copia exportada, `modelo` el propio archivo cargado. `nome` es el nombre de la copia |
 | `reserva` | `quem`, `oque`, `pid`, `soltar` | Reserva los pesos para un script que edita en varias solicitudes. Se libera si el proceso `pid` termina |
 
 Un script que mide una edición y siempre devuelve los pesos:

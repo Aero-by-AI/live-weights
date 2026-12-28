@@ -60,6 +60,7 @@ Una sesión de agente se ejecuta con `systemd-run` como usuario temporal, sin re
 | `/var/tmp/pesos_vivo/` | Direcciones y lista de ediciones de cada carga del modelo |
 | `diario.jsonl` | Registro de ediciones y mediciones |
 | `edicoes/` | Ediciones guardadas en el Weight editor |
+| `exports/` | Copias del modelo hechas con **Export to the GGUF**, una carpeta por copia |
 | `trace/nuvens/`, `trace/cache/` | Los dibujos de los tensores y otros archivos que las pestañas Trace pueden volver a generar |
 | Una carpeta por pestaña, como `answer_edit/` o `pulse/` | Lo que guardó esa pestaña |
 | `/var/lib/pesos-gaiola/` | Registros de las sesiones de agente |
