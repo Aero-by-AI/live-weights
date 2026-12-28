@@ -12,7 +12,7 @@
 <a href="https://discord.gg/Xqzf6Md7jb"><img alt="razgovor na Discordu" src="https://img.shields.io/badge/chat-Discord-5865f2?logo=discord&logoColor=white"></a>
 </p>
 
-**live-weights** omogućuje mijenjanje težina lokalnog LLM-a dok radi. Postavite pitanje, promijenite broj, pitajte ponovno, poništite. Nema ponovnog učitavanja ni treniranja, a datoteka modela na disku nikad se ne dira. Danas radi na modelu Qwen4-35B-A3B, mixture-of-experts modelu od 35B parametara, na jednom AMD-ovu računalu. Uređivač težina radi s dva enginea: **Gufo** i **llama.cpp** (`llama-server`).
+**live-weights** omogućuje mijenjanje težina lokalnog LLM-a dok radi. Postavite pitanje, promijenite broj, pitajte ponovno, poništite. Nema ponovnog učitavanja ni treniranja, a datoteka modela na disku mijenja se samo ako u nju izvezete izmjenu. Danas radi na modelu Qwen4-35B-A3B, mixture-of-experts modelu od 35B parametara, na jednom AMD-ovu računalu. Uređivač težina radi s dva enginea: **Gufo** i **llama.cpp** (`llama-server`).
 
 <p align="center"><img src="../../docs/editor-qwen4.jpg" alt="Panel s otvorenim uređivačem težina na modelu Qwen4" width="100%"></p>
 <p align="center"><sub>Panel na modelu Qwen4. Lijevo: svi alati, grupirani po fazama rada. U sredini: tenzori i brojevi jednog od njih, spremni za izmjenu. Desno: pitajte model i usporedite prije i poslije.</sub></p>
@@ -29,6 +29,7 @@ Isprobati jednu ideju na težinama modela obično znači izmijeniti checkpoint, 
 - **Brzo:** ponovno pitate odmah nakon izmjene, bez ponovnog učitavanja.
 - **Može se poništiti:** bilo koji tenzor, ili sve njih, možete vratiti iz datoteke na disku. **Check restore** uspoređuje težine s tom datotekom.
 - **Iskreno o kvantizaciji:** svaki se upis sprema u vlastitom formatu tenzora (Q4_K, Q5_1, Q8_0...), a uređivač pokazuje koliko je spremljena vrijednost udaljena od one koju ste tražili.
+- **Spremno za čuvanje:** **Export to the GGUF** zapisuje samo izmijenjene tenzore u kopiju modela ili u samu datoteku. Bez pretvorbe i bez ponovne kvantizacije.
 
 ## Što možete raditi
 
