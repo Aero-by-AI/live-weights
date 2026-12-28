@@ -219,6 +219,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 - [partial-load](https://github.com/Aero-by-AI/partial-load)：独立出来的 Partial load 标签页，附带一个模拟引擎，没有 GPU 也能试用。
 - [eval-mutation](https://github.com/Aero-by-AI/eval-mutation)：故意损坏模型，检验你的测试能不能发现。
 - [gguf-diff](https://github.com/Aero-by-AI/gguf-diff)：逐个张量比较两个 GGUF 文件，看改了什么。
+- [weights-mcp](https://github.com/Aero-by-AI/weights-mcp)：让你正在用的 AI 读取、比较和检查 GGUF 文件，并读取本面板中正在运行的模型。
 - [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI)：通过交互式 3D 页面学习模型内部如何运作。
 
 ## 社区
