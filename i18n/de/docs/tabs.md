@@ -50,6 +50,7 @@ Außerdem hier:
 - **Activation of the last question:** die Experten, die bei der Frage zum Einsatz kamen, eine Zeile pro Schicht.
 - **Concepts:** Gib Sätze zu einem Thema und Sätze zu anderen Dingen ein. Das Tool findet die Experten, die nur bei dem Thema zum Einsatz kommen, und lässt dich sie skalieren.
 - **Save current edit:** speichert die Differenz zur Datei, damit du sie später laden kannst. Eine Änderung lässt sich nur auf dem Modell laden, auf dem sie entstanden ist.
+- **Export to the GGUF:** schreibt die Änderung in eine Modelldatei, an die Stelle jedes bearbeiteten Tensors. Wähle eine neue Kopie, eine bereits exportierte Kopie oder die geladene Datei selbst. Im letzten Fall bleibt der bisherige Inhalt der Datei als gespeicherte Änderung erhalten, damit du zurückkannst. Eine neue Kopie braucht so viel Speicherplatz wie das Modell. Schalte **Persistent edits** aus, bevor du eine exportierte Datei lädst, sonst wird die Änderung zweimal angewendet. Mit Qwen4 wurde nur die neue Kopie ausprobiert: In Gufo geöffnet, gab sie dieselben Antworten wie das bearbeitete Modell im Speicher.
 
 ## Targeted answer edit
 

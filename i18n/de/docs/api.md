@@ -42,6 +42,7 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `perguntar` | `texto`, `max_tokens` | Die Antwort des Modells (`resposta`) und die benutzten Experten (`ativ`) |
 | `diario` | `n` | Die letzten Zeilen des Logs |
 | `edicoes` | | Gespeicherte Änderungen |
+| `exportar_estado` | `so_job` | Fortschritt des Exports (`job`), die vorhandenen Kopien und der freie Speicherplatz |
 
 ## Bearbeiten
 
@@ -58,6 +59,7 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `conferir_escrita` | | Vergleicht, was der letzte Schreibzugriff im Speicher geändert hat, mit dem, was verlangt war |
 | `direcao_alvos` | `arquivo` | In welche Tensoren eine Richtungsdatei schreiben würde, bevor du sie anwendest |
 | `salvar`, `carregar`, `apagar_edicao` | `nome` | Speichert, lädt oder löscht eine Änderung |
+| `exportar` | `modo`, `nome` | Schreibt die Änderung in eine GGUF. `modo`: `nova` neue Kopie, `copia` exportierte Kopie aktualisieren, `modelo` die geladene Datei selbst. `nome` ist der Name der Kopie |
 | `reserva` | `quem`, `oque`, `pid`, `soltar` | Reserviert die Gewichte für ein Skript, das in mehreren Anfragen bearbeitet. Die Reservierung wird frei, wenn der Prozess `pid` endet |
 
 Ein Skript, das eine Änderung misst und die Gewichte in jedem Fall wiederherstellt:

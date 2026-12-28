@@ -60,6 +60,7 @@ Eine Agentensitzung läuft mit `systemd-run` als temporärer Benutzer, ohne Netz
 | `/var/tmp/pesos_vivo/` | Adressen und Liste der Änderungen für jeden Ladevorgang des Modells |
 | `diario.jsonl` | Log der Änderungen und Messungen |
 | `edicoes/` | Im Weight editor gespeicherte Änderungen |
+| `exports/` | Mit **Export to the GGUF** erstellte Kopien des Modells, je ein Ordner |
 | `trace/nuvens/`, `trace/cache/` | Die Zeichnungen der Tensoren und andere Dateien, die die Trace-Tabs neu erzeugen können |
 | Ein Ordner pro Tab, zum Beispiel `answer_edit/` oder `pulse/` | Was dieser Tab gespeichert hat |
 | `/var/lib/pesos-gaiola/` | Logs der Agentensitzungen |
