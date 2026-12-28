@@ -42,6 +42,7 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `perguntar` | `texto`, `max_tokens` | Odgovor modela (`resposta`) i korištene eksperte (`ativ`) |
 | `diario` | `n` | Zadnje retke dnevnika |
 | `edicoes` | | Spremljene izmjene |
+| `exportar_estado` | `so_job` | Napredak izvoza (`job`), već napravljene kopije i slobodan prostor na disku |
 
 ## Mijenjanje
 
@@ -58,6 +59,7 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `conferir_escrita` | | Uspoređuje ono što je zadnji upis promijenio u memoriji s onim što je zatraženo |
 | `direcao_alvos` | `arquivo` | U koje bi tenzore datoteka smjera pisala, prije nego što je primijenite |
 | `salvar`, `carregar`, `apagar_edicao` | `nome` | Sprema, učitava ili briše izmjenu |
+| `exportar` | `modo`, `nome` | Zapisuje izmjenu u GGUF. `modo`: `nova` nova kopija, `copia` ažuriranje izvezene kopije, `modelo` sama učitana datoteka. `nome` je naziv kopije |
 | `reserva` | `quem`, `oque`, `pid`, `soltar` | Zadržava težine za skriptu koja mijenja u više zahtjeva. Otpušta se ako proces `pid` završi |
 
 Skripta koja mjeri izmjenu i uvijek vraća težine:

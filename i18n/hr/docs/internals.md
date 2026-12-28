@@ -60,6 +60,7 @@ Sesija agenta pokreće se pomoću `systemd-run` kao privremeni korisnik, bez mre
 | `/var/tmp/pesos_vivo/` | Adrese i popis izmjena za svako učitavanje modela |
 | `diario.jsonl` | Dnevnik izmjena i mjerenja |
 | `edicoes/` | Izmjene spremljene u kartici Weight editor |
+| `exports/` | Kopije modela napravljene s **Export to the GGUF**, svaka u svojoj mapi |
 | `trace/nuvens/`, `trace/cache/` | Crteži tenzora i druge datoteke koje kartice Trace mogu ponovno izraditi |
 | Po jedna mapa za svaku karticu, na primjer `answer_edit/` ili `pulse/` | Što je ta kartica spremila |
 | `/var/lib/pesos-gaiola/` | Dnevnici sesija agenta |

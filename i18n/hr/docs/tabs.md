@@ -50,6 +50,7 @@ Ovdje su i:
 - **Activation of the last question:** eksperti koje je pitanje koristilo, jedan redak po sloju.
 - **Concepts:** upišite rečenice o nekoj temi i rečenice o drugim stvarima. Pronalazi eksperte koje koristi samo ta tema i omogućuje da ih skalirate.
 - **Save current edit:** čuva razliku u odnosu na datoteku, za kasnije učitavanje. Izmjena se učitava samo na modelu na kojem je napravljena.
+- **Export to the GGUF:** zapisuje izmjenu u datoteku modela, na mjesto svakog izmijenjenog tenzora. Odaberite novu kopiju, kopiju koju ste već izvezli ili samu učitanu datoteku. U zadnjem slučaju ono što je bilo u datoteci čuva se kao spremljena izmjena, pa se možete vratiti. Nova kopija zauzima na disku jednako mjesta kao model. Isključite **Persistent edits** prije učitavanja izvezene datoteke, inače se izmjena primjenjuje dvaput. Na modelu Qwen4 isprobana je samo nova kopija: otvorena u Gufu, dala je iste odgovore kao izmijenjeni model u memoriji.
 
 ## Targeted answer edit
 

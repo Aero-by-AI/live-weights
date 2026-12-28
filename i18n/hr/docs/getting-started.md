@@ -78,7 +78,7 @@ Dok se ijedna težina razlikuje od datoteke, drugi programi na računalu ne mogu
 | Provjeriti je li se sve vratilo | **Check restore**, u Weight editoru. Odvojeno prikazuje težine, odgovore modela i spremljeno stanje panela. Za odgovore prije uređivanja jednom kliknite **Save reference** |
 | Početi ispočetka, što god se dogodilo | Ponovno učitajte model. Izmjene žive samo u njegovoj memoriji |
 
-U GGUF datoteku nikad se ne piše.
+U GGUF datoteku piše se samo ako upotrijebite **Export to the GGUF**.
 
 ## Neka stalno radi
 
@@ -93,6 +93,7 @@ U GGUF datoteku nikad se ne piše.
 | `PESOS_SKILL` | `skill/SKILL.md` | Upute koje dobiva agent u sandboxu |
 | `PESOS_AGENTE` | `claude` u PATH-u | Program agenta koji se pokreće u sandboxu |
 | `PESOS_API` | `http://127.0.0.1:8198/api/` | Gdje `mcp_server.py` pronalazi panel |
+| `PESOS_EXPORTS` | `exports/` | Kamo idu izvezene kopije modela |
 | `LIVE_WEIGHTS_URL` | ništa | Adresa enginea, kad panel ne može do njega preko njegova porta (kontejner, drugo računalo). Ako proces enginea nije na ovom računalu, možete postavljati pitanja, ali ne i mijenjati težine |
 | `LIVE_WEIGHTS_MODEL` | ništa | Naziv modela koji se šalje engineu, umjesto onoga koji sam javlja |
 | `LIVE_WEIGHTS_API_KEY` | ništa | API ključ enginea, ako ga traži |
