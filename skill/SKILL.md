@@ -26,7 +26,7 @@ M8. No progress narrative. Do not write that the model "evolved", "learned" or "
 2. The choice is observable when the model READS a text (tool `ativacao`). While generating the answer this measurement does not exist.
 3. A "concept" is a group of experts used in almost every sentence about a topic and in almost no sentence about other topics. The same experts may serve untested topics.
 4. Editing a weight on the GPU changes the computation of the model's next tokens, including those of a command to undo it. The model may become unable to restore itself. That is why the server does the restoring.
-5. The file on disk never changes. Every edit disappears when the model reloads. The original is "equal to the disk".
+5. The file on disk does not change when you edit; only **Export to the GGUF**, which is for the owner, writes to it. Every edit disappears when the model reloads. The original is "equal to the disk".
 
 ## 3. Why edit and what effect to expect (measured on an earlier model)
 
