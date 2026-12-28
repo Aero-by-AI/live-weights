@@ -250,6 +250,9 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 - [model-inspection](https://github.com/Aero-by-AI/model-inspection): GGUF फ़ाइल में मॉडल के बारे में लिखा सब कुछ पढ़ें और दो फ़ाइलों की तुलना करें।
 - [model-debugger](https://github.com/Aero-by-AI/model-debugger): Debugger एक अलग प्रोजेक्ट के रूप में, साथ में एक simulated इंजन, ताकि इसे बिना GPU के आज़माया जा सके।
 - [partial-load](https://github.com/Aero-by-AI/partial-load): Partial load टैब एक अलग प्रोजेक्ट के रूप में, साथ में एक simulated इंजन, ताकि इसे बिना GPU के आज़माया जा सके।
+- [eval-mutation](https://github.com/Aero-by-AI/eval-mutation): मॉडल को जान-बूझकर नुकसान पहुँचाकर अपने tests को परखें।
+- [gguf-diff](https://github.com/Aero-by-AI/gguf-diff): दो GGUF फ़ाइलों के बीच क्या बदला, tensor दर tensor।
+- [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI): interactive 3D पेजों से सीखें कि मॉडल अंदर से कैसे काम करता है।
 
 ## Community
 
