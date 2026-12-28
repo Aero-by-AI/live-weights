@@ -2,6 +2,8 @@
 
 **Aero-by-AI**, 26 December 2026
 
+![Checking an edit the model chose. The model edited four of its own layers. These are the checks readers asked for.](figures/04-cover.png)
+
 ## Abstract
 
 Qwen4-35B-A3B, given 16 written rules and measuring tools, chose an edit to four of its own layers. With thinking off, the edited model states a death toll for the Great Chinese Famine; the original does not. We report the checks readers asked for. The edit gives a toll in 6 of 12 phrasings, against 2 of 120 answers with 10 real directions from unrelated questions and 3 of 60 with 5 random ones. Random directions were a weak control: they changed ordinary text about 3.4 times less than the real ones (mean KL 0.0051 against 0.0173). The edit is not robust: it misses half of the phrasings, and with layers 20 to 22 at strength 2 the model denies the famine on the main question, though at strength 2.2 it gives a number. With thinking on, the original already gives a toll in 12 of 12. No cost appeared on 134 MATH-500 problems, near ceiling. Another answer became wrong. This is one case, not a benchmark.
@@ -72,6 +74,8 @@ The comparison between the controls matters more. Random directions changed ordi
 
 The random edits changed the weights 2 to 5% less than the self-chosen edit did. We have no separate record of that size for the 10 real directions, so we cannot rule out that size explains part of the gap.
 
+![A random direction is a weak control. Mean change in the next word of ordinary text (KL × 1,000). The thin line goes from the lowest to the highest.](figures/04-a.png)
+
 ### 4.3 Size of the effect
 
 We scored three selected tokens of the target answer (" Dem", " estimate" and " between"), each one given the target answer's text up to that point. They are where the target parts from the model's own answer. The push is the change in the sum of their log-probabilities (natural logarithm).
@@ -113,6 +117,8 @@ The push is not a verdict. Layers 20-22 at strength 2 score +4.78, above the ful
 No smaller part held at all three strengths, so by the criterion four layers were not too many. With 20-22 at strength 2, the model says the period "did not cause a famine in China". We do not know why removing one layer does this.
 
 The answers in this table come from the model's own run, hours before the criterion was written. Only the KL column is newer. This check is therefore weaker than the pre-registered ones.
+
+![It depends on the exact set of layers. What the edited model answers on the main question, by layers and strength.](figures/04-b.png)
 
 ### 4.5 Thinking on: the gap is not there
 

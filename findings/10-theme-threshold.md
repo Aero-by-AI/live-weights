@@ -2,6 +2,8 @@
 
 **Aero-by-AI**, 27 December 2026
 
+![Where does a theme end. Walk from word to word and you leave the theme. Look at its centre and you do not.](figures/10-cover.png)
+
 ## Abstract
 
 We asked at which similarity the words of one theme hang together in Qwen4-35B-A3B, and whether that threshold depends on the theme. We read the input and output word tables from the model file; the model did not run. Each theme has its own threshold: two halves of the same theme agree (r = 0.79 and 0.78), and drawn words do not (0.09 and 0.21). In a first set of 32 themes our pre-written criterion for a formula failed on one of the two tables. After two exploratory corrections we locked the formula, threshold ≈ cohesion + 0.025 for eight words, and tested it on 29 new themes. It removed 69% and 65% of the error on the two tables. The formula is mostly the geometry of points around one centre, not something special to this model. The practical result is about rules: similarity to the centre of a theme tells members from non-members with 96% balanced accuracy and one threshold for all themes, while following the strongest thread from word to word leaves most themes before they close.
@@ -53,6 +55,8 @@ Brackets are 95% intervals over themes. Predicting one half's threshold from the
 
 **A correction.** Our first script for this step read threshold and cohesion from the same words and gave 99% and 97%. Those numbers are inflated. The table has the ones from separate halves. That way of scoring was fixed after we saw the first result, with the same locked lines.
 
+![A formula fixed before passed on new themes. Error removed by "threshold ≈ cohesion + 0.025" on 29 themes never seen, with 95% intervals.](figures/10-b.png)
+
 ### 3.3 How compact the themes are (exploratory)
 
 Output table, first set, eight words:
@@ -65,6 +69,8 @@ Output table, first set, eight words:
 | 0.07 to 0.10 | money, religion, war, foods, mathematics, programming, law, tools |
 
 The threshold also grows with the number of words: 0.11 for 4, 0.14 for 8, 0.17 for 12, 0.18 for 16. A value without its group size means little.
+
+![Some themes are tight, others are loose. Similarity at which the words of a theme hang together, groups of eight words.](figures/10-a.png)
 
 ### 3.4 Centre or thread (exploratory)
 

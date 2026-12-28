@@ -2,6 +2,8 @@
 
 **Aero-by-AI**, 27 December 2026
 
+![Reading and writing a yes at each depth. One direction for each of three layers. Each flips the answer, at its own force.](figures/08-cover.png)
+
 ## Abstract
 
 We report five small studies on one model, Qwen4-35B-A3B in Q8_0, about where in its 40 layers an answer can be written or read. The main one adds a single direction to the residual state during the prompt pass. The direction is the mean difference between "Yes" and "No" contexts in three families of facts. On 11 pairs from three other families it turned "No" into "Yes" in 11 of 11 at boundary 39 with force 1 to 1.5, in 8 and 11 of 11 at boundary 31 with force 3 and 4, and in 11 of 11 at boundary 23 with force 5 and 6. A random direction of the same norm flipped none. At boundary 39, from force 2 on, questions with no context also answer "Yes". The other studies are smaller: reading the answer early (14 positions), predicting where four attention heads read, the effect of layer 23 in an earlier weight edit, and a receiver for a side channel. Several predictions failed. We did not test whether the direction carries the fact itself or a tendency to say "Yes" to any yes/no question.
@@ -85,6 +87,8 @@ The answers at boundaries 23 and 31 flip with a small margin: +0.8 to +2.0 insid
 
 **Predictions.** Before the calibration we expected 39 to pass, 31 to be in doubt and 23 to fail. The 23 passed. Before the sweep we expected 39 to work near force 1 (it did), 31 near force 2 (wrong: 7 of 11 there, one short), and 23 to flip only at forces that break the neutral questions (wrong). Forces 5, 6 and 8 at boundary 23 were added after seeing the first sweep. For them we expected 5 or 6 to work and 8 to break, and that held. This last prediction is in our notes, not in the output file.
 
+![Later layers need less force. Answers flipped from "No" to "Yes", of 11 facts not used to build the direction.](figures/08-a.png)
+
 ### 4.2 B: reading the answer early
 
 For one position, we put the state of boundary L in place of the last boundary and read what the output says. That is the answer the model would give if every later layer were skipped. Nothing is really skipped. The 14 positions are the first word of 8 short questions and the 6 words of one reply.
@@ -113,6 +117,8 @@ At layer 23, for query heads 0 to 3, we fitted a projection of 8 rows (the head 
 | 3 | 0.38 | 0.08 | 0.52 |
 
 The four questions share the same chat template, so part of this may be the template and not the question. There is one random draw per head. The probe did not change the answer (difference 0).
+
+![Eight fitted rows beat eight random ones. How well 8 of 256 rows predict the reading of each attention head (1 is perfect).](figures/08-b.png)
 
 ### 4.4 D: layer 23 in an earlier weight edit
 

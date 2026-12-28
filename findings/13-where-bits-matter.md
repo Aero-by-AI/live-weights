@@ -2,6 +2,8 @@
 
 **Aero-by-AI** · December 2026
 
+![Three matrices that are worth more. Where a few extra bits help a 3-bit model, and where the map fails.](figures/13-cover.png)
+
 ## Abstract
 
 We quantized Qwen2.5-1.5B to 3 bits and asked where a few extra bits help most. The scale below puts the 3-bit model at 0% and the 4-bit model at 100%. Moving three matrices from 3 to 4 bits, for 0.53% more bytes, recovered 18.7% of that gap; three random matrices of the same kind recovered 2.7%. Half a bit more per weight recovered 74.1% when placed by measured sensitivity and 53.2% when placed at random. We then tried to pay for the extra bits by lowering other matrices to 2 bits, at the same total size. It gained nothing. The costs measured one matrix at a time predicted a clear gain. For raising matrices to 4 bits, the real effect was 0.68 to 0.87 of the predicted sum. For lowering them to 2 bits, the real damage was 3.1 to 6.1 times the predicted sum. Two cheap substitutes for measuring did not replace it. This is one small model and one kind of text.
@@ -56,6 +58,8 @@ An earlier test had shown that, in three matrices, the first token of the window
 
 More bits in the same three add little: 21.5% at 8 bits and 22.6% with the original weights.
 
+![Three matrices out of 196. Part of the gap between 3 and 4 bits recovered with 0.53% more bytes, with 95% intervals.](figures/13-a.png)
+
 ### 3.2 The budget curve
 
 | Extra bits per weight | Extra bytes | Q [95%] |
@@ -69,6 +73,8 @@ More bits in the same three add little: 21.5% at 8 bits and 22.6% with the origi
 The random row matters. At half a bit, more than half of the gap comes back with no choice at all. Choosing adds 0.065 nats [0.051; 0.080]. The random row, and one of the three draws of the chosen row, were run on the first machine; the random one is scored against that machine's anchors.
 
 The 0.5 row ranked the matrices by their cost at 3 bits alone, and the other rows by the difference between 3 and 4 bits. We repeated the 0.5 point with the second rule and got the same 74.1%.
+
+![How much each extra bit buys. Part of the gap to 4 bits recovered, by extra bits per weight.](figures/13-b.png)
 
 ### 3.3 Same size: nothing gained
 
@@ -88,6 +94,8 @@ We then ran each half alone, with everything else at 3 bits.
 The map made one matrix at a time was usable for giving bits. For taking them away it was far too optimistic.
 
 **What this ratio is not.** It is not a clean measure of how matrices interact. The single costs and the combined runs differ in four ways: the rest of the model (original against 3-bit), the rounding (plain against AWQ), the text (calibration against test), and the choice itself. We picked the matrices whose cost looked lowest, and some of those costs were low by luck. We did not separate these causes.
+
+![The map fails when bits are taken away. Real effect divided by the effect predicted from single matrices. 1 means the prediction was right.](figures/13-c.png)
 
 ### 3.4 Cheap estimates
 

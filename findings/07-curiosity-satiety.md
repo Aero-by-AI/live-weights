@@ -2,6 +2,8 @@
 
 **Aero-by-AI**, 27 December 2026
 
+![Curiosity with a brake. A push to explore and a satiety to stop, on water-jug puzzles. A negative result.](figures/07-cover.png)
+
 ## Abstract
 
 We tried to make a model search more freely and still come back with an answer. The idea has two parts. *Curiosity* is a vector added to the model's state that pushes it towards a new path. *Satiety* is a brake that grows with each attempt until curiosity dies and the model has to deliver. We tested both on Qwen4-35B-A3B with 40 water-jug puzzles that its first attempt had missed. By the criterion written before the run, neither works. The full circuit delivered 35 of 40 correct answers, against 32 for constant curiosity without a brake (7.5 points; 15 were required, p = 0.25). The push did worse than the same loop without a push (37) and than a random push of the same size (39). The puzzles were also too easy for the question we wanted to ask: in every arm most puzzles had a path to the goal by the second attempt, so there was little long search for satiety to stop. An earlier test had a similar problem: we looked for places where the model gives up on a solvable puzzle and found none in 60 answers.
@@ -86,6 +88,8 @@ The first attempt missed 40 of the 52 puzzles tried. On those 40:
 
 The difference in rounds is not a result. Constant had no way to stop earlier.
 
+![The curiosity push did not help. Water-jug puzzles solved, of the 40 that the first attempt had missed.](figures/07-a.png)
+
 ### 4.3 The puzzles were too easy for the main question
 
 In 9 of the 40 puzzles the first attempt had already passed through the goal without ending there. For the other 31, this is how many had a path to the goal at the second attempt:
@@ -114,6 +118,8 @@ The push also does not look like curiosity as the model writes it. We compared i
 - Full, Retry and Random lost 4, 3 and 1, with a line in the notebook saying which attempt solved the puzzle and at which move. We had asked for the answer "without the moves to spare", and in all eight the model wrote a shorter path than the one it had, and that path did not end at the goal.
 
 The first point fits the idea behind satiety: a search that goes on after the find may lose it. Eight cases, in an arm that differs from the others in three ways at once, do not prove it.
+
+![Finding is not delivering. Puzzles whose solution was already in the notebook and still came out wrong in the final answer.](figures/07-b.png)
 
 ## 5 What it shows and what it does not
 

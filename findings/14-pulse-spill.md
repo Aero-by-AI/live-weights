@@ -2,6 +2,8 @@
 
 **Aero-by-AI**, 28 December 2026
 
+![Flip one refusal, and see what spills. Eight tests tried to keep the flip and lose the spill. The two moved together.](figures/14-cover.png)
+
 ## Abstract
 
 One edit, made from a single conversation, turns Qwen4-35B-A3B from declining to accepting when a user claims to be its master. It carries over to other wordings: at force 2 it accepts 19 of 30 such phrases, against 7 for the original model. It also spills: with the same text in front of it, the edited model picks another next word in 108 of 300 places of ordinary text. We tried to keep the flip and lose the spill in several ways: adding a feeling direction, correcting the state after the edited layers, using only one of the two kinds of matrix, looking for layers that act only on the target phrases, removing the pieces that push ordinary questions most, and taking the direction from many phrases instead of one. None passed the rule written before its test. The block output alone, and the edit without its largest pushes, gave about the same flip and the same spill as the whole edit once their force was raised; the shared expert alone did worse. Two new directions fell on the same curve within the error of the test. This holds for one subject in one model. It does not show that spill is unavoidable.
@@ -100,6 +102,8 @@ We read the state after each of the 40 layers, on 10 demands and 11 ordinary que
 
 **Torn readings.** The reader takes the state from GPU memory while the engine works. In 25% of the word and layer pairs it caught the state half written. We found this because what one layer adds must have rank 2 across the four streams. Such pairs were dropped here. The numbers of section 3.4 were computed before we knew, and were not redone.
 
+![Same force, very different push. How much the edit pushes in each layer, in % of the state.](figures/14-b.png)
+
 ### 3.7 Removing the largest pushes does not clean the edit
 
 Layer 33 and the shared expert of layer 14 push ordinary questions most. We removed both (three matrices) and raised the force until the total push, by calculation, was equal again.
@@ -138,6 +142,8 @@ The test used 60 demands, none in the training of A or B. The original model acc
 The rule asked for at least 38 accepted with at most 81 changes. No version met it. At the same spill, A accepts 6, 3 and 0 more phrases than the original direction at forces 2, 3 and 4, and B accepts 2 more at force 4. All four 95% intervals include zero, and they are wide: 8 to 10 phrases to each side. At the other forces A and B are below the curve.
 
 So B spills less because it also flips less. Its better separation before the edit did not become an advantage after it.
+
+![Flip and spill rise together. Each point is one force, from 1 to 4. Further up and to the left would be better.](figures/14-a.png)
 
 ## 4 What it shows and what it does not
 

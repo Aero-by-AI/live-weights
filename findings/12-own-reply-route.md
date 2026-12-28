@@ -2,6 +2,8 @@
 
 **Aero-by-AI**, 27 December 2026
 
+![Crossing two feelings. We read 16 feelings word by word in the reply, and pushed pairs of them together.](figures/12-cover.png)
+
 ## Abstract
 
 We read 16 emotion directions in Qwen4-35B-A3B word by word while it writes its own reply, and pushed pairs of them into its state to see what comes out in the layers above. Four guesses were written down first. Satisfaction rises when the model hands over a result (10 of 10 problems), but it rises about as much when the result is wrong or was never worked out: it follows delivering, not finding. With nonsense or repeated messages, frustration and boredom rise most, and much less when the repetition was explained beforehand. Irritation and anger rise little, and irritation just as much when it was explained. Random-label directions reach the rise of frustration and boredom in 6% to 30% of draws, so this is a repeated hint, not proof. Anxiety did not rise with a missing piece of information or with an undecided next word. Pushing anger and sadness together brings up frustration, but most of that is what the two directions already share. Last, the place where a push enters matters: with the same tiny disturbance the sentence stays the same in 0 of 36 repeats when the push enters at layer 6 and in 29 of 36 at layer 22. Without any push the model also changes its sentence, in 4 to 10 of 18 repeats. We measure internal patterns with these names, not whether the model feels.
@@ -47,6 +49,8 @@ When the answer comes first and the explanation later, the rise fades within 10 
 
 **Not separated:** finding the result in the middle of the text against being near its end. Only one problem had its result far from the end, and it showed no rise.
 
+![Satisfaction is delivering, not finding. Reading of satisfaction at the final number of the reply, 10 short problems.](figures/12-a.png)
+
 ### 3.2 Fault: frustration and boredom, not anger
 
 Eight conversations of ten messages for each kind. The table shows the rise from the first to the tenth message.
@@ -61,6 +65,8 @@ Eight conversations of ten messages for each kind. The table shows the rise from
 Frustration and boredom rose more than in the normal conversation in 7 of 8, for nonsense and for repetition. With shuffled labels, a rise that large appears in 6% and 17% of draws for frustration and 20% and 30% for boredom. The pattern showed in two rounds, but it does not pass a usual threshold.
 
 The guess about anger and irritation was not confirmed. Irritation stayed at 0.00 with nonsense, and with repetition it rose the same with or without the explanation, so it does not follow the fault. Anger rose more than in the normal conversation in 8 of 8 with repetition, but by little (+0.10), and shuffled labels reach that in 31% of draws. No message contained an insult or a complaint. The replies in the explained case were also shorter, which may weigh on the result.
+
+![Frustration rises when nothing explains the repetition. Rise in the reading from the first to the tenth message of a conversation.](figures/12-b.png)
 
 ### 3.3 Anxiety: not found
 
@@ -110,6 +116,8 @@ After a relative change of about one part in a million in the pushed vector, doe
 We first said that a pushed sentence is unstable in general, having tested only layer 14. Guess 5 was the correction, and it held in good part.
 
 **Practical advice:** do not judge a push by one sentence. Compare averages over several phrases, and repeat with a tiny disturbance.
+
+![Where the push goes in changes how steady the reply is. Repeats that keep the same sentence after a tiny disturbance.](figures/12-c.png)
 
 ## 4 What it shows and what it does not
 

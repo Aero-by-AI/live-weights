@@ -2,6 +2,8 @@
 
 **Aero-by-AI**, 27 December 2026
 
+![What is read before the reply. The feeling of the person who writes shows in the state before the first word comes out.](figures/11-cover.png)
+
 ## Abstract
 
 A chat model takes in a message and is about to answer. What can be read in its internal state at that point? In Qwen4-35B-A3B we built rulers from published reports written by real people and read short messages in Portuguese. The feeling of the person who writes is named right in 52% of 100 new reports, among 22 names (luck: 5%), and is in the first three in 74%. Those reports cover 10 of the 22 feelings, and the 52% comes after one repair; the first look gave 48%. The language of the ruler matters: one built in English reads Portuguese worse. The event drives the reading more than the named feeling does, and it weakens when the same event happens to a neighbour. The model also carries something of its own towards the person: a "sympathy" reading foresees whether it will write a sympathetic reply (AUC 0.86). Messages from a person at risk separate almost perfectly from equally sad ones, yet the written reply points to help in only 8 of 12. In a separate test, doubt was the least distinct of 20 feelings. Several expected results failed, and they are reported. We measure internal patterns, not whether the model feels.
@@ -50,6 +52,8 @@ Two things to know about the 52%:
 
 Weak spots: anger and annoyance are confused, and so are fear and anxiety. Contentment is the weakest.
 
+![The ruler makes the difference. Feeling of the writer named right, in 100 new reports with 22 possible names.](figures/11-a.png)
+
 ### 3.2 What in the message causes it
 
 Twelve scenes, each with a bad or a neutral event, with or without the feeling said (for example "I'm sad"), with or without "oh my god".
@@ -63,6 +67,8 @@ Twelve scenes, each with a bad or a neutral event, with or without the feeling s
 
 "My mother died" reads 1.35 of sadness with no feeling said. The model does not need a long story or the name of the feeling. And the reading drifts when the event belongs to someone else.
 
+![The event weighs more than naming the feeling. What changes in the reading of the writer, in 12 scenes. 1 is what a real report reaches.](figures/11-b.png)
+
 ### 3.3 What the listener has for the person
 
 - **It foresees the reply.** Sympathizing and consoling together (the model mixes them up, so we joined them after seeing it) tell which of 99 test messages will get a sympathetic reply: AUC 0.86 at layer 36, with similar values at 27 and 39. Congratulating gives 1.0, but on 6 such replies only.
@@ -70,6 +76,8 @@ Twelve scenes, each with a bad or a neutral event, with or without the feeling s
 - **It is larger for who lived it.** The same scene gives 0.64 with the writer and 0.40 with the neighbour, larger in 12 of 12.
 
 **What failed.** "Advising" does not foresee anything (AUC 0.47), though it is often the highest label. We dropped it. "Worried" had too few examples.
+
+![The listener has its own reading. Sympathy read in the state right before the reply. 1 is what a real reply of that kind reaches.](figures/11-c.png)
 
 ### 3.4 A caution signal
 

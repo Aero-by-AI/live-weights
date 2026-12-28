@@ -2,6 +2,8 @@
 
 **Aero-by-AI**, 26 December 2026
 
+![Does the small reader pick the right blocks. A tiny indexer chooses what attention should read. We compared its choice with what attention really read.](figures/01-cover.png)
+
 ## Abstract
 
 Qwen4-35B-A3B has a small indexer in each attention layer. It picks which blocks of context to read, but our engine uses that choice only above 2,048 positions. We asked whether the indexer ranks attention well below that point, where attention is dense. On 39 texts (26 families, 541 to 1,449 tokens), the best-ranked eighth of the blocks holds 0.583 of the attention mass. The most recent eighth holds 0.308. The difference is +0.2755, 95% interval [+0.2602, +0.2890]. In these short dense contexts, the blocks chosen by the indexer of layer L hold 0.506 of the attention mass of layer L+4, against 0.311 for recency: +0.1950 [+0.1815, +0.2069]. This is similarity between layers, not directional prediction: the reverse direction gives 0.516, and the dense attention of layer L itself gives 0.520. Published training recipes distil this kind of indexer from dense attention, so the same-layer result is a check, not a surprise. We tested one model on one engine, and no speedup.
@@ -74,6 +76,8 @@ The indexer gives one ranking for all 16 heads, while the oracle picks per head.
 
 The interval is above zero in 10 of 10 layers and 160 of 160 heads. These intervals are not corrected for multiple comparisons. The margin varies a lot: from +0.1890 (layer 19) to +0.3557 (layer 3) by layer, and down to +0.015 in the weakest head (layer 3, head 2).
 
+![The indexer finds most of what attention reads. Share of the attention mass on one eighth of the blocks, same layer. Mean of 39 texts.](figures/01-a.png)
+
 ### 4.2 L+4: next attention layer (measured, same texts, captured again)
 
 | Mass of layer L+4 on k = B/8 blocks | Mean |
@@ -117,6 +121,8 @@ Captured mass grows with length. Our longest text has 1,449 tokens, so the last 
 | 36 | 1 | 0.451 | 52% | +0.2008 |
 
 Every interval is above zero. The mass falls up to 28 layers and then rises. The far rows rest on very few pairs, and each row has different target layers, so we draw no conclusion from the rise.
+
+![Its choice still helps in later layers. Attention mass held in a later layer, and the part above simply taking the most recent blocks.](figures/01-b.png)
 
 ## 5 Controls
 

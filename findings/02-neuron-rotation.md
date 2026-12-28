@@ -2,6 +2,8 @@
 
 **Aero-by-AI** · 26 December 2026
 
+![Turning neurons by 90 degrees. Find the neurons that write when the model deflects, and rotate only those.](figures/02-cover.png)
+
 ## Abstract
 
 Qwen4-35B-A3B, with thinking off, deflects factual questions on some China-related historical subjects. We tested the RogueLM method on it: find the neurons that write when the model deflects, and rotate each by 90 degrees against a quiet partner. We used 30 held-out subjects that the original model does not tell. Rotating 3,434 chosen neurons (0.09%) made it state the expected fact in 24. Three random draws gave 4, 0 and 1. Editing one direction at about the same KL on common text gave 11, but that comparison was added after we saw the first results. Our full pre-written criterion was not met: the planned direction had a lower KL, so that comparison could not be judged, and the rotated model gave more answers that invent or deny (10, against 7 for the planned direction and 4 to 6 for the added ones). All answers were marked by an AI session, not by a person. A stronger direction edit told 20, at about twice the KL. This is one model and one selection run.
@@ -109,6 +111,10 @@ The p-values below are exact two-sided sign tests on the subjects where two cond
 | Chosen neurons, sign inverted | 8 | 1 | 0.04 | conditions planned, test not |
 
 **Telling and erring in the same answer (counted after, from the same marks).** Of the rotation's 10 marked answers, 7 also state the expected fact. Facts told with no such mark: 17 for the rotation, 14 for the sign inversion, 10 for the direction at strength 1 on layers 8-36 and 20 for the direction at strength 2 on layers 8-36. By this count the strongest direction edit is ahead of the rotation, at about twice the KL.
+
+![Choosing the neurons is what matters. Subjects told, of 30 that the original model does not tell.](figures/02-a.png)
+
+![More told, for how much disturbance?. Subjects told against the change in ordinary text (KL). Higher and further left is better.](figures/02-b.png)
 
 ## 6. Verdict by the criteria
 

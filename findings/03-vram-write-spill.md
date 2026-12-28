@@ -2,6 +2,8 @@
 
 Aero-by-AI, 26 December 2026
 
+![The write that landed next door. A 4 KB request that crosses the end of a memory block damages another tensor, in silence.](figures/03-cover.png)
+
 ## Abstract
 
 We edit the weights of a language model in GPU memory while the engine runs, through `/proc/PID/mem` on Linux with the amdgpu driver. We document what an access fault of that path, described on the amd-gfx list in 2024, does to the weights of a running model. Some large writes also changed the start of another tensor, unnoticed, until the engine refused every request. In our tests, a full 4 KB request that starts off a 4 KB boundary and crosses the end of a video-memory block is copied in a straight line past that end. Off-boundary reads were wrong at 219 of 17,324 points. All 146 test writes did damage where we predicted. Cutting every request at the 4 KB boundary fixed it in our tests: 0 wrong reads, 657 test writes confirmed in place, and no monitored tensor start changed. The driver source agrees with this reading. We also report a timing pitfall: 4 KB reads were too slow to follow a running model, and 2 KB reads were not.
@@ -50,6 +52,8 @@ The missing write at the right place follows from this explanation. The write te
 
 **Why only some edits.** Edits are stored in a compressed file. With large edits, the tool cut the data at odd offsets, so its requests started off the boundary. The strongest edits of that round triggered the fault. The smallest one, and restoring from disk, did not. During the incident we had also suspected the restore step.
 
+![How a write reaches the wrong tensor. One 4 KB request that starts off the boundary and crosses the end of a memory block.](figures/03-a.png)
+
 ## 4. The fix
 
 The first request now goes only up to the next 4 KB boundary. Every later request starts on a boundary. The rule applies to reads and writes and is one line of arithmetic, in `ate_a_pagina`, used by `Memoria.ler` and `Memoria.gravar`.
@@ -72,6 +76,8 @@ The same 375 tensors, 34.4 GB, had also matched the disk in the check that close
 A unit test imitates the fault with two blocks out of order. It fails on the old code and passes on the new code.
 
 The fix is public in live-weights, commit `e0e4693`. A related project, partial-load, wrote from byte 32 of each piece and got the same fix in commit `6a77dbe`. That second fix was tested only with imitated memory, not on the GPU.
+
+![Where the reads went wrong, and after the fix. Reads of 4 KB that cross a 4 KB boundary: 17,324 points in each round.](figures/03-b.png)
 
 ## 5. The read-size pitfall
 

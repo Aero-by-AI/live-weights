@@ -2,6 +2,8 @@
 
 Aero-by-AI, 27 December 2026
 
+![Different before it is worse. We shuffled rows of one matrix while the model ran, and watched the next word.](figures/05-cover.png)
+
 ## Abstract
 
 We shuffled rows of one weight matrix of a language model while it ran, and read how the chance of the real next word changed at 448 places in ordinary text. With 16 to 512 of the 2,048 rows shuffled, about 9 in 10 places moved, as many up as down, and the model was not worse on the whole: the mean loss stayed within its error at every one of those four sizes. With 1,024 and all 2,048 rows shuffled, the model did get worse, by 0.33 and 0.64 in log chance, which is 4.4 and 6.5 times the error. How far a place moves grew in step with the size of the edit. The mean loss did not: it was absent up to 512 rows and present from 1,024 on. The loss hit narrative, feelings and dialogue, and hardly touched facts and code. The rule that reads these curves was written before the run. This is one matrix, one random order of its rows, one model and one machine. The idea that a trained model loses nothing at first order is old [1, 2], and it is known that compressed models change many answers while the score stays the same [3, 4]. What we add is the measurement on a live quantized model, place by place.
@@ -97,6 +99,10 @@ But the smaller sizes do not sit on that line. Carried down from the largest siz
 | Code | −2.64 | +0.06 | 0.16 | 0.49 |
 
 Narrative, feelings and dialogue are firm (3.7, 3.8 and 4.9 errors). Code is within its error, and its clean score is as low as that of narrative, so it was not spared for being easy. With 1,024 rows the order is similar: narrative +0.66, feelings +0.62, reasoning +0.53, instructions +0.46, dialogue +0.38, and facts and code at or below zero.
+
+![It moves first, and only later gets worse. Rows of one matrix shuffled while the model runs. Change in the log chance of the real next word, 448 places.](figures/05-a.png)
+
+![The loss does not hit every text alike. All 2,048 rows shuffled. Loss in log chance, with one standard error.](figures/05-b.png)
 
 ## 5. What this does not show
 
