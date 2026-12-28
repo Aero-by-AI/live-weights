@@ -78,7 +78,7 @@ sudo venv/bin/python -u live_weights_server.py
 | 检查是否全部还原 | Weight editor 中的 **Check restore**。分别报告权重、模型回答和面板的已保存状态。若要检查回答，请在编辑前点击一次 **Save reference** |
 | 不管发生了什么，从头再来 | 重新加载模型。编辑只存在于它的内存中 |
 
-GGUF 文件永远不会被写入。
+只有使用 **Export to the GGUF** 时才会写入 GGUF 文件。
 
 ## 让它持续运行
 
@@ -93,6 +93,7 @@ GGUF 文件永远不会被写入。
 | `PESOS_SKILL` | `skill/SKILL.md` | 给沙箱中智能体的说明 |
 | `PESOS_AGENTE` | PATH 中的 `claude` | 在沙箱中运行的智能体程序 |
 | `PESOS_API` | `http://127.0.0.1:8198/api/` | `mcp_server.py` 在哪里找到面板 |
+| `PESOS_EXPORTS` | `exports/` | 导出的模型副本存放的位置 |
 | `LIVE_WEIGHTS_URL` | 无 | 引擎的地址，用于面板无法通过引擎自己的端口访问它的情况（容器、另一台机器）。如果引擎的进程不在本机上，可以提问，但不能编辑 |
 | `LIVE_WEIGHTS_MODEL` | 无 | 发送给引擎的模型名称，代替引擎自己报告的名称 |
 | `LIVE_WEIGHTS_API_KEY` | 无 | 引擎的 API 密钥（如果需要） |

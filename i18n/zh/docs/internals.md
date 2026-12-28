@@ -60,6 +60,7 @@
 | `/var/tmp/pesos_vivo/` | 模型每次加载的地址和编辑列表 |
 | `diario.jsonl` | 编辑和测量的日志 |
 | `edicoes/` | 在 Weight editor 中保存的编辑 |
+| `exports/` | 由 **Export to the GGUF** 生成的模型副本，每个一个文件夹 |
 | `trace/nuvens/`、`trace/cache/` | 张量的图形，以及 Trace 标签页可以重新生成的其他文件 |
 | 每个标签页一个文件夹，例如 `answer_edit/` 或 `pulse/` | 该标签页保存的内容 |
 | `/var/lib/pesos-gaiola/` | 智能体会话的日志 |

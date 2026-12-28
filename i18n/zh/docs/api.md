@@ -42,6 +42,7 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `perguntar` | `texto`、`max_tokens` | 模型的回答（`resposta`）和用到的专家（`ativ`） |
 | `diario` | `n` | 日志的最后几行 |
 | `edicoes` | | 已保存的编辑 |
+| `exportar_estado` | `so_job` | 导出进度（`job`）、已有的副本和可用磁盘空间 |
 
 ## 编辑
 
@@ -58,6 +59,7 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `conferir_escrita` | | 把上一次写入在内存中实际改变的内容与所要求的内容进行比较 |
 | `direcao_alvos` | `arquivo` | 在应用一个方向文件之前，显示它会写入哪些张量 |
 | `salvar`、`carregar`、`apagar_edicao` | `nome` | 保存、加载或删除一个编辑 |
+| `exportar` | `modo`、`nome` | 把编辑写入 GGUF。`modo`：`nova` 新建副本，`copia` 更新已导出的副本，`modelo` 当前加载的文件本身。`nome` 是副本的名称 |
 | `reserva` | `quem`、`oque`、`pid`、`soltar` | 为需要用多个请求完成编辑的脚本占用权重。如果进程 `pid` 结束，占用会自动释放 |
 
 下面的脚本测量一个编辑，并且总会还原权重：
