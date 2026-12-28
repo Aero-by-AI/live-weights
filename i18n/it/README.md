@@ -250,6 +250,9 @@ Brevi testi su cose che abbiamo misurato mentre costruivamo questo strumento. Og
 - [model-inspection](https://github.com/Aero-by-AI/model-inspection): leggi tutto ciò che un file GGUF dice di un modello e confronta due file.
 - [model-debugger](https://github.com/Aero-by-AI/model-debugger): il Debugger come progetto separato, con un motore simulato per provarlo senza GPU.
 - [partial-load](https://github.com/Aero-by-AI/partial-load): la scheda Partial load come progetto separato, con un motore simulato per provarla senza GPU.
+- [eval-mutation](https://github.com/Aero-by-AI/eval-mutation): metti alla prova i tuoi test danneggiando il modello di proposito.
+- [gguf-diff](https://github.com/Aero-by-AI/gguf-diff): che cosa è cambiato tra due file GGUF, tensore per tensore.
+- [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI): impara come funziona un modello al suo interno, con pagine 3D interattive.
 
 ## Comunità
 
