@@ -78,7 +78,7 @@ While any weight differs from the file, other programs on the machine cannot rea
 | Check that everything went back | **Check restore**, in the Weight editor. It reports the weights, the model's answers and the saved panel state separately. For the answers, click **Save reference** once, before editing |
 | Start over, whatever happened | Reload the model. Edits live only in its memory |
 
-The GGUF file is never written.
+The GGUF file is only written if you use **Export to the GGUF**.
 
 ## Keep it running
 
@@ -93,6 +93,7 @@ The GGUF file is never written.
 | `PESOS_SKILL` | `skill/SKILL.md` | Instructions given to the agent in the sandbox |
 | `PESOS_AGENTE` | `claude` on the PATH | Agent program run in the sandbox |
 | `PESOS_API` | `http://127.0.0.1:8198/api/` | Where `mcp_server.py` finds the panel |
+| `PESOS_EXPORTS` | `exports/` | Where exported copies of the model go |
 | `LIVE_WEIGHTS_URL` | none | Address of the engine, when the panel cannot reach it on its own port (a container, another machine). If the engine's process is not on this machine, you can ask questions but not edit |
 | `LIVE_WEIGHTS_MODEL` | none | Model name to send to the engine, instead of the one it reports |
 | `LIVE_WEIGHTS_API_KEY` | none | API key of the engine, if it asks for one |

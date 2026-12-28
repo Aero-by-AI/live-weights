@@ -60,6 +60,7 @@ An agent session runs with `systemd-run` as a temporary user, with no network, n
 | `/var/tmp/pesos_vivo/` | Addresses and list of edits for each load of the model |
 | `diario.jsonl` | Log of edits and measurements |
 | `edicoes/` | Edits saved in the Weight editor |
+| `exports/` | Copies of the model made by **Export to the GGUF**, one folder each |
 | `trace/nuvens/`, `trace/cache/` | The drawings of the tensors and other files the Trace tabs can make again |
 | One folder per tab, such as `answer_edit/` or `pulse/` | What that tab saved |
 | `/var/lib/pesos-gaiola/` | Logs of agent sessions |

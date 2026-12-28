@@ -50,6 +50,7 @@ Also here:
 - **Activation of the last question:** the experts the question used, one row per layer.
 - **Concepts:** give sentences about a topic and sentences about other things. It finds the experts used only by the topic and lets you scale them.
 - **Save current edit:** keeps the difference from the file, to load later. An edit only loads on the model it was made on.
+- **Export to the GGUF:** writes the edit into a model file, at the place of each edited tensor. Choose a new copy, a copy you exported before, or the loaded file itself. With the last one, what the file had is kept as a saved edit, so you can go back. A new copy takes as much disk space as the model. Turn off **Persistent edits** before loading an exported file, or the edit goes in twice. On Qwen4 only the new copy has been tried: opened in Gufo, it gave the same answers as the edited model in memory.
 
 ## Targeted answer edit
 

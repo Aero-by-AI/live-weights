@@ -42,6 +42,7 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `perguntar` | `texto`, `max_tokens` | The model's answer (`resposta`) and the experts used (`ativ`) |
 | `diario` | `n` | Last lines of the log |
 | `edicoes` | | Saved edits |
+| `exportar_estado` | `so_job` | Progress of the export (`job`), the copies already made and the free disk space |
 
 ## Edit
 
@@ -58,6 +59,7 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `conferir_escrita` | | Compares what the last write changed in memory with what was asked |
 | `direcao_alvos` | `arquivo` | Which tensors a direction file would write to, before you apply it |
 | `salvar`, `carregar`, `apagar_edicao` | `nome` | Saves, loads or deletes an edit |
+| `exportar` | `modo`, `nome` | Writes the edit to a GGUF. `modo`: `nova` new copy, `copia` update an exported copy, `modelo` the loaded file itself. `nome` is the name of the copy |
 | `reserva` | `quem`, `oque`, `pid`, `soltar` | Holds the weights for a script that edits in several requests. It is released if process `pid` ends |
 
 A script that measures an edit, always giving the weights back:
