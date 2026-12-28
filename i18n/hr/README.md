@@ -219,6 +219,7 @@ Bilješke o onome što smo izmjerili dok smo izrađivali ovaj alat, s jednog mod
 - [partial-load](https://github.com/Aero-by-AI/partial-load): kartica Partial load kao zaseban projekt, s lažnim engineom za isprobavanje bez GPU-a.
 - [eval-mutation](https://github.com/Aero-by-AI/eval-mutation): provjerite svoje testove namjernim oštećivanjem modela.
 - [gguf-diff](https://github.com/Aero-by-AI/gguf-diff): što se promijenilo između dvije GGUF datoteke, tenzor po tenzor.
+- [weights-mcp](https://github.com/Aero-by-AI/weights-mcp): omogućuje AI-ju koji već koristite da čita, uspoređuje i provjerava GGUF datoteke te čita model koji radi u ovom panelu.
 - [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI): naučite kako model radi iznutra, uz interaktivne 3D stranice.
 
 ## Zajednica
