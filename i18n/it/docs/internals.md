@@ -60,6 +60,7 @@ Una sessione dell'agente gira con `systemd-run` come utente temporaneo, senza re
 | `/var/tmp/pesos_vivo/` | Indirizzi ed elenco delle modifiche per ogni caricamento del modello |
 | `diario.jsonl` | Log di modifiche e misure |
 | `edicoes/` | Modifiche salvate nel Weight editor |
+| `exports/` | Copie del modello fatte con **Export to the GGUF**, una cartella ciascuna |
 | `trace/nuvens/`, `trace/cache/` | I disegni dei tensori e altri file che le schede Trace possono ricreare |
 | Una cartella per scheda, come `answer_edit/` o `pulse/` | Quello che ha salvato quella scheda |
 | `/var/lib/pesos-gaiola/` | Log delle sessioni dell'agente |

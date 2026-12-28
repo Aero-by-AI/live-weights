@@ -78,7 +78,7 @@ Finché un peso qualsiasi differisce dal file, gli altri programmi della macchin
 | Verificare che tutto sia tornato a posto | **Check restore**, nel Weight editor. Riporta separatamente i pesi, le risposte del modello e lo stato salvato del pannello. Per le risposte, fai clic una volta su **Save reference** prima di modificare |
 | Ricominciare da capo, qualunque cosa sia successa | Ricarica il modello. Le modifiche vivono solo nella sua memoria |
 
-Il file GGUF non viene mai scritto.
+Il file GGUF viene scritto solo se usi **Export to the GGUF**.
 
 ## Tenerlo in esecuzione
 
@@ -93,6 +93,7 @@ Il file GGUF non viene mai scritto.
 | `PESOS_SKILL` | `skill/SKILL.md` | Istruzioni date all'agente nella sandbox |
 | `PESOS_AGENTE` | `claude` nel PATH | Programma agente eseguito nella sandbox |
 | `PESOS_API` | `http://127.0.0.1:8198/api/` | Dove `mcp_server.py` trova il pannello |
+| `PESOS_EXPORTS` | `exports/` | Dove vanno le copie esportate del modello |
 | `LIVE_WEIGHTS_URL` | nessuno | Indirizzo del motore, quando il pannello non riesce a raggiungerlo sulla sua porta (un container, un'altra macchina). Se il processo del motore non è su questa macchina, puoi fare domande ma non modificare |
 | `LIVE_WEIGHTS_MODEL` | nessuno | Nome del modello da inviare al motore, al posto di quello che dichiara |
 | `LIVE_WEIGHTS_API_KEY` | nessuno | Chiave API del motore, se la richiede |

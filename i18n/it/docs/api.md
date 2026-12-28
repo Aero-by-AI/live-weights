@@ -42,6 +42,7 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `perguntar` | `texto`, `max_tokens` | La risposta del modello (`resposta`) e gli esperti usati (`ativ`) |
 | `diario` | `n` | Ultime righe del log |
 | `edicoes` | | Modifiche salvate |
+| `exportar_estado` | `so_job` | Avanzamento dell'esportazione (`job`), le copie già fatte e lo spazio libero su disco |
 
 ## Modificare
 
@@ -58,6 +59,7 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `conferir_escrita` | | Confronta ciò che l'ultima scrittura ha cambiato in memoria con ciò che era stato chiesto |
 | `direcao_alvos` | `arquivo` | In quali tensori scriverebbe un file di direzione, prima che tu lo applichi |
 | `salvar`, `carregar`, `apagar_edicao` | `nome` | Salva, carica o elimina una modifica |
+| `exportar` | `modo`, `nome` | Scrive la modifica in un GGUF. `modo`: `nova` copia nuova, `copia` aggiorna una copia esportata, `modelo` il file caricato stesso. `nome` è il nome della copia |
 | `reserva` | `quem`, `oque`, `pid`, `soltar` | Riserva i pesi a uno script che modifica in più richieste. Viene rilasciata se il processo `pid` termina |
 
 Uno script che misura una modifica e rimette sempre a posto i pesi:

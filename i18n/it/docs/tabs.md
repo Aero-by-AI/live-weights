@@ -50,6 +50,7 @@ Qui trovi anche:
 - **Activation of the last question:** gli esperti usati dalla domanda, una riga per layer.
 - **Concepts:** fornisci frasi su un argomento e frasi su altre cose. Trova gli esperti usati solo dall'argomento e ti permette di scalarli.
 - **Save current edit:** conserva la differenza dal file, da caricare in seguito. Una modifica si carica solo sul modello su cui è stata fatta.
+- **Export to the GGUF:** scrive la modifica in un file del modello, al posto di ogni tensore modificato. Scegli una copia nuova, una copia già esportata o il file caricato stesso. In quest'ultimo caso, ciò che il file conteneva viene conservato come modifica salvata, così puoi tornare indietro. Una copia nuova occupa su disco quanto il modello. Disattiva **Persistent edits** prima di caricare un file esportato, altrimenti la modifica viene applicata due volte. Su Qwen4 è stata provata solo la copia nuova: aperta in Gufo, ha dato le stesse risposte del modello modificato in memoria.
 
 ## Targeted answer edit
 
