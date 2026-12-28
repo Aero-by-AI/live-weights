@@ -12,7 +12,7 @@
 <a href="https://discord.gg/Xqzf6Md7jb"><img alt="chat en Discord" src="https://img.shields.io/badge/chat-Discord-5865f2?logo=discord&logoColor=white"></a>
 </p>
 
-**live-weights** te permite cambiar los pesos de un LLM local mientras está en ejecución. Haz una pregunta, cambia un número, vuelve a preguntar, deshaz. Sin recargar, sin entrenar y sin tocar nunca el archivo del modelo en disco. Hoy funciona con Qwen4-35B-A3B, un modelo de mezcla de expertos de 35B, en una sola máquina AMD. El editor de pesos funciona con dos motores: **Gufo** y **llama.cpp** (`llama-server`).
+**live-weights** te permite cambiar los pesos de un LLM local mientras está en ejecución. Haz una pregunta, cambia un número, vuelve a preguntar, deshaz. Sin recargar y sin entrenar, y el archivo del modelo en disco solo cambia si exportas una edición a él. Hoy funciona con Qwen4-35B-A3B, un modelo de mezcla de expertos de 35B, en una sola máquina AMD. El editor de pesos funciona con dos motores: **Gufo** y **llama.cpp** (`llama-server`).
 
 <p align="center"><img src="../../docs/editor-qwen4.jpg" alt="El panel con el editor de pesos abierto en Qwen4" width="100%"></p>
 <p align="center"><sub>El panel con Qwen4. Izquierda: todas las herramientas, agrupadas por etapa del trabajo. Centro: los tensores y los números de uno de ellos, listos para editar. Derecha: pregunta al modelo y compara el antes y el después.</sub></p>
@@ -29,6 +29,7 @@ Probar una idea sobre los pesos de un modelo suele implicar editar el checkpoint
 - **Rápido:** vuelves a preguntar justo después de editar, sin recargar.
 - **Reversible:** cualquier tensor, o todos, se puede restaurar desde el archivo en disco. **Check restore** compara los pesos con ese archivo.
 - **Honesto con la cuantización:** cada escritura se guarda en el formato propio del tensor (Q4_K, Q5_1, Q8_0...), y el editor muestra cuánto se aleja el valor guardado del que pediste.
+- **Listo para conservar:** **Export to the GGUF** escribe solo los tensores editados en una copia del modelo, o en el propio archivo. Sin convertir y sin volver a cuantizar.
 
 ## Qué puedes hacer
 
