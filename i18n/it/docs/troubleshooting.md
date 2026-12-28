@@ -9,7 +9,7 @@ Torna alla [documentazione](README.md).
 | Che cosa vedi | Perché | Che cosa fare |
 |---|---|---|
 | `Run with sudo.` | Leggere un altro processo richiede root | Avvialo con `sudo` |
-| `No runtime with a model on the GPU was found` | Nessun `gufo serve` o `llama-server` in esecuzione con memoria GPU | Carica prima il modello. Dalla riga di comando, `--pid N` indica un processo |
+| `No engine with a model on the GPU, or with the GGUF mapped on the CPU, was found` | Non è stato trovato nessun `gufo serve` o `llama-server` in esecuzione con i pesi accessibili | Carica prima il modello. Dalla riga di comando, `--pid N` indica un processo |
 | `Process N has no --model on its command line` | Il percorso del modello viene letto da lì | Avvia il motore con `--model PATH` |
 | `local network only` | Il tuo indirizzo non è in `PESOS_REDES` | Aggiungi la tua rete e riavvia il server |
 | `This operation is owner-only` | Sei sulla macchina del modello, o in un tunnel SSH verso di essa | Apri il pannello [da un altro computer](getting-started.md#chi-può-modificare), oppure invia la [chiave del proprietario](api.md#chi-può-chiamare-che-cosa) |

@@ -8,7 +8,7 @@ Torna alla [documentazione](README.md).
 
 - Linux e root. Il server legge e scrive la memoria di un altro processo.
 - Python 3 con `venv`.
-- Un modello GGUF già caricato da [Gufo](https://github.com/gufo-org/gufo) sulla GPU. Tutto è stato sviluppato con Gufo 0.42 e Qwen4-35B-A3B Q8_0. `llama-server` funziona per l'editor di base, ma è stato provato molto meno.
+- Un modello GGUF già caricato da [Gufo](https://github.com/gufo-org/gufo) sulla GPU, oppure da `llama-server` di [llama.cpp](https://github.com/ggml-org/llama.cpp) sulla GPU (provato con Vulkan) o sulla CPU. La maggior parte del lavoro è stata fatta con Gufo 0.42 e Qwen4-35B-A3B Q8_0; [alcuni strumenti funzionano solo lì](../README.md#limiti). Sulla CPU, avvia `llama-server` con `--no-repack`; il pulsante **Make editable** richiede `gdb`.
 - `iptables` e `ss`. Il server li usa per tenere gli altri programmi lontani dal modello mentre i suoi pesi sono modificati.
 
 Solo per alcuni strumenti:
@@ -40,7 +40,7 @@ Carica prima il tuo modello. Poi:
 sudo venv/bin/python -u live_weights_server.py
 ```
 
-Il pannello è sulla porta 8198. Con Gufo, l'API del modello è attesa su `127.0.0.1:8091`. Se la tua è su un'altra porta, cambia `MODELO_API` in `live_weights_server.py` e `PORTA_MODELO` in `sandbox.py`.
+Il pannello è sulla porta 8198. Con `llama-server`, il pannello legge la porta dalla riga di comando del motore (8080 se non è indicata). Con Gufo, l'API del modello è attesa su `127.0.0.1:8091`; se la tua è diversa, cambia `MODELO_API` in `live_weights_server.py` e `PORTA_MODELO` in `sandbox.py`.
 
 ## Chi può modificare
 
@@ -93,5 +93,8 @@ Il file GGUF non viene mai scritto.
 | `PESOS_SKILL` | `skill/SKILL.md` | Istruzioni date all'agente nella sandbox |
 | `PESOS_AGENTE` | `claude` nel PATH | Programma agente eseguito nella sandbox |
 | `PESOS_API` | `http://127.0.0.1:8198/api/` | Dove `mcp_server.py` trova il pannello |
+| `LIVE_WEIGHTS_URL` | nessuno | Indirizzo del motore, quando il pannello non riesce a raggiungerlo sulla sua porta (un container, un'altra macchina). Se il processo del motore non è su questa macchina, puoi fare domande ma non modificare |
+| `LIVE_WEIGHTS_MODEL` | nessuno | Nome del modello da inviare al motore, al posto di quello che dichiara |
+| `LIVE_WEIGHTS_API_KEY` | nessuno | Chiave API del motore, se la richiede |
 
 Prossima lettura: [che cosa fa ogni scheda](tabs.md).

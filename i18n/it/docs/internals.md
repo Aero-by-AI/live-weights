@@ -6,12 +6,12 @@ Torna alla [documentazione](README.md).
 
 ## Trovare i pesi
 
-1. Il server cerca un `gufo serve` o un `llama-server` in esecuzione che abbia memoria GPU mappata, e legge il percorso del modello dalla sua riga di comando.
+1. Il server cerca un `gufo serve` o un `llama-server` in esecuzione che abbia mappata la memoria GPU o, sulla CPU, il file GGUF stesso, e legge il percorso del modello dalla sua riga di comando.
 2. Legge l'intestazione del file GGUF: nome, tipo, forma e posizione di ogni tensore.
 3. Confronta l'inizio di ogni blocco di memoria GPU in `/proc/PID/maps` con l'inizio di ogni tensore nel file. Una corrispondenza viene accettata solo se l'inizio, la metà e la fine sono uguali.
 4. Gli indirizzi restano in `/var/tmp/pesos_vivo/PID.json` finché il modello non si ricarica.
 
-Un tensore senza corrispondenza non si può né leggere né modificare. Succede quando il motore lo converte durante il caricamento, lo tiene sulla CPU o lo conserva insieme ad altri. Su Qwen4-35B-A3B Q8_0 con Gufo se ne trovano 412 su 882: 34.4 GB, tra cui le matrici degli esperti, dell'attenzione e dello state space.
+Un tensore senza corrispondenza non si può né leggere né modificare. Succede quando il motore lo converte durante il caricamento, lo tiene sulla CPU o lo conserva insieme ad altri. Su Qwen4-35B-A3B Q8_0 con Gufo se ne trovano 648 su 882: 34.4 GB, tra cui le matrici degli esperti, dell'attenzione e dello state space.
 
 Con `llama-server` la ricerca copre anche i tensori impacchettati dentro un blocco più grande e i modelli che girano sulla CPU direttamente dal file. In quest'ultimo caso la memoria è il file stesso, quindi le modifiche vengono rifiutate finché non clicchi su **Make editable**, che lo sostituisce con una copia privata dentro il processo.
 
@@ -29,7 +29,7 @@ L'originale è sempre il file GGUF. **Restore** ne ricopia i byte sulla memoria.
 
 - **Un lavoro alla volta.** Un lavoro che scrive nei pesi, o che li usa per misurare, prende una prenotazione per tutta la sua durata. Non c'è una coda: un secondo lavoro viene rifiutato.
 - **Ogni riga ha un proprietario.** Il pannello registra quale scheda ha modificato quali righe. Una scheda non può scrivere sulle righe di un'altra, e disattivarla rimette a posto solo le sue.
-- **La porta del modello si chiude durante le modifiche.** La prima scrittura aggiunge una regola `iptables` che impedisce agli altri programmi locali di raggiungere la porta 8091. Prima il server aspetta fino a 90 secondi le richieste in corso; se non finiscono, non viene scritto nulla. La porta si riapre quando tutti i pesi coincidono con il file. Passano solo i processi di root, e la regola vale solo per le connessioni locali.
+- **La porta del modello si chiude durante le modifiche.** La prima scrittura aggiunge una regola `iptables` che impedisce agli altri programmi locali di raggiungere la porta 8091. Prima il server aspetta fino a 90 secondi le richieste in corso; se non finiscono, non viene scritto nulla. La porta si riapre quando tutti i pesi coincidono con il file. Passano solo i processi di root, e la regola vale solo per le connessioni locali. Riguarda solo la porta 8091: se il motore è su un'altra porta, gli altri programmi possono raggiungere il modello anche durante una modifica.
 
 ## Leggere il modello mentre pensa
 
