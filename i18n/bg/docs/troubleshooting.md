@@ -9,7 +9,7 @@
 | Виждате | Защо | Какво да направите |
 |---|---|---|
 | `Run with sudo.` | За четене на друг процес е нужен root | Стартирайте със `sudo` |
-| `No runtime with a model on the GPU was found` | Няма работещ `gufo serve` или `llama-server` с памет на GPU | Първо заредете модела. На командния ред `--pid N` посочва процес |
+| `No engine with a model on the GPU, or with the GGUF mapped on the CPU, was found` | Не е намерен работещ `gufo serve` или `llama-server` с достъпни тегла | Първо заредете модела. На командния ред `--pid N` посочва процес |
 | `Process N has no --model on its command line` | Пътят до модела се чете оттам | Стартирайте енджина с `--model PATH` |
 | `local network only` | Адресът ви не е в `PESOS_REDES` | Добавете мрежата си и рестартирайте сървъра |
 | `This operation is owner-only` | Вие сте на машината на самия модел или в SSH тунел към нея | Отворете панела [от друг компютър](getting-started.md#кой-може-да-редактира) или изпратете [ключа на собственика](api.md#кой-какво-може-да-извиква) |

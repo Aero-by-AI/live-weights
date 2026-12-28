@@ -8,7 +8,7 @@
 
 - Linux и root. Сървърът чете и пише в паметта на друг процес.
 - Python 3 с `venv`.
-- GGUF модел, който вече е зареден на GPU от [Gufo](https://github.com/gufo-org/gufo). Всичко е разработено с Gufo 0.42 и Qwen4-35B-A3B Q8_0. `llama-server` върши работа за основния редактор, но е много по-слабо тестван.
+- GGUF модел, който вече е зареден от [Gufo](https://github.com/gufo-org/gufo) на GPU или от `llama-server` на [llama.cpp](https://github.com/ggml-org/llama.cpp) на GPU (тествано с Vulkan) или CPU. Повечето работа е правена с Gufo 0.42 и Qwen4-35B-A3B Q8_0; [някои инструменти работят само там](../README.md#ограничения). На CPU стартирайте `llama-server` с `--no-repack`; бутонът **Make editable** изисква `gdb`.
 - `iptables` и `ss`. Сървърът ги използва, за да държи другите програми далеч от модела, докато се редактира.
 
 Само за някои инструменти:
@@ -40,7 +40,7 @@ venv/bin/pip install -r requirements.txt
 sudo venv/bin/python -u live_weights_server.py
 ```
 
-Панелът е на порт 8198. При Gufo API на модела се очаква на `127.0.0.1:8091`. Ако вашият е на друг порт, променете `MODELO_API` в `live_weights_server.py` и `PORTA_MODELO` в `sandbox.py`.
+Панелът е на порт 8198. При `llama-server` панелът взема порта от командния ред на енджина (8080, ако не е зададен). При Gufo API на модела се очаква на `127.0.0.1:8091`; ако вашият е на друг адрес, променете `MODELO_API` в `live_weights_server.py` и `PORTA_MODELO` в `sandbox.py`.
 
 ## Кой може да редактира
 
@@ -93,5 +93,8 @@ sudo venv/bin/python -u live_weights_server.py
 | `PESOS_SKILL` | `skill/SKILL.md` | Инструкции, които агентът получава в пясъчника |
 | `PESOS_AGENTE` | `claude` в PATH | Програма агент, която се изпълнява в пясъчника |
 | `PESOS_API` | `http://127.0.0.1:8198/api/` | Къде `mcp_server.py` намира панела |
+| `LIVE_WEIGHTS_URL` | няма | Адрес на енджина, когато панелът не може да го достигне през собствения му порт (контейнер, друга машина). Ако процесът на енджина не е на тази машина, можете да задавате въпроси, но не и да редактирате |
+| `LIVE_WEIGHTS_MODEL` | няма | Име на модела, което се изпраща на енджина вместо това, което той съобщава |
+| `LIVE_WEIGHTS_API_KEY` | няма | API ключ на енджина, ако изисква такъв |
 
 Следва: [какво прави всеки раздел](tabs.md).

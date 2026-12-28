@@ -10,7 +10,7 @@
 
 ```sh
 venv/bin/python tests.py              # everything
-venv/bin/python tests.py pulse        # one group: regras, unificacao, partial_load, debugger, trace, pulse
+venv/bin/python tests.py pulse        # one group; GRUPOS in tests.py lists the names
 venv/bin/python tests.py pulse PulseCase.test_refuses_what_is_missing    # one test
 ```
 

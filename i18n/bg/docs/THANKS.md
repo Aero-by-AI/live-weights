@@ -12,7 +12,7 @@ live-weights се прави от [Aero-by-AI](https://github.com/Aero-by-AI). �
 ## Проекти
 
 - **[Gufo](https://github.com/gufo-org/gufo),** енджинът, който изпълнява модела, докато го редактираме.
-- **[llama.cpp и ggml](https://github.com/ggml-org/llama.cpp),** за формата GGUF и за квантизатора.
+- **[llama.cpp и ggml](https://github.com/ggml-org/llama.cpp),** за формата GGUF, квантизатора и `llama-server`, другия енджин, с който работи редакторът.
 - **[Calmer](https://huggingface.co/Xananthium/Calmer-Qwen3.8-Flash-Next), от Xananthium,** за редакцията, която кара модела да мисли по-малко. Това е първата готова редакция.
 - **[weights-lab](https://github.com/oumi-ai/weights-lab), от Oumi,** за цикъла от предлагащ, съдия и заделени въпроси, използван във Validation.
 - **[Heretic](https://github.com/p-e-w/heretic), от Philipp Emanuel Weidmann,** за инструмента, който пускаме върху зареден модел, за да търсим области като емоциите. Този експеримент все още не е в това хранилище.
