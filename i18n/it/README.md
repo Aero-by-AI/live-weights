@@ -12,7 +12,7 @@
 <a href="https://discord.gg/Xqzf6Md7jb"><img alt="chatta su Discord" src="https://img.shields.io/badge/chat-Discord-5865f2?logo=discord&logoColor=white"></a>
 </p>
 
-**live-weights** ti permette di cambiare i pesi di un LLM locale mentre è in esecuzione. Fai una domanda, cambia un numero, rifai la domanda, annulla. Niente ricaricamento, niente addestramento, e il file del modello su disco non viene mai toccato. Oggi funziona con Qwen4-35B-A3B, un modello mixture-of-experts da 35B, su una sola macchina AMD.
+**live-weights** ti permette di cambiare i pesi di un LLM locale mentre è in esecuzione. Fai una domanda, cambia un numero, rifai la domanda, annulla. Niente ricaricamento, niente addestramento, e il file del modello su disco non viene mai toccato. Oggi funziona con Qwen4-35B-A3B, un modello mixture-of-experts da 35B, su una sola macchina AMD. L'editor dei pesi funziona con due motori: **Gufo** e **llama.cpp** (`llama-server`).
 
 <p align="center"><img src="../../docs/editor-qwen4.jpg" alt="Il pannello con l'editor dei pesi aperto su Qwen4" width="100%"></p>
 <p align="center"><sub>Il pannello su Qwen4. A sinistra: tutti gli strumenti, raggruppati per fase del lavoro. Al centro: i tensori e i numeri di uno di essi, pronti da modificare. A destra: interroga il modello e confronta il prima e il dopo.</sub></p>
@@ -100,7 +100,7 @@ Abbiamo dato a Qwen4 [16 regole scritte](docs/minimal-edit-rules.md) e gli strum
 
 ## Avvio rapido
 
-Ti servono Linux, root, Python 3 e un modello GGUF già in esecuzione su **Gufo**, il motore su cui è stato sviluppato il progetto. L'editor di base funziona anche con `llama-server`, ma quella strada è molto meno provata. Nessuno ha ancora eseguito questi passi partendo da un clone pulito, quindi aspettati di doverli adattare.
+Ti servono Linux, root, Python 3 e un modello GGUF già in esecuzione su **Gufo** o su **llama.cpp** (`llama-server`). Il pannello trova da solo il motore in esecuzione. Finora la maggior parte del lavoro è stata fatta su Gufo; in [Limiti](#limiti) c'è scritto quali strumenti lo richiedono. Nessuno ha ancora eseguito questi passi partendo da un clone pulito, quindi aspettati di doverli adattare.
 
 1. Installa:
    ```
@@ -117,7 +117,7 @@ Ti servono Linux, root, Python 3 e un modello GGUF già in esecuzione su **Gufo*
 
 Le schede **Pulse** e **Trace** richiedono anche `gdb` e un compilatore C (`gcc` o `clang`). La prima volta che una di loro legge un modello appena caricato, mette in pausa il motore per circa un secondo.
 
-L'API HTTP del modello è attesa su `127.0.0.1:8091`. Se la tua è diversa, cambia `MODELO_API` in `live_weights_server.py` e `PORTA_MODELO` in `sandbox.py`.
+Con `llama-server`, il pannello legge la porta dalla riga di comando del motore (8080 se non è indicata). Con Gufo, l'API del modello è attesa su `127.0.0.1:8091`; se la tua è diversa, cambia `MODELO_API` in `live_weights_server.py` e `PORTA_MODELO` in `sandbox.py`.
 
 <details>
 <summary><b>Riga di comando, senza il pannello</b></summary>
@@ -147,6 +147,9 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | `PESOS_SKILL` | `skill/SKILL.md` | File della skill copiato nella sandbox |
 | `PESOS_AGENTE` | `claude` nel PATH | Programma agente eseguito dentro la sandbox |
 | `PESOS_MODELS` | `~/models` | Cartelle con i tuoi file GGUF, separate da `:` |
+| `LIVE_WEIGHTS_URL` | (nessuno) | Indirizzo del motore, quando il pannello non riesce a raggiungerlo sulla sua porta (un container, un'altra macchina). Se il processo del motore non è su questa macchina, puoi fare domande ma non modificare |
+| `LIVE_WEIGHTS_MODEL` | (nessuno) | Nome del modello da inviare al motore, al posto di quello che dichiara |
+| `LIVE_WEIGHTS_API_KEY` | (nessuno) | Chiave API del motore, se la richiede |
 | `PESOS_ENGINE_SOURCES` | (nessuno) | Cartelle con i sorgenti dei motori, separate da `:`. Part cards vi cerca la riga che usa un tensore |
 | `PESOS_FEELINGS` | `circuit_maker/states` | Cartella con gli stati catturati da cui Make a circuit costruisce le sue direzioni. Non sono nel repository |
 | `PESOS_CAPTURE_ENGINE`, `PESOS_CAPTURE_MODEL` e altre | (nessuno) | Il motore di cattura: vedi [il suo README](../../engine/gufo-capture/README.md#tell-the-panel-where-it-is) |
@@ -175,13 +178,14 @@ Che cosa fa ogni file: [`docs/files.md`](docs/files.md).
 | **Il Qwen4 completo** | Weight editor, Pulse, Activation trace, Trace comparison, Outlier scan, Tensor names, Attention heads, Damage map, le misure alla base di Layer translator |
 | **Il file di Qwen4, senza il modello in esecuzione** | Model inspection, Coordinates and words, Twin layers, Trail map, MoE scanner, Weight shapes, Layer tracks |
 | **Qwen4 ridotto a 4 layer** | Debugger |
-| **Un altro modello** | Compare and repair, su un modello da 4B sulla CPU. Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load e Agent sandbox, sul precedente Qwen3.8-Flash-Next |
+| **llama.cpp (`llama-server`)** | Weight editor, con Qwen3-4B sulla GPU (Vulkan) e un minuscolo modello di prova sulla CPU. Compare and repair, con Qwen3-4B sulla CPU |
+| **Un altro modello** | Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load e Agent sandbox, sul precedente Qwen3.8-Flash-Next |
 | **Solo modelli simulati** | Fix an answer, Effect test, Edit strength, Two edits together, Tensors behind the effect, Restore by layer, Creativity, Make a circuit; in Activation trace, "Compare with the original", il breakpoint sugli esperti e "See what decided" |
 
 ## Limiti
 
 - **Non tutti i tensori si possono modificare.** Il motore deve tenere i pesi in memoria GPU mappata nel proprio processo. Se `llama-server` legge il file tramite mmap, clicca prima su **Make editable**.
-- **La maggior parte degli strumenti presuppone un modello mixture-of-experts servito da Gufo.** Pulse e le schede Trace leggono solo Qwen4-35B-A3B su Gufo 0.42.0, da una build che conserva i simboli.
+- **Alcuni strumenti funzionano solo su Gufo:** Pulse, le schede Trace, Answer grid, Expert board, Word circuit, Subjects, gli strumenti che richiedono un motore con patch (sotto) e, nel Weight editor, gli esperti dell'ultima domanda e i concetti. Pulse e le schede Trace leggono solo Qwen4-35B-A3B su Gufo 0.42.0, da una build che conserva i simboli. Gli altri strumenti che usano il modello in esecuzione non sono bloccati su `llama-server`, ma lì sono stati eseguiti solo Weight editor e Compare and repair, e Persistent edits e Agent sandbox cercano il modello sulla porta 8091. Molti presuppongono anche un modello mixture-of-experts.
 - **Un effetto vale per le domande che hai misurato.** Non individua "l'esperto responsabile di una capacità" e non predice la qualità di un altro formato GGUF.
 - **Alcuni strumenti richiedono un motore con patch:**
 
