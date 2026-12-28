@@ -630,6 +630,18 @@ def weight_shapes_r_mapa(_, q):
     return dict(dados or {}, pronto=dados is not None, feitos=feitos, total=total, rodando=rodando, erro='' if dados is not None else erro)
 
 
+def weight_shapes_r_medidas(_, q):
+    """Per-layer measures already saved for the profile's model, to color the Model map. Only reads the disk."""
+    perfil = _qual(q.get('perfil') or '')
+    arqs = _perfis()[perfil]['arquivos'] if perfil else _carregado()
+    camadas = [c for c in (_vis_camada(t) for t in _tensores(perfil)) if c is not None]
+    if not arqs or not camadas:
+        return {'medidas': []}
+    um, n = _vis_modelo_id(arqs), max(camadas) + 1
+    pasta, ind = _lidas().get(um, (None, None))
+    return {'medidas': _vis_disco(*_vis_salvas(um), n) + [t for t in (_vis_moe(_moe_scanner_aba_medidas(pasta, ind), n) if ind else []) if t]}
+
+
 def r_perfil(_, q):
     """Saves a profile. Without 'arquivos': the loaded model's (or the last one loaded)."""
     nome = (q.get('nome') or '').strip()
@@ -1003,7 +1015,7 @@ def r_pulso(_, q):
 
 
 def weight_shapes_rotas():
-    return {'weight_shapes_estado': weight_shapes_r_estado, 'weight_shapes_ver': r_ver, 'weight_shapes_par': r_par, 'weight_shapes_grupo': r_grupo, 'weight_shapes_conceitos': r_conceitos, 'weight_shapes_mapa': weight_shapes_r_mapa, 'weight_shapes_perfil': r_perfil, 'weight_shapes_cores': r_cores, 'weight_shapes_tipos': r_tipos, 'weight_shapes_palavras': r_palavras, 'weight_shapes_pulso': r_pulso}
+    return {'weight_shapes_estado': weight_shapes_r_estado, 'weight_shapes_ver': r_ver, 'weight_shapes_par': r_par, 'weight_shapes_grupo': r_grupo, 'weight_shapes_conceitos': r_conceitos, 'weight_shapes_mapa': weight_shapes_r_mapa, 'weight_shapes_medidas': weight_shapes_r_medidas, 'weight_shapes_perfil': r_perfil, 'weight_shapes_cores': r_cores, 'weight_shapes_tipos': r_tipos, 'weight_shapes_palavras': r_palavras, 'weight_shapes_pulso': r_pulso}
 
 
 def weight_shapes_ligar(srv):
@@ -1391,6 +1403,48 @@ def _vis_moe(medidas, n):
     return saida
 
 
+def _vis_modelo_id(arqs):
+    """The first part of the file: saved readings are stored under it; the loaded model may show only the other parts."""
+    return os.path.realpath(re.sub(r'-\d{5}(-of-\d{5})', r'-00001\1', arqs[0]))
+
+
+def _vis_salvas(um):
+    """(trail, twins) saved by the Trail map and Twin layers tabs for this file; {} when missing or when the file changed since."""
+    nome, m = next(((k, x) for k, x in tabs._insp_modelos().items() if os.path.realpath(x['id']) == um), ('', None))
+    saida = []
+    for arq in (_rm_arq(nome), _lt_arq(nome)):
+        try:
+            with open(arq, encoding='utf-8') as f:
+                x = json.load(f)
+            saida.append(x if m and x['tam'] == m['tam'] else {})
+        except (OSError, ValueError, KeyError):
+            saida.append({})
+    return saida
+
+
+def _vis_disco(rastro, irmas, n):
+    saida = []
+    if rastro:
+        g, H = 'Mapa do rastro', rastro['cabecas']
+        saida += [_vis_trilha('ssm.meia', g, 'Meia-vida da marca', 'retention_map', {c['l']: c['mediana'] for c in rastro['camadas']}, n,
+                              'Tokens até a marca cair pela metade, na cabeça do meio da camada. Só pelos pesos.', ' tokens'),
+                  _vis_trilha('ssm.longa', g, 'Cabeças de memória longa', 'retention_map', {c['l']: c['muito'] for c in rastro['camadas']}, n,
+                              f'Quantas das {H} cabeças guardam a marca por mais de {RM_MUITO} tokens. Só pelos pesos.', '', True)]
+    if irmas:
+        g, ne, seg, maior = 'Camadas irmãs', irmas['especialistas'], {}, {}
+        L = irmas['camadas']
+        prox = dict(zip(L, L[1:]))
+        for a, b, k, *_ in irmas['tabela']:
+            if prox.get(a) == b:
+                seg[a] = 100 * k / ne
+            for c in (a, b):
+                maior[c] = max(maior.get(c, 0), 100 * k / ne)
+        acaso = f"Por acaso seriam {100 * irmas['acaso']:.2f}%.".replace('.', ',', 1)
+        saida += [_vis_trilha('irmas.seguinte', g, 'Par na camada seguinte', 'layer_twins', seg, n, 'Quantos especialistas têm um correspondente na camada seguinte. ' + acaso, '%', True),
+                  _vis_trilha('irmas.maior', g, 'Par na camada mais parecida', 'layer_twins', maior, n, 'Quantos especialistas têm um correspondente na camada mais parecida com esta. ' + acaso, '%', True)]
+    return [t for t in saida if t]
+
+
 def _vis_rastro(ev, n):
     """The last question of the Activation trace tab: how much the path turns, where the next word settles and how many experts change."""
     toks = {e['i']: e for e in ev if e['ev'] == 'tok' and e['de'] != 'moldura'}
@@ -1487,14 +1541,14 @@ def _vis_cruza(trilhas):
     return {a: [[i, round(r, 2), round(ef, 1), p <= min(corte[a], corte[i])] for i, r, ef, p in sorted(l, key=lambda x: -abs(x[1]))] for a, l in linhas.items()}
 
 
-def _vis_monta(modelo, n, nomes, familias, medidas, ev, cmp, dec, caso, editados):
+def _vis_monta(modelo, n, nomes, familias, medidas, ev, cmp, dec, caso, editados, rastro=None, irmas=None):
     papeis = {k: v.get('papel') or v.get('nome') or '' for k, v in (nomes.get('nomes') or {}).items()}
     cam = nomes.get('camadas') or {}
     ed = {}
     for t in editados:
         if _vis_camada(t) is not None:
             ed.setdefault(_vis_camada(t), []).append(t)
-    trilhas = [t for t in [*_vis_zeradas(cam, n), *_vis_rastro(ev, n), *_vis_edicao(cmp, dec, caso, n), *_vis_moe(medidas, n), *_vis_pesos(familias, papeis, n)] if t]
+    trilhas = [t for t in [*_vis_zeradas(cam, n), *_vis_rastro(ev, n), *_vis_edicao(cmp, dec, caso, n), *_vis_moe(medidas, n), *_vis_disco(rastro, irmas, n), *_vis_pesos(familias, papeis, n)] if t]
     return {'modelo': modelo, 'n': n, 'trilhas': trilhas, 'cruza': _vis_cruza(trilhas), 'editados': ed,
             'camadas': [{'papel': (cam.get(str(c)) or {}).get('papel', ''), 'efeito': (cam.get(str(c)) or {}).get('efeito', ''), 'certeza': (cam.get(str(c)) or {}).get('certeza', '')} for c in range(n)]}
 
@@ -1518,8 +1572,9 @@ def layer_tracks_r_estado(_, q):
     triagem, m2 = _vis_do_modelo(tabs.outlier_scan_PASTA, modelo, tabs.outlier_scan_ARQ)
     camadas = [c for c in (_vis_camada(t) for t in _tensores()) if c is not None]
     n = max(camadas) + 1 if camadas else pv.fim('Não achei as camadas deste modelo.')
-    um = re.sub(r'-\d{5}(-of-\d{5})', r'-00001\1', arqs[0])      # the reading is stored under the first part of the file; the loaded model may show only the other parts
-    pasta, ind = _lidas().get(os.path.realpath(um), (None, None))
+    um = _vis_modelo_id(arqs)
+    pasta, ind = _lidas().get(um, (None, None))
+    rastro, irmas = _vis_salvas(um)
     with tabs._trace_T:
         ev, corrida = list(tabs.trace_C['ev']) if tabs.trace_C['modelo'] == 'principal' else [], tabs.trace_C['n']
     cmp, dec, caso, ed = tabs.CMP['res'], tabs.DEC['res'], tabs._copia() or {}, []
@@ -1530,14 +1585,14 @@ def layer_tracks_r_estado(_, q):
             pass
         finally:
             tabs.trace_SRV.TRAVA.release()
-    marca = hashlib.sha1(json.dumps([modelo, m1, m2, ind and ind.get('quando'), corrida, len(ev), tabs.CMP['fim'], len((dec or {}).get('palavras', [])), tabs.DEC['fim'],
+    marca = hashlib.sha1(json.dumps([modelo, m1, m2, ind and ind.get('quando'), rastro.get('quando'), irmas.get('quando'), corrida, len(ev), tabs.CMP['fim'], len((dec or {}).get('palavras', [])), tabs.DEC['fim'],
                                      caso.get('id'), len(caso.get('varredura') or []), ed]).encode()).hexdigest()[:16]
     if q.get('tem') == marca:
         return {'marca': marca}
     with _VIS_T:
         if _VIS['marca'] != marca:
             med = _moe_scanner_aba_medidas(pasta, ind) if ind else {}
-            _VIS.update(marca=marca, dado=_vis_monta(modelo, n, nomes, (triagem.get('varredura') or {}).get('familias') or {}, med, ev, cmp, dec, caso, ed))
+            _VIS.update(marca=marca, dado=_vis_monta(modelo, n, nomes, (triagem.get('varredura') or {}).get('familias') or {}, med, ev, cmp, dec, caso, ed, rastro, irmas))
         return dict(_VIS['dado'], marca=marca)
 
 

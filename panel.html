@@ -2473,6 +2473,7 @@ input.cor::-webkit-color-swatch{border:1px solid #fff;border-radius:50%}
 #mLeg button{padding:3px 9px;font-size:12px}
 #mLeg button i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 #mLeg button small{color:var(--m);margin-left:4px}
+#mEsc{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap}#mEsc i{display:inline-block;width:120px;height:10px}#mEsc i.p{width:10px;border-radius:50%;margin-right:6px}#mCor{max-width:100%}
 #mLeg button.on{background:var(--t);border-color:var(--t);color:var(--fundo)}
 html,body{height:100%}
 html body{margin:0;padding:10px 14px;box-sizing:border-box;display:flex;flex-direction:column;overflow:auto}
@@ -2513,6 +2514,7 @@ html body #preset{max-width:190px;padding:2px 6px;font-size:12px;margin-left:8px
 <div id="areaP" class="linha"><span class="cinza">Tensor</span><button id="famA" onclick="passa(-1)" title="tensor anterior">◀</button><span id="fams"></span><button id="famP" onclick="passa(1)" title="próximo tensor">▶</button><span class="cinza">Cada ponto é</span><select id="lados" onchange="lado(this.value)"></select><span class="cinza">Forma</span><select id="formas" onchange="filtra(this.value)" disabled><option>carregando…</option></select></div>
 <div class="linha"><span id="passo" class="cinza"></span></div>
 <div id="areaM" style="display:none">
+ <div class="linha"><label class="cinza" for="mCor">Cor</label><select id="mCor" onchange="trocaCor(this.value)"></select><span id="mEsc" class="cinza"></span></div>
  <div id="mLeg"></div>
  <canvas id="mapa"></canvas>
  <div class="linha" style="justify-content:space-between"><span id="mPonto" class="cinza"></span><span id="mNum" class="cinza"></span></div>
@@ -2949,15 +2951,26 @@ telaSelecao.onpointerup=e=>{
 let MAPA=null,REALCE='',MVEZ=0;
 const DICA=NAV+' · clique num ponto abre o tensor · clique num nome acima destaca a peça';
 const corFam=k=>'hsl('+Math.round(360*k/MAPA.familias.length)+',75%,62%)';
-function nuvemMapa(){const ULT=Math.max(1,...MAPA.pontos.map(p=>p.cam||0));const ps=MAPA.pontos,n=ps.length,P=new Float32Array(3*n),css=[],raio=new Float32Array(n),alfa=new Float32Array(n),anel=[],idx={},por={},linhas=[],rot=[];
+// color by measure: the value belongs to the whole layer, so every tensor of the layer gets the same color
+let MEDS=[],MCOR=localStorage.getItem('formas_cor_mapa')||'';
+const medida=()=>MEDS.find(m=>m.id==MCOR),SEMV='#4a4f55',mnum=(m,v)=>v.toLocaleString('pt-BR',{maximumFractionDigits:Math.abs(v)<10?2:1})+(m.un||'');
+function faixaM(m){const v=m.v.filter(x=>x!=null),a=Math.min(...v),b=Math.max(...v),lg=a>0&&b/a>30;return {a,b,meio:lg?Math.sqrt(a*b):null,t:x=>b==a?.5:lg?Math.log(x/a)/Math.log(b/a):(x-a)/(b-a)}}
+const corM=t=>{const p=[[38,70,110],[52,140,190],[240,215,90]],i=t<.5?0:1,f=t*2-i;return 'rgb('+p[i].map((x,k)=>Math.round(x+(p[i+1][k]-x)*f))+')'};
+function pintaCor(){const s=$('mCor'),m=medida(),gs=[...new Set(MEDS.map(x=>x.grupo))];
+ s.innerHTML='<option value="">Por peça</option>'+gs.map(g=>'<optgroup label="'+esc(g)+'">'+MEDS.filter(x=>x.grupo==g).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.nome)+'</option>').join('')+'</optgroup>').join('');s.value=m?m.id:'';s.disabled=!MEDS.length;
+ if(!m){$('mEsc').innerHTML=MEDS.length?'':'<span>Nenhuma medida por camada salva deste modelo.</span>';return}
+ const f=faixaM(m);$('mEsc').innerHTML='<span>'+esc(mnum(m,f.a))+'</span><i style="background:linear-gradient(90deg,'+[0,.25,.5,.75,1].map(corM)+')"></i><span>'+esc(mnum(m,f.b))+'</span>'+(f.meio==null?'':'<span>meio da escala: '+esc(mnum(m,f.meio))+'</span>')+'<span><i class="p" style="background:'+SEMV+'"></i><span>sem medida</span></span><span>'+esc(m.dica)+'</span><span>A cor vale para a camada inteira, não para cada peça.</span>'}
+function trocaCor(x){MCOR=x;localStorage.setItem('formas_cor_mapa',x);pintaCor();legenda();VM.poe(nuvemMapa(),true)}
+async function leMedidas(){const p=PERFIL;let r;try{r=await api('weight_shapes_medidas',{perfil:p})}catch(e){r={medidas:[]}}if(p==PERFIL)MEDS=r.medidas||[]}
+function nuvemMapa(){const M=medida(),FM=M&&faixaM(M),corP=p=>{const v=M&&p.cam!=null?M.v[p.cam]:null;return v==null?SEMV:corM(FM.t(v))};const ULT=Math.max(1,...MAPA.pontos.map(p=>p.cam||0));const ps=MAPA.pontos,n=ps.length,P=new Float32Array(3*n),css=[],raio=new Float32Array(n),alfa=new Float32Array(n),anel=[],idx={},por={},linhas=[],rot=[];
  let xr=.01,yr=.01;MAPA.familias.forEach((f,k)=>idx[f[0]]=k);
  ps.forEach((p,i)=>{P[3*i]=p.x;P[3*i+1]=p.y;P[3*i+2]=p.z||0;xr=Math.max(xr,Math.abs(p.x));yr=Math.max(yr,Math.abs(p.y),Math.abs(p.z||0));
-  css.push(corFam(idx[p.fam]));raio[i]=p.cam==null?7:3+3*p.cam/ULT;alfa[i]=!REALCE||REALCE==p.fam?1:.1;anel.push(p.cam==null);(por[p.fam]=por[p.fam]||[]).push(i)});
+  css.push(M?corP(p):corFam(idx[p.fam]));raio[i]=p.cam==null?7:3+3*p.cam/ULT;alfa[i]=!REALCE||REALCE==p.fam?1:.1;anel.push(p.cam==null);(por[p.fam]=por[p.fam]||[]).push(i)});
  for(const f in por){const l=por[f].filter(i=>ps[i].cam!=null).sort((a,b)=>ps[a].cam-ps[b].cam);
-  if(l.length>1)linhas.push({idx:l,cor:corFam(idx[f]),alfa:REALCE?(REALCE==f?.9:.04):.28,larg:REALCE==f?2:1})}
+  if(l.length>1)linhas.push({idx:l,cor:M?'#6a7078':corFam(idx[f]),alfa:REALCE?(REALCE==f?.9:.04):.28,larg:REALCE==f?2:1})}
  ps.forEach((p,i)=>{if(p.cam==null)rot.push({i,txt:nomeFam(p.fam)?nomeFam(p.fam)[0]:p.fam,cor:'#fff',alfa:alfa[i]<1?.15:1});else if(REALCE==p.fam&&(p.cam%6==0||p.cam==ULT))rot.push({i,txt:String(p.cam),cor:'#fff'})});
  return {n,P,css,raio,alfa,anel,linhas,rot,margem:30,caber:[xr,yr]}}
-function legenda(){$('mLeg').innerHTML=MAPA.familias.map(([f,n],k)=>'<button class="'+(REALCE==f?'on':'')+'" onclick="realce(\''+esc(f)+'\')"><i style="background:'+corFam(k)+'"></i>'+esc(nomeFam(f)?nomeFam(f)[0]:f)+'<small>'+(nomeFam(f)?esc(f)+' · ':'')+n+'</small></button>').join('')}
+function legenda(){$('mLeg').innerHTML=MAPA.familias.map(([f,n],k)=>'<button class="'+(REALCE==f?'on':'')+'" onclick="realce(\''+esc(f)+'\')"><i style="background:'+(medida()?SEMV:corFam(k))+'"></i>'+esc(nomeFam(f)?nomeFam(f)[0]:f)+'<small>'+(nomeFam(f)?esc(f)+' · ':'')+n+'</small></button>').join('')}
 function realce(f){REALCE=REALCE==f?'':f;legenda();VM.poe(nuvemMapa(),true)}
 async function entraMapa(abrindo=0){const vez=++MVEZ;
  $('explica').textContent='O modelo inteiro num desenho só. Cada tensor é um ponto, e tensores de feitio parecido ficam perto. O feitio é como a força se divide entre as direções, como os valores se distribuem e o quanto as linhas e as colunas diferem em força. A linha liga a mesma peça de camada em camada. Ponto maior = camada mais funda.';
@@ -2967,13 +2980,13 @@ async function entraMapa(abrindo=0){const vez=++MVEZ;
  if(!r.pronto){$('areaM').style.display='none';
   $('passo').innerHTML=r.erro?'<span class="nao">'+esc(r.erro)+'</span>':(r.rodando?'calculando os tensores: '+mil(r.feitos)+' de '+mil(r.total)+'…':'Faltam '+mil(r.total-r.feitos)+' de '+mil(r.total)+' tensores para o mapa. <button onclick="calculaMapa()">Calcular o mapa</button> Roda uma vez, fora do painel e com prioridade baixa (de minutos a pouco mais de uma hora, conforme o tamanho do modelo); não usa o modelo.');
   if(r.rodando)setTimeout(()=>{if(MODO=='mapa'&&vez==MVEZ)entraMapa(Math.max(0,abrindo-1))},5000);return}
- await nomes();if(MODO!='mapa'||vez!=MVEZ)return;
- MAPA=r;$('passo').textContent='';$('areaM').style.display='';legenda();VM.poe(nuvemMapa());const m3=r.mostra3==null?r.mostra:r.mostra3;
+ await Promise.all([nomes(),leMedidas()]);if(MODO!='mapa'||vez!=MVEZ)return;
+ MAPA=r;pintaCor();$('passo').textContent='';$('areaM').style.display='';legenda();VM.poe(nuvemMapa());const m3=r.mostra3==null?r.mostra:r.mostra3;
  $('mNum').textContent=mil(r.pontos.length)+' tensores · '+pct(m3)+' da variação entre eles aparece no desenho em 3D ('+palavra(m3)+')';$('mPonto').textContent=DICA}
 async function calculaMapa(){try{await api('weight_shapes_mapa',{calcular:1,perfil:PERFIL})}catch(e){erro(e);return}entraMapa(3)}
 function abreTensor(p){semFiltro();localStorage.setItem('formas_fam',p.fam);localStorage.setItem('formas_sel',p.nome);SEL=p.nome;if(FAMS)FAM=FAMS.find(f=>f.id==p.fam)||FAM;modo('pesos')}
-const VM=new Visor($('mapa'),{clique:i=>abreTensor(MAPA.pontos[i]),sobre:i=>{if(i<0||!MAPA){$('mPonto').textContent=DICA;return}const p=MAPA.pontos[i];
- $('mPonto').innerHTML='<b style="color:#fff">'+esc((apelido(p.nome)||[p.nome])[0])+'</b> · '+esc(p.nome)+' · clique para abrir'}});
+const VM=new Visor($('mapa'),{clique:i=>abreTensor(MAPA.pontos[i]),sobre:i=>{if(i<0||!MAPA){$('mPonto').textContent=DICA;return}const p=MAPA.pontos[i],m=medida(),v=m&&p.cam!=null?m.v[p.cam]:null;
+ $('mPonto').innerHTML='<b style="color:#fff">'+esc((apelido(p.nome)||[p.nome])[0])+'</b> · '+esc(p.nome)+(m?' · '+(v==null?'sem medida':'camada '+p.cam+': '+esc(mnum(m,v))):'')+' · clique para abrir'}});
 
 /* ---------- common ---------- */
 function modo(m){limpaInspecao();MODO=m;localStorage.setItem('formas_modo',m);for(const [id,k] of [['mPesos','pesos'],['mMapa','mapa'],['mConceitos','conceitos']])$(id).className=m==k?'on':'';

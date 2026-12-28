@@ -4090,6 +4090,30 @@ class Visuais(unittest.TestCase):
         self.assertEqual([x['id'] for x in t], ['zera.total'])      # a subject with fewer than 10 hits is left out
         self.assertEqual(t[0]['v'], [0, 5, 10])
 
+    def test_rastro_e_irmas_viram_trilhas(self):
+        import model_tabs as m
+        rastro = {'cabecas': 32, 'camadas': [{'l': 0, 'mediana': 1.5, 'muito': 9}, {'l': 2, 'mediana': 30, 'muito': 4}]}
+        irmas = {'especialistas': 200, 'camadas': [0, 1, 2], 'acaso': .0005, 'tabela': [[0, 1, 20, .4, 0], [0, 2, 50, .4, 0], [1, 2, 100, .4, 0]]}
+        t = {x['id']: x for x in m._vis_disco(rastro, irmas, 3)}
+        self.assertEqual([t[k]['v'] for k in ('ssm.meia', 'ssm.longa', 'irmas.seguinte', 'irmas.maior')], [[1.5, None, 30], [9, None, 4], [10, 50, None], [25, 50, 50]])
+        self.assertIn('0,05%', t['irmas.maior']['dica'])
+        self.assertEqual(m._vis_disco({}, {}, 3), [])
+        self.assertEqual(len(m._vis_monta('x', 3, {}, {}, {}, [], None, None, {}, [], rastro, irmas)['trilhas']), 4)
+
+    def test_medida_de_arquivo_trocado_nao_vale(self):
+        import model_tabs as m
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        with open(os.path.join(d, 'x.json'), 'w') as f:
+            json.dump({'tam': 5, 'quando': 'hoje'}, f)
+        arq = os.path.join(d, 'x-00001-of-00002.gguf')
+        um = m._vis_modelo_id([os.path.join(d, 'x-00002-of-00002.gguf')])
+        self.assertEqual(um, os.path.realpath(arq))
+        for tam, tem in ((5, True), (6, False)):
+            with patch.object(m, 'RM_PASTA', d), patch.object(m, 'LT_PASTA', d + '/nada'), patch.object(m.tabs, '_insp_modelos', lambda: {'x': {'id': arq, 'tam': tam}}):
+                r, i = m._vis_salvas(um)
+            self.assertEqual((bool(r), i), (tem, {}))
+
     def test_diario_em_levas_e_leitura_do_que_cresceu(self):
         import model_tabs as m
         d = tempfile.mkdtemp()
