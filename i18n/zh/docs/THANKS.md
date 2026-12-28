@@ -12,7 +12,7 @@ live-weights 由 [Aero-by-AI](https://github.com/Aero-by-AI) 开发。它建立�
 ## 项目
 
 - **[Gufo](https://github.com/gufo-org/gufo)，** 我们编辑模型时运行该模型的引擎。
-- **[llama.cpp 和 ggml](https://github.com/ggml-org/llama.cpp)，** 感谢其 GGUF 格式和量化器。
+- **[llama.cpp 和 ggml](https://github.com/ggml-org/llama.cpp)，** 感谢 GGUF 格式、量化器，以及编辑器支持的另一个引擎 `llama-server`。
 - **[Calmer](https://huggingface.co/Xananthium/Calmer-Qwen3.8-Flash-Next)，作者 Xananthium，** 感谢其让模型少思考的编辑。它是第一个预设。
 - **[weights-lab](https://github.com/oumi-ai/weights-lab)，作者 Oumi，** 感谢其由提议者、评判者和留出题组成的循环，Validation 用的就是它。
 - **[Heretic](https://github.com/p-e-w/heretic)，作者 Philipp Emanuel Weidmann，** 感谢这个工具：我们在已加载的模型上运行它，寻找情绪之类的区域。这项实验还没有放进本仓库。

@@ -8,7 +8,7 @@
 
 - Linux 和 root。服务器要读写另一个进程的内存。
 - 带 `venv` 的 Python 3。
-- 一个已由 [Gufo](https://github.com/gufo-org/gufo) 加载到 GPU 上的 GGUF 模型。所有功能都是用 Gufo 0.42 和 Qwen4-35B-A3B Q8_0 开发的。`llama-server` 可用于基本编辑器，但测试少得多。
+- 一个已加载的 GGUF 模型：由 [Gufo](https://github.com/gufo-org/gufo) 加载到 GPU 上，或由 [llama.cpp](https://github.com/ggml-org/llama.cpp) 的 `llama-server` 加载到 GPU（用 Vulkan 测试过）或 CPU 上。大部分工作是用 Gufo 0.42 和 Qwen4-35B-A3B Q8_0 完成的；[有些工具只能在那里使用](../README.md#局限)。在 CPU 上，请用 `--no-repack` 启动 `llama-server`；**Make editable** 按钮需要 `gdb`。
 - `iptables` 和 `ss`。编辑模型期间，服务器用它们阻止其他程序访问模型。
 
 仅部分工具需要：
@@ -40,7 +40,7 @@ venv/bin/pip install -r requirements.txt
 sudo venv/bin/python -u live_weights_server.py
 ```
 
-面板在端口 8198 上。使用 Gufo 时，模型的 API 默认应在 `127.0.0.1:8091`。如果你的在其他端口，请修改 `live_weights_server.py` 中的 `MODELO_API` 和 `sandbox.py` 中的 `PORTA_MODELO`。
+面板在端口 8198 上。使用 `llama-server` 时，面板从引擎的命令行读取端口（没有指定则为 8080）。使用 Gufo 时，模型的 API 默认应在 `127.0.0.1:8091`；如果你的不同，请修改 `live_weights_server.py` 中的 `MODELO_API` 和 `sandbox.py` 中的 `PORTA_MODELO`。
 
 ## 谁可以编辑
 
@@ -93,5 +93,8 @@ GGUF 文件永远不会被写入。
 | `PESOS_SKILL` | `skill/SKILL.md` | 给沙箱中智能体的说明 |
 | `PESOS_AGENTE` | PATH 中的 `claude` | 在沙箱中运行的智能体程序 |
 | `PESOS_API` | `http://127.0.0.1:8198/api/` | `mcp_server.py` 在哪里找到面板 |
+| `LIVE_WEIGHTS_URL` | 无 | 引擎的地址，用于面板无法通过引擎自己的端口访问它的情况（容器、另一台机器）。如果引擎的进程不在本机上，可以提问，但不能编辑 |
+| `LIVE_WEIGHTS_MODEL` | 无 | 发送给引擎的模型名称，代替引擎自己报告的名称 |
+| `LIVE_WEIGHTS_API_KEY` | 无 | 引擎的 API 密钥（如果需要） |
 
 下一步：[每个标签页做什么](tabs.md)。

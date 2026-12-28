@@ -9,7 +9,7 @@
 | 你看到 | 原因 | 处理方法 |
 |---|---|---|
 | `Run with sudo.` | 读取另一个进程需要 root | 用 `sudo` 启动 |
-| `No runtime with a model on the GPU was found` | 没有正在运行且占用 GPU 内存的 `gufo serve` 或 `llama-server` | 先加载模型。在命令行中，`--pid N` 可指定进程 |
+| `No engine with a model on the GPU, or with the GGUF mapped on the CPU, was found` | 没有找到正在运行且权重可以访问的 `gufo serve` 或 `llama-server` | 先加载模型。在命令行中，`--pid N` 可指定进程 |
 | `Process N has no --model on its command line` | 模型的路径是从那里读取的 | 用 `--model PATH` 启动引擎 |
 | `local network only` | 你的地址不在 `PESOS_REDES` 中 | 加入你的网络并重启服务器 |
 | `This operation is owner-only` | 你在模型所在的机器上，或在连到它的 SSH 隧道中 | [从另一台电脑](getting-started.md#谁可以编辑)打开面板，或发送[所有者密钥](api.md#谁可以调用什么) |
