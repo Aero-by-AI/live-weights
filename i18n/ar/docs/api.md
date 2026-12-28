@@ -54,6 +54,7 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `perguntar` | `texto`، `max_tokens` | إجابة النموذج (`resposta`) والخبراء المستخدمون (`ativ`) |
 | `diario` | `n` | آخر أسطر السجل |
 | `edicoes` | | التعديلات المحفوظة |
+| `exportar_estado` | `so_job` | تقدُّم التصدير (`job`) والنسخ الموجودة والمساحة الحرة على القرص |
 
 ## التعديل
 
@@ -70,6 +71,7 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `conferir_escrita` | | يقارن ما غيّرته آخر كتابة في الذاكرة بما طُلب |
 | `direcao_alvos` | `arquivo` | الموتّرات التي سيكتب عليها ملف اتجاه، قبل أن تطبّقه |
 | `salvar`، `carregar`، `apagar_edicao` | `nome` | يحفظ تعديلًا أو يحمّله أو يحذفه |
+| `exportar` | `modo`، `nome` | يكتب التعديل في ملف GGUF. قيم `modo`: `nova` نسخة جديدة، `copia` تحديث نسخة مُصدَّرة، `modelo` الملف المحمَّل نفسه. `nome` هو اسم النسخة |
 | `reserva` | `quem`، `oque`، `pid`، `soltar` | يحجز الأوزان لسكربت يعدّل في عدة طلبات. ويُلغى الحجز إذا انتهت العملية `pid` |
 
 سكربت يقيس تعديلًا، ويعيد الأوزان إلى أصلها دائمًا:

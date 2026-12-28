@@ -62,6 +62,7 @@
 | <code dir="ltr">/var/tmp/pesos&#95;vivo/</code> | العناوين وقائمة التعديلات لكل تحميل للنموذج |
 | `diario.jsonl` | سجل التعديلات والقياسات |
 | <code dir="ltr">edicoes/</code> | التعديلات المحفوظة في Weight editor |
+| <code dir="ltr">exports/</code> | نسخ النموذج التي أنشأها **Export to the GGUF**، مجلد لكل نسخة |
 | <code dir="ltr">trace/nuvens/</code>، <code dir="ltr">trace/cache/</code> | رسوم الموتّرات وملفات أخرى يستطيع تبويبا Trace إنشاءها من جديد |
 | مجلد لكل تبويب، مثل <code dir="ltr">answer&#95;edit/</code> أو <code dir="ltr">pulse/</code> | ما حفظه ذلك التبويب |
 | <code dir="ltr">/var/lib/pesos-gaiola/</code> | سجلات جلسات الوكيل |
