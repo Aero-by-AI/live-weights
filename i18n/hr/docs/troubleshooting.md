@@ -9,7 +9,7 @@ Natrag na [dokumentaciju](README.md).
 | Vidite | Zašto | Učinite ovo |
 |---|---|---|
 | `Run with sudo.` | Za čitanje drugog procesa potreban je root | Pokrenite ga pomoću `sudo` |
-| `No runtime with a model on the GPU was found` | Nema pokrenutog `gufo serve` ni `llama-server` s memorijom GPU-a | Najprije učitajte model. U naredbenom retku `--pid N` upućuje na određeni proces |
+| `No engine with a model on the GPU, or with the GGUF mapped on the CPU, was found` | Nije pronađen pokrenuti `gufo serve` ni `llama-server` čije su težine dostupne | Najprije učitajte model. U naredbenom retku `--pid N` upućuje na određeni proces |
 | `Process N has no --model on its command line` | Odande se čita putanja modela | Pokrenite engine s `--model PATH` |
 | `local network only` | Vaša adresa nije u `PESOS_REDES` | Dodajte svoju mrežu i ponovno pokrenite poslužitelj |
 | `This operation is owner-only` | Na računalu ste na kojem je sam model ili u SSH tunelu do njega | Otvorite panel [s drugog računala](getting-started.md#tko-može-mijenjati) ili pošaljite [vlasnički ključ](api.md#tko-što-smije-pozvati) |

@@ -8,7 +8,7 @@ Natrag na [dokumentaciju](README.md).
 
 - Linux i root. Poslužitelj čita i piše memoriju drugog procesa.
 - Python 3 s modulom `venv`.
-- GGUF model koji je [Gufo](https://github.com/gufo-org/gufo) već učitao na GPU. Sve je razvijeno s Gufom 0.42 i modelom Qwen4-35B-A3B Q8_0. `llama-server` radi za osnovni uređivač, uz mnogo manje ispitivanja.
+- GGUF model koji je već učitao [Gufo](https://github.com/gufo-org/gufo) na GPU, ili `llama-server` iz [llama.cpp](https://github.com/ggml-org/llama.cpp) na GPU (ispitano s Vulkanom) ili CPU. Većina rada obavljena je s Gufom 0.42 i modelom Qwen4-35B-A3B Q8_0; [neki alati rade samo ondje](../README.md#ograničenja). Na CPU-u pokrenite `llama-server` s `--no-repack`; gumb **Make editable** treba `gdb`.
 - `iptables` i `ss`. Poslužitelj ih koristi da druge programe drži podalje od modela dok se mijenja.
 
 Samo za neke alate:
@@ -40,7 +40,7 @@ Najprije učitajte svoj model. Zatim:
 sudo venv/bin/python -u live_weights_server.py
 ```
 
-Panel je na portu 8198. S Gufom se API modela očekuje na `127.0.0.1:8091`. Ako je vaš na drugom portu, promijenite `MODELO_API` u `live_weights_server.py` i `PORTA_MODELO` u `sandbox.py`.
+Panel je na portu 8198. Uz `llama-server` panel čita port iz naredbenog retka enginea (8080 ako nije naveden). Uz Gufo se API modela očekuje na `127.0.0.1:8091`; ako je vaš drukčiji, promijenite `MODELO_API` u `live_weights_server.py` i `PORTA_MODELO` u `sandbox.py`.
 
 ## Tko može mijenjati
 
@@ -93,5 +93,8 @@ U GGUF datoteku nikad se ne piše.
 | `PESOS_SKILL` | `skill/SKILL.md` | Upute koje dobiva agent u sandboxu |
 | `PESOS_AGENTE` | `claude` u PATH-u | Program agenta koji se pokreće u sandboxu |
 | `PESOS_API` | `http://127.0.0.1:8198/api/` | Gdje `mcp_server.py` pronalazi panel |
+| `LIVE_WEIGHTS_URL` | ništa | Adresa enginea, kad panel ne može do njega preko njegova porta (kontejner, drugo računalo). Ako proces enginea nije na ovom računalu, možete postavljati pitanja, ali ne i mijenjati težine |
+| `LIVE_WEIGHTS_MODEL` | ništa | Naziv modela koji se šalje engineu, umjesto onoga koji sam javlja |
+| `LIVE_WEIGHTS_API_KEY` | ništa | API ključ enginea, ako ga traži |
 
 Dalje: [što radi svaka kartica](tabs.md).

@@ -6,12 +6,12 @@ Natrag na [dokumentaciju](README.md).
 
 ## Pronalaženje težina
 
-1. Poslužitelj traži pokrenut `gufo serve` ili `llama-server` koji ima mapiranu memoriju GPU-a i iz njegova naredbenog retka čita putanju modela.
+1. Poslužitelj traži pokrenut `gufo serve` ili `llama-server` koji ima mapiranu memoriju GPU-a ili, na CPU-u, samu GGUF datoteku, i iz njegova naredbenog retka čita putanju modela.
 2. Čita zaglavlje GGUF datoteke: naziv, vrstu, oblik i položaj svakog tenzora.
 3. Uspoređuje početak svakog bloka memorije GPU-a u `/proc/PID/maps` s početkom svakog tenzora u datoteci. Podudaranje se prihvaća samo ako su početak, sredina i kraj isti.
 4. Adrese se čuvaju u `/var/tmp/pesos_vivo/PID.json` dok se model ponovno ne učita.
 
-Tenzor bez podudaranja ne može se ni čitati ni mijenjati. To se događa kad ga engine pretvori pri učitavanju, drži na CPU-u ili sprema zajedno s drugima. Na modelu Qwen4-35B-A3B Q8_0 s Gufom pronađeno je 412 od 882: 34.4 GB, među njima matrice eksperata, pažnje i prostora stanja.
+Tenzor bez podudaranja ne može se ni čitati ni mijenjati. To se događa kad ga engine pretvori pri učitavanju, drži na CPU-u ili sprema zajedno s drugima. Na modelu Qwen4-35B-A3B Q8_0 s Gufom pronađeno je 648 od 882: 34.4 GB, među njima matrice eksperata, pažnje i prostora stanja.
 
 S `llama-server` pretraga obuhvaća i tenzore spakirane unutar većeg bloka te modele koji iz datoteke rade na CPU-u. U tom zadnjem slučaju memorija je sama datoteka, pa se izmjene odbijaju dok ne kliknete **Make editable**, čime se ona zamjenjuje privatnom kopijom unutar procesa.
 
@@ -29,7 +29,7 @@ Izvornik je uvijek GGUF datoteka. **Restore** kopira njezine bajtove preko memor
 
 - **Jedan posao odjednom.** Posao koji piše u težine ili mjeri s njima uzima rezervaciju za cijelo svoje trajanje. Nitko ne čeka u redu: drugi se posao odbija.
 - **Svaki redak ima vlasnika.** Panel bilježi koja je kartica izmijenila koje retke. Kartica ne može pisati preko redaka druge kartice, a kad je isključite, vraća samo svoje.
-- **Port modela zatvara se tijekom izmjena.** Prvi upis dodaje pravilo za `iptables` koje drugim lokalnim programima blokira port 8091. Poslužitelj najprije čeka do 90 sekundi da završe zahtjevi u tijeku; ako ne završe, ništa se ne upisuje. Port se ponovno otvara kad se sve težine podudaraju s datotekom. Prolaze samo procesi samog roota, a pravilo obuhvaća samo lokalne veze.
+- **Port modela zatvara se tijekom izmjena.** Prvi upis dodaje pravilo za `iptables` koje drugim lokalnim programima blokira port 8091. Poslužitelj najprije čeka do 90 sekundi da završe zahtjevi u tijeku; ako ne završe, ništa se ne upisuje. Port se ponovno otvara kad se sve težine podudaraju s datotekom. Prolaze samo procesi samog roota, a pravilo obuhvaća samo lokalne veze. Vrijedi samo za port 8091: ako je engine na drugom portu, drugi programi i tijekom izmjene mogu doći do modela.
 
 ## Čitanje modela dok razmišlja
 
