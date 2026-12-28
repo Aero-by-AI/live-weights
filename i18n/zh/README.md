@@ -12,7 +12,7 @@
 <a href="https://discord.gg/Xqzf6Md7jb"><img alt="chat on Discord" src="https://img.shields.io/badge/chat-Discord-5865f2?logo=discord&logoColor=white"></a>
 </p>
 
-**live-weights** 让你在本地 LLM 运行时修改它的权重。问一个问题，改一个数，再问一遍，然后撤销。不用重新加载，不用训练，磁盘上的模型文件始终不会被改动。目前它在一台 AMD 机器上运行，模型是 Qwen4-35B-A3B，一个 35B 的混合专家模型。权重编辑器支持两种引擎：**Gufo** 和 **llama.cpp**（`llama-server`）。
+**live-weights** 让你在本地 LLM 运行时修改它的权重。问一个问题，改一个数，再问一遍，然后撤销。不用重新加载，不用训练，磁盘上的模型文件只有在你把编辑导出到其中时才会改变。目前它在一台 AMD 机器上运行，模型是 Qwen4-35B-A3B，一个 35B 的混合专家模型。权重编辑器支持两种引擎：**Gufo** 和 **llama.cpp**（`llama-server`）。
 
 <p align="center"><img src="../../docs/editor-qwen4.jpg" alt="在 Qwen4 上打开权重编辑器的面板" width="100%"></p>
 <p align="center"><sub>Qwen4 上的面板。左：全部工具，按工作阶段分组。中：张量列表和其中一个张量的数值，可直接编辑。右：向模型提问，比较编辑前后的回答。</sub></p>
@@ -29,6 +29,7 @@
 - **快：** 编辑完马上就能再问，不用重新加载。
 - **可逆：** 任何一个张量，或者全部张量，都可以从磁盘上的文件恢复。**Check restore** 会把权重与该文件进行比较。
 - **如实显示量化误差：** 每次写入都按张量自己的格式存储（Q4_K、Q5_1、Q8_0……），编辑器会显示实际存储的值与你要求的值相差多少。
+- **可以留存：** **Export to the GGUF** 只把编辑过的张量写入模型的副本，或写入模型文件本身。无需转换，也无需重新量化。
 
 ## 能做什么
 
