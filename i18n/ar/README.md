@@ -14,7 +14,7 @@
 <a href="https://discord.gg/Xqzf6Md7jb"><img alt="تحدّث معنا على Discord" src="https://img.shields.io/badge/chat-Discord-5865f2?logo=discord&logoColor=white"></a>
 </p>
 
-تتيح لك أداة **live-weights** تغيير أوزان نموذج لغوي كبير (LLM) محلي أثناء تشغيله. اطرح سؤالًا، وغيّر رقمًا، واسأل من جديد، ثم تراجع. لا إعادة تحميل ولا تدريب، ولا يُمسّ ملف النموذج على القرص أبدًا. تعمل الأداة اليوم مع Qwen4-35B-A3B، وهو نموذج من نوع مزيج الخبراء (mixture-of-experts) بحجم 35B، على جهاز AMD واحد.
+تتيح لك أداة **live-weights** تغيير أوزان نموذج لغوي كبير (LLM) محلي أثناء تشغيله. اطرح سؤالًا، وغيّر رقمًا، واسأل من جديد، ثم تراجع. لا إعادة تحميل ولا تدريب، ولا يُمسّ ملف النموذج على القرص أبدًا. تعمل الأداة اليوم مع Qwen4-35B-A3B، وهو نموذج من نوع مزيج الخبراء (mixture-of-experts) بحجم 35B، على جهاز AMD واحد. يعمل محرّر الأوزان مع محرّكين: **Gufo** و**llama.cpp** (أي `llama-server`).
 
 <p align="center"><img src="../../docs/editor-qwen4.jpg" alt="اللوحة ومحرّر الأوزان مفتوح فيها مع Qwen4" width="100%"></p>
 <p align="center"><sub>اللوحة مع Qwen4. يسارًا: كل الأدوات، مجمَّعة بحسب مرحلة العمل. في الوسط: الموتّرات وأرقام أحدها جاهزة للتعديل. يمينًا: اسأل النموذج وقارن بين ما قبل التعديل وما بعده.</sub></p>
@@ -102,7 +102,7 @@
 
 ## بداية سريعة
 
-تحتاج إلى Linux وصلاحيات root وPython 3 ونموذج GGUF يعمل بالفعل على **Gufo**، وهو المحرّك الذي طُوِّرت الأداة عليه. يعمل المحرّر الأساسي أيضًا مع `llama-server`، لكن هذا المسار أقل اختبارًا بكثير. لم يجرّب أحد حتى الآن هذه الخطوات على نسخة جديدة من المستودع، فتوقّع أن تحتاج إلى تكييفها.
+تحتاج إلى Linux وصلاحيات root وPython 3 ونموذج GGUF يعمل بالفعل على **Gufo** أو على **llama.cpp** (أي `llama-server`). تعثر اللوحة على المحرّك العامل من تلقاء نفسها. أُنجز معظم العمل حتى الآن على Gufo؛ ويوضح قسم [الحدود](#الحدود) الأدوات التي تحتاج إليه. لم يجرّب أحد حتى الآن هذه الخطوات على نسخة جديدة من المستودع، فتوقّع أن تحتاج إلى تكييفها.
 
 1. ثبّت الأداة:
    <div dir="ltr">
@@ -129,7 +129,7 @@
 
 يحتاج تبويب **Pulse** وتبويبا **Trace** أيضًا إلى تثبيت `gdb` ومترجم C (إما `gcc` أو `clang`). وفي المرة الأولى التي يقرأ فيها أحدها نموذجًا حُمِّل للتو، يوقف المحرّك مؤقتًا نحو ثانية.
 
-تتوقع الأداة وجود واجهة HTTP API الخاصة بالنموذج على `127.0.0.1:8091`. إذا كانت لديك على عنوان مختلف، فغيّر `MODELO_API` في `live_weights_server.py` و`PORTA_MODELO` في `sandbox.py`.
+مع `llama-server` تقرأ اللوحة المنفذ من سطر أوامر المحرّك (8080 إن لم يُحدَّد منفذ). ومع Gufo تتوقع وجود واجهة API الخاصة بالنموذج على `127.0.0.1:8091`؛ فإذا كانت لديك على عنوان مختلف، فغيّر `MODELO_API` في `live_weights_server.py` و`PORTA_MODELO` في `sandbox.py`.
 
 <details>
 <summary><b>سطر الأوامر، من دون اللوحة</b></summary>
@@ -164,6 +164,9 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | `PESOS_SKILL` | `skill/SKILL.md` | ملف المهارة الذي يُنسخ إلى البيئة المعزولة |
 | `PESOS_AGENTE` | `claude` الموجود في PATH | برنامج الوكيل الذي يعمل داخل البيئة المعزولة |
 | `PESOS_MODELS` | <code dir="ltr">&#126;/models</code> | المجلدات التي تضم ملفات GGUF لديك، مفصولة بـ <code dir="ltr">:</code> |
+| `LIVE_WEIGHTS_URL` | (لا شيء) | عنوان المحرّك، عندما لا تستطيع اللوحة الوصول إليه عبر منفذه (حاوية أو جهاز آخر). إذا لم تكن عملية المحرّك على هذا الجهاز، فيمكنك طرح الأسئلة لكن لا يمكنك التعديل |
+| `LIVE_WEIGHTS_MODEL` | (لا شيء) | اسم النموذج الذي يُرسل إلى المحرّك، بدلًا من الاسم الذي يعلنه |
+| `LIVE_WEIGHTS_API_KEY` | (لا شيء) | مفتاح API الخاص بالمحرّك، إن كان يطلبه |
 | `PESOS_ENGINE_SOURCES` | (لا شيء) | مجلدات الشيفرة المصدرية للمحرّكات، مفصولة بـ <code dir="ltr">:</code>. يبحث فيها Part cards عن السطر الذي يستخدم الموتّر |
 | `PESOS_FEELINGS` | `circuit_maker/states` | المجلد الذي يضم الحالات الداخلية الملتقَطة التي يبني منها Make a circuit اتجاهاته. وهي ليست في المستودع |
 | `PESOS_CAPTURE_ENGINE`، `PESOS_CAPTURE_MODEL` وغيرهما | (لا شيء) | محرّك الالتقاط: راجع [ملف README الخاص به](../../engine/gufo-capture/README.md#tell-the-panel-where-it-is) |
@@ -192,13 +195,14 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | **نموذج Qwen4 الكامل** | Weight editor، Pulse، Activation trace، Trace comparison، Outlier scan، Tensor names، Attention heads، Damage map، والقياسات التي يقوم عليها Layer translator |
 | **ملف Qwen4، من دون تشغيل النموذج** | Model inspection، Coordinates and words، Twin layers، Trail map، MoE scanner، Weight shapes، Layer tracks |
 | **نسخة من Qwen4 مقتطعة إلى 4 طبقات** | Debugger |
-| **نموذج آخر** | أداة Compare and repair، على نموذج بحجم 4B يعمل على CPU. وأدوات Targeted answer edit وSteering directions وState map وValidation وExpert pruning وEdit presets وPersistent edits وPartial load وAgent sandbox، على النموذج السابق Qwen3.8-Flash-Next |
+| **llama.cpp (`llama-server`)** | أداة Weight editor، على Qwen3-4B يعمل على GPU (Vulkan) وعلى نموذج اختبار صغير جدًا يعمل على CPU. وأداة Compare and repair، على Qwen3-4B يعمل على CPU |
+| **نموذج آخر** | أدوات Targeted answer edit وSteering directions وState map وValidation وExpert pruning وEdit presets وPersistent edits وPartial load وAgent sandbox، على النموذج السابق Qwen3.8-Flash-Next |
 | **نماذج محاكاة فقط** | Fix an answer، Effect test، Edit strength، Two edits together، Tensors behind the effect، Restore by layer، Creativity، Make a circuit؛ وفي Activation trace: ميزة "Compare with the original" ونقطة التوقف عند الخبراء وزر "See what decided" |
 
 ## الحدود
 
 - **لا يمكن تعديل كل الموتّرات.** يجب أن يُبقي المحرّك الأوزان في ذاكرة GPU معيَّنة (mapped) داخل عمليته. وإذا كان `llama-server` يقرأ الملف عبر mmap، فانقر أولًا **Make editable**.
-- **تفترض معظم الأدوات نموذجًا من نوع مزيج الخبراء يخدمه Gufo.** لا يقرأ Pulse وتبويبا Trace سوى Qwen4-35B-A3B على Gufo 0.42.0، من نسخة مبنية تحتفظ برموزها (symbols).
+- **بعض الأدوات لا يعمل إلا على Gufo:** Pulse وتبويبا Trace وAnswer grid وExpert board وWord circuit وSubjects، والأدوات التي تحتاج إلى محرّك معدَّل برقعة (أدناه)، وكذلك خبراء السؤال الأخير والمفاهيم في Weight editor. لا يقرأ Pulse وتبويبا Trace سوى Qwen4-35B-A3B على Gufo 0.42.0، من نسخة مبنية تحتفظ برموزها (symbols). أما بقية الأدوات التي تستخدم النموذج العامل فليست محظورة على `llama-server`، لكن لم يُشغَّل هناك سوى Weight editor وCompare and repair، كما أن Persistent edits وAgent sandbox يبحثان عن النموذج على المنفذ 8091. ويفترض كثير منها أيضًا نموذجًا من نوع مزيج الخبراء.
 - **الأثر يخص الأسئلة التي قستها.** فهو لا يحدد "الخبير المسؤول عن مهارة ما"، ولا يتنبأ بجودة صيغة GGUF أخرى.
 - **تحتاج بعض الأدوات إلى محرّك مرقَّع:**
 
