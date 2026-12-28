@@ -219,6 +219,7 @@ Notizen über Dinge, die wir beim Bau dieses Tools gemessen haben, zu einem Mode
 - [partial-load](https://github.com/Aero-by-AI/partial-load): der Tab Partial load als eigenes Projekt, mit einer simulierten Engine zum Ausprobieren ohne GPU.
 - [eval-mutation](https://github.com/Aero-by-AI/eval-mutation): die eigenen Tests prüfen, indem man das Modell absichtlich beschädigt.
 - [gguf-diff](https://github.com/Aero-by-AI/gguf-diff): was sich zwischen zwei GGUF-Dateien geändert hat, Tensor für Tensor.
+- [weights-mcp](https://github.com/Aero-by-AI/weights-mcp): lässt die KI, die du bereits nutzt, GGUF-Dateien lesen, vergleichen und prüfen und das in diesem Panel laufende Modell lesen.
 - [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI): lernen, wie ein Modell innen funktioniert, mit interaktiven 3D-Seiten.
 
 ## Community
