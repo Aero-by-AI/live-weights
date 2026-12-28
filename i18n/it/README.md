@@ -12,7 +12,7 @@
 <a href="https://discord.gg/Xqzf6Md7jb"><img alt="chatta su Discord" src="https://img.shields.io/badge/chat-Discord-5865f2?logo=discord&logoColor=white"></a>
 </p>
 
-**live-weights** ti permette di cambiare i pesi di un LLM locale mentre è in esecuzione. Fai una domanda, cambia un numero, rifai la domanda, annulla. Niente ricaricamento, niente addestramento, e il file del modello su disco non viene mai toccato. Oggi funziona con Qwen4-35B-A3B, un modello mixture-of-experts da 35B, su una sola macchina AMD. L'editor dei pesi funziona con due motori: **Gufo** e **llama.cpp** (`llama-server`).
+**live-weights** ti permette di cambiare i pesi di un LLM locale mentre è in esecuzione. Fai una domanda, cambia un numero, rifai la domanda, annulla. Niente ricaricamento, niente addestramento, e il file del modello su disco cambia solo se vi esporti una modifica. Oggi funziona con Qwen4-35B-A3B, un modello mixture-of-experts da 35B, su una sola macchina AMD. L'editor dei pesi funziona con due motori: **Gufo** e **llama.cpp** (`llama-server`).
 
 <p align="center"><img src="../../docs/editor-qwen4.jpg" alt="Il pannello con l'editor dei pesi aperto su Qwen4" width="100%"></p>
 <p align="center"><sub>Il pannello su Qwen4. A sinistra: tutti gli strumenti, raggruppati per fase del lavoro. Al centro: i tensori e i numeri di uno di essi, pronti da modificare. A destra: interroga il modello e confronta il prima e il dopo.</sub></p>
@@ -29,6 +29,7 @@ Provare un'idea sui pesi di un modello di solito vuol dire modificare il checkpo
 - **Veloce:** rifai la domanda subito dopo la modifica, senza ricaricare.
 - **Reversibile:** puoi ripristinare qualsiasi tensore, o tutti, dal file su disco. **Check restore** confronta i pesi con quel file.
 - **Onesto sulla quantizzazione:** ogni scrittura viene salvata nel formato del tensore (Q4_K, Q5_1, Q8_0...), e l'editor mostra quanto il valore salvato è lontano da quello che hai chiesto.
+- **Pronto da conservare:** **Export to the GGUF** scrive solo i tensori modificati in una copia del modello, o nel file stesso. Senza conversione e senza una nuova quantizzazione.
 
 ## Che cosa puoi fare
 
