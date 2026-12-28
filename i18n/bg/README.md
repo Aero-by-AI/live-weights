@@ -12,7 +12,7 @@
 <a href="https://discord.gg/Xqzf6Md7jb"><img alt="chat on Discord" src="https://img.shields.io/badge/chat-Discord-5865f2?logo=discord&logoColor=white"></a>
 </p>
 
-**live-weights** ви позволява да променяте теглата на локален LLM, докато той работи. Задавате въпрос, променяте число, питате пак, връщате промяната. Без презареждане и без обучение, а файлът на модела на диска никога не се пипа. Днес работи с Qwen4-35B-A3B, mixture-of-experts модел с 35B параметъра, на една машина с AMD.
+**live-weights** ви позволява да променяте теглата на локален LLM, докато той работи. Задавате въпрос, променяте число, питате пак, връщате промяната. Без презареждане и без обучение, а файлът на модела на диска никога не се пипа. Днес работи с Qwen4-35B-A3B, mixture-of-experts модел с 35B параметъра, на една машина с AMD. Редакторът на тегла работи с два енджина: **Gufo** и **llama.cpp** (`llama-server`).
 
 <p align="center"><img src="../../docs/editor-qwen4.jpg" alt="Панелът с отворен редактор на тегла върху Qwen4" width="100%"></p>
 <p align="center"><sub>Панелът върху Qwen4. Вляво: всички инструменти, групирани по етапите на работата. В средата: тензорите и числата на един от тях, готови за редактиране. Вдясно: питате модела и сравнявате преди и след.</sub></p>
@@ -100,7 +100,7 @@ Gufo трябва да е компилиран с пача от [`engine/gufo-de
 
 ## Бърз старт
 
-Нужни са Linux, root, Python 3 и GGUF модел, който вече работи с **Gufo** – енджина, с който е разработен проектът. Основният редактор работи и с `llama-server`, но този вариант е много по-слабо тестван. Още никой не е изпълнявал тези стъпки от чисто клониране, така че очаквайте да се наложи да ги нагодите.
+Нужни са Linux, root, Python 3 и GGUF модел, който вече работи с **Gufo** или с **llama.cpp** (`llama-server`). Панелът сам намира работещия енджин. Досега повечето работа е правена с Gufo; в [Ограничения](#ограничения) пише кои инструменти го изискват. Още никой не е изпълнявал тези стъпки от чисто клониране, така че очаквайте да се наложи да ги нагодите.
 
 1. Инсталирайте:
    ```
@@ -117,7 +117,7 @@ Gufo трябва да е компилиран с пача от [`engine/gufo-de
 
 За разделите **Pulse** и **Trace** трябва да са инсталирани и `gdb` и компилатор за C (`gcc` или `clang`). Първия път, когато някой от тях чете току-що зареден модел, енджинът спира за около секунда.
 
-HTTP API на модела се очаква на `127.0.0.1:8091`. Ако вашият е на друг адрес, променете `MODELO_API` в `live_weights_server.py` и `PORTA_MODELO` в `sandbox.py`.
+При `llama-server` панелът взема порта от командния ред на енджина (8080, ако не е зададен). При Gufo API на модела се очаква на `127.0.0.1:8091`; ако вашият е на друг адрес, променете `MODELO_API` в `live_weights_server.py` и `PORTA_MODELO` в `sandbox.py`.
 
 <details>
 <summary><b>Команден ред, без панела</b></summary>
@@ -147,6 +147,9 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | `PESOS_SKILL` | `skill/SKILL.md` | Файл с умението, който се копира в пясъчника |
 | `PESOS_AGENTE` | `claude` в PATH | Програма агент, която се изпълнява в пясъчника |
 | `PESOS_MODELS` | `~/models` | Папки с вашите GGUF файлове, разделени с `:` |
+| `LIVE_WEIGHTS_URL` | (няма) | Адрес на енджина, когато панелът не може да го достигне през собствения му порт (контейнер, друга машина). Ако процесът на енджина не е на тази машина, можете да задавате въпроси, но не и да редактирате |
+| `LIVE_WEIGHTS_MODEL` | (няма) | Име на модела, което се изпраща на енджина вместо това, което той съобщава |
+| `LIVE_WEIGHTS_API_KEY` | (няма) | API ключ на енджина, ако изисква такъв |
 | `PESOS_ENGINE_SOURCES` | (няма) | Папки с изходния код на енджините, разделени с `:`. Там Part cards търси реда, който използва даден тензор |
 | `PESOS_FEELINGS` | `circuit_maker/states` | Папка с прихванатите състояния, от които Make a circuit изгражда посоките си. Те не са в хранилището |
 | `PESOS_CAPTURE_ENGINE`, `PESOS_CAPTURE_MODEL` и други | (няма) | Енджинът за прихващане: вижте [неговия README](../../engine/gufo-capture/README.md#tell-the-panel-where-it-is) |
@@ -175,13 +178,14 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | **Пълния Qwen4** | Weight editor, Pulse, Activation trace, Trace comparison, Outlier scan, Tensor names, Attention heads, Damage map, измерванията зад Layer translator |
 | **Файла на Qwen4, без работещия модел** | Model inspection, Coordinates and words, Twin layers, Trail map, MoE scanner, Weight shapes, Layer tracks |
 | **Qwen4, съкратен до 4 слоя** | Debugger |
-| **Друг модел** | Compare and repair, с модел с 4B параметъра на CPU. Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load и Agent sandbox, с по-ранния Qwen3.8-Flash-Next |
+| **llama.cpp (`llama-server`)** | Weight editor, с Qwen3-4B на GPU (Vulkan) и с миниатюрен тестов модел на CPU. Compare and repair, с Qwen3-4B на CPU |
+| **Друг модел** | Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load и Agent sandbox, с по-ранния Qwen3.8-Flash-Next |
 | **Само симулирани модели** | Fix an answer, Effect test, Edit strength, Two edits together, Tensors behind the effect, Restore by layer, Creativity, Make a circuit; в Activation trace: „Compare with the original“, точката на прекъсване по експерти и „See what decided“ |
 
 ## Ограничения
 
 - **Не всеки тензор може да се редактира.** Енджинът трябва да държи теглата в памет на GPU, отразена (mapped) в собствения му процес. Ако `llama-server` чете файла през mmap, първо натиснете **Make editable**.
-- **Повечето инструменти предполагат mixture-of-experts модел, обслужван от Gufo.** Pulse и разделите Trace четат само Qwen4-35B-A3B с Gufo 0.42.0, от компилация със запазени символи.
+- **Някои инструменти работят само с Gufo:** Pulse, разделите Trace, Answer grid, Expert board, Word circuit, Subjects, инструментите, които изискват енджин с пач (по-долу), а в Weight editor – експертите от последния въпрос и концепциите. Pulse и разделите Trace четат само Qwen4-35B-A3B с Gufo 0.42.0, от компилация със запазени символи. Останалите инструменти, които използват работещия модел, не са блокирани при `llama-server`, но там досега са пускани само Weight editor и Compare and repair, а Persistent edits и Agent sandbox търсят модела на порт 8091. Много от тях предполагат и mixture-of-experts модел.
 - **Ефектът важи за въпросите, които сте измерили.** Той не посочва „експерта, отговорен за дадено умение“, нито предсказва качеството на друг GGUF формат.
 - **Някои инструменти имат нужда от енджин с пач:**
 
