@@ -12,7 +12,7 @@
 <a href="https://discord.gg/Xqzf6Md7jb"><img alt="Discord पर बातचीत" src="https://img.shields.io/badge/chat-Discord-5865f2?logo=discord&logoColor=white"></a>
 </p>
 
-**live-weights** से आप किसी local LLM के weights उसके चलते-चलते बदल सकते हैं। सवाल पूछिए, एक नंबर बदलिए, फिर पूछिए, undo कीजिए। न reload, न training, और डिस्क पर रखी मॉडल फ़ाइल को कभी छुआ नहीं जाता। आज यह एक AMD मशीन पर Qwen4-35B-A3B के साथ चलता है, जो 35B का mixture-of-experts मॉडल है। Weight editor दो इंजनों के साथ चलता है: **Gufo** और **llama.cpp** (`llama-server`)।
+**live-weights** से आप किसी local LLM के weights उसके चलते-चलते बदल सकते हैं। सवाल पूछिए, एक नंबर बदलिए, फिर पूछिए, undo कीजिए। न reload, न training, और डिस्क पर रखी मॉडल फ़ाइल तभी बदलती है जब आप उसमें कोई edit export करें। आज यह एक AMD मशीन पर Qwen4-35B-A3B के साथ चलता है, जो 35B का mixture-of-experts मॉडल है। Weight editor दो इंजनों के साथ चलता है: **Gufo** और **llama.cpp** (`llama-server`)।
 
 <p align="center"><img src="../../docs/editor-qwen4.jpg" alt="पैनल, जिसमें Qwen4 पर weight editor खुला है" width="100%"></p>
 <p align="center"><sub>Qwen4 पर पैनल। बाएँ: सारे tools, काम के चरण के हिसाब से समूहों में। बीच में: tensor और उनमें से एक के नंबर, edit के लिए तैयार। दाएँ: मॉडल से पूछिए और पहले और बाद के जवाब की तुलना कीजिए।</sub></p>
@@ -29,6 +29,7 @@
 - **तेज़:** edit के तुरंत बाद आप फिर पूछ सकते हैं, बिना reload के।
 - **वापस लौटाया जा सकता है:** कोई भी tensor, या सारे tensor, डिस्क की फ़ाइल से restore किए जा सकते हैं। **Check restore** weights की तुलना उसी फ़ाइल से करता है।
 - **Quantization को लेकर ईमानदार:** हर write tensor के अपने फ़ॉर्मैट (Q4_K, Q5_1, Q8_0...) में store होता है, और editor दिखाता है कि store हुई value आपकी माँगी हुई value से कितनी दूर है।
+- **सहेजने के लिए तैयार:** **Export to the GGUF** सिर्फ़ बदले गए tensor को मॉडल की एक कॉपी में, या खुद फ़ाइल में लिखता है। न conversion, न दोबारा quantization।
 
 ## आप क्या कर सकते हैं
 
