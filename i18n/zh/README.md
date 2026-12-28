@@ -250,6 +250,9 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 - [model-inspection](https://github.com/Aero-by-AI/model-inspection)：查看 GGUF 文件中关于模型的全部信息，并比较两个文件。
 - [model-debugger](https://github.com/Aero-by-AI/model-debugger)：独立出来的 Debugger，附带一个模拟引擎，没有 GPU 也能试用。
 - [partial-load](https://github.com/Aero-by-AI/partial-load)：独立出来的 Partial load 标签页，附带一个模拟引擎，没有 GPU 也能试用。
+- [eval-mutation](https://github.com/Aero-by-AI/eval-mutation)：故意损坏模型，检验你的测试能不能发现。
+- [gguf-diff](https://github.com/Aero-by-AI/gguf-diff)：逐个张量比较两个 GGUF 文件，看改了什么。
+- [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI)：通过交互式 3D 页面学习模型内部如何运作。
 
 ## 社区
 
