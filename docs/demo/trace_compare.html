@@ -1,0 +1,128 @@
+<!doctype html><html lang="en"><head><meta name="robots" content="noindex"><script src="demo.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Trace comparison - Live weights</title><link rel="stylesheet" href="panel.css"><style>
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{padding:14px 18px;display:flex;flex-direction:column;gap:10px;font-size:14px}
+.l{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#q{flex:1;min-width:220px;font-size:15px;padding:8px 11px}#f,#m{max-width:300px;padding:8px}#ir{padding:8px 18px;font-weight:600}
+#st{color:var(--m);min-height:20px}#st.er{color:var(--er)}
+#tudo{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px}@media(max-width:860px){body{height:auto}#tudo{grid-template-columns:1fr}#cx{height:420px;flex:none!important}}
+#esq{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}#cx{flex:1;min-height:260px;background:var(--campo);border:1px solid var(--bl);border-radius:0;position:relative;overflow:hidden}#cv{display:block;width:100%;height:100%;position:absolute;inset:0;cursor:grab;touch-action:none}#cv:active{cursor:grabbing}
+#vazio{position:absolute;left:0;right:0;top:10px;color:var(--m);text-align:center;pointer-events:none;padding:0 20px}
+#toks{max-height:150px;overflow:auto;line-height:1.9}#toks b{font-weight:400;color:var(--m);margin-right:6px}#toks span{cursor:pointer;border-radius:0;padding:2px 0;white-space:pre-wrap}#toks div:first-child{position:sticky;top:0;background:var(--fundo,var(--fundo));max-height:58px;overflow:auto}#toks .nl{color:var(--m);cursor:default}#toks .nl:hover{background:none}#toks .p{color:var(--realce)}#toks .r{color:#ffb27a}#toks span:hover{background:var(--bl)}#toks .on{background:var(--b2);color:#fff}
+#info{overflow:auto;background:var(--caixa);border:1px solid var(--bl);border-radius:0;padding:4px 14px 12px}#info h2{font-size:13px;margin:14px 0 6px;color:#fff}.c{color:var(--m)}#pal{font-size:21px;font-weight:600;color:#fff;overflow-wrap:anywhere}
+.li{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--bl)}.li button{padding:1px 8px;font-size:12px}
+#cam{flex:1;min-width:120px;accent-color:var(--realce)}
+</style><style>/* main button */#ir{background:var(--realce)!important;border-color:var(--realce)!important;color:var(--sobre)!important;font-weight:600}</style></head><body>
+<div class="l"><input id="q" placeholder="Ask any question and watch its path over the tensors" maxlength="2000"><select id="m" aria-label="Model"></select><select id="f" aria-label="Tensor"></select><button id="ir">Ask</button></div>
+<div id="st" role="status"></div>
+<div id="tudo"><div id="esq"><div id="cx"><canvas id="cv"></canvas><div id="vazio"></div></div>
+<div class="l"><button id="play" title="Walk through the layers">▶</button><input type="range" id="cam" min="0" max="1" value="0" aria-label="Layer"><span id="nc" style="min-width:80px"></span></div>
+<div id="toks"></div></div>
+<aside id="info"><h2 id="t1">Word</h2><div id="pal">–</div><div class="c" id="palc"></div>
+<h2 id="t2">Points it lights up most here</h2><div id="pts" class="c">–</div>
+<div class="l" style="margin-top:10px"><button id="vE">Open in the editor</button></div>
+<h2>How to read it</h2><div class="c" id="nota"></div></aside></div>
+<script>
+const $=i=>document.getElementById(i),AZ='#5db1ff',LA='#ff9d4d',api=async(r,c)=>{const x=await fetch('/api/'+r,c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{}),j=await x.json();if(!x.ok)throw new Error(j.erro||'error');return j};
+const foco=(f,ir)=>window.Foco&&(ir?Foco.ir(ir,f):Foco.mudar(f)),ver1=s=>/^<\|?(im_end|endoftext|eot_id|end|end_of_turn|\/s)\|?>$/.test(s)?'(end of the answer)':/^[\s\ufe0f\ufffd\u200d]*[\ufe0f\ufffd\u200d][\s\ufe0f\ufffd\u200d]*$/.test(s)?'(part of a symbol)':s.trim()||(s.includes('\n')?'(line break)':'(space)');
+// in the order the word goes through them inside a layer
+const ORDEM=[['Channels into attention',['hc_attn_down','hc_attn_down_inject','hc_attn_up']],['Attention',['attn_qkv','attn_qkv_gate','attn_gate','attn_q','attn_k','attn_v','indexer.q_proj','indexer.k_proj','ssm_alpha','ssm_beta','ssm_beta_alpha','attn_output','ssm_out']],['Channels into the experts',['hc_ffn_down','hc_ffn_down_inject','hc_ffn_up']],['Experts',['ffn_gate_inp','ffn_gate_shexp','ffn_up_shexp','ffn_down_shexp']],['Network of each layer',['ffn_gate','ffn_up','ffn_down']]];
+const PADRAO={attn_qkv:'Query, key and value together',attn_gate:'Attention gate',attn_qkv_gate:'Query, key, value and attention gate',ssm_beta_alpha:'State parameters alpha and beta',hc_attn_down_inject:'Attention channels: down and inject',hc_ffn_down_inject:'Expert channels: down and inject',attn_q:'Attention query',attn_k:'Attention key',attn_v:'Attention value',attn_output:'Attention output',ffn_gate_inp:'Expert router',ffn_gate:'Network gate',ffn_up:'Network up',ffn_down:'Network down'};
+const rotulo=x=>{const a=(NOMES[x+'.weight']||[])[0];return PADRAO[x]&&(!a||a=='Peça sem papel conhecido')?PADRAO[x]:a||x};
+let MOD='',PREP=null,PED=[],vm=0,FAMS={},NOMES={},fam='',CAM=[],NU=[],K=[],TO={},corrida=-1,n=0,tv=-1,tn=0,tcam=[],roda=false,info={},corte=null,FR=[],LU={},outro=false,aberto=false,pesada=false,terro='',sel=-1,segue=true,kf=0,fk=0,ry=0,rx=0,suja=true,timer=null,linhaTok='',vez=0;
+const nome=()=>'blk.'+CAM[kf]+'.'+fam+'.weight',PRI=()=>MOD=='principal',ROT=()=>PRI()&&fam=='ffn_gate_inp',lista=()=>K.filter(t=>t&&t.de!='moldura');
+// the whole question, in order: a word that was not read stays grey
+const frase=ks=>{const p=ks.filter(t=>t.de=='pergunta');return FR.length?FR.map((x,k)=>p.find(t=>t.k===k)||{peca:x}).filter(t=>t.peca):p};
+function st(t,er){$('st').textContent=t||'';$('st').className=er?'er':''}
+function limpa(){K=[];FR=[];LU={};TO={};tn=0;sel=-1;segue=true;info={};corte=null;n=0;linhaTok='';$('toks').replaceChildren();pinta()}
+// ---- the tensors
+const MEIO=[232,236,245],hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const CORF=[hex('#3cbeff'),hex('#ff9628')];
+function nuvem(b64){const b=atob(b64),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);const q=new Int16Array(u.buffer),m=q.length/3,P=new Float32Array(3*m),C=new Uint8Array(3*m),z=[];
+ for(let i=0;i<3*m;i++)P[i]=q[i]/32767;for(let i=0;i<m;i+=Math.max(1,m/4000|0))z.push(Math.abs(P[3*i+2]));z.sort((a,b)=>a-b);const zn=z[z.length*.99|0]||1,m2=[];for(let i=0;i<m;i+=Math.max(1,m/4000|0))m2.push(Math.max(Math.abs(P[3*i]),Math.abs(P[3*i+1]),Math.abs(P[3*i+2])));m2.sort((a,b)=>a-b);const E=Math.max(1,Math.min(8,.92/(m2[m2.length*.95|0]||1)));
+ for(let i=0;i<m;i++){const t=Math.max(-1,Math.min(1,P[3*i+2]/zn)),a=Math.abs(t),al=CORF[t<0?0:1];for(let h=0;h<3;h++)C[3*i+h]=MEIO[h]+(al[h]-MEIO[h])*a}return{n:m,P,C,E,E0:E,m:0}}
+// the zoom never cuts a lit point: it gives way until all fit
+function cabe(){NU.forEach((N,k)=>{if(!N)return;let m=0;for(const i in TO){const q=TO[i][k];if(!q)continue;if(q.p)for(const j of q.k.slice(0,16))if(j<N.n)for(let h=0;h<3;h++)m=Math.max(m,Math.abs(N.P[3*j+h]))}N.m=m})}
+function peca(f,L){if(!FAMS[f])return;const v=++vez,era=CAM[kf];fam=f;$('f').value=f;localStorage.setItem('sobre_fam',f);CAM=FAMS[f].map(x=>x[0]);NU=CAM.map(()=>null);PED=CAM.map(()=>0);TO={};tv=-1;tn=0;terro='';pesada=false;
+ perto(L??era??0);fk=kf;$('cam').max=CAM.length-1;$('cam').value=kf;
+ for(let i=0;i<6;i++)carrega(v);pinta();toques()}
+// fetches the clouds already drawn, starting from the open layer
+async function carrega(v){for(;;){if(v!=vez)return;let m=-1;FAMS[fam].forEach((x,k)=>{if(x[2]&&!PED[k]&&(m<0||Math.abs(k-kf)<Math.abs(m-kf)))m=k});if(m<0)return;PED[m]=1;const f=fam;
+ try{const r=await api('trace_nuvem',{t:FAMS[f][m][1]});if(v==vez){NU[m]=nuvem(r.dados);cabe();suja=true;pinta()}}catch(e){if(v==vez)st('Could not draw layer '+CAM[m]+': '+e.message,1)}}}
+// ---- the model: draw what is missing, then load
+let ocupP=false;async function preparo(){if(ocupP||!MOD)return;ocupP=true;const v=vm;try{const j=await api('trace_preparo',{modelo:MOD,fam});if(v==vm){const novo=!PREP;PREP=j;NOMES=j.nomes;FAMS=j.familias;
+  if(novo){const g=(tit,l)=>{const o=document.createElement('optgroup');o.label=tit;o.append(...l.map(x=>new Option(rotulo(x)+' · '+FAMS[x].length+' layers',x)));return o},usa=new Set(ORDEM.flatMap(x=>x[1])),resto=Object.keys(FAMS).filter(x=>!usa.has(x)&&FAMS[x].length>1);
+   $('f').replaceChildren(...[...ORDEM,['Others',resto]].map(([t,l])=>[t,l.filter(x=>FAMS[x])]).filter(x=>x[1].length).map(x=>g(...x)));
+   const s=[localStorage.getItem('sobre_fam'),'ffn_gate_inp','attn_q','attn_qkv',Object.keys(FAMS)[0]].find(x=>x&&FAMS[x]);peca(s,0)}
+  else for(let i=0;i<4;i++)carrega(vez)}}catch(e){if(v==vm)st(e.message,1)}ocupP=false}
+function trocar(id,abre){if(!id||id==MOD)return;MOD=id;$('m').value=id;vm++;vez++;PREP=null;FAMS={};CAM=[];NU=[];K=[];FR=[];LU={};sel=-1;segue=true;info={};corte=null;n=0;linhaTok='';$('toks').replaceChildren();TO={};tv=-1;tn=0;fam='';kf=0;outro=true;localStorage.setItem('trace_model',id);$('f').replaceChildren();pinta();
+ if(abre)api('trace_abrir',{modelo:id}).catch(e=>st(e.message,1));ocupP=false;preparo()}
+async function modelos(){const j=await api('trace_modelos'),m=$('m');m.replaceChildren(...j.modelos.map(x=>{const o=new Option(x.nome+' · '+x.nota,x.id);o.disabled=!x.pode&&x.id!=MOD;return o}));if(MOD)m.value=MOD;if(j.erro)st(j.erro,1);return j.modelos}
+$('m').onchange=()=>{para();trocar($('m').value,true)};
+const desenhando=()=>PREP&&PREP.prontos<PREP.total?(PREP.erro||'Drawing the tensors of this model, only once: '+PREP.prontos+' of '+PREP.total+'. '):'';
+function perto(L){let m=0;CAM.forEach((c,k)=>{if(Math.abs(c-L)<Math.abs(CAM[m]-L))m=k});kf=m}
+// ---- the live question
+async function perguntar(t){t=(t??$('q').value).trim();if(!t){$('q').focus();return}$('q').value=t;
+ try{const j=await api('trace_perguntar',{texto:t,modelo:MOD,max:120});corrida=j.corrida;outro=false;limpa();roda=true;foco({pergunta:t});botao();st('Opening the reader…')}catch(e){st(e.message,1)}}
+function botao(){$('ir').textContent=roda?'Stop':'Ask'}
+$('ir').onclick=()=>roda?api('trace_parar',{}).catch(()=>0):perguntar();$('q').onkeydown=e=>{if(e.key=='Enter')perguntar()};
+let vista=-1,ocupa=false;async function puxa(){if(ocupa)return;ocupa=true;const v0=vm;try{const j=await api('trace_estado?corrida='+corrida+'&n='+n);if(vm!=v0){ocupa=false;return}
+ if(j.corrida!=corrida){corrida=j.corrida;limpa();if(j.pergunta&&document.activeElement!=$('q'))$('q').value=j.pergunta}
+ if(j.modelo&&vista!=j.corrida){vista=j.corrida;trocar(j.modelo)}outro=!!j.modelo&&j.modelo!=MOD;n=j.n;if(!outro)for(const e of j.ev)evento(e);if(j.ev.length)pinta();roda=j.rodando;botao();
+ const f=lista().length-lista().filter(t=>TO[t.i]).length;
+ const D=desenhando();if(outro)st(D+'Ask something to see the path in this model.');else if(j.erro)st(j.erro,1);
+ else if(terro)st(terro,1);else if(roda&&!K.length)st(D+(info.passo||'Reading the question…'));
+ else if(!K.length)st(D);else st(D+(roda&&!info.escrito?'Answering… ':info.escrito?(info.escrito.por=='limite'?'Answer cut at '+K.filter(t=>t.de=='resposta').length+' pieces. ':''):'Stopped halfway. ')+(f?(!aberto?'The reader closed for lack of use: ask again to see this tensor.':pesada&&roda&&!info.escrito?'This tensor is big: the path appears when the answer ends.':f+' words still to place…'):'')+(corte?' Long question: showing the last '+corte.mostra+' words of '+corte.de+'.':''));
+ }catch(e){st('No answer from the panel: '+e.message,1)}ocupa=false}
+function evento(e){if(e.ev=='passo')info.passo=e.msg+'…';else if(e.ev=='corte')corte=e;else if(e.ev=='escrito'||e.ev=='fim')info[e.ev]=e;
+ else if(e.ev=='frase')FR=e.pecas;else if(e.ev=='lugar')LU[e.i]=e.k;
+ else if(e.ev=='tok')K[e.i]={i:e.i,peca:e.peca,de:e.de,k:LU[e.i]}}
+let ocupT=false;async function toques(){if(ocupT||!fam)return;ocupT=true;const f=fam;try{const j=await api('trace_toque',{fam:f,v:tv,n:tn});if(f==fam){aberto=j.aberto;
+ if(j.v>=0&&j.corrida==corrida&&!outro){if(j.v!=tv){TO={};tv=j.v}tn=j.n;tcam=j.cam;pesada=j.pesada;terro=j.erro;for(const s of j.ev){const o={};tcam.forEach((c,k)=>o[c]={p:s.p?s.p[k]:undefined,k:s.k[k],f:s.f[k]});TO[s.i]=CAM.map(c=>o[c]||{p:null,k:[],f:[]});if(segue&&K[s.i]&&K[s.i].de!='moldura'&&(sel<0||s.i>sel&&(K[s.i].de!='pergunta'||K[sel].de=='pergunta')))sel=s.i}
+  if(j.ev.length){cabe();pinta()}}}}catch(e){}ocupT=false}
+// ---- drawing
+const cv=$('cv'),c=cv.getContext('2d'),fu=document.createElement('canvas'),fx=fu.getContext('2d');let im=null,bu=null,GEO=[];
+function geo(W,H){const N=CAM.length,S=Math.min(H-74,W*(N>20?.4:.3)),g=CAM.map((_,k)=>Math.exp(-(((k-fk)/.75)**2))),sg=g.reduce((a,b)=>a+b,0),u=Math.min(S*.5,Math.max(3,(W-36-S*sg)/Math.max(1,N-sg)));let x=0;
+ const G=g.map(v=>{const w=S*v+u*(1-v),r={g:v,x:x+w/2,w,h:S*(.72+.28*v)};x+=w;return r}),d=(W-x)/2;for(const r of G)r.x+=d;return G}
+const gira=()=>{const a=Math.cos(ry),b=Math.sin(ry),e=Math.cos(rx),f=Math.sin(rx);return(x,y,z)=>{const x1=x*a+z*b,z1=z*a-x*b;return[x1,y*e-z1*f]}};
+function nuvens(W,H,r){const w=Math.round(W*r),h=Math.round(H*r);if(!im||im.width!=w||im.height!=h){im=fx.createImageData(w,h);bu=new Uint32Array(im.data.buffer);fu.width=w;fu.height=h}
+ bu.fill(0xFF160B07);const a=Math.cos(ry),b=Math.sin(ry),e=Math.cos(rx),f=Math.sin(rx),cy=(H/2-6)*r;
+ GEO.forEach((q,k)=>{const N=NU[k];if(!N)return;const passo=Math.max(1,N.n/(500+q.g*N.n)),luz=.34+.36*q.g,ox=q.x*r,mw=q.w*.47*r,mh=q.h*.47*r,E=N.E,gr=q.g>.5&&N.n<4000;
+  for(let j=0;j<N.n;j+=passo){const i=j|0,x=N.P[3*i],y=N.P[3*i+1],z=N.P[3*i+2],z1=z*a-x*b,px=ox+Math.max(-1,Math.min(1,(x*a+z*b)*E))*mw|0,py=cy-Math.max(-1,Math.min(1,(y*e-z1*f)*E))*mh|0;if(px<0||py<0||px>=w-1||py>=h-1)continue;
+   const l=luz*(.75+.25*(y*f+z1*e)),v=0xFF000000|(22+(N.C[3*i+2]-22)*l)<<16|(11+(N.C[3*i+1]-11)*l)<<8|7+(N.C[3*i]-7)*l,p=py*w+px;bu[p]=v;if(gr||r>1.4)bu[p+1]=bu[p+w]=bu[p+w+1]=v}});
+ fx.putImageData(im,0,0)}
+function des(){const r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W)return false;if(!CAM.length){c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cv.width,cv.height);return false}if(cv.width!=Math.round(W*r)||cv.height!=Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}
+ const d=kf-fk;let mexe=Math.abs(d)>.004;fk=mexe?fk+d*.22:kf;for(const N of NU)if(N){const v=Math.max(1,Math.min(N.E0,N.m?.94/N.m:9))-N.E;if(Math.abs(v)>.01){N.E+=v*.25;mexe=true}}GEO=geo(W,H);nuvens(W,H,r);c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.drawImage(fu,0,0);c.setTransform(r,0,0,r,0,0);
+ const R=gira(),cy=H/2-6,pr=v=>Math.max(-1,Math.min(1,v)),P=(k,p)=>{const z=R(p[0],p[1],p[2]),q=GEO[k],E=NU[k]?NU[k].E:1;return[q.x+pr(z[0]*E)*q.w*.47,cy-pr(z[1]*E)*q.h*.47]},F=GEO[kf];
+ c.strokeStyle='#4da3ff';c.globalAlpha=.5;c.lineWidth=1;c.strokeRect(F.x-F.w/2,cy-F.h/2,F.w,F.h);
+ const cam=(t,cor,larg,al,ate)=>{const T=TO[t.i];if(!T)return;c.strokeStyle=cor;c.lineWidth=larg;c.lineJoin='round';let ant=null,pulo=false;for(let k=0;k<T.length;k++){if(!T[k].p){pulo=true;continue}const z=P(k,T[k].p);
+   if(ant){c.globalAlpha=al*(ate!=null&&k>ate?.3:1);c.setLineDash(pulo?[4,4]:[]);c.beginPath();c.moveTo(...ant);c.lineTo(...z);c.stroke()}ant=z;pulo=false}c.setLineDash([])};
+ for(const t of lista())if(t.i!=sel)cam(t,t.de=='pergunta'?AZ:LA,1,.1);
+ const s=K[sel],T=s&&TO[sel];if(T){const cor=s.de=='pergunta'?AZ:LA;
+  T.forEach((q,k)=>{const N=NU[k];if(!N||!q.p)return;const on=k==kf,z=P(k,q.p),mx=Math.max(1,...q.f);q.k.slice(0,16).forEach((i,j)=>{if(i>=N.n)return;const y=P(k,[N.P[3*i],N.P[3*i+1],N.P[3*i+2]]),o=q.f[j]/mx;
+    if(on){c.globalAlpha=.15+.35*o;c.strokeStyle='#fff';c.lineWidth=1;c.beginPath();c.moveTo(...z);c.lineTo(...y);c.stroke()}
+    c.globalAlpha=on?1:.25+.6*o;c.fillStyle='#ffe14d';c.beginPath();c.arc(y[0],y[1],on?2.5+3.5*o:1+.8*o,0,7);c.fill()})});
+  cam(s,'#0d0d0d',6,.6);cam(s,cor,3,1,kf);const q=T[kf],p=q.p&&P(kf,q.p);
+  if(p){c.globalAlpha=1;c.fillStyle='#fff';c.beginPath();c.arc(...p,7,0,7);c.fill();c.fillStyle=cor;c.beginPath();c.arc(...p,5,0,7);c.fill();
+   c.font='600 15px "Segoe UI",system-ui';c.textAlign='center';c.lineWidth=4;c.strokeStyle='#0d0d0d';const tx=s.de=='inicio'?'start of the answer':ver1(s.peca);c.strokeText(tx,p[0],p[1]-13);c.fillStyle='#fff';c.fillText(tx,p[0],p[1]-13)}}
+ c.globalAlpha=1;c.font='12px "Segoe UI",system-ui';c.textAlign='center';let ux=-99;const lim=F.w/2+34;
+ CAM.forEach((L,k)=>{const q=GEO[k],on=k==kf;if(!on&&(Math.abs(q.x-F.x)<lim||q.x-ux<34))return;if(!on)ux=q.x;c.fillStyle=on?'#fff':'#8f8b81';c.fillText(on?'layer '+L:L,q.x,H-12)});return mexe}
+function quadro(){requestAnimationFrame(quadro);if(suja&&cv.clientWidth)suja=des()}requestAnimationFrame(quadro);new ResizeObserver(()=>suja=true).observe($('cx'));
+// ---- side column
+function pinta(){suja=true;const s=K[sel],q=s&&TO[sel]&&TO[sel][kf],L=CAM[kf];$('nc').textContent=CAM.length?'layer '+L:'';
+ $('vE').hidden=!PRI();$('vazio').textContent=lista().length&&!outro?'':'Each cloud is the tensor of one layer. Ask something and the path of each word appears over them.';
+ const ks=lista(),as=ks.map(t=>t.i+(t.i==sel?'*':'')).join()+'|'+FR.length+!!info.fim;if(as!=linhaTok){linhaTok=as;const D=$('toks'),fim=D.scrollHeight-D.scrollTop-D.clientHeight<30,f=(rot,xs,cl)=>{const d=document.createElement('div'),b=document.createElement('b');b.textContent=rot;d.append(b,...xs.map(t=>{const e=document.createElement('span');e.textContent=t.de=='inicio'?'▸':t.peca.replace(/\n/g,'↵');if(t.de=='inicio')e.title='start of the answer';if(t.i==null){e.className='nl';e.title=info.fim?'too unlikely a word here: it could not be read':'not read yet';return e}e.className=cl+(t.i==sel?' on':'');e.dataset.i=t.i;return e}));return d};
+  D.replaceChildren(...(ks.length||FR.length?[f('Question',frase(ks),'p'),f('Answer',ks.filter(t=>t.de!='pergunta'),'r')]:[]));if(fim)D.scrollTop=D.scrollHeight}
+ $('pal').textContent=s?(s.de=='inicio'?'start of the answer':ver1(s.peca)):'–';$('pal').toggleAttribute('data-aviso',!!s&&(s.de=='inicio'||ver1(s.peca)!=s.peca.trim()));$('palc').textContent=s?'at layer '+L+(q&&!q.k.length?': this layer could not be read':q&&!NU[kf]?': this tensor is still being drawn':''):'';
+ $('t2').textContent=ROT()?'Experts the model picked for it':'Points it lights up most here';
+ if(q&&q.k.length)$('pts').replaceChildren(...q.k.slice(0,8).map((i,j)=>{const d=document.createElement('div'),a=document.createElement('span'),b=document.createElement('b');d.className='li';a.textContent=ROT()?'no. '+i:'row '+i;b.textContent=String(Math.round(q.f[j]))+'%';d.append(a,b);
+  if(ROT()){const z=document.createElement('button');z.textContent='Open';z.onclick=()=>foco({camada:L,esp:i,tensor:'blk.'+L+'.ffn_down_exps.weight'},'weight_editor');d.append(z)}return d}));else $('pts').textContent='–';
+ $('nota').textContent='Each cloud is the tensor of one layer, seen along the 3 directions in which it varies most and zoomed in (a very far point stays on the edge). Each point is '+(ROT()?'an expert':'a row of the tensor')+'. The yellow points are '+(ROT()?'the ones the model picked':'the ones that respond most')+' for the word. The line goes through the middle of them, layer by layer. Blue: question. Orange: answer.'+(ROT()?'':' The percentage is the share of each point among the lit ones.')+' Drag to turn the clouds.'}
+function poe(k){k=Math.max(0,Math.min(CAM.length-1,k));kf=k;$('cam').value=k;pinta()}
+$('cam').oninput=()=>{para();poe(+$('cam').value)};$('toks').onclick=e=>{if(e.target.dataset.i){sel=+e.target.dataset.i;segue=sel==K.length-1;pinta()}};
+$('f').onchange=()=>{para();peca($('f').value);preparo()};
+$('vE').onclick=()=>foco({tensor:nome()},'weight_editor');
+function para(){clearInterval(timer);timer=null;$('play').textContent='▶'}$('play').onclick=()=>{if(timer)return para();if(!CAM.length)return;$('play').textContent='❚❚';if(kf>=CAM.length-1)poe(0);timer=setInterval(()=>{if(kf>=CAM.length-1)return para();poe(kf+1)},CAM.length>20?260:700)};
+let ar=null;cv.onpointerdown=e=>{ar=[e.clientX,e.clientY,0];cv.setPointerCapture(e.pointerId)};cv.onpointermove=e=>{if(!ar)return;const x=e.clientX-ar[0],y=e.clientY-ar[1];if(!ar[2]&&Math.abs(x)+Math.abs(y)<4)return;ry+=x*.008;rx=Math.max(-1.55,Math.min(1.55,rx+y*.008));ar=[e.clientX,e.clientY,1];suja=true};
+cv.onpointerup=e=>{if(ar&&!ar[2]){const x=e.offsetX;let m=-1;GEO.forEach((q,k)=>{if(Math.abs(q.x-x)<=q.w/2)m=k});if(m>=0&&m!=kf){para();poe(m)}}ar=null};cv.onpointercancel=()=>ar=null;cv.ondblclick=()=>{rx=ry=0;suja=true};
+addEventListener('load',async()=>{let l=[];try{l=await modelos()}catch(e){st(e.message,1)}
+ await puxa();if(!MOD){const g=localStorage.getItem('trace_model');trocar((l.find(x=>x.id==g&&x.pode)||l.find(x=>x.pode)||{}).id);outro=false}setInterval(()=>{if(cv.clientWidth&&document.activeElement!=$('m'))modelos().catch(()=>0)},60000);
+ setInterval(()=>{if(cv.clientWidth&&(!PREP||PREP.prontos<PREP.total&&!PREP.erro))preparo()},1000);setInterval(()=>{if(!cv.clientWidth)return;const v=++puxa.v,falta=roda||lista().some(t=>!TO[t.i]);if(roda||v%8==0)puxa();if(falta?v%2==0:v%20==0)toques()},200)});puxa.v=0;
+</script><script src="bindings.js"></script></body></html>
+

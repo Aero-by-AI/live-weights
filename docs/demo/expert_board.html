@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pt-br"><head><meta name="robots" content="noindex"><script src="demo.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Placa de especialistas - Pesos ao vivo</title>
+<link rel="stylesheet" href="panel.css"><style>
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%;margin:0}body{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.l{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.c{color:var(--m)}.cresce{flex:1;min-width:0}#st{color:var(--m)}#st:empty{display:none}label.c{display:flex;align-items:center;gap:6px;white-space:nowrap}#st.er{color:var(--er)}
+.dois{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px}.quadro{background:var(--campo);border:1px solid var(--bl);min-width:0;min-height:0;position:relative}
+aside{overflow:auto;background:var(--caixa);border:1px solid var(--bl);padding:2px 14px 14px;min-width:0}aside #lado>.c:first-child{margin-top:12px}aside h2{font-size:13px;margin:14px 0 6px;color:#fff}aside h2:first-child{margin-top:10px}
+.li{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:4px 0;border-bottom:1px solid var(--bl)}.li b{text-align:right;overflow-wrap:anywhere}.li button{padding:1px 8px;font-size:12px;flex:none}.li>span{flex:1;min-width:0;overflow-wrap:anywhere}
+#dica{position:fixed;z-index:9;pointer-events:none;background:var(--caixa);border:1px solid var(--b2);padding:5px 9px;max-width:340px;font-size:12.5px;line-height:1.35}#dica div{color:var(--m)}#dica b{color:#fff}
+.vazio{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--m);padding:30px;pointer-events:none}canvas{display:block}.pal{font-family:var(--mono)}
+button.on{background:var(--t);border-color:var(--t);color:var(--fundo)}select{max-width:260px}
+@media(max-width:900px){.dois{grid-template-columns:1fr;flex:none}body{height:auto}.quadro{min-height:420px}}
+#q{flex:1;min-width:220px}#ir{font-weight:600}#frase{max-height:92px;overflow:auto;display:flex;flex-wrap:wrap;gap:1px 0;font:13px/1.55 var(--mono)}
+#frase span,.usa span{cursor:pointer;white-space:pre;padding:0 1px;border-bottom:2px solid transparent}#frase span:hover,.usa span:hover{background:var(--sel)}#frase .per{color:#5db1ff}#frase .falta{color:var(--m2);cursor:default}
+#frase .on{background:var(--realce);color:var(--sobre)}#frase .tem{border-color:#ff9d4d}#frase .ini{color:var(--m)}
+#cv{width:100%;height:100%;cursor:crosshair}#esc{display:flex;align-items:center;gap:7px;color:var(--m);font-size:12px}#esc i{width:80px;height:9px}#lf{font-size:12px}#lf i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px;background:#4686be}
+.usa{font:12.5px/1.7 var(--mono)}.usa b{font-weight:400;color:#ff9d4d}.lado2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;font:12.5px/1.6 var(--mono)}.lado2 div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bt{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.bt button{padding:3px 9px}
+</style></head><body>
+<div class="l"><input id="q" placeholder="Faça uma pergunta e veja quais especialistas acendem em cada palavra" maxlength="2000"><button id="ir">Perguntar</button></div>
+<div class="l"><button id="pl" title="Passa a resposta palavra por palavra">▶ Passar</button><button id="mP" class="on">Uma palavra</button><button id="mR">Resposta inteira</button><label class="c">Fundo <select id="fu"><option value="">nada</option></select></label><span id="lf" class="c" hidden><i></i>foge da própria camada</span><span class="cresce"></span><span id="esc"><span id="e0"></span><i id="ec"></i><span id="e1"></span></span></div>
+<div id="frase" data-nt></div><div id="st" role="status"></div>
+<div class="dois"><div class="quadro" id="cx"><canvas id="cv"></canvas><div class="vazio" id="vz">Nenhuma pergunta lida ainda. Cada linha será uma camada e cada coluna um especialista. Os que a palavra usou acendem.</div></div>
+<aside><div id="lado"></div></aside></div>
+<script>
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},num=(x,c=1)=>(+x).toLocaleString('pt-BR',{maximumFractionDigits:c});
+async function api(r,c){const x=await fetch('/api/'+r,c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{}),j=await x.json();if(!x.ok)throw new Error(j.erro||'erro');return j}
+function tela(cv){const r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight,g=cv.getContext('2d');if(cv.width!=Math.round(W*r)||cv.height!=Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);return[g,W,H]}
+const fonte=(n,mono)=>n+'px '+(mono?'"Cascadia Mono",Consolas,monospace':'Bahnschrift,"Segoe UI",sans-serif');
+// the model's word in readable form: space and line break become a sign
+const ver=s=>s==null?'':/^<\|?(im_end|endoftext|eot_id|end|end_of_turn|\/s)\|?>$/.test(s)?'(fim)':s.trim()||(s.includes('\n')?'↵':'␣');
+const dica=(e,...ls)=>{let d=$('dica');if(!d){d=el('div');d.id='dica';d.setAttribute('data-nt','');document.body.append(d)}if(!e){d.hidden=true;return}d.replaceChildren(...ls.filter(x=>x).map((x,i)=>el(i?'div':'b','',window.Idioma?Idioma.tr(x):x)));d.hidden=false;
+ d.style.left=Math.max(4,Math.min(e.clientX+14,innerWidth-d.offsetWidth-8))+'px';d.style.top=Math.max(4,e.clientY+16+d.offsetHeight>innerHeight?e.clientY-d.offsetHeight-10:e.clientY+16)+'px'};
+// a single color, from dark to light; and two colors with gray in the middle for differences
+const mis=(a,b,t)=>a.map((x,i)=>Math.round(x+(b[i]-x)*t)),rgb=c=>'rgb('+c+')',P0=[24,26,29],P1=[52,120,184],P2=[190,224,255];
+const seq=t=>{t=Math.max(0,Math.min(1,t));return t<.5?mis(P0,P1,t*2):mis(P1,P2,t*2-1)},dif=t=>{t=Math.max(-1,Math.min(1,t));return mis([42,42,42],t<0?[77,163,255]:[255,123,123],Math.abs(t))};
+const foco=(p,ir)=>window.Foco&&(ir?Foco.ir(ir,p):Foco.mudar(p));
+// the last question of the Activation trace, read from the server: words (with path, rotation and experts) and what each layer would say
+const R={corrida:-1,n:0,K:[],LE:{},LU:{},FR:[],NC:0,pergunta:'',modelo:'',rodando:false,erro:'',fim:null};
+function rLimpa(){Object.assign(R,{n:0,K:[],LE:{},LU:{},FR:[],fim:null})}
+async function rPuxa(){const j=await api('trace_estado?corrida='+R.corrida+'&n='+R.n),nova=j.corrida!=R.corrida;if(nova){R.corrida=j.corrida;rLimpa()}
+ R.n=j.n;R.pergunta=j.pergunta;R.modelo=j.modelo;const era=R.rodando;R.rodando=j.rodando;R.erro=j.erro;
+ for(const e of j.ev){if(e.ev=='pronto')R.NC=e.camadas;else if(e.ev=='tok')R.K[e.i]=e;else if(e.ev=='lente')R.LE[e.i]=e;else if(e.ev=='lugar')R.LU[e.i]=e.k;else if(e.ev=='frase')R.FR=e.pecas;else if(e.ev=='fim')R.fim=e}
+ return nova||j.ev.length>0||era!=j.rodando}
+// columns in sentence order; a question word that was not read goes in without a reading
+function rPalavras(){const ks=R.K.filter(t=>t&&t.de!='moldura'),p=ks.filter(t=>t.de=='pergunta');
+ return[...(R.FR.length?R.FR.map((x,k)=>p.find(t=>R.LU[t.i]===k)||{peca:x,de:'pergunta',falta:1}).filter(t=>t.peca):p),...ks.filter(t=>t.de!='pergunta')]}
+const rNome=t=>t.de=='inicio'?'▸':ver(t.peca),rAntes=(ks,k)=>{for(let i=k-1;i>=0;i--)if(!ks[i].falta)return ks[i];return null};
+const rTroca=(a,b,c)=>{if(!a||!b||!a.esp||!b.esp||!a.esp[c].length||!b.esp[c].length)return null;const s=new Set(a.esp[c].map(x=>x[0]));return 1-b.esp[c].filter(x=>s.has(x[0])).length/Math.max(a.esp[c].length,b.esp[c].length)};
+const rSit=()=>R.erro||(R.rodando?(rPalavras().length?'Respondendo…':'Lendo a pergunta…'):'');
+async function rPergunta(t){t=t.trim();if(!t)return $('q').focus();try{await api(R.rodando?'trace_parar':'trace_perguntar',R.rodando?{}:{texto:t,modelo:'principal',max:120});foco({pergunta:t})}catch(e){$('st').className='er';$('st').textContent=e.message}}
+const X0=34,YT=20,XR=74,O0=[70,42,20],O1=[255,157,77],O2=[255,226,196],ora=t=>{t=Math.max(0,Math.min(1,t));return t<.55?mis(O0,O1,t/.55):mis(O1,O2,(t-.55)/.45)};
+let W=[],pal=null,sel=null,todo=false,suja=true,E=256,U=null,toca=0,esq=null,FU=null,FZ=null,vez=0;
+// usage in the answer: per layer, Map expert -> [word index, weight]
+function conta(){U=null;const ks=W.filter(t=>!t.falta&&t.esp&&t.de!='pergunta'),x=ks.length?ks:W.filter(t=>!t.falta&&t.esp);if(!x.length)return;
+ const C=x[0].esp.map(()=>new Map());let m=0;for(const t of x)t.esp.forEach((es,c)=>{for(const[e,w]of es){m=Math.max(m,e);const g=C[c];g.has(e)?g.get(e).push([t.i,w]):g.set(e,[[t.i,w]])}});
+ for(const t of W)if(t.esp)for(const es of t.esp)for(const[e]of es)m=Math.max(m,e);U={C,n:x.length,so:!ks.length};E=FZ&&FZ.esp>m?FZ.esp:2**Math.ceil(Math.log2(m+1))}
+const tok=()=>pal==null?null:W.find(t=>t.i===pal)||null;
+function medida(){const cv=$('cv'),w=(cv.clientWidth-X0-XR)/E,h=(cv.clientHeight-YT-8)/(R.NC||40);return[w,h]}
+function desenha(){const n=W.length;$('vz').hidden=n>0;$('cv').hidden=!n;if(!n||!R.NC||!$('cx').clientWidth)return;const[g,LW,LH]=tela($('cv')),[w,h]=medida(),qx=(e,c,cor,min=2.6)=>{g.fillStyle=cor;const l=Math.max(min,w-.4);g.fillRect(X0+(e+.5)*w-l/2,YT+c*h+1,l,Math.max(2,h-2))};
+ g.fillStyle='#141414';for(let c=0;c<R.NC;c++)g.fillRect(X0,YT+c*h+1,E*w,Math.max(2,h-2));
+ if(FZ&&$('fu').value)FZ.camadas.forEach((c,k)=>{if(c>=R.NC)return;for(let e=0;e<Math.min(E,FZ.esp);e++){const z=FZ.Z[k*FZ.esp+e]/127;if(Math.abs(z)>.25)qx(e,c,rgb(mis([20,20,20],[70,134,190],Math.abs(z)*.8)),1)}});
+ if(todo&&U)U.C.forEach((m,c)=>{for(const[e,u]of[...m].sort((a,b)=>a[1].length-b[1].length))qx(e,c,rgb(ora(u.length/U.n)))});
+ else{const k=W.findIndex(t=>t.i===pal);if(toca)for(let d=4;d>0;d--){const t=W[k-d];if(t&&t.esp)t.esp.forEach((es,c)=>{for(const[e]of es)qx(e,c,rgb(mis([20,20,20],[120,116,106],1-d/5)))})}
+  const t=W[k];if(t&&t.esp)t.esp.forEach((es,c)=>{for(const[e,p]of[...es].reverse())qx(e,c,rgb(ora(p/.35)))})}
+ if(sel){const[c,e]=sel;g.strokeStyle='#e6e3dc';g.lineWidth=1.5;g.strokeRect(X0+(e+.5)*w-Math.max(5,w)/2-1,YT+c*h-.5,Math.max(5,w)+2,h+1);g.fillStyle='rgba(230,227,220,.09)';g.fillRect(X0,YT+c*h,E*w,h)}
+ g.fillStyle='#8f8b81';g.font=fonte(11);g.textBaseline='middle';g.textAlign='right';for(let c=0;c<R.NC;c+=h<11?5:h<15?2:1)g.fillText(c,X0-6,YT+(c+.5)*h);g.textAlign='center';for(let e=0;e<E;e+=E/8)g.fillText(e,X0+(e+.5)*w,9);
+ if(U){g.textAlign='left';g.fillText('diferentes',LW-XR+8,9);const mx=Math.max(...U.C.map(m=>m.size),1);U.C.forEach((m,c)=>{g.fillStyle=sel&&sel[0]==c?'#e6e3dc':'#6a665e';g.fillRect(LW-XR+8,YT+c*h+1,(XR-36)*m.size/mx,Math.max(2,h-3));if(h>=11){g.fillStyle='#8f8b81';g.fillText(m.size,LW-XR+12+(XR-36)*m.size/mx,YT+(c+.5)*h)}})}}
+// the cell under the cursor; near a lit one, the lit one counts
+function acha(ev){const r=$('cv').getBoundingClientRect(),[w,h]=medida(),x=ev.clientX-r.left-X0,c=Math.floor((ev.clientY-r.top-YT)/h),e=Math.floor(x/w);if(c<0||c>=R.NC||e<0||e>=E)return null;
+ const t=tok(),L=todo&&U?[...U.C[c].keys()]:t&&t.esp?t.esp[c].map(y=>y[0]):[],p=L.map(y=>[Math.abs((y+.5)*w-x),y]).sort((a,b)=>a[0]-b[0])[0];return[c,p&&p[0]<5?p[1]:e]}
+const usos=(c,e)=>U&&U.C[c].get(e)||[],pesoAgora=(c,e)=>{const t=tok(),x=t&&t.esp&&t.esp[c].find(y=>y[0]==e);return x?x[1]:null};
+$('cv').onmousemove=ev=>{const p=acha(ev);if(!p)return dica();const[c,e]=p,u=usos(c,e).length,w=pesoAgora(c,e);dica(ev,'Camada '+c+' · especialista '+e,!todo&&w!=null&&'peso nesta palavra: '+num(w*100,0)+'%',U&&'usado em '+u+' de '+U.n+' palavras',fz(c,e))};
+$('cv').onmouseleave=()=>dica();$('cv').onclick=ev=>{const p=acha(ev);if(p){sel=p;suja=true;lado();foco({camada:p[0],esp:p[1]})}};
+const fz=(c,e)=>{if(!FZ||!$('fu').value)return'';const k=FZ.camadas.indexOf(c);if(k<0||e>=FZ.esp)return'';const z=FZ.Z[k*FZ.esp+e]/127*FZ.corte;return $('fu').selectedOptions[0].text+': '+(z>0?'+':'−')+num(Math.abs(z),1)+' da camada'};
+function frase(){const s=sel?new Set(usos(...sel).map(x=>x[0])):new Set();$('frase').replaceChildren(...W.map(t=>{const x=el('span',(t.falta?'falta':t.de=='pergunta'?'per':t.de=='inicio'?'ini':'')+(t.i!=null&&t.i===pal&&!todo?' on':'')+(s.has(t.i)?' tem':''),t.de=='inicio'?' ▸ ':t.peca.replace(/\n/g,'↵'));if(!t.falta)x.onclick=()=>{para();poe(t.i)};return x}));const o=$('frase').querySelector('.on');if(o)o.scrollIntoView({block:'nearest'})}
+function poe(i,quieto){pal=i;todo=false;botoes();frase();lado();suja=true;if(!quieto)foco({palavra:i})}
+function botoes(){$('mP').className=todo?'':'on';$('mR').className=todo?'on':'';$('pl').textContent=toca?'❚❚ Parar':'▶ Passar';$('e0').textContent=todo?'poucas palavras':'pouco peso';$('e1').textContent=todo?'todas':'muito';$('ec').style.background='linear-gradient(90deg,'+rgb(O0)+','+rgb(O1)+' 55%,'+rgb(O2)+')'}
+$('mP').onclick=()=>{todo=false;if(pal==null&&W.length)pal=W[W.length-1].i;botoes();frase();lado();suja=true};$('mR').onclick=()=>{para();todo=true;botoes();frase();lado();suja=true};
+function para(){if(toca){clearInterval(toca);toca=0;botoes();suja=true}}
+$('pl').onclick=()=>{if(toca)return para();const L=W.filter(t=>!t.falta);if(!L.length)return;let k=L.findIndex(t=>t.i===pal);if(k<0||k==L.length-1)k=-1;toca=setInterval(()=>{if(!$('cx').clientWidth)return;if(++k>=L.length)return para();poe(L[k].i,1)},420);todo=false;botoes()};
+const linha=(a,b,f,rot)=>{const d=el('div','li'),s=el('span','',a);d.append(s,el('b','',b));if(f){const x=el('button','',rot||'Ver');x.onclick=f;d.append(x)}return d};
+function escolhe(c,e){sel=[c,e];suja=true;frase();lado();foco({camada:c,esp:e})}
+function lado(){const o=[],t=tok();if(!W.length)o.push(el('div','c','Clique num especialista aceso para ver em que outras palavras ele trabalhou e que palavras ele mexe.'));else if(sel){const[c,e]=sel,u=usos(c,e),w=pesoAgora(c,e);o.push(el('h2','','Camada '+c+' · especialista '+e));const b=el('div','bt');for(const[r,a]of[['Ver os pesos','weight_editor'],['Scanner MoE','moe_scanner'],['Trilhas da camada','layer_tracks']]){const x=el('button','',r);x.onclick=()=>foco({camada:c,esp:e},a);b.append(x)}const f=el('button','','×');f.title='Voltar para a palavra';f.onclick=()=>{sel=null;suja=true;frase();lado()};b.append(f);o.push(b);
+  if(!todo&&t)o.push(linha('Peso nesta palavra',w==null?'não foi usado':num(w*100,0)+'%'));if(U)o.push(linha('Usado em',u.length+' de '+U.n+' palavras'));
+  if(u.length){const d=el('div','usa');d.setAttribute('data-nt','');for(const[i,p]of u.slice(0,60)){const x=W.find(y=>y.i===i),s=el('span','',x?rNome(x)+' ':'');s.title=num(p*100,0)+'%';s.onclick=()=>{para();poe(i)};d.append(s)}o.push(el('h2','','Acendeu depois de ler'),d)}
+  const fi=el('div');fi.id='ficha';o.push(fi);ficha(c,e)}
+ else if(todo&&U){const x=U.C.flatMap((m,c)=>[...m].map(([e,u])=>[c,e,u.length])).sort((a,b)=>b[2]-a[2]).slice(0,14);o.push(el('h2','','Mais usados na resposta'),...x.map(([c,e,n])=>linha('Camada '+c+' · nº '+e,num(n/U.n*100,0)+'%',()=>escolhe(c,e))))}
+ else if(t){const h=el('h2','','Depois de ler “'+rNome(t)+'”');o.push(h);if(!t.esp||!t.esp.some(x=>x.length))o.push(el('div','c','Esta palavra não tem os especialistas gravados.'));
+  else{const so=t.esp.flatMap((es,c)=>es.map(([e,p])=>[c,e,p,usos(c,e).length]));const ra=so.filter(x=>x[3]<=1&&x[2]>.05).sort((a,b)=>b[2]-a[2]).slice(0,8),fo=[...so].sort((a,b)=>b[2]-a[2]).slice(0,8);
+   if(U&&!U.so&&t.de!='pergunta'){o.push(el('h2','','Só nesta palavra'),el('div','c','Não acenderam em nenhuma outra palavra da resposta.'));o.push(...(ra.length?ra.map(([c,e,p])=>linha('Camada '+c+' · nº '+e,num(p*100,0)+'%',()=>escolhe(c,e))):[el('div','c','Nenhum com mais de 5% de peso.')]))}
+   o.push(el('h2','','Mais peso nesta palavra'),...fo.map(([c,e,p])=>linha('Camada '+c+' · nº '+e,num(p*100,0)+'%',()=>escolhe(c,e))))}}
+ $('lado').replaceChildren(...o)}
+// what the MoE scanner found about this expert in the model file
+async function ficha(c,e){const v=++vez;if(!esq)return;let f;try{f=await api('moe_scanner_ficha',{pasta:esq.pasta,camada:c,esp:e})}catch(x){return}const d=$('ficha');if(v!=vez||!d)return;const o=[];
+ const di=f.direcoes.filter(x=>x.acima_do_acaso!==false)[0];if(di){const g=el('div','lado2');g.setAttribute('data-nt','');for(let k=0;k<8;k++)for(const l of di.lados)g.append(el('div','',l[k]?ver(l[k].t):''));o.push(el('h2','','Palavras que ele mexe'),el('div','c','Quando um lado sobe na resposta, o outro desce.'),g)}
+ const fo=f.medidas.filter(x=>x.fora);if(fo.length)o.push(el('h2','','Fora do padrão da camada'),...fo.slice(0,4).map(x=>linha(x.nome,(x.z>0?'+':'−')+num(Math.abs(x.z),1))));
+ for(const p of f.parecidos)if(p.cos>.5)o.push(linha(p.tipo=='chamado'?'Chamado junto com':'Escreve parecido com','nº '+p.esp,()=>escolhe(c,p.esp)));d.replaceChildren(...o)}
+async function escaneado(){try{const[a,b]=await Promise.all([api('estado'),api('moe_scanner_estado')]);a.arquivo=String(a.modelo||'').replace(/(-\d{5}-of-\d{5})?\.gguf$/,'');esq=b.modelos.find(m=>m.pasta&&(m.nome==a.arquivo||m.nome.startsWith(a.arquivo+' ('))&&m.camadas.length==R.NC)||null}catch(e){esq=null}
+ const s=$('fu'),v=s.value;s.disabled=!esq;s.title=esq?'O que o Scanner MoE mediu de cada especialista':'O modelo desta pergunta ainda não passou pelo Scanner MoE';if(!esq){s.replaceChildren(new Option('nada',''));FZ=null;return}
+ if(s.options.length<2)try{const m=await api('moe_scanner_mapa',{pasta:esq.pasta});s.replaceChildren(new Option('nada',''),...m.medidas.map(x=>new Option(x.nome,x.id)));s.value=v}catch(e){}}
+$('fu').onchange=async()=>{const m=$('fu').value;$('lf').hidden=!m;if(!m){suja=true;return}try{const j=await api('moe_scanner_mapa',{pasta:esq.pasta,medida:m});FZ={...j,Z:Int8Array.from(atob(j.z),c=>c.charCodeAt(0)<<24>>24)};conta()}catch(e){$('st').className='er';$('st').textContent=e.message}suja=true};
+$('ir').onclick=()=>rPergunta($('q').value);$('q').onkeydown=e=>{if(e.key=='Enter')$('ir').onclick()};
+addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||!W.length)return;const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();para();const L=W.filter(t=>!t.falta),k=L.findIndex(t=>t.i===pal);poe(L[Math.max(0,Math.min(L.length-1,k+d))].i)}else if(e.key==' '){e.preventDefault();$('pl').onclick()}});
+let ocupa=false,ant=-1,nc=0;async function puxa(){if(ocupa||!$('cx').clientWidth)return;ocupa=true;try{if(await rPuxa()){W=rPalavras();conta();if(ant!=R.corrida){ant=R.corrida;pal=null;para();if(R.pergunta&&document.activeElement!=$('q'))$('q').value=R.pergunta;const f=window.Foco&&Foco.atual||{};if(W.some(t=>t.i===f.palavra))pal=f.palavra;if(f.camada!=null&&f.esp!=null&&f.camada<R.NC&&f.esp<E)sel=[f.camada,f.esp];else sel=null}
+   if(nc!=R.NC){nc=R.NC;await escaneado()}$('ir').textContent=R.rodando?'Parar':'Perguntar';$('st').className=R.erro?'er':'';$('st').textContent=rSit()||(R.fim&&!W.some(t=>t.esp&&t.esp.some(x=>x.length))?'Este modelo não tem especialistas gravados nesta pergunta.':'');
+   if((pal==null||R.rodando)&&W.length&&!toca){const L=W.filter(t=>!t.falta);if(L.length&&(pal==null||R.rodando))pal=L[L.length-1].i}botoes();frase();lado();suja=true}}catch(e){$('st').className='er';$('st').textContent=e.message}ocupa=false}
+(function quadro(){requestAnimationFrame(quadro);if(suja&&$('cx').clientWidth){suja=false;desenha()}})();new ResizeObserver(()=>{suja=true}).observe($('cx'));botoes();
+let gira=0;addEventListener('load',()=>{if(window.Foco)Foco.ouvir((f,m,rodar)=>{if(m.includes('pergunta')&&f.pergunta&&document.activeElement!=$('q'))$('q').value=f.pergunta;if(rodar&&f.pergunta&&!R.rodando)return rPergunta(f.pergunta);if(!W.length)return;
+  if(m.includes('palavra')&&W.some(t=>t.i===f.palavra)){para();poe(f.palavra,1)}if((m.includes('esp')||m.includes('camada'))&&f.camada!=null&&f.esp!=null&&f.camada<R.NC&&f.esp<E){sel=[f.camada,f.esp];suja=true;frase();lado()}});lado();puxa();setInterval(()=>{if(R.rodando||++gira%6==0)puxa()},250)});
+</script><script src="bindings.js"></script></body></html>
+

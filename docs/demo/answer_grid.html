@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="pt-br"><head><meta name="robots" content="noindex"><script src="demo.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Grade da resposta - Pesos ao vivo</title>
+<link rel="stylesheet" href="panel.css"><style>
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%;margin:0}body{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.l{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.c{color:var(--m)}.cresce{flex:1;min-width:0}#st{color:var(--m)}#st:empty{display:none}label.c{display:flex;align-items:center;gap:6px;white-space:nowrap}#st.er{color:var(--er)}
+.dois{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px}.quadro{background:var(--campo);border:1px solid var(--bl);min-width:0;min-height:0;position:relative}
+aside{overflow:auto;background:var(--caixa);border:1px solid var(--bl);padding:2px 14px 14px;min-width:0}aside #lado>.c:first-child{margin-top:12px}aside h2{font-size:13px;margin:14px 0 6px;color:#fff}aside h2:first-child{margin-top:10px}
+.li{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:4px 0;border-bottom:1px solid var(--bl)}.li b{text-align:right;overflow-wrap:anywhere}.li button{padding:1px 8px;font-size:12px;flex:none}.li>span{flex:1;min-width:0;overflow-wrap:anywhere}
+#dica{position:fixed;z-index:9;pointer-events:none;background:var(--caixa);border:1px solid var(--b2);padding:5px 9px;max-width:340px;font-size:12.5px;line-height:1.35}#dica div{color:var(--m)}#dica b{color:#fff}
+.vazio{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--m);padding:30px;pointer-events:none}canvas{display:block}.pal{font-family:var(--mono)}
+button.on{background:var(--t);border-color:var(--t);color:var(--fundo)}select{max-width:260px}
+@media(max-width:900px){.dois{grid-template-columns:1fr;flex:none}body{height:auto}.quadro{min-height:420px}}
+#q{flex:1;min-width:220px}#ir{font-weight:600}#cx{overflow:auto}#cv{position:sticky;left:0;top:0;cursor:crosshair}#esc{display:flex;align-items:center;gap:7px;color:var(--m);font-size:12px}#esc i{width:110px;height:9px}
+#zo{width:110px}#pf{display:grid;grid-template-columns:22px minmax(0,1fr) 44px;gap:0 8px;font-size:12px;line-height:17px;cursor:pointer}#pf .b{position:relative;overflow:hidden;white-space:nowrap}#pf .b i{position:absolute;inset:2px auto 2px 0;background:#27486a}#pf .b span{position:relative;padding-left:5px}#pf>*{color:var(--m)}#pf .b span,#pf .v{color:var(--t)}#pf .on{color:var(--realce)!important}#pf .on span{color:var(--realce)!important}#pf .v{text-align:right}
+#pal{font-size:19px;font-weight:600;color:#fff;overflow-wrap:anywhere}
+</style></head><body>
+<div class="l"><input id="q" placeholder="Faça uma pergunta e veja cada palavra da resposta se formar, camada por camada" maxlength="2000"><button id="ir">Perguntar</button></div>
+<div class="l"><label class="c">Cor <select id="modo"><option value="fim">chance da palavra que sai</option><option value="certeza">certeza da camada</option><option value="giro">quanto o caminho vira</option><option value="troca">especialistas trocados</option></select></label>
+<label class="c">Largura <input type="range" id="zo" min="9" max="96" value="46"></label><button id="gA">Guardar para comparar</button><button id="cA" hidden>Comparar com a guardada</button><button id="xA" hidden title="Apagar a resposta guardada">×</button><span class="cresce"></span><span id="esc"><span id="e0"></span><i id="ec"></i><span id="e1"></span></span></div>
+<div id="st" role="status"></div>
+<div class="dois"><div class="quadro" id="cx"><canvas id="cv"></canvas><div id="tam"></div><div class="vazio" id="vz">Nenhuma pergunta lida ainda. Cada coluna será uma palavra e cada linha uma camada, da entrada (em cima) à saída (embaixo).</div></div>
+<aside><div id="lado"><div class="c" style="margin-top:12px">Clique numa célula para ver o que a camada diria ali.</div></div></aside></div>
+<script>
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},num=(x,c=1)=>(+x).toLocaleString('pt-BR',{maximumFractionDigits:c});
+async function api(r,c){const x=await fetch('/api/'+r,c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{}),j=await x.json();if(!x.ok)throw new Error(j.erro||'erro');return j}
+function tela(cv){const r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight,g=cv.getContext('2d');if(cv.width!=Math.round(W*r)||cv.height!=Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);return[g,W,H]}
+const fonte=(n,mono)=>n+'px '+(mono?'"Cascadia Mono",Consolas,monospace':'Bahnschrift,"Segoe UI",sans-serif');
+// the model's word in readable form: space and line break become a sign
+const ver=s=>s==null?'':/^<\|?(im_end|endoftext|eot_id|end|end_of_turn|\/s)\|?>$/.test(s)?'(fim)':s.trim()||(s.includes('\n')?'↵':'␣');
+const dica=(e,...ls)=>{let d=$('dica');if(!d){d=el('div');d.id='dica';d.setAttribute('data-nt','');document.body.append(d)}if(!e){d.hidden=true;return}d.replaceChildren(...ls.filter(x=>x).map((x,i)=>el(i?'div':'b','',window.Idioma?Idioma.tr(x):x)));d.hidden=false;
+ d.style.left=Math.max(4,Math.min(e.clientX+14,innerWidth-d.offsetWidth-8))+'px';d.style.top=Math.max(4,e.clientY+16+d.offsetHeight>innerHeight?e.clientY-d.offsetHeight-10:e.clientY+16)+'px'};
+// a single color, from dark to light; and two colors with gray in the middle for differences
+const mis=(a,b,t)=>a.map((x,i)=>Math.round(x+(b[i]-x)*t)),rgb=c=>'rgb('+c+')',P0=[24,26,29],P1=[52,120,184],P2=[190,224,255];
+const seq=t=>{t=Math.max(0,Math.min(1,t));return t<.5?mis(P0,P1,t*2):mis(P1,P2,t*2-1)},dif=t=>{t=Math.max(-1,Math.min(1,t));return mis([42,42,42],t<0?[77,163,255]:[255,123,123],Math.abs(t))};
+const foco=(p,ir)=>window.Foco&&(ir?Foco.ir(ir,p):Foco.mudar(p));
+// the last question of the Activation trace, read from the server: words (with path, rotation and experts) and what each layer would say
+const R={corrida:-1,n:0,K:[],LE:{},LU:{},FR:[],NC:0,pergunta:'',modelo:'',rodando:false,erro:'',fim:null};
+function rLimpa(){Object.assign(R,{n:0,K:[],LE:{},LU:{},FR:[],fim:null})}
+async function rPuxa(){const j=await api('trace_estado?corrida='+R.corrida+'&n='+R.n),nova=j.corrida!=R.corrida;if(nova){R.corrida=j.corrida;rLimpa()}
+ R.n=j.n;R.pergunta=j.pergunta;R.modelo=j.modelo;const era=R.rodando;R.rodando=j.rodando;R.erro=j.erro;
+ for(const e of j.ev){if(e.ev=='pronto')R.NC=e.camadas;else if(e.ev=='tok')R.K[e.i]=e;else if(e.ev=='lente')R.LE[e.i]=e;else if(e.ev=='lugar')R.LU[e.i]=e.k;else if(e.ev=='frase')R.FR=e.pecas;else if(e.ev=='fim')R.fim=e}
+ return nova||j.ev.length>0||era!=j.rodando}
+// columns in sentence order; a question word that was not read goes in without a reading
+function rPalavras(){const ks=R.K.filter(t=>t&&t.de!='moldura'),p=ks.filter(t=>t.de=='pergunta');
+ return[...(R.FR.length?R.FR.map((x,k)=>p.find(t=>R.LU[t.i]===k)||{peca:x,de:'pergunta',falta:1}).filter(t=>t.peca):p),...ks.filter(t=>t.de!='pergunta')]}
+const rNome=t=>t.de=='inicio'?'▸':ver(t.peca),rAntes=(ks,k)=>{for(let i=k-1;i>=0;i--)if(!ks[i].falta)return ks[i];return null};
+const rTroca=(a,b,c)=>{if(!a||!b||!a.esp||!b.esp||!a.esp[c].length||!b.esp[c].length)return null;const s=new Set(a.esp[c].map(x=>x[0]));return 1-b.esp[c].filter(x=>s.has(x[0])).length/Math.max(a.esp[c].length,b.esp[c].length)};
+const rSit=()=>R.erro||(R.rodando?(rPalavras().length?'Respondendo…':'Lendo a pergunta…'):'');
+async function rPergunta(t){t=t.trim();if(!t)return $('q').focus();try{await api(R.rodando?'trace_parar':'trace_perguntar',R.rodando?{}:{texto:t,modelo:'principal',max:120});foco({pergunta:t})}catch(e){$('st').className='er';$('st').textContent=e.message}}
+const X0=34,YB=22,MODOS={fim:['0%','100%'],certeza:['0%','100%'],giro:['0°','90°'],troca:['nenhum','todos']};
+let YT=64,W=[],sel=null,sob=null,modo=localStorage.getItem('grade_modo')||'fim',cw=+localStorage.getItem('grade_larg')||46,A=null,cmp=false,segue=true,suja=true,sep=0;
+$('modo').value=modo;if(!$('modo').value)$('modo').value=modo='fim';$('zo').value=cw;
+// value from 0 to 1 of a cell
+function val(w,le,k,c,m=modo){const t=w[k];if(!t||t.falta)return null;const l=le[t.i];if(m=='giro')return Math.min(1,t.giro[c]/90);if(m=='troca')return rTroca(rAntes(w,k),t,c);return l?(m=='fim'?l.fim[c]:l.pal[c][1]):null}
+// the stored one is only compared while the words read up to that point are the same
+function junta(){sep=0;if(A)while(sep<W.length&&sep<A.W.length&&W[sep].peca===A.W[sep].peca&&W[sep].de===A.W[sep].de)sep++}
+// in the last shared column the output word is already different: the chance of one does not compare with the chance of the other
+const outra=k=>modo=='fim'&&k==sep-1&&sep<W.length&&sep<A.W.length;
+const cor=(k,c)=>{const v=val(W,R.LE,k,c);if(!cmp)return v==null?null:seq(v);if(k>=sep||outra(k))return null;const a=val(A.W,A.LE,k,c);return v==null||a==null?null:dif((v-a)*1.5)};
+const firma=(l,n)=>{let k=n-1;while(k>0&&l.pal[k-1][0]===l.pal[n-1][0])k--;return k};
+const ajusta=()=>{YT=cw>=40?26:64};ajusta();
+const rh=()=>Math.max(13,($('cx').clientHeight-YT-YB-14)/(R.NC||40));
+function desenha(){const cx=$('cx'),cv=$('cv'),n=W.length,NC=R.NC;$('vz').hidden=n>0;cv.hidden=!n;if(!n||!NC||!cx.clientWidth)return;
+ const h=rh();$('tam').style.cssText='width:'+(X0+n*cw+10)+'px;height:'+Math.max(0,YT+NC*h+YB-cx.clientHeight)+'px';cv.style.width=cx.clientWidth+'px';cv.style.height=cx.clientHeight+'px';
+ const[g,LW,LH]=tela(cv),sx=cx.scrollLeft,sy=cx.scrollTop,k0=Math.max(0,Math.floor(sx/cw)),k1=Math.min(n,Math.ceil((sx+LW-X0)/cw)),txt=cw>=40,XX=k=>X0+k*cw-sx,YY=c=>YT+c*h-sy;
+ g.save();g.beginPath();g.rect(X0,YT,LW-X0,LH-YT-YB);g.clip();g.textBaseline='middle';g.font=fonte(Math.min(12,h-2.5),1);
+ for(let k=k0;k<k1;k++){const l=R.LE[W[k].i];for(let c=0;c<NC;c++){const y=YY(c);if(y+h<YT||y>LH)continue;const r=cor(k,c);g.fillStyle=r?rgb(r):'#141414';g.fillRect(XX(k)+.5,y+.5,cw-1,h-1);
+  if(txt&&l&&!W[k].falta){const s=ver(l.pal[c][0]);g.fillStyle=r&&r[0]*.3+r[1]*.6+r[2]*.1>125?'#0d0d0d':'#cfccc4';g.save();g.beginPath();g.rect(XX(k)+2,y,cw-4,h);g.clip();g.fillText(s,XX(k)+4,y+h/2+.5);g.restore()}}}
+ g.strokeStyle='#fff';g.lineWidth=2;for(let k=k0;k<k1;k++){const l=R.LE[W[k].i];if(!l||W[k].falta)continue;const y=YY(firma(l,NC));g.beginPath();g.moveTo(XX(k)+1,y);g.lineTo(XX(k)+cw-1,y);g.stroke()}
+ const ini=W.findIndex(t=>t.de!='pergunta');if(ini>0){g.fillStyle='#e6e3dc';g.fillRect(XX(ini)-1,YT,1.5,LH)}
+ if(cmp&&sep<n){g.fillStyle='#f2a43a';g.fillRect(XX(sep)-1,YT,2,LH)}
+ if(sel&&W[sel[0]]){g.strokeStyle='#f2a43a';g.lineWidth=2;g.strokeRect(XX(sel[0])+1,YY(sel[1])+1,cw-2,h-2)}g.restore();
+ g.textBaseline='middle';g.fillStyle='#0d0d0d';g.fillRect(0,LH-YB,LW,YB);g.save();g.beginPath();g.rect(X0,0,LW-X0,LH);g.clip();
+ for(let k=k0;k<k1;k++){const t=W[k],on=sel&&sel[0]==k,s=rNome(t);g.fillStyle=on?'#f2a43a':t.falta?'#6a665e':t.de=='pergunta'?'#5db1ff':'#ffb27a';g.font=fonte(12,1);g.save();
+  if(txt){g.beginPath();g.rect(XX(k),0,cw-2,YT);g.clip();g.fillText(s,XX(k)+4,YT-12)}else if(cw>=9){g.translate(XX(k)+cw/2+2,YT-6);g.rotate(-1.1);g.fillText(s.slice(0,9),0,0)}g.restore();
+  const l=R.LE[t.i];if(txt&&l&&!t.falta){g.save();g.beginPath();g.rect(XX(k),LH-YB,cw-2,YB);g.clip();g.fillStyle='#e6e3dc';g.font=fonte(12,1);g.fillText(ver(l.pal[NC-1][0]),XX(k)+4,LH-YB/2);g.restore()}}
+ g.restore();g.fillStyle='#8f8b81';g.font=fonte(11);g.textAlign='right';g.save();g.beginPath();g.rect(0,YT,X0,LH-YT-YB);g.clip();for(let c=0;c<NC;c+=h<11?5:h<16?2:1)g.fillText(c,X0-6,YY(c)+h/2);g.restore();g.textAlign='left';
+ if(txt){g.fillStyle='#8f8b81';g.fillText('lida',4,YT-12);g.fillText('sai',4,LH-YB/2)}}
+const celula=e=>{const r=$('cv').getBoundingClientRect(),x=e.clientX-r.left-X0+$('cx').scrollLeft,y=e.clientY-r.top-YT+$('cx').scrollTop,k=Math.floor(x/cw),c=Math.floor(y/rh());return e.clientX-r.left<X0||k<0||k>=W.length||c<0||c>=R.NC?null:[k,c]};
+$('cv').onmousemove=e=>{const p=celula(e);if(!p)return dica();const[k,c]=p,t=W[k],l=R.LE[t.i];if(t.falta)return dica(e,'“'+ver(t.peca)+'”','palavra sem leitura');const v=val(W,R.LE,k,c),a=cmp&&k<sep&&!outra(k)?val(A.W,A.LE,k,c):null;
+ dica(e,'Camada '+c+(l?': “'+ver(l.pal[c][0])+'” '+num(l.pal[c][1]*100,0)+'%':''),'Depois de ler “'+rNome(t)+'”',v!=null&&modo!='certeza'&&$('modo').selectedOptions[0].text+': '+(modo=='giro'?num(t.giro[c],0)+'°':num(v*100,0)+'%'),a!=null&&'na guardada: '+(modo=='giro'?num(A.W[k].giro[c],0)+'°':num(a*100,0)+'%'))};
+$('cv').onmouseleave=()=>dica();$('cv').onclick=e=>{const p=celula(e);if(p)poe(p[0],p[1])};
+function poe(k,c,quieto){sel=[Math.max(0,Math.min(W.length-1,k)),Math.max(0,Math.min(R.NC-1,c))];segue=false;const cx=$('cx'),x=sel[0]*cw,vis=cx.clientWidth-X0;if(x<cx.scrollLeft)cx.scrollLeft=x;else if(x+cw>cx.scrollLeft+vis)cx.scrollLeft=x+cw-vis;suja=true;lado();if(!quieto)foco({camada:sel[1],...(W[sel[0]].i!=null?{palavra:W[sel[0]].i}:{})})}
+function lado(){if(!sel||!W[sel[0]])return;const t=W[sel[0]],l=R.LE[t.i],c=sel[1],o=[];const h=el('h2','','Depois de ler “'+rNome(t)+'”');h.setAttribute('data-nt','');o.push(h);
+ if(t.falta||!l){o.push(el('div','c',t.falta?'O modelo passou por esta palavra sem dar tempo de ler.':'Calculando…'));return $('lado').replaceChildren(...o)}
+ h.removeAttribute('data-nt');o.push(el('div','','')) ;o.at(-1).id='pal';o.at(-1).className='pal';o.at(-1).setAttribute('data-nt','');o.at(-1).textContent=ver(l.pal[c][0]);o.push(el('div','c','é o que o modelo diria na camada '+c+', com '+num(l.pal[c][1]*100,0)+'% de certeza.'));
+ const f=firma(l,R.NC);o.push(el('h2','','Camada por camada'),el('div','c','A palavra final firma na camada '+f+'.'));const p=el('div');p.id='pf';p.setAttribute('data-nt','');
+ for(let i=0;i<R.NC;i++){const on=i==c?' on':'',a=el('span',on.trim(),i),b=el('div','b'+on),x=el('i'),s=el('span','pal',ver(l.pal[i][0])),v=el('span','v'+on,num(l.pal[i][1]*100,0)+'%');x.style.width=l.pal[i][1]*100+'%';b.append(x,s);for(const z of[a,b,v])z.onclick=()=>poe(sel[0],i);p.append(a,b,v)}o.push(p);
+ if(t.esp&&t.esp[c].length){o.push(el('h2','','Especialistas nesta célula'));for(const[e,w]of t.esp[c].slice(0,5)){const d=el('div','li'),b=el('button','','Abrir');b.onclick=()=>foco({camada:c,esp:e,palavra:t.i},'expert_board');d.append(el('span','','nº '+e),el('b','',num(w*100,0)+'%'),b);o.push(d)}}
+ $('lado').replaceChildren(...o)}
+function escala(){const m=MODOS[modo];$('e0').textContent=cmp?'menos que na guardada':m[0];$('e1').textContent=cmp?'mais':m[1];$('ec').style.background=cmp?'linear-gradient(90deg,#4da3ff,#2a2a2a 50%,#ff7b7b)':'linear-gradient(90deg,'+rgb(P0)+','+rgb(P1)+' 50%,'+rgb(P2)+')'}
+function comp(){const b=$('cA');b.hidden=$('xA').hidden=!A;b.className=cmp?'on':'';escala();if(cmp)$('st').textContent=sep<Math.min(W.length,A.W.length)?'As duas respostas se separam em “'+rNome(W[sep])+'” e “'+rNome(A.W[sep])+'”. Dali em diante não há o que comparar.':'As duas têm as mesmas palavras até aqui.';else if(!R.erro)sit();suja=true}
+$('gA').onclick=()=>{if(!W.length)return;A={W:W.slice(),LE:{...R.LE},pergunta:R.pergunta,corrida:R.corrida};cmp=false;junta();comp();$('st').textContent='Guardada até fechar esta página. Mude um peso, pergunte de novo e compare.'};
+$('cA').onclick=()=>{cmp=!cmp;junta();if(cmp&&A.corrida==R.corrida){cmp=false;comp();$('st').textContent='Esta é a própria guardada. Pergunte de novo para ter o que comparar.';return}comp()};$('xA').onclick=()=>{A=null;cmp=false;comp()};
+function sit(){$('st').className=R.erro?'er':'';const v=R.fim&&R.fim.vistos;const s=rSit();$('st').textContent=s&&W.length&&!W.some(t=>R.LE[t.i])&&/fim|certeza/.test(modo)?'Respondendo… o que cada camada diria chega assim que a resposta termina.':s||(v?'Conferência: a leitura previu a palavra seguinte em '+R.fim.certos+' de '+v+'.':'')}
+$('modo').onchange=()=>{modo=$('modo').value;localStorage.setItem('grade_modo',modo);escala();suja=true};$('zo').oninput=()=>{const cx=$('cx'),m=(cx.scrollLeft+(cx.clientWidth-X0)/2)/cw;cw=+$('zo').value;ajusta();localStorage.setItem('grade_larg',cw);$('tam').style.width=X0+W.length*cw+10+'px';cx.scrollLeft=m*cw-(cx.clientWidth-X0)/2;suja=true};
+let pulou=false;$('cx').onscroll=()=>{if(!pulou)segue=false;pulou=false;suja=true;dica()};$('ir').onclick=()=>rPergunta($('q').value);$('q').onkeydown=e=>{if(e.key=='Enter')$('ir').onclick()};
+addEventListener('keydown',e=>{if(!sel||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(d){e.preventDefault();poe(sel[0]+d[0],sel[1]+d[1])}});
+let ocupa=false,ant=-1;async function puxa(){if(ocupa||!$('cx').clientWidth)return;ocupa=true;try{if(await rPuxa()){W=rPalavras();if(ant!=R.corrida){ant=R.corrida;sel=null;segue=true;cmp=false;if(R.pergunta&&document.activeElement!=$('q'))$('q').value=R.pergunta;comp()}junta();
+  $('ir').textContent=R.rodando?'Parar':'Perguntar';if(!cmp)sit();desenha();if(segue){$('cx').scrollLeft=R.rodando?1e7:Math.max(0,W.findIndex(t=>t.de=='inicio')-1)*cw;pulou=true}if(sel)lado();else entra(window.Foco&&Foco.atual||{});suja=true}}catch(e){$('st').className='er';$('st').textContent=e.message}ocupa=false}
+function entra(f){const k=W.findIndex(t=>t.i===f.palavra);if(k>=0||sel&&f.camada!=null)poe(k>=0?k:sel[0],f.camada!=null&&f.camada<R.NC?f.camada:sel?sel[1]:R.NC-1,1)}
+(function quadro(){requestAnimationFrame(quadro);if(suja&&$('cx').clientWidth){suja=false;desenha()}})();new ResizeObserver(()=>{suja=true}).observe($('cx'));escala();
+let vez=0;addEventListener('load',()=>{if(window.Foco)Foco.ouvir((f,m,rodar)=>{if(m.includes('pergunta')&&f.pergunta&&document.activeElement!=$('q'))$('q').value=f.pergunta;if(rodar&&f.pergunta&&!R.rodando)rPergunta(f.pergunta);else if(W.length&&(m.includes('camada')||m.includes('palavra')))entra(f)});puxa();setInterval(()=>{if(R.rodando||++vez%6==0)puxa()},250)});
+</script><script src="bindings.js"></script></body></html>
+

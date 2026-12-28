@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pt-br"><head><meta name="robots" content="noindex"><script src="demo.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Scanner MoE - Pesos ao vivo</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;padding:12px 14px;height:100vh;display:flex;flex-direction:column;gap:10px}
+.topo{display:flex;gap:10px;align-items:center;flex-wrap:wrap;flex:none}
+#modelo{min-width:260px;max-width:460px}
+.recado{border:1px solid var(--b);background:var(--caixa);border-radius:0;padding:7px 12px;color:var(--m);flex:none}
+.recado.mau{border-color:#a04444;background:rgba(226,99,79,.10);color:var(--er)}
+#andando{flex:none;display:flex;gap:12px;align-items:center}#andando .barra{flex:1}#pct{height:100%;width:0;transition:width .3s}
+.dois{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(360px,1fr);gap:12px}
+.lado{min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px}
+.col{min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--caixa);border:1px solid var(--bl);border-radius:0;overflow:hidden}
+.col>h2{margin:0;padding:9px 14px;font-size:13px;font-weight:600;color:#fff;border-bottom:1px solid var(--bl);flex:none;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.col>h2 span{flex:1}.col>h2 small{font-weight:400;color:var(--m)}.col>h2 select{padding:3px 7px;font-weight:400}
+.rola{flex:1;min-height:0;overflow:auto;padding:10px 14px}
+#cx{padding:10px 14px 8px;display:grid;grid-template-columns:26px 1fr;gap:4px 6px;flex:none}
+#eixo{position:relative;font-size:10.5px;color:var(--m)}#eixo i{position:absolute;right:0;transform:translateY(-50%);font-style:normal}
+#tela{position:relative;height:384px}#mapa{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;cursor:crosshair;border-radius:0}
+#alvo{position:absolute;pointer-events:none;border:2px solid #fff;border-radius:0;box-shadow:0 0 0 1px var(--fundo)}
+#pe{grid-column:2;display:flex;gap:10px;align-items:center;font-size:12px;color:var(--m);min-height:20px}
+#pe .esc{width:120px;height:9px;border-radius:0;flex:none;background:linear-gradient(90deg,var(--realce),var(--bl) 50%,var(--er))}
+#dica{margin-left:auto;color:var(--t);white-space:nowrap}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top}
+#estranhos tr{cursor:pointer}#estranhos td:first-child{white-space:nowrap}
+.escolhe{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.escolhe input{width:74px}
+#ficha h3{margin:16px 0 4px;font-size:13px;color:#fff}#ficha p{margin:2px 0 8px;color:var(--m)}
+.par{display:flex;gap:8px;flex-wrap:wrap}.par button b{color:#fff}
+.dir{border:1px solid var(--bl);border-radius:0;background:var(--caixa);padding:8px 12px;margin-bottom:8px}
+.dir>div{margin:5px 0;display:flex;flex-wrap:wrap;gap:4px}
+.tk{font:12.5px var(--mono);background:var(--bl);border-radius:0;padding:1px 6px;color:var(--t);white-space:pre}
+.fraco{color:var(--m);font-size:12px}tr.sel .fraco{color:#fff}
+.pos{position:relative;height:6px;width:90px;background:var(--bl);border-radius:0;margin-top:7px}.pos i{position:absolute;top:-3px;width:3px;height:12px;border-radius:0;background:var(--realce)}
+tr.fora td{background:rgba(255,196,77,.09)}tr.fora .pos i{background:#ffc44d}tr.fora td:first-child b{color:#ffc44d}
+@media(max-width:1000px){body{height:auto}.dois{display:flex;flex-direction:column;flex:none}.col{flex:none}.rola{max-height:none}#dica{white-space:normal}}
+</style>
+<link rel="stylesheet" href="panel.css">
+</head><body>
+<div class="topo"><label>Modelo <select id="modelo" aria-label="Modelo"></select></label>
+<button id="ler">Escanear</button><button id="parar" hidden>Parar</button><span id="sit" class="fraco"></span></div>
+<div id="aviso" class="recado mau" hidden></div>
+<div id="andando" hidden><span id="passo">Lendo o arquivo do modelo</span><div class="barra"><div id="pct"></div></div><span id="pctN" class="fraco"></span></div>
+<div id="vazio" class="recado" hidden>Este modelo ainda não foi escaneado. A leitura usa só o arquivo no disco e não mexe no modelo carregado.</div>
+<div class="dois" id="corpo" hidden>
+<div class="lado">
+<section class="col" style="flex:none"><h2>Todos os especialistas <small id="quer"></small><span></span><select id="medida" aria-label="Medida"></select></h2>
+<div id="cx"><div id="eixo"></div><div id="tela"><canvas id="mapa"></canvas><div id="alvo" hidden></div></div>
+<div id="pe"><span>abaixo da camada</span><div class="esc"></div><span>acima</span><span id="dica"></span></div></div></section>
+<section class="col" style="flex:1"><h2>Mais estranhos <small id="quantos"></small><span></span><select id="soCamada" aria-label="Camada"></select></h2>
+<div class="rola"><table><thead><tr><th>Especialista</th><th>Medidas fora</th><th>As maiores</th></tr></thead><tbody id="estranhos"></tbody></table></div></section>
+</div>
+<section class="col"><h2>Ficha<span></span><div class="escolhe"><label>Camada <input type="number" id="fc" min="0"></label><label>Especialista <input type="number" id="fe" min="0"></label></div></h2>
+<div class="rola" id="ficha"></div></section>
+</div>
+<script>
+const $=i=>document.getElementById(i),esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const num=(x,c=2)=>x==null?'-':Math.abs(x)>=1000?Math.round(x).toLocaleString('pt-BR'):x.toFixed(c).replace(/^-(0[.0]*)$/,'$1').replace('.',',');
+async function api(r,c){const x=await fetch('/api/'+r,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c||{})}),j=await x.json();if(!x.ok)throw new Error(j.erro||'erro');return j}
+let E=null,M=null,Z=null,sel={camada:0,esp:0},aberta='',vez=0;
+const atual=()=>E&&E.modelos.find(m=>m.id==$('modelo').value);
+function erro(t){$('aviso').hidden=!t;$('aviso').textContent=t||''}
+
+async function estado(){let s;try{s=await api('moe_scanner_estado')}catch(e){return}
+ const antes=E,lista=JSON.stringify(s.modelos.map(m=>[m.id,m.pasta]));E=s;
+ if($('modelo').dataset.l!=lista){const v=$('modelo').value||localStorage.getItem('escaneador_modelo');$('modelo').dataset.l=lista;
+  $('modelo').innerHTML=s.modelos.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.nome+' · '+num(m.gb,1)+' GB'+(m.pasta?'':' · não escaneado'))+'</option>').join('');
+  if(s.modelos.some(m=>m.id==v))$('modelo').value=v}
+ const j=s.job,m=atual();$('andando').hidden=!j.rodando;$('parar').hidden=!j.rodando;$('pct').style.width=(j.pct||0)+'%';
+ $('pctN').textContent=j.rodando?(j.pct||0)+'% · '+Math.floor(j.seg/60)+' min '+j.seg%60+' s':'';
+ if(j.erro)erro(j.erro);
+ $('ler').hidden=!m||!!m.pasta&&!m.falta;$('ler').textContent=m&&m.pasta?"Medir compressão":"Escanear";$('ler').disabled=j.rodando||!!s.ocupado;
+ $('ler').title=s.ocupado||(m&&m.pasta?'Falta medir quanto cada especialista resiste à compressão':'Lê o arquivo no disco; em modelo grande leva minutos');
+ $('sit').textContent=m&&m.pasta?'escaneado em '+m.quando:'';
+ $('corpo').hidden=!m||!m.pasta;$('vazio').hidden=!m||!!m.pasta;
+ const fim=antes&&antes.job.rodando&&!j.rodando;if(m&&m.pasta&&(aberta!=m.pasta||fim)){aberta=m.pasta;await abre(m)}}
+
+async function abre(m){$('soCamada').innerHTML='<option value="">todas as camadas</option>'+m.camadas.map(c=>'<option value="'+c+'">camada '+c+'</option>').join('');
+ $('fc').max=Math.max(...m.camadas);$('fe').max=m.esp-1;const f=window.Foco&&Foco.atual||{};
+ if(m.camadas.includes(f.camada)&&f.esp!=null&&f.esp<m.esp)sel={camada:f.camada,esp:f.esp};
+ else if(!m.camadas.includes(sel.camada)||sel.esp>=m.esp)sel={camada:m.camadas[0],esp:0};
+ try{await mapa();await Promise.all([estranhos(),ficha()])}catch(e){erro(e.message)}}
+
+async function mapa(med){const m=atual();M=await api('moe_scanner_mapa',{pasta:m.pasta,medida:med||$('medida').value});
+ Z=Int8Array.from(atob(M.z),c=>c.charCodeAt(0)<<24>>24);
+ $('medida').innerHTML=M.medidas.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.nome)+'</option>').join('');$('medida').value=M.medida;
+ $('quer').textContent=M.medidas.find(x=>x.id==M.medida).quer_dizer;
+ const c=$('mapa'),g=c.getContext('2d'),n=M.camadas.length;c.width=M.esp;c.height=n;const im=g.createImageData(M.esp,n);
+ const meio=[42,42,42],az=[77,163,255],vm=[255,123,123];
+ for(let i=0;i<Z.length;i++){const t=Math.abs(Z[i])/127,p=Z[i]<0?az:vm;for(let k=0;k<3;k++)im.data[4*i+k]=meio[k]+(p[k]-meio[k])*t;im.data[4*i+3]=255}
+ g.putImageData(im,0,0);const pulo=Math.ceil(n/12);
+ $('eixo').innerHTML=M.camadas.map((L,i)=>i%pulo?'':'<i style="top:'+(100*(i+.5)/n)+'%">'+L+'</i>').join('');mira()}
+function mira(){const i=M?M.camadas.indexOf(sel.camada):-1;$('alvo').hidden=i<0;if(i<0)return;const n=M.camadas.length,a=$('alvo').style;
+ a.left='calc('+100*(sel.esp+.5)/M.esp+'% - 6px)';a.top='calc('+100*(i+.5)/n+'% - 6px)';a.width=a.height='12px'}
+const cel=e=>{const r=$('mapa').getBoundingClientRect();return [Math.min(M.camadas.length-1,Math.max(0,Math.floor((e.clientY-r.top)/r.height*M.camadas.length))),Math.min(M.esp-1,Math.max(0,Math.floor((e.clientX-r.left)/r.width*M.esp)))]};
+$('mapa').onmousemove=e=>{if(!M)return;const [i,x]=cel(e),z=Z[i*M.esp+x]/127*M.corte;$('dica').textContent='camada '+M.camadas[i]+', especialista '+x+': '+(Math.abs(z)>=M.corte?(z>0?'+':'−')+M.corte+' ou mais':(z>0?'+':z<0?'−':'')+num(Math.abs(z),1))};
+$('mapa').onmouseleave=()=>{$('dica').textContent=''};
+$('mapa').onclick=e=>{const [i,x]=cel(e);vai(M.camadas[i],x)};
+
+async function estranhos(){const m=atual(),r=await api('moe_scanner_estranhos',{pasta:m.pasta,camada:$('soCamada').value});
+ $('quantos').textContent=r.total?r.total.toLocaleString('pt-BR')+' fogem muito da própria camada':'';
+ $('estranhos').innerHTML=r.itens.map(x=>'<tr data-c="'+x.camada+'" data-e="'+x.esp+'"><td>camada '+x.camada+' · <b>'+x.esp+'</b></td><td>'+x.fora+'</td><td>'+x.por.map(p=>'<span>'+esc(p.nome)+'</span> <span class="fraco">'+(p.z>0?'+':'−')+num(Math.abs(p.z),1)+'</span>').join(' · ')+'</td></tr>').join('')||'<tr><td colspan="3" class="fraco">Nenhum especialista fora do padrão.</td></tr>';marca()}
+function marca(){document.querySelectorAll('#estranhos tr').forEach(t=>t.className=t.dataset.c==sel.camada&&t.dataset.e==sel.esp?'sel':'')}
+$('estranhos').onclick=e=>{const t=e.target.closest('tr');if(t&&t.dataset.c)vai(+t.dataset.c,+t.dataset.e)};
+
+async function ficha(){const m=atual(),v=++vez;let f;try{f=await api('moe_scanner_ficha',{pasta:m.pasta,...sel})}catch(e){if(v==vez)$('ficha').innerHTML='<p class="ruim">'+esc(e.message)+'</p>';return}
+ if(v!=vez)return;if(document.activeElement!=$('fc'))$('fc').value=f.camada;if(document.activeElement!=$('fe'))$('fe').value=f.esp;let h='';
+ if(f.parecidos.length)h+='<h3>Parecidos com ele</h3><div class="par">'+f.parecidos.map(p=>'<button data-e="'+p.esp+'"><span>'+(p.tipo=='chamado'?'Chamado em situações parecidas':'Escreve coisa parecida')+'</span> <b>'+p.esp+'</b> <span class="fraco">'+num(100*p.cos,0)+'%</span></button>').join('')+'</div>';
+ if(f.direcoes.length)h+='<h3>Palavras que ele mexe</h3><p>Quando um lado sobe na resposta, o outro desce. O arquivo não diz qual dos dois sobe.</p>'+
+  f.direcoes.map(d=>'<div class="dir"><span class="fraco">'+num(d.parte)+'% do que ele escreve</span>'+(d.acima_do_acaso==null?'':' <span class="fraco">· </span><span class="'+(d.acima_do_acaso?'ok':'fraco')+'">'+(d.acima_do_acaso?'mais forte que o acaso':'não passa do acaso')+'</span>')+d.lados.map(l=>'<div>'+l.map(t=>'<span class="tk" title="'+esc(JSON.stringify(t.t))+'">'+esc(t.t.trim()||JSON.stringify(t.t))+'</span>').join('')+'</div>').join('')+'</div>').join('');
+ h+='<h3>Medidas</h3><table><thead><tr><th>Medida</th><th>Dele</th><th>Da camada</th><th>Posição</th></tr></thead><tbody>'+f.medidas.map(x=>'<tr class="'+(x.fora?'fora':'')+'"><td><b>'+esc(x.nome)+'</b><div class="fraco">'+esc(x.quer_dizer)+'</div></td><td>'+num(x.valor)+'</td><td>'+num(x.mediana)+'</td><td title="'+x.abaixo+'% da camada fica abaixo dele"><div class="pos"><i style="left:'+Math.min(97,x.abaixo)+'%"></i></div></td></tr>').join('')+'</tbody></table>';
+ $('ficha').innerHTML=h}
+$('ficha').onclick=e=>{const b=e.target.closest('button[data-e]');if(b)vai(sel.camada,+b.dataset.e)};
+function vai(c,e,quieto){sel={camada:c,esp:e};mira();marca();ficha();if(!quieto&&window.Foco)Foco.mudar({camada:c,esp:e})}
+$('fc').onchange=$('fe').onchange=()=>{const c=$('fc').value,e=$('fe').value;if(c!==''&&e!=='')vai(+c,+e)};
+$('medida').onchange=()=>mapa($('medida').value).catch(e=>erro(e.message));$('soCamada').onchange=()=>estranhos().catch(e=>erro(e.message));
+$('modelo').onchange=()=>{localStorage.setItem('escaneador_modelo',$('modelo').value);erro('');estado()};
+$('ler').onclick=async()=>{erro('');try{await api('moe_scanner_escanear',{arquivo:$('modelo').value})}catch(e){erro(e.message)}estado()};
+$('parar').onclick=async()=>{try{await api('moe_scanner_parar')}catch(e){erro(e.message)}estado()};
+addEventListener('load',async()=>{await estado();setInterval(()=>{if(!document.hidden)estado()},3000);
+ if(window.Foco)Foco.ouvir((f,m)=>{const a=atual();if((m.includes('esp')||m.includes('camada'))&&a&&a.pasta&&a.camadas.includes(f.camada)&&f.esp!=null&&f.esp<a.esp&&(f.camada!=sel.camada||f.esp!=sel.esp))vai(f.camada,f.esp,1)})});
+</script><script src="bindings.js"></script></body></html>
+

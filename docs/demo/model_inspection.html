@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="pt-br"><head><meta name="robots" content="noindex"><script src="demo.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Inspeção do modelo - Pesos ao vivo</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;padding:12px 14px;height:100vh;display:grid;grid-template:minmax(0,1fr) auto/minmax(280px,360px) minmax(0,1fr);gap:12px}
+.col{min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--caixa);border:1px solid var(--bl);border-radius:0;overflow:hidden}
+.col>h2{margin:0;padding:9px 14px;font-size:13px;font-weight:600;color:#fff;border-bottom:1px solid var(--bl);flex:none;overflow-wrap:anywhere}
+.linha{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:9px 14px;flex:none;border-bottom:1px solid var(--bl)}.linha>input[type=search]{flex:1;min-width:180px}
+.rola{flex:1;min-height:0;overflow:auto}.fraco{color:var(--m);font-size:12px}
+#aviso{padding:8px 14px;color:var(--er);flex:none;overflow-wrap:anywhere;white-space:pre-line}
+.md{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--bl);border-radius:0;padding:9px 14px}
+.md b{display:block;color:#fff;overflow-wrap:anywhere}.md.on{background:var(--bl);box-shadow:inset 3px 0 0 var(--realce)}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top}#cp>table>thead th{position:sticky;top:0;z-index:1}
+td.n,th.n{text-align:right;white-space:nowrap}table.lista{table-layout:fixed}.lista td:first-child,.lista th:first-child{width:110px}.lista td:first-child{color:var(--m)}
+table.chaves{table-layout:fixed}.chaves th:first-child{width:42%}.chaves th:last-child{width:110px}
+.pl{font:13px var(--mono);color:#fff;overflow-wrap:anywhere}.pl i{font-style:normal;color:var(--realce)}.pl small{color:var(--m);margin-left:12px}
+.res{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px 18px;padding:14px}.res span{display:block;color:var(--m);font-size:12px}.res b{color:#fff;font-weight:600;overflow-wrap:anywhere}
+.nt{padding:14px;color:var(--m)}h3{margin:0;padding:12px 14px 8px;font-size:13px;color:#fff}
+pre{margin:0;padding:12px 14px;font:12.5px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--t)}
+#cp>.linha input[type=text]{flex:1;min-width:180px}#cp>.linha input[type=number]{width:80px}.lista.larga td:first-child,.lista.larga th:first-child{width:auto}.lado span.pl{display:inline-block;margin:0 10px 3px 0}.lado .pl small{display:none}
+#pe{border-top:1px solid var(--bl);border-bottom:0}#pag{width:80px}#tsv{overflow-wrap:anywhere}
+#fim{grid-column:1/-1;margin:0;color:var(--m);font-size:12px}
+.voc th:last-child,.voc td:last-child{width:130px}.voc td button{padding:2px 8px;font-size:12px}
+@media(max-width:900px){body{height:auto;display:flex;flex-direction:column}.rola{max-height:70vh}}
+</style>
+<link rel="stylesheet" href="panel.css">
+</head><body>
+<section class="col"><h2>Modelos</h2>
+<div class="linha"><button id="um"><b>Extrair</b></button><button id="todos">Extrair todos</button></div>
+<div class="linha fraco" id="anda" hidden role="status"><span id="andaN"></span><span id="andaM" data-nt></span><button id="parar">Parar</button></div>
+<div id="aviso" hidden></div><div class="rola" id="lista"></div></section>
+<section class="col"><h2 id="nome" data-nt></h2>
+<div class="nt" id="vazio" hidden>Este modelo ainda não foi extraído. A leitura usa só o arquivo no disco e não carrega o modelo.</div>
+<div class="linha" id="partes" hidden></div>
+<div class="linha" id="cima" hidden><input id="busca" type="search" placeholder="Buscar por número ou por texto" aria-label="Buscar por número ou por texto"><span id="quantas" class="fraco"></span></div>
+<div class="rola" id="cp" hidden></div>
+<div class="linha" id="pe" hidden><button id="ant">Anterior</button><span>Página</span><input id="pag" type="number" min="1" aria-label="Página"><span id="de"></span><button id="prox">Próxima</button><span style="flex:1"></span><span class="fraco">Em texto:</span><span class="fraco" id="tsv" data-nt></span></div>
+</section>
+<p id="fim">O que só existe com o modelo carregado está em outras abas: especialistas que disparam no Rastro de ativação, estado por camada no Depurador e direções no Pulso.</p>
+<script>
+const $=i=>document.getElementById(i),esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+async function api(r,c){const x=await fetch('/api/model_inspection_'+r,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c||{})}),j=await x.json();if(!x.ok)throw new Error(j.erro||'erro');return j}
+const PARTES=[['ficha','Ficha'],['conversa','Modelo de conversa'],['vocabulario','Vocabulário'],['especiais','Palavras especiais'],['juncoes','Regras de junção'],['tensores','Tensores'],['medidas','Medidas dos pesos'],['vizinhas','Vizinhança das palavras'],['especialistas','Especialistas'],['comparar','Comparar']];
+let E=null,sel=localStorage.getItem('model_inspection_modelo'),parte=localStorage.getItem('model_inspection_parte'),aberto='',pag=1,vez=0,t=0,tb=0,tm=0,outro='';
+if(!PARTES.some(p=>p[0]==parte))parte='ficha';
+$('partes').innerHTML=PARTES.map(p=>'<button class="aba" data-p="'+p[0]+'">'+p[1]+'</button>').join('');
+const atual=()=>E&&E.modelos.find(m=>m.id==sel);
+function erro(x){$('aviso').hidden=!x;$('aviso').textContent=x||''}
+// spaces, line breaks and invisible characters are written out in blue; that way " download" and "download" do not look the same
+const SINAL={' ':'␣','\n':'\\n','\r':'\\r','\t':'\\t'};
+const vis=x=>[...x].map(c=>SINAL[c]||/[\p{C}\p{Z}]/u.test(c)?'<i>'+(SINAL[c]||'\\u{'+c.codePointAt(0).toString(16).toUpperCase()+'}')+'</i>':esc(c)).join('');
+const pal=(x,crua)=>'<span class="pl" data-nt title="'+esc(crua)+'">'+vis(x)+(x.includes('�')?'<small>'+esc(crua)+'</small>':'')+'</span>';
+const tam=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':(b/1e3).toFixed(1)+' KB';
+const tab=(cls,cab,ls)=>'<table class="'+cls+'"><thead><tr>'+cab.map(c=>c[0]=='>'?'<th class="n">'+c.slice(1)+'</th>':'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+ls.join('')+'</tbody></table>';
+
+async function estado(){clearTimeout(t);let s;try{s=await api('estado')}catch(e){erro(e.message);t=setTimeout(estado,4000);return}
+ const j=s.job,rodava=E&&E.job.rodando;E=s;if(!atual())sel=(s.modelos.find(m=>m.pronto)||s.modelos[0]||{}).id;
+ $('anda').hidden=!j.rodando;$('andaN').textContent=j.tarefa=='vizinhas'?'Procurando vizinhas:':j.tarefa=='comparar'&&!j.de?'Abrindo os dois arquivos:':j.tarefa=='comparar'?'Comparando tensor '+Math.min(j.feitos+1,j.de)+' de '+j.de+':':'Extraindo '+Math.min(j.feitos+1,j.de)+' de '+j.de+':';$('andaM').textContent=j.modelo;
+ $('um').disabled=$('todos').disabled=j.rodando||!s.modelos.length;if(j.rodando||rodava)erro(j.erros.join('\n'));
+ const h=s.modelos.map(m=>'<button class="md'+(m.id==sel?' on':'')+'" data-id="'+esc(m.id)+'"><b data-nt>'+esc(m.id)+'</b><span class="fraco">'+(m.pronto?m.palavras+' palavras · '+m.tensores+' tensores':'não extraído')+'</span></button>').join('')||'<div class="nt">Nenhum modelo encontrado no disco.</div>';
+ if($('lista').dataset.h!=h){$('lista').dataset.h=h;$('lista').innerHTML=h}
+ if(rodava&&!j.rodando&&parte=='comparar')aberto='';mostra();t=setTimeout(estado,j.rodando?700:5000)}
+
+function mostra(){const m=atual(),ok=!!(m&&m.pronto),lista=parte=='vocabulario'||parte=='juncoes';$('nome').textContent=m?m.id:'';$('vazio').hidden=!m||ok;
+ $('partes').hidden=$('cp').hidden=!ok;if(!ok||!lista)$('cima').hidden=$('pe').hidden=true;document.querySelectorAll('#partes button').forEach(b=>b.classList.toggle('on',b.dataset.p==parte));
+ if(!ok){aberto='';return}const k=[m.id,m.quando,m.seg,parte].join();if(aberto==k)return;aberto=k;clearTimeout(tm);$('cp').innerHTML='';PAINEL[parte]?(vez++,PAINEL[parte]()):lista?tabela(1):abre()}
+
+async function abre(){const v=++vez,m=atual();let d;try{d=(await api('parte',{modelo:sel,parte})).dados}catch(e){if(v==vez)erro(e.message);return}
+ if(v!=vez)return;$('cp').innerHTML=DESENHA[parte](d,m);$('cp').scrollTop=0}
+const DESENHA={
+ficha:d=>'<div class="res">'+d.resumo.map(([r,x])=>'<div><span>'+esc(r)+'</span><b data-nt>'+esc(x)+'</b></div>').join('')+'</div><h3>Todas as chaves do arquivo</h3>'+
+ tab('chaves',['Chave','Valor','Tipo'],d.chaves.map(x=>'<tr><td><span class="pl" data-nt>'+esc(x.chave)+'</span></td><td>'+('valor' in x?'<span data-nt style="overflow-wrap:anywhere;white-space:pre-wrap">'+esc(Array.isArray(x.valor)?x.valor.join(', '):x.valor)+'</span>':'letras' in x?'<span class="fraco">texto de '+x.letras+' letras</span>':'<span class="fraco">lista de '+x.itens+' itens</span>')+'</td><td class="fraco" data-nt>'+esc(x.tipo.replace('lista de ','[] '))+'</td></tr>')),
+conversa:d=>Object.entries(d).map(([k,x],i,a)=>(a.length>1?'<h3 data-nt>'+esc(k)+'</h3>':'')+'<pre data-nt>'+esc(x)+'</pre>').join('')||'<div class="nt">O arquivo não traz modelo de conversa.</div>',
+especiais:d=>d.length?tab('lista',['Número','Palavra','Tipo','Papel'],d.map(([n,c,x,ty,ps])=>'<tr><td>'+n+'</td><td>'+pal(x,c)+'</td><td>'+esc(ty)+'</td><td>'+ps.map(p=>'<div>'+esc(p)+'</div>').join('')+'</td></tr>')):'<div class="nt">Nenhuma palavra especial neste arquivo.</div>',
+tensores:d=>'<h3>Total por quantização</h3>'+tab('',['Quantização','>Tensores','>Números','>Tamanho'],d.tipos.map(x=>'<tr><td data-nt>'+esc(x[0])+'</td><td class="n">'+x[1]+'</td><td class="n">'+x[2]+'</td><td class="n">'+tam(x[3])+'</td></tr>').concat('<tr><td><b>Total</b></td>'+[1,2,3].map(i=>{const s=d.tipos.reduce((a,x)=>a+x[i],0);return'<td class="n"><b>'+(i==3?tam(s):s)+'</b></td>'}).join('')+'</tr>'))+
+ '<h3>Todos os tensores</h3>'+tab('',['Nome','Formato','Quantização','>Tamanho'],d.tensores.map(x=>'<tr><td><span class="pl" data-nt>'+esc(x[0])+'</span></td><td data-nt>'+x[1].join(' × ')+'</td><td data-nt>'+esc(x[2])+'</td><td class="n">'+tam(x[3])+'</td></tr>'))};
+
+const de=x=>x===null||x===undefined?'':x,nota=x=>'<div class="nt">'+x+'</div>',num=x=>'<td class="n">'+de(x)+'</td>';
+// requests one part and draws it only if the screen is still the same
+async function pede(r,c,f,onde){const v=++vez;if(onde&&onde!='-'){erro('');$(onde).innerHTML=nota('Lendo...')}let d;try{d=await api(r,{modelo:sel,...c})}catch(e){if(v==vez){erro(e.message);if(onde)$(onde).innerHTML=''}return}if(v==vez)f(d)}
+const PAINEL={
+medidas(){pede('medidas',{},d=>{const rod=d.rodando||'lendo' in d;
+ $('cp').innerHTML='<div class="nt">São as medidas já guardadas pelas abas Formas dos pesos, Varredura de outliers e Scanner MoE.</div>'+
+ (d.especialistas?'<h3>Especialistas por camada</h3>'+('lendo' in d?nota('Lendo os especialistas: '+d.lendo+'%'):d.camadas.length?tab('',['Camada','>Tamanho','>Direções fortes','>Direções usadas','>Fora da curva'],d.camadas.map(x=>'<tr><td>'+x[0]+'</td>'+num(x[1])+num(x[2])+num(x[3])+'<td class="n">'+(x[4]===null?'':x[4]+' de '+x[5])+'</td></tr>')):nota('Os especialistas deste modelo ainda não foram medidos.')+'<div class="linha"><button data-medir="especialistas">Medir especialistas</button><span class="fraco">Usa a leitura do Scanner MoE.</span></div>'):'')+
+ '<h3>Matrizes</h3><div class="linha"><span>'+d.medidas+' de '+d.total+' matrizes medidas</span>'+(d.rodando?'<span class="fraco">Medindo...</span>':d.medidas<d.total?'<button data-medir="formas">Medir matrizes</button><span class="fraco">Usa a conta da aba Formas dos pesos.</span>':'')+'</div>'+(d.erro?nota(esc(d.erro)):'')+
+ (d.matrizes.length?tab('',['Nome','>Direções usadas','>Mais forte','>Peso extremo','>Fora da curva'],d.matrizes.map(x=>'<tr><td><span class="pl" data-nt>'+esc(x.nome)+'</span></td><td class="n">'+('direcoes' in x?x.direcoes+' de '+x.de:'')+'</td><td class="n" data-nt>'+('primeira' in x?x.primeira+'%':'')+'</td>'+num(x.extremo)+num(x.fora)+'</tr>'))+nota('Mais forte: parte da variação que fica na direção mais forte. Peso extremo: os maiores pesos, em desvios. Fora da curva: distância para as matrizes do mesmo nome nas outras camadas, em desvios.'):'');
+ if(rod)tm=setTimeout(()=>{if(parte=='medidas')PAINEL.medidas()},4000)})},
+vizinhas(){$('cp').innerHTML='<div class="linha"><input type="text" id="pv" placeholder="Número ou palavra exata" aria-label="Número ou palavra exata"><button data-ir="vizinhas">Procurar vizinhas</button></div><div id="rs">'+nota('Mostra as palavras de vetor mais parecido na tabela de entrada do modelo. Lê a tabela inteira do disco a cada pedido.')+'</div>'},
+especialistas(c,k){pede('especialistas',{camada:c||'',direcao:k||''},d=>{if(d.falta){$('cp').innerHTML=nota(d.falta=='leitura'?'Falta a leitura deste modelo. Ela é feita na aba Scanner MoE.':'Este modelo não tem especialistas.');return}
+ $('cp').innerHTML='<div class="linha"><input type="text" id="pv" placeholder="Número ou palavra exata" aria-label="Número ou palavra exata"><button data-ir="escrevem">Quem escreve esta palavra</button></div><div id="rs"></div><div class="linha"><span>Camada</span><select id="ec" aria-label="Camada">'+d.camadas.map(x=>'<option'+(x==d.camada?' selected':'')+'>'+x+'</option>').join('')+'</select><span>Direção</span><select id="ek" aria-label="Direção">'+Array.from({length:d.direcoes},(_,i)=>'<option'+(i+1==d.direcao?' selected':'')+'>'+(i+1)+'</option>').join('')+'</select><span class="fraco">As 12 palavras mais escritas de cada lado da direção.</span></div>'+
+ tab('lista',['Especialista','Lado A','Lado B','Chave mais parecida'],d.itens.map(x=>'<tr><td>'+x[0]+'</td>'+[1,2].map(i=>'<td class="lado">'+x[i].map(([n,cr,t])=>'<span class="pl" data-nt title="'+n+'">'+vis(t)+'</span>').join('')+'</td>').join('')+'<td>'+(x[3]?'<span>especialista '+x[3][0]+'</span> <span class="fraco" data-nt>'+x[3][1]+'</span>':'')+'</td></tr>'));
+ $('ec').onchange=$('ek').onchange=()=>PAINEL.especialistas($('ec').value,$('ek').value)})},
+comparar(){const os=E.modelos.filter(m=>m.id!=sel&&m.pronto);if(!os.some(m=>m.id==outro))outro=(os[0]||{}).id;
+ if(!outro){$('cp').innerHTML=nota('Extraia outro modelo para comparar.');return}
+ $('cp').innerHTML='<div class="linha"><span>Comparar com</span><select id="ou" data-nt aria-label="Comparar com">'+os.map(m=>'<option value="'+esc(m.id)+'"'+(m.id==outro?' selected':'')+'>'+esc(m.id)+'</option>').join('')+'</select><button data-ir="comparar"'+(E.job.rodando?' disabled':'')+'>Comparar</button><span class="fraco">Lê os dois arquivos inteiros do disco.</span></div><div id="rs"></div>';
+ $('ou').onchange=()=>{outro=$('ou').value;PAINEL.comparar()};pede('comparacao',{outro},d=>{$('rs').innerHTML=d.falta?nota('Estes dois ainda não foram comparados.'):compara(d)})}};
+const val=x=>x===null?'<span class="fraco">não tem</span>':x&&x.letras?'<span class="fraco">texto de '+x.letras+' letras</span>':x&&x.itens?'<span class="fraco">lista de '+x.itens+' itens</span>':'<span data-nt style="overflow-wrap:anywhere">'+esc(Array.isArray(x)?x.join(', '):x)+'</span>';
+const pct=x=>x===null?'':x==0?'0%':x<.01?'< 0.01%':x.toFixed(2)+'%';
+const compara=d=>'<div class="res">'+Object.entries(d.resumo).map(([s,n])=>'<div><span>'+s+'</span><b>'+n+'</b></div>').join('')+'</div><h3>Tensores</h3>'+
+ tab('lista larga',['Nome','Situação','>Diferença','Primeiro','Segundo'],d.itens.map(x=>'<tr><td><span class="pl" data-nt>'+esc(x[0])+'</span></td><td>'+x[1]+'</td><td class="n" data-nt>'+pct(x[2])+'</td><td data-nt>'+esc(x[3])+'</td><td data-nt>'+esc(x[4])+'</td></tr>'))+
+ '<h3>Ficha</h3>'+(d.ficha.length?tab('lista larga',['Chave','Primeiro','Segundo'],d.ficha.map(x=>'<tr><td><span class="pl" data-nt>'+esc(x[0])+'</span></td><td>'+val(x[1])+'</td><td>'+val(x[2])+'</td></tr>')):nota('Tudo igual.'))+
+ '<h3>Modelo de conversa</h3>'+(d.conversa?'<pre data-nt>'+esc(d.conversa)+'</pre>':nota('Tudo igual.'))+
+ '<h3>Vocabulário</h3>'+(d.palavras.total?nota(d.palavras.total+' palavras diferentes')+tab('lista',['Número','Primeiro','Segundo'],d.palavras.itens.map(x=>'<tr><td>'+x[0]+'</td>'+[1,2].map(i=>'<td>'+(x[i]?pal(x[i][1],x[i][0])+' <span class="fraco">'+esc(x[i][2])+'</span>':val(null))+'</td>').join('')+'</tr>')):nota('Tudo igual.'))+
+ '<h3>Regras de junção</h3>'+nota(d.juncoes?d.juncoes+' regras diferentes':'Tudo igual.');
+const IR={
+vizinhas:()=>pede('vizinhas',{palavra:$('pv').value},d=>{$('rs').innerHTML='<div class="linha"><span>Mais parecidas com</span>'+pal(d.palavra[2],d.palavra[1])+'<span class="fraco">número '+d.palavra[0]+'</span><span style="flex:1"></span><span class="fraco">'+d.seg+' s, '+d.gb+' GB lidos, '+d.mb+' MB de memória</span></div>'+tab('lista',['Número','Palavra','Tipo','>Semelhança'],d.itens.map(x=>'<tr><td>'+x[0]+'</td><td>'+pal(x[2],x[1])+'</td><td>'+esc(x[3])+'</td><td class="n" data-nt>'+x[4].toFixed(3)+'</td></tr>'))},'rs'),
+escrevem:()=>pede('escrevem',{palavra:$('pv').value},d=>{$('rs').innerHTML='<div class="linha">'+pal(d.palavra[2],d.palavra[1])+'<span class="fraco">número '+d.palavra[0]+'</span><span>'+(d.itens.length?'aparece em '+d.itens.length+' listas':'não está entre as mais escritas de nenhum especialista')+'</span></div>'+(d.itens.length?tab('lista',['Camada','Especialista','Direção','Lado','Posição'],d.itens.map(x=>'<tr>'+x.map(y=>'<td>'+y+'</td>').join('')+'</tr>')):'')},'rs'),
+comparar:async()=>{erro('');try{await api('comparar',{modelo:sel,outro})}catch(e){erro(e.message)}estado()}};
+$('cp').onclick=async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.ir)IR[b.dataset.ir]();
+ if(b.dataset.nuvem)parent.postMessage({tipo:'abrir',aba:'weight_shapes',modelo:sel,palavra:+b.dataset.nuvem},'*');      // the input table cloud, with the ring on this word
+if(b.dataset.medir){b.disabled=true;erro('');try{await api('medir',{modelo:sel,qual:b.dataset.medir})}catch(x){erro(x.message)}if(parte=='medidas')PAINEL.medidas()}};
+$('cp').onkeydown=e=>{if(e.key=='Enter'&&e.target.id=='pv')e.target.parentNode.querySelector('button').click()};
+$('parar').onclick=()=>api('parar').catch(e=>erro(e.message));
+
+async function tabela(p){const v=++vez,m=atual(),voc=parte=='vocabulario';let r;
+ if(!voc&&!m.juncoes){$('cima').hidden=$('pe').hidden=true;$('cp').innerHTML='<div class="nt">Este modelo não usa regras de junção: o tokenizador dele é de outro tipo.</div>';return}
+ try{r=await api('lista',{modelo:sel,parte,busca:$('busca').value,pagina:p})}catch(e){if(v==vez)erro(e.message);return}
+ if(v!=vez)return;$('cima').hidden=$('pe').hidden=false;pag=r.pagina;$('quantas').textContent=($('busca').value?r.achados+' de ':'')+r.total+(voc?' palavras':' regras');
+ $('cp').innerHTML=!r.itens.length?'<div class="nt">Nada encontrado.</div>':voc?tab('lista voc',['Número','Palavra','Tipo','Nuvem'],r.itens.map(([n,c,x,ty])=>'<tr><td>'+n+'</td><td>'+pal(x,c)+'</td><td>'+esc(ty)+'</td><td><button data-nuvem="'+n+'">Ver na nuvem</button></td></tr>'))
+  :tab('lista',['Número','Primeira','Segunda','Viram'],r.itens.map(([n,a,b,j,c])=>'<tr><td>'+n+'</td><td>'+pal(a,c)+'</td><td>'+pal(b,c)+'</td><td>'+pal(j,c)+'</td></tr>'));
+ $('tsv').textContent=E.pasta+'/'+sel+'/'+(voc?'vocabulary':'merges')+'.tsv';
+ $('pag').value=pag;$('pag').max=r.paginas;$('de').textContent='de '+r.paginas;$('ant').disabled=pag<=1;$('prox').disabled=pag>=r.paginas;$('cp').scrollTop=0}
+
+$('lista').onclick=e=>{const b=e.target.closest('.md');if(!b)return;sel=b.dataset.id;localStorage.setItem('model_inspection_modelo',sel);erro('');document.querySelectorAll('.md').forEach(x=>x.classList.toggle('on',x==b));$('lista').dataset.h='';mostra()};
+$('partes').onclick=e=>{const b=e.target.closest('button');if(!b)return;parte=b.dataset.p;localStorage.setItem('model_inspection_parte',parte);$('busca').value='';erro('');mostra()};
+const extrai=c=>async()=>{erro('');try{await api('extrair',c())}catch(e){erro(e.message)}estado()};
+$('um').onclick=extrai(()=>({modelo:sel}));$('todos').onclick=extrai(()=>({todos:1}));
+$('busca').oninput=()=>{clearTimeout(tb);tb=setTimeout(()=>tabela(1),250)};
+$('ant').onclick=()=>tabela(pag-1);$('prox').onclick=()=>tabela(pag+1);$('pag').onchange=()=>tabela(+$('pag').value||1);
+// the cloud (Weight shapes) asks to open here the word of a point: {tipo:'abrir', aba:'model_inspection', modelo, busca}
+function pedidoInsp(d){if(d.modelo){sel=d.modelo;localStorage.setItem('model_inspection_modelo',sel)}parte='vocabulario';localStorage.setItem('model_inspection_parte',parte);$('busca').value=d.busca||'';aberto='';$('lista').dataset.h='';if(E)estado()}
+window.addEventListener('message',e=>{const d=e.data;if(d&&d.tipo=='abrir'&&d.aba=='model_inspection'){localStorage.removeItem('pedido_model_inspection');pedidoInsp(d)}});
+{const p=localStorage.getItem('pedido_model_inspection');if(p){localStorage.removeItem('pedido_model_inspection');pedidoInsp(JSON.parse(p))}}
+estado();
+</script><script src="bindings.js"></script></body></html>
+

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="pt-br"><head><meta name="robots" content="noindex"><script src="demo.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Mapa do rastro - Pesos ao vivo</title>
+<link rel="stylesheet" href="panel.css"><style>
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%;margin:0}body{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.l{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.c{color:var(--m)}.cresce{flex:1;min-width:0}#st{color:var(--m)}#st:empty{display:none}label.c{display:flex;align-items:center;gap:6px;white-space:nowrap}#st.er{color:var(--er)}
+.dois{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px}.quadro{background:var(--campo);border:1px solid var(--bl);min-width:0;min-height:0;position:relative}
+aside{overflow:auto;background:var(--caixa);border:1px solid var(--bl);padding:2px 14px 14px;min-width:0}aside #lado>.c:first-child{margin-top:12px}aside h2{font-size:13px;margin:14px 0 6px;color:#fff}aside h2:first-child{margin-top:10px}
+.li{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:4px 0;border-bottom:1px solid var(--bl)}.li b{text-align:right;overflow-wrap:anywhere}.li button{padding:1px 8px;font-size:12px;flex:none}.li>span{flex:1;min-width:0;overflow-wrap:anywhere}
+#dica{position:fixed;z-index:9;pointer-events:none;background:var(--caixa);border:1px solid var(--b2);padding:5px 9px;max-width:340px;font-size:12.5px;line-height:1.35}#dica div{color:var(--m)}#dica b{color:#fff}
+.vazio{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--m);padding:30px;pointer-events:none}canvas{display:block}.pal{font-family:var(--mono)}
+button.on{background:var(--t);border-color:var(--t);color:var(--fundo)}select{max-width:260px}
+@media(max-width:900px){.dois{grid-template-columns:1fr;flex:none}body{height:auto}.quadro{min-height:420px}}
+.dois.form{grid-template-columns:340px minmax(0,1fr)}.campo{margin-top:12px;display:block}.campo>span{display:block;color:var(--m);margin-bottom:4px}.campo textarea,.campo select,.campo input{width:100%;max-width:none}.campo textarea{resize:vertical;min-height:64px;line-height:1.4}
+#res{overflow:auto;padding:14px 16px}#res h2{font-size:13px;margin:18px 0 8px;color:#fff}#res h2:first-child{margin-top:0}.frase{font-size:17px;line-height:1.35;color:#fff;max-width:70ch}.sub{color:var(--m);margin-top:4px;max-width:80ch}
+#bar{height:3px;background:var(--bl)}#bar i{display:block;height:100%;background:var(--realce);width:0}#bar[hidden]{display:none}
+.gd{display:grid;gap:2px;align-items:center}.gd .rot{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px}.gd .cab{color:var(--m);font:12px var(--mono);text-align:center}
+.cel{height:26px;border:0;padding:0;background:#2a2a2a;font-size:12px;color:var(--t);min-width:0}.cel:hover{outline:1px solid var(--t)}.cel.k1{background:#2b4a68}.cel.k2{background:var(--realce);color:var(--sobre)}.cel.nf{background:repeating-linear-gradient(135deg,#1d1d1d 0 4px,#2a2a2a 4px 8px)}.cel.on{outline:2px solid #fff}
+.leg{display:flex;gap:16px;color:var(--m);margin:8px 0;flex-wrap:wrap}.leg i{display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px}
+.par{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}.par>div{border:1px solid var(--bl);background:var(--caixa);padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}.par b{display:block;color:var(--m);font-weight:400;margin-bottom:6px}
+@media(max-width:900px){.dois.form{grid-template-columns:1fr}.par{grid-template-columns:1fr}}
+#area{overflow:auto;padding:10px 12px}#g{display:grid;gap:2px;align-items:center;min-width:620px}#g button{height:17px;border:0;padding:0;min-width:0}#g button:hover,#g button.on{outline:2px solid #fff;outline-offset:1px;z-index:1}#g .n,#g .v,#g .t{font:12px var(--mono);color:var(--m)}#g .v,#g .t{text-align:right;padding-left:8px;white-space:nowrap}#g .v{color:var(--t)}
+#g .cab{font:12px var(--fonte);color:var(--m)}#g .at{grid-column:1/-1;display:flex;align-items:center;gap:8px;color:var(--m2);font-size:11px;height:12px}#g .at:after{content:"";flex:1;height:1px;background:var(--bl)}
+#lado .er{color:var(--er)}.grande{font-size:22px;color:#fff;margin-top:4px}#av{color:var(--m)}.li[data-ir]{cursor:pointer}.li[data-ir]:hover{background:rgba(255,255,255,.04)}
+@media(max-width:900px){#resumo{flex-basis:100%}#area{max-height:75vh}}
+</style></head><body>
+<div class="l"><select id="mo" aria-label="Modelo"></select><button id="ir" hidden>Medir</button><button id="pa" hidden>Parar</button><span id="resumo" class="cresce c"></span></div>
+<div id="bar" hidden><i></i></div><div id="st" role="status"></div>
+<div id="av" hidden>É a tendência gravada nos pesos, não a duração medida numa conversa: cada token acelera ou freia o ritmo, e gravar por cima também apaga.</div>
+<div class="leg" id="leg" hidden></div>
+<div class="dois"><div class="quadro" id="area"><div class="vazio" id="vz">Lendo a lista de modelos…</div><div id="g" hidden></div></div><aside><div id="lado"></div></aside></div>
+<script>
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},num=(x,c=1)=>(+x).toLocaleString('pt-BR',{maximumFractionDigits:c});
+async function api(r,c){const x=await fetch('/api/'+r,c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{}),j=await x.json();if(!x.ok)throw new Error(j.erro||'erro');return j}
+function tela(cv){const r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight,g=cv.getContext('2d');if(cv.width!=Math.round(W*r)||cv.height!=Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);return[g,W,H]}
+const fonte=(n,mono)=>n+'px '+(mono?'"Cascadia Mono",Consolas,monospace':'Bahnschrift,"Segoe UI",sans-serif');
+// the model's word in readable form: space and line break become a sign
+const ver=s=>s==null?'':/^<\|?(im_end|endoftext|eot_id|end|end_of_turn|\/s)\|?>$/.test(s)?'(fim)':s.trim()||(s.includes('\n')?'↵':'␣');
+const dica=(e,...ls)=>{let d=$('dica');if(!d){d=el('div');d.id='dica';d.setAttribute('data-nt','');document.body.append(d)}if(!e){d.hidden=true;return}d.replaceChildren(...ls.filter(x=>x).map((x,i)=>el(i?'div':'b','',window.Idioma?Idioma.tr(x):x)));d.hidden=false;
+ d.style.left=Math.max(4,Math.min(e.clientX+14,innerWidth-d.offsetWidth-8))+'px';d.style.top=Math.max(4,e.clientY+16+d.offsetHeight>innerHeight?e.clientY-d.offsetHeight-10:e.clientY+16)+'px'};
+// a single color, from dark to light; and two colors with gray in the middle for differences
+const mis=(a,b,t)=>a.map((x,i)=>Math.round(x+(b[i]-x)*t)),rgb=c=>'rgb('+c+')',P0=[24,26,29],P1=[52,120,184],P2=[190,224,255];
+const seq=t=>{t=Math.max(0,Math.min(1,t));return t<.5?mis(P0,P1,t*2):mis(P1,P2,t*2-1)},dif=t=>{t=Math.max(-1,Math.min(1,t));return mis([42,42,42],t<0?[77,163,255]:[255,123,123],Math.abs(t))};
+const foco=(p,ir)=>window.Foco&&(ir?Foco.ir(ir,p):Foco.mudar(p));
+const linha=(a,b)=>{const d=el('div','li');d.append(el('span','',a),el('b','',b));return d},dataId=i=>i.slice(6,8)+'/'+i.slice(4,6)+' '+i.slice(9,11)+':'+i.slice(11,13);
+const lembra=(id,k)=>{const e=$(id),v=localStorage.getItem(k);if(v!=null)e.value=v;e.addEventListener('change',()=>localStorage.setItem(k,e.value))};
+// one job per tab: Measure/Stop button, progress, stored results
+function trabalho(f,desenha,pedido){let marca='',job={},gd='',nao='';
+ const mostra=j=>{job=j.job;$('ir').hidden=job.rodando;$('pa').hidden=!job.rodando;$('bar').hidden=!job.rodando;$('bar').firstChild.style.width=job.pct+'%';const s=$('st');s.className=job.erro||nao?'er':'';s.textContent=job.rodando?job.passo+(job.pct?' · '+job.pct+'%':''):nao||job.erro||'';
+  const g=$('gu'),m=j.guardados?j.guardados.join()+(j.res&&j.res.id):'';if(g&&m!=gd){gd=m;g.replaceChildren(...j.guardados.map(i=>new Option(dataId(i),i)));g.parentElement.hidden=j.guardados.length<2;if(j.res&&j.res.id)g.value=j.res.id}};
+ const puxa=async()=>{if(!document.documentElement.clientWidth)return;try{const j=await api(f+'_estado');mostra(j);const m=JSON.stringify(j.res);if(m!=marca){marca=m;desenha(j.res||{},j)}}catch(e){$('st').className='er';$('st').textContent=e.message}};
+ $('ir').onclick=async()=>{nao='';$('st').textContent='';try{await api(f+'_'+(pedido.rota||'iniciar'),pedido());await puxa()}catch(e){nao=e.message;$('st').className='er';$('st').textContent=nao}};
+ $('pa').onclick=()=>api(f+'_parar',{}).catch(()=>{});if($('gu'))$('gu').onchange=async()=>{try{await api(f+'_abrir',{id:$('gu').value});puxa()}catch(e){$('st').textContent=e.message}};
+ addEventListener('load',()=>{puxa();setInterval(puxa,2000)});return puxa}
+// answer grid: rows = states, columns = questions. mudou: 0 same, 1 only the chance, 2 the text
+const MUDOU=['resposta igual','só a chance da primeira palavra mudou','o texto mudou'],mudou=(a,b)=>a.texto!=b.texto?2:JSON.stringify(a.topo)!=JSON.stringify(b.topo)?1:0;
+let sel=null;
+function grade(ps,es,firmes){const o=es.find(e=>e.tipo=='original'||e.id=='original'||e.papel=='original'),d=el('div'),g=el('div','gd'),cx=el('div');if(!o)return d;g.style.gridTemplateColumns='minmax(130px,230px) repeat('+ps.length+',minmax(26px,1fr))';
+ g.append(el('span'),...ps.map((p,i)=>{const c=el('span','cab',i+1);c.title=p.p;return c}));
+ const abre=(e,i,c)=>{sel=[e.nome,i];d.querySelectorAll('.on').forEach(x=>x.classList.remove('on'));if(c)c.classList.add('on');const k=mudou(o.r[i],e.r[i]),p=el('div','par');
+  for(const[t,r]of[['original',o.r[i]],[e.nome,e.r[i]]]){const q=el('div');q.setAttribute('data-nt','');q.append(el('b','',t),document.createTextNode(r.texto||'(sem texto)'));p.append(q)}cx.replaceChildren(el('h2','','Pergunta '+(i+1)+': '+ps[i].p),el('div','c',MUDOU[k]),p)};
+ for(const e of es){if(e==o)continue;const n=el('span','rot',e.nome);n.title=e.nome;g.append(n,...ps.map((p,i)=>{if(!e.r[i])return el('span');const k=mudou(o.r[i],e.r[i]),nf=firmes&&!firmes.includes(i),c=el('button','cel k'+k+(nf?' nf':''),e.r[i].certo==null?'':e.r[i].certo?'✓':'✗');
+   c.title='Pergunta '+(i+1)+': '+(nf?'instável, fora da conta':MUDOU[k]);c.onclick=()=>abre(e,i,c);if(sel&&sel[0]==e.nome&&sel[1]==i)setTimeout(()=>abre(e,i,c));return c}))}
+ const l=el('div','leg');for(const[c,t]of[['#2a2a2a','igual ao original'],['#2b4a68','só a chance mudou'],['var(--realce)','texto mudou']]){const s=el('span'),q=el('i');q.style.background=c;s.append(q,document.createTextNode(t));l.append(s)}
+ if(ps.some(p=>p.certa&&p.certa.length))l.append(el('span','','✓ tem a palavra certa   ✗ não tem'));d.append(g,l,cx);return d}
+const voltou=R=>R.bytes_fora===0?'Pesos devolvidos e conferidos byte a byte.':R.bytes_fora?num(R.bytes_fora)+' bytes não voltaram ao original.':'';
+// the stored edits that fit the loaded model
+async function edicoes(...ids){try{const j=await api('edicoes_guardadas');for(const i of ids){const s=$(i),v=s.value;s.replaceChildren(new Option(j.edicoes.length?'escolha':'nenhuma guardada para este modelo',''),...['Editor','Pulso'].map(o=>{const g=el('optgroup');g.label=o=='Editor'?'Salvas no Editor de pesos':'Ajustes do Pulso';g.append(...j.edicoes.filter(e=>e.de.startsWith(o)).map(e=>new Option(e.nome+(o=='Pulso'?' ('+e.de.slice(6)+')':'')+' · '+e.pecas.length+(e.pecas.length==1?' peça':' peças'),e.id)));return g}).filter(g=>g.children.length));s.value=v||'';if(s.selectedIndex<0)s.value=''}return j.edicoes}catch(e){return[]}}
+let R=null,J={},marca='',ms='',nao='',S=null;
+const CORES=['#0e3d7e','#1757ac','#2370cd','#338ced','#6aabf1','#9dc8f7','#cce3fd'],NADA='#e2634f';let cortes=[];
+const f=n=>n>=1e12?'mais de 1 trilhão':n>=1e6?num(n/1e6)+' milhões':n<.01?num(n,4):n<1?num(n,2):num(n,n<10?1:0),tk=n=>f(n)+' tokens';
+const cor=v=>CORES[cortes.filter(c=>v>=c).length],ehNada=(l,h)=>R.nada.some(x=>x[0]==l&&x[1]==h);
+// round bands (1, 2, 5, 10...) that split into equal parts, on a ratio scale, from the one that keeps least to the one that keeps most
+function faixas(){const v=R.camadas.flatMap(r=>r.h.map(h=>h[1])),a=Math.log10(Math.min(...v)),b=Math.log10(Math.max(...v)),n=[];for(let k=-6;k<13;k++)for(const m of[1,2,5])n.push(m*10**k);cortes=[];
+ for(let k=1;k<7;k++){const x=a+(b-a)*k/7,c=n.reduce((p,q)=>Math.abs(Math.log10(q)-x)<Math.abs(Math.log10(p)-x)?q:p);if(!cortes.includes(c))cortes.push(c)}}
+const chip=(c,t)=>{const s=el('span'),i=el('i');i.style.background=c;s.append(i,document.createTextNode(t));return s};
+function monta(){$('vz').hidden=!!R;$('g').hidden=$('av').hidden=$('leg').hidden=!R;if(!R){$('resumo').textContent='';return}faixas();
+ const H=R.cabecas,tot=H*R.camadas.length;$('resumo').textContent=R.camadas.length+' camadas com SSM, '+H+' cabeças em cada · medido em '+R.quando;
+ $('leg').replaceChildren(el('span','','A marca cai pela metade em:'),...cortes.map((c,k)=>chip(CORES[k],k?f(cortes[k-1])+' a '+f(c):'menos de '+f(c))),chip(CORES[cortes.length],f(cortes.at(-1))+' tokens ou mais'),...(R.nada.length?[chip(NADA,'não guarda nada')]:[]));
+ const g=$('g');g.style.gridTemplateColumns='52px repeat('+H+',minmax(8px,1fr)) auto auto';const c1=el('span','cab','esquece antes'),c2=el('span','cab','guarda mais');c1.style.gridColumn='2/span '+(H>>1);c2.style.gridColumn='span '+(H-(H>>1));c2.style.textAlign='right';
+ const cx=[el('span','cab','camada'),c1,c2,el('span','cab t','do meio'),el('span','cab t','a maior')];cx[3].title='Meia-vida da cabeça do meio da camada, em tokens';cx[4].title='A maior meia-vida da camada, em tokens';let ant=-1;
+ for(const r of R.camadas){if(r.l-ant>1)cx.push(el('div','at',r.l-ant==2?'camada '+(r.l-1)+': sem SSM':'camadas '+(ant+1)+' a '+(r.l-1)+': sem SSM'));ant=r.l;cx.push(el('span','n',r.l));
+  for(const h of r.h){const b=el('button',S&&S[0]==r.l&&S[1]==h[0]?'on':'');b.style.background=ehNada(r.l,h[0])?NADA:cor(h[1]);b.setAttribute('aria-label','camada '+r.l+' · cabeça '+h[0]);b.onmousemove=e=>dica(e,'camada '+r.l+' · cabeça '+h[0],'cai pela metade em '+tk(h[1]),ehNada(r.l,h[0])?'não guarda nada':'');b.onmouseleave=()=>dica();b.onclick=()=>escolhe(r.l,h[0]);cx.push(b)}
+  cx.push(el('span','v',f(r.mediana)),el('span','v',f(r.h.at(-1)[1])))}
+ g.replaceChildren(...cx)}
+function escolhe(l,h){S=[l,h];monta();lado();if(aqui())foco({tensor:'blk.'+l+'.ssm_a',camada:l,esp:null});if(innerWidth<=900)$('lado').scrollIntoView({block:'nearest'})}
+const aqui=()=>J.carregado&&J.carregado==J.modelo,vai=(a,b,fn)=>{const d=linha(a,b);d.dataset.ir=1;d.onclick=fn;return d};
+function lado(){const o=[];if(!R){$('lado').replaceChildren();return}
+ if(S){const r=R.camadas.find(x=>x.l==S[0]),h=r&&r.h.find(x=>x[0]==S[1]);if(h){const n=ehNada(...S);o.push(el('h2','','Camada '+S[0]+' · cabeça '+S[1]),el('div','grande',tk(h[1])),el('div','c','até a marca cair pela metade. A do meio desta camada: '+f(r.mediana)+'; do modelo: '+f(R.mediana)+'.'));
+  if(n)o.push(el('div','er','Não guarda nada: some num token, qualquer que seja ele.'));
+  o.push(linha('Se o token acelerar (α = +2)',tk(h[2])),linha('Se o token frear (α = −2)',tk(h[3])),el('h2','','Os números no arquivo'));
+  const p=(rot,v,t)=>{const d=linha(rot,v);if(aqui()){const b=el('button','','Abrir');b.title='Abre '+t+' no Editor de pesos';b.onclick=()=>foco({tensor:t,camada:S[0],esp:null},'weight_editor');d.append(b)}return d},B='blk.'+S[0]+'.',k=S[1]+(R.alfa.includes('beta')?R.cabecas:0);
+  o.push(p('a (ritmo), número '+S[1],num(h[4],4),B+'ssm_a'),p('dt (ajuste do ritmo), número '+S[1],num(h[5],3),B+'ssm_dt.bias'),p('α (o que o token muda), linha '+k,'tamanho '+num(h[6],3),B+R.alfa),el('div','c','Tamanho comum da linha do α nesta camada: '+num(r.alfa,3)+'.'));
+  if(!aqui())o.push(el('div','c','Para abrir no Editor de pesos, este modelo tem de estar carregado.'))}}
+ else o.push(el('div','c','Clique num quadrado para ver os números da cabeça.'));
+ const tot=R.cabecas*R.camadas.length;o.push(el('h2','','O modelo inteiro'),linha('Cabeça do meio',tk(R.mediana)),linha('Guardam mais de 100 tokens',num(R.muito,0)+' de '+num(tot,0)+' ('+num(100*R.muito/tot,0)+'%)'),linha('Não guardam nada',R.nada.length+' de '+num(tot,0)));
+ o.push(el('h2','','Camadas que mais guardam'),...[...R.camadas].sort((a,b)=>b.mediana-a.mediana).slice(0,5).map(r=>vai('camada '+r.l,'do meio '+f(r.mediana)+' · '+r.muito+' de '+R.cabecas+' acima de 100',()=>escolhe(r.l,r.h.at(-1)[0]))));
+ if(R.nada.length){o.push(el('h2','','Não guardam nada'),...R.nada.map(x=>vai('camada '+x[0]+' · cabeça '+x[1],f(R.camadas.find(r=>r.l==x[0]).h.find(h=>h[0]==x[1])[1])+' token',()=>escolhe(...x))),el('div','c','Sobra menos de 1% da marca em um token, e o token pesa menos de 1% do comum no ritmo. Ainda podem escrever sobre o token atual.'))}
+ $('lado').replaceChildren(...o)}
+async function puxa(){if(!document.documentElement.clientWidth)return;try{const v=$('mo').value||localStorage.getItem('rastro_mo')||'',j=await api('retention_map_estado?tem='+encodeURIComponent(marca)+(v?'&modelo='+encodeURIComponent(v):'')),w=j.job,m=JSON.stringify(j.modelos);if($('mo').value&&$('mo').value!=v)return;
+ const mudou=J.carregado!=j.carregado;J=j;if(m!=ms){ms=m;$('mo').replaceChildren(...j.modelos.map(([n,x])=>{const o=new Option(x?n+(x.startsWith('Este modelo não tem')?' · não tem SSM':' · formato que não conheço'):n,n);o.disabled=!!x;o.title=x;if(!x)o.setAttribute('data-nt','');return o}))}if(j.modelo)$('mo').value=j.modelo;else $('mo').selectedIndex=-1;
+ $('pa').hidden=$('bar').hidden=!w.rodando;$('ir').hidden=w.rodando||!j.modelo;$('ir').textContent=j.marca?'Medir de novo':'Medir';$('bar').firstChild.style.width=w.pct+'%';$('st').className=w.erro&&w.erro!='Parado.'||nao?'er':'';$('st').textContent=w.rodando?w.passo+(w.pct?' · '+w.pct+'%':''):nao||w.erro||'';
+ $('vz').textContent=j.modelo?'Este modelo ainda não foi medido. Medir lê só o arquivo no disco, em poucos segundos, e não usa o modelo. O resultado fica guardado.':'Nenhum modelo da lista tem SSM: não há rastro para medir.';
+ if(j.res){R=j.res;marca=j.marca;if(S&&!R.camadas.some(r=>r.l==S[0]&&S[1]<R.cabecas))S=null;monta();lado()}else if(!j.marca&&(R||!$('g').hidden)){R=null;marca='';S=null;monta();lado()}else if(mudou)lado()}catch(e){$('st').className='er';$('st').textContent=e.message}}
+$('mo').onchange=()=>{localStorage.setItem('rastro_mo',$('mo').value);nao='';S=null;R=null;marca='';monta();lado();puxa()};
+$('ir').onclick=async()=>{nao='';try{await api('retention_map_medir',{modelo:$('mo').value})}catch(e){nao=e.message}puxa()};$('pa').onclick=()=>api('retention_map_parar',{}).catch(()=>{});
+addEventListener('load',()=>{puxa();setInterval(puxa,2000)});
+</script><script src="bindings.js"></script></body></html>
+

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="pt-br"><head><meta name="robots" content="noindex"><script src="demo.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fichas das peças - Pesos ao vivo</title>
+<link rel="stylesheet" href="panel.css"><style>
+html { height:100%; }
+body { margin:0; padding:12px 14px; box-sizing:border-box; height:100%; display:flex; flex-direction:column; gap:10px; }
+#barra { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+#barra select { max-width:100%; } #busca { width:210px; }
+#resumo { color:var(--m); margin-left:auto; }
+#meio { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; }
+#pecas, #ficha { overflow:auto; background:var(--campo); border:1px solid var(--bl); min-width:0; }
+#ficha { background:var(--caixa); padding:14px 16px 18px; }
+.fam { position:sticky; top:0; z-index:1; background:var(--caixa); color:var(--m); font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; padding:7px 10px; border-bottom:1px solid var(--bl); }
+.tipo { scroll-margin-top:34px; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:3px 10px; align-items:center; padding:7px 10px; border-bottom:1px solid var(--bl); cursor:pointer; }
+.tipo:hover { background:rgba(255,255,255,.03); } .tipo.on { background:var(--sel); }
+.tipo:focus-visible, .cam i:focus-visible { outline:1px solid var(--realce); outline-offset:-1px; }
+.tipo .n { color:#fff; } .tipo .tec { font-size:11.5px; overflow-wrap:anywhere; }
+.cam { display:flex; gap:1px; align-items:center; } .cam span { order:-1; color:var(--m); font-size:11.5px; margin-right:6px; } .cam i { width:6px; height:16px; background:transparent; border-bottom:1px solid var(--b); box-sizing:border-box; }
+.cam i.t { background:var(--b2); border:0; } .cam i.m { background:var(--realce); border:0; } .cam i.x { background:transparent; border:1px solid var(--realce); }
+.cam i.s { box-shadow:0 0 0 1.5px #fff; } .cam i.t:hover, .cam i.m:hover { filter:brightness(1.5); } .longa .cam i { width:4px; }
+#leg { display:flex; gap:14px; color:var(--m); font-size:12px; flex-wrap:wrap; } #leg i { display:inline-block; width:8px; height:12px; margin-right:5px; vertical-align:-1px; box-sizing:border-box; }
+h1 { font-size:19px; margin:0 0 2px; color:#fff; font-weight:600; } h2 { font-size:11.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--m); margin:0 0 6px; font-weight:600; }
+.sub { overflow-wrap:anywhere; } .tags { display:flex; gap:6px; flex-wrap:wrap; margin:9px 0 12px; } .tags span { border:1px solid var(--b); padding:1px 8px; color:var(--m); font-size:12px; }
+.tags .sim { color:var(--ok); border-color:currentColor; } .tags .nao { color:var(--er); border-color:currentColor; }
+dl { display:grid; grid-template-columns:84px minmax(0,1fr); gap:7px 12px; margin:0 0 14px; } dt { color:var(--m); } dd { margin:0; } dd b { color:#fff; font-weight:600; }
+pre { margin:0; padding:8px 10px; white-space:pre-wrap; font-size:12.5px; line-height:1.5; }
+.par { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; } .par > div { border:1px solid var(--b); padding:10px 12px; background:var(--campo); }
+.par p { margin:0 0 6px; } .par p span { color:var(--m); } .par small, .obs { color:var(--m); font-size:12px; }
+.par .med { border-color:var(--realce); } .par .med h2 { color:var(--realce); } .grande { font-size:17px; color:#fff; font-variant-numeric:tabular-nums; }
+.par table { width:100%; border-collapse:collapse; margin:2px 0 8px; } body:not(.editor) .par td, body:not(.editor) .par th { padding:4px 6px 4px 0; background:none; text-align:right; } .par td:first-child, .par th:first-child { text-align:left !important; }
+.aviso { border:1px solid var(--er); padding:8px 11px; margin-bottom:12px; } .parte { display:flex; justify-content:space-between; gap:10px; align-items:center; border:1px solid var(--b); background:var(--campo); padding:9px 12px; margin-bottom:8px; }
+details { color:var(--m); font-size:12px; } details div { margin-top:7px; overflow-wrap:anywhere; } details code { color:var(--t); font-size:11.5px; }
+.voltar { margin-bottom:10px; } .tipo em { font-style:normal; color:var(--er); font-size:11.5px; margin-left:6px; } .par b.tx { font-weight:inherit; color:inherit; }
+.cx { border:1px solid var(--b); background:var(--campo); padding:10px 12px; margin-bottom:12px; } .cx p, .aviso p { margin:0 0 8px; } .cx label { display:block; color:var(--m); } .cx input { display:block; width:100%; box-sizing:border-box; margin:4px 0 10px; }
+.bt { display:flex; gap:8px; align-items:center; flex-wrap:wrap; } .bt + .bt { margin-top:8px; } .erro { color:var(--er); margin:8px 0 4px !important; } .cx ul { margin:0; padding-left:18px; font-size:12px; }
+@media (max-width:1100px) { body { height:auto; } #meio { grid-template-columns:minmax(0,1fr); } #pecas { max-height:52vh; } #resumo { margin-left:0; } }
+@media (max-width:620px) { .par { grid-template-columns:minmax(0,1fr); } .tipo { grid-template-columns:minmax(0,1fr); } .cam i, .longa .cam i { flex:1; width:auto; min-width:0; } dl { grid-template-columns:minmax(0,1fr); gap:2px; } dd { margin-bottom:8px; } #barra select, #busca { width:100%; } }
+</style></head><body>
+<div id="barra"><select id="mo" aria-label="Modelo"></select><input id="busca" placeholder="nome da peça" aria-label="Buscar peça"><select id="fa" aria-label="Família"></select><label><input type="checkbox" id="so"> só as medidas</label><span id="st" role="status"></span><span id="resumo"></span></div>
+<div id="leg"><span><i style="background:var(--b2)"></i>existe na camada</span><span><i style="background:var(--realce)"></i>medida</span><span><i style="border:1px solid var(--realce)"></i>teste interrompido</span><span id="reg"></span></div>
+<div id="meio"><div id="pecas"></div><div id="ficha"></div></div>
+<script>
+const $ = i => document.getElementById(i), e = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const FORA = 'Fora da tabela', en = () => !!window.Idioma && Idioma.atual == 'en', num = n => n.toLocaleString(en() ? 'en-US' : 'pt-BR');
+let F = null, M = null, T, sel, veio = null, marca = '', pedido = '', alvo = '', ms = '';                       // model, model types, {tipo, nome}, card opened from a double part
+const chave = n => n.replace(/^blk\.\d+\./, '').replace(/\.weight$/, ''), camada = n => { const m = n.match(/^blk\.(\d+)\./); return m ? +m[1] : null; };
+// the card of the type with what changes in this model's architecture; null = no known role
+// the handwritten one checked on this architecture always wins; without it, the generated one; without both, the one handwritten for another architecture
+const gerada = t => F.geradas[M.arquitetura + '|' + t];
+function ficha(t) {
+  const c = F.fichas[t], g = gerada(t), certa = !!c && c.conferida_em.includes(M.arquitetura);
+  if (!certa && g?.ficha) return { ...g.ficha, g, certa: g.estado == 'aprovada' };
+  return c ? { ...c, ...(c.por_arquitetura?.[M.arquitetura] || {}), certa } : null;
+}
+const falta = k => !F['junções'][k] && !(F.fichas[k]?.conferida_em.includes(M.arquitetura)) && !gerada(k)?.ficha;
+function abre(m) {
+  const antes = M && M.id == m.id && sel; M = m; T = new Map(); veio = null;
+  for (const [n, q, d] of M.tensores) { const k = chave(n); if (!T.has(k)) T.set(k, []); T.get(k).push({ n, q, d, c: camada(n) }); }
+  M.dono = {}; for (const g of M.medidas) for (const a of g.alvos) M.dono[a] = g;
+  const ord = Object.keys(F.fichas), ks = [...T.keys()].sort((a, b) => (ord.indexOf(a) + 1 || 999) - (ord.indexOf(b) + 1 || 999)); T = new Map(ks.map(k => [k, T.get(k).sort((a, b) => a.c - b.c)]));
+  $('fa').innerHTML = ['todas as famílias', ...F.familias, FORA].filter((f, j) => !j || ks.some(k => (ficha(k)?.familia || FORA) == f)).map((f, j) => `<option value="${j ? e(f) : ''}">${e(f)}</option>`).join('');
+  document.body.classList.toggle('longa', M.camadas > 48); cabeca();
+  if (!tem(alvo) && antes && tem(antes.nome)) alvo = antes.nome;
+  if (tem(alvo)) vai(chave(alvo), alvo); else vai(T.has('ssm_dt.bias') ? 'ssm_dt.bias' : ks.find(ficha) || ks[0]);
+  centra();
+}
+const tem = n => !!n && (T.get(chave(n)) || []).some(x => x.n == n);
+function cabeca() {
+  const ks = [...T.keys()], ras = ks.filter(k => ficha(k)?.g?.estado == 'rascunho').length, com = ks.filter(ficha).length - ras, med = Object.values(M.dono).filter(g => !g.erro).length;
+  $('resumo').textContent = `${num(M.tensores.length)} peças · ${ks.length} tipos · ${com} com ficha · ${ks.length - com - ras} fora da tabela · ${ras ? ras + (ras > 1 ? ' rascunhos · ' : ' rascunho · ') : ''}${med ? num(med) + ' peças medidas' : 'nada medido neste modelo'}`;
+  $('reg').textContent = `camadas 0 a ${M.camadas - 1}, da esquerda para a direita`;
+}
+function centra() { const p = $('pecas'), on = p.querySelector('.on'); if (on) p.scrollTop += on.getBoundingClientRect().top - p.getBoundingClientRect().top - p.clientHeight / 2; }
+function lista() {
+  const b = $('busca').value.trim().toLowerCase(), fa = $('fa').value, so = $('so').checked, por = {};
+  for (const [k, l] of T) {
+    const c = ficha(k), f = c?.familia || FORA, nome = c?.nome || F.desconhecido, ras = c?.g?.estado == 'rascunho';
+    if (fa && f != fa || b && !(k + ' ' + nome).toLowerCase().includes(b) && !l.some(x => x.n == b) || so && !l.some(x => M.dono[x.n] && !M.dono[x.n].erro)) continue;
+    let tira = '';
+    if (l[0].c != null) { const em = Object.fromEntries(l.map(x => [x.c, x])); for (let i = 0; i < M.camadas; i++) { const x = em[i], g = x && M.dono[x.n]; tira += x ? `<i class="${g ? g.erro ? 'x' : 'm' : 't'}${sel?.nome == x.n ? ' s' : ''}" data-n="${e(x.n)}" title="camada ${i}"></i>` : '<i></i>'; } }
+    else { const g = M.dono[l[0].n]; tira = `<i class="${g ? g.erro ? 'x' : 'm' : 't'}${sel?.nome == l[0].n ? ' s' : ''}" data-n="${e(l[0].n)}" title="peça única"></i><span>peça única</span>`; }
+    (por[f] ??= []).push(`<div class="tipo${sel?.tipo == k ? ' on' : ''}" tabindex="0" data-t="${e(k)}"><div><div class="n"><span${c?.g ? ' data-nt' : ''}>${e(nome)}</span>${ras ? ' <em>rascunho</em>' : ''}</div><div class="tec">${e(k)} · ${l.length}</div></div><div class="cam">${tira}</div></div>`);
+  }
+  const y = $('pecas').scrollTop; $('pecas').innerHTML = [...F.familias, FORA].filter(f => por[f]).map(f => `<div class="fam">${e(f)}</div>${por[f].join('')}`).join('') || '<div class="tipo">Nenhuma peça com esse filtro.</div>'; $('pecas').scrollTop = y;
+}
+function vai(t, nome, de) { const l = T.get(t); veio = de || null; sel = { tipo: t, nome: nome || (l && (l.find(x => M.dono[x.n]) || l[0]).n) }; lista(); mostra(); }
+function medido(nome) {
+  const g = M.dono[nome], c = camada(nome);
+  if (!g) { const o = (T.get(chave(nome)) || []).filter(x => M.dono[x.n] && !M.dono[x.n].erro).map(x => x.c); return `<div><h2>Medido</h2><p class="grande">não medido</p><small>${o.length ? `${o.length > 1 ? 'Há medida nas camadas' : 'Há medida na camada'} ${o.join(', ')}, e ela não vale para esta.` : 'Nenhum teste desta peça neste modelo.'}</small></div>`; }
+  if (g.erro) return `<div><h2>Medido</h2><p class="grande">não medido</p><small>O teste de ${e(g.quando)} parou antes de dar resultado: ${e(g.erro)}</small></div>`;
+  const cs = g.alvos.map(camada), r = Object.entries(g.lotes).map(([k, x]) => `<tr><td>${k}${k == 'C' && g.assunto_C ? ` (${e({ aritmetica: 'contas', sequencia: 'sequências' }[g.assunto_C] || g.assunto_C)})` : ''}</td><td>${x.n}</td><td>${x.original}</td><td>${x.atual}</td></tr>`).join('');
+  return `<div class="med"><h2>Medido ao zerar</h2><p class="grande">${e(g.veredito)}</p><table><tr><th>lote</th><th>perguntas</th><th>certas antes</th><th>depois</th></tr>${r}</table><small>${c == null ? 'Peça única.' : g.alvos.length > 1 ? `Camadas ${cs.join(', ')} zeradas ao mesmo tempo; o número é do conjunto, não só desta.` : `Só a camada ${c}.`} Certeza ${e(g.certeza)} · ${e(g.quando)}</small></div>`;
+}
+function fontes(ids, de = F.fontes, base) { return [...new Set(ids)].map(i => { const f = de[i]; return `<div>${e(base || (f.base == 'gufo' ? 'gufo 0.42' : 'llama.cpp'))} · ${e(f.arquivo)}:${f.linha}<br><code data-nt>${e(f.trecho)}</code></div>`; }).join(''); }
+function mostra() {
+  const { tipo, nome } = sel, x = (T.get(tipo) || []).find(y => y.n == nome), c = ficha(tipo), v = veio ? `<button class="voltar">‹ ${e(veio.nome)}</button>` : '';
+  const cab = x ? `<div class="sub tec">${e(x.n)} · ${e(x.q)} · ${x.d.map(num).join(' × ')}</div>` : `<div class="sub tec">${e(tipo)} · dentro de ${e(veio?.nome || '')}</div>`;
+  let h;
+  if (!c) {
+    const j = F['junções'][tipo]; let a = 0;
+    h = `<h1>${e(F.desconhecido)}</h1>${cab}<div class="tags"><span>${FORA}</span></div>`;
+    h += j ? `<p>O motor corta esta peça em duas, e as duas têm ficha:</p>${j.partes.map(p => { const n = M.cortes[p.linhas], de = a; a += n; return `<div class="parte"><div><b>${e(F.fichas[p.tipo].nome)}</b><div class="tec">${e(p.tipo)} · linhas ${num(de)} a ${num(a - 1)}</div></div><button data-parte="${e(p.tipo)}">Ver ficha</button></div>`; }).join('')}` : '<p>Ninguém escreveu a ficha deste tipo ainda.</p>' + (x ? escrever(tipo) : '');
+    h += `<div class="par">${`<div><h2>Esperado</h2><p class="grande">${j ? 'ver as duas fichas' : 'sem ficha'}</p></div>`}${medido(nome)}</div>${j ? `<details><summary>Fontes</summary>${fontes([...j.fonte, ...j.partes.map(p => p.fonte)])}</details>` : ''}`;
+  } else {
+    const s = c.esperado, todos = [c.conta, c.le, c.escreve, c.pegada, s, c.cuidado].flatMap(y => y.fonte), outra = c.por_arquitetura?.[M.arquitetura];
+    const g = c.g, nt = g ? ' data-nt' : '', ras = g?.estado == 'rascunho';
+    h = `${v}<h1${nt}>${e(c.nome)}</h1>${cab}<div class="tags"><span>${e(c.familia)}</span><span class="${c.certa ? 'sim' : 'nao'}">${g ? ras ? 'rascunho' : 'gerada e aprovada' : c.certa ? 'conta conferida no código' : 'conta não confirmada para ' + e(M.arquitetura)}</span></div>
+    ${g ? `<div class="${ras ? 'aviso' : 'obs cx'}"><p>Escrita por ${e(g.escrita_por || '?')} em ${e(g.quando)}, lendo o código.</p>${ras ? '<p>As linhas citadas existem no código. Se a explicação está certa, só quem lê pode dizer.</p>' : ''}<div class="bt">${ras ? '<button data-faz="aprovar">Aprovar</button><button data-faz="gerar">Gerar de novo</button>' : ''}<button data-faz="descartar">Descartar</button></div>${anda()}</div>` : ''}
+    ${c.certa || g ? '' : `${x ? escrever(tipo) : ''}<div class="aviso">Esta ficha foi conferida em ${e(c.conferida_em.join(', '))}. Neste modelo ela pode não valer.</div>`}
+    <dl><dt>Lê</dt><dd${nt}>${e(c.le.texto)}</dd><dt>Escreve</dt><dd><b>${c.escreve.no_vetor == 'sim' ? 'No vetor principal.' : 'Fora do vetor principal.'}</b> <span${nt}>${e(c.escreve.texto)}</span></dd><dt>Pegada</dt><dd><b>${e(c.pegada.tipo[0].toUpperCase() + c.pegada.tipo.slice(1))}.</b> <span${nt}>${e(c.pegada.texto)}</span></dd><dt>Conta</dt><dd><pre${nt}>${e(c.conta.texto)}</pre></dd><dt>Cuidado</dt><dd${nt}>${e(c.cuidado.texto)}</dd></dl>
+    <div class="par"><div><h2>Esperado pela conta</h2><p><span>Subir:</span> <b class="tx"${nt}>${e(s.subir)}</b></p><p><span>Descer:</span> <b class="tx"${nt}>${e(s.descer)}</b></p><p><span>Zerar:</span> <b class="tx"${nt}>${e(s.zerar)}</b></p><small>Mexendo ${s.mexe_em == 'o valor direto' ? 'no valor direto' : 'na escala (multiplicar a peça inteira)'}. Deduzido, não medido.</small></div>${x ? medido(nome) : `<div><h2>Medido</h2><p class="grande">não medido</p><small>${M.dono[veio?.nome] ? 'A medida que existe é da peça inteira, não desta parte.' : 'Nenhum teste desta parte neste modelo.'}</small></div>`}</div>
+    ${c.nao_confirmado.map(y => `<div class="aviso"><b>Não confirmado.</b> <span${nt}>${e(y)}</span></div>`).join('')}<p class="obs">${e(F.cuidado_geral.texto)}</p>
+    <details${ras ? ' open' : ''}><summary>Fontes (${new Set(todos).size})</summary>${outra ? `<div>A conta é a de ${e(M.arquitetura)}; os campos que não mudam citam o código do Qwen4.</div>` : ''}${g ? fontes(todos, g.fontes, g.pasta.split(/[\\/]/).filter(Boolean).slice(-2).join('/')) : fontes(todos)}</details>`;
+  }
+  $('ficha').innerHTML = h; $('ficha').scrollTop = 0;
+}
+// ---- generate: the loaded model reads the engine code and writes the draft
+let job = {}, pastas = {}, falha = '';                           // folders: the one the user set, per architecture
+const anda = () => (job.rodando ? `<div class="bt"><button data-faz="parar">Parar</button><span id="passo" role="status">${e(job.passo)}</span></div>` : '') + (falha || job.erro ? `<p class="erro">${e(falha || job.erro)}</p>` : '');
+function escrever(t) {
+  const g = gerada(t), n = [...T.keys()].filter(falta).length;
+  const pasta = pastas[M.arquitetura] ?? (Object.values(F.geradas).find(y => y.arquitetura == M.arquitetura && y.ficha)?.pasta || M.pasta);
+  return `<div class="cx"><h2>Gerar a ficha</h2><p>O modelo carregado lê o código do motor e escreve um rascunho, com a linha de cada afirmação. Você aprova ou descarta.</p>
+  <label>Pasta do código do motor, nesta máquina<input id="pasta" list="pastas" value="${e(pasta)}" spellcheck="false" data-nt></label><datalist id="pastas">${F.pastas.map(p => `<option value="${e(p)}">`).join('')}</datalist>
+  ${job.rodando ? '' : `<div class="bt"><button data-faz="gerar">Gerar esta ficha</button>${n > 1 ? `<button data-faz="todas">Gerar as ${n} que faltam</button>` : ''}</div>`}${anda()}
+  ${g && !g.ficha && !job.rodando ? `<p class="erro">${g.estado == 'recusada' ? 'A última tentativa foi recusada na conferência:' : 'Não achei no código:'}</p><ul data-nt>${g.erros.slice(0, 6).map(y => `<li>${e(y)}</li>`).join('')}</ul>` : ''}</div>`;
+}
+async function faz(o) {
+  const t = sel.tipo, g = gerada(t), k = M.arquitetura + '|' + t; falha = '';
+  const pasta = $('pasta') ? $('pasta').value.trim() : g?.pasta || M.pasta;
+  try {
+    if (o == 'gerar' || o == 'todas') await api('part_cards_gerar', { id: M.id, pasta, lingua: en() ? 'en' : 'pt', ...(o == 'gerar' ? { tipo: t } : {}) });
+    else if (o == 'parar') await api('part_cards_parar', {});
+    else await api('part_cards_' + o, { chave: k, quando: g?.quando });
+  } catch (x) { falha = x.message; }
+  await puxa(); mostra();
+}
+$('ficha').addEventListener('click', ev => { const o = ev.target.dataset.faz; if (o) { ev.target.disabled = true; faz(o); } });
+$('ficha').addEventListener('input', ev => { if (ev.target.id == 'pasta') pastas[M.arquitetura] = ev.target.value; });
+$('pecas').onclick = ev => { const i = ev.target.closest('[data-n]'), t = ev.target.closest('[data-t]'); if (t) { vai(t.dataset.t, i?.dataset.n); alvo = sel.nome; if (window.Foco && M.id == ligado) Foco.mudar({ tensor: sel.nome }); if (innerWidth <= 1100) $('ficha').scrollIntoView(); } };
+$('pecas').onkeydown = ev => { if (ev.key == 'Enter' && ev.target.dataset.t && M) vai(ev.target.dataset.t); };
+$('ficha').onclick = ev => { const p = ev.target.dataset.parte; if (p) { const de = { ...sel }; veio = de; sel = { tipo: p, nome: null }; mostra(); } else if (ev.target.className == 'voltar') vai(veio.tipo, veio.nome); };
+$('mo').onchange = () => { pedido = $('mo').value; marca = alvo = ''; $('busca').value = ''; $('so').checked = false; puxa(); }; $('busca').oninput = $('fa').onchange = $('so').onchange = () => M && lista();
+let vez = 0, volta, marcaG = null, suja = false;                                     // dirty: there is a new card or new progress the screen has not shown yet
+async function puxa() {                                          // read-only: the model list and, if it changed, the tensors of the chosen one (with no choice, the loaded one)
+  if (!document.documentElement.clientWidth) return; const v = ++vez; clearTimeout(volta);
+  try {
+    if (!F) F = await api('part_cards_fichas');
+    const j = await api('part_cards_estado?marca=' + marca + (pedido ? '&id=' + encodeURIComponent(pedido) : '')); if (v != vez) return;
+    const era = job; if (j.geradas != marcaG) { if (marcaG !== null) { F = await api('part_cards_fichas'); suja = true; } marcaG = j.geradas; if (v != vez) return; }
+    job = j.job; if (era.rodando != job.rodando || era.erro != job.erro) suja = true;
+    if (job.rodando) volta = setTimeout(puxa, 1000);
+    const m = JSON.stringify(j.modelos); if (m != ms) { ms = m; $('mo').replaceChildren(...j.modelos.map(x => { const o = new Option(x.nome + (x.carregado ? ' · carregado' : ''), x.id); if (!x.carregado) o.setAttribute('data-nt', ''); return o; })); }
+    if (j.id) $('mo').value = j.id; $('st').textContent = j.erro || ''; ligado = (j.modelos.find(x => x.carregado) || {}).id;
+    if (j.modelo) { marca = j.marca; abre(j.modelo); } else if (j.erro) limpa();
+    else if (M && suja) { suja = false; cabeca(); lista(); const y = $('ficha').scrollTop; mostra(); $('ficha').scrollTop = y; } else if ($('passo')) $('passo').textContent = job.passo;
+  } catch (x) { if (v == vez) { $('st').textContent = x.message; if (!M) limpa(); } }
+}
+function limpa() { M = null; marca = ''; for (const i of ['pecas', 'ficha', 'resumo', 'reg']) $(i).textContent = ''; }
+async function api(r, q) { const x = await fetch('/api/' + r, q && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(q) }), j = await x.json(); if (!x.ok) throw new Error(j.erro || 'erro'); return j; }
+let ligado = '', lingua = '';
+addEventListener('resize', () => { const l = en() ? 'en' : 'pt'; if (l != lingua) { lingua = l; if (M) { cabeca(); mostra(); } } });       // changing the language changes how numbers are written
+addEventListener('load', () => {
+  lingua = en() ? 'en' : 'pt';
+  if (window.Foco) Foco.ouvir((f, m) => { if (!m.includes('tensor') || !f.tensor) return; alvo = f.tensor; if (M && sel?.nome != alvo && tem(alvo)) { vai(chave(alvo), alvo); centra(); } });
+  puxa(); setInterval(puxa, 4000);
+});
+</script><script src="bindings.js"></script></body></html>
+

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="pt-br"><head><meta name="robots" content="noindex"><script src="demo.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Circuito da palavra - Pesos ao vivo</title>
+<link rel="stylesheet" href="panel.css"><style>
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%;margin:0}body{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.l{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.c{color:var(--m)}.cresce{flex:1;min-width:0}#st{color:var(--m)}#st:empty{display:none}label.c{display:flex;align-items:center;gap:6px;white-space:nowrap}#st.er{color:var(--er)}
+.dois{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px}.quadro{background:var(--campo);border:1px solid var(--bl);min-width:0;min-height:0;position:relative}
+aside{overflow:auto;background:var(--caixa);border:1px solid var(--bl);padding:2px 14px 14px;min-width:0}aside #lado>.c:first-child{margin-top:12px}aside h2{font-size:13px;margin:14px 0 6px;color:#fff}aside h2:first-child{margin-top:10px}
+.li{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:4px 0;border-bottom:1px solid var(--bl)}.li b{text-align:right;overflow-wrap:anywhere}.li button{padding:1px 8px;font-size:12px;flex:none}.li>span{flex:1;min-width:0;overflow-wrap:anywhere}
+#dica{position:fixed;z-index:9;pointer-events:none;background:var(--caixa);border:1px solid var(--b2);padding:5px 9px;max-width:340px;font-size:12.5px;line-height:1.35}#dica div{color:var(--m)}#dica b{color:#fff}
+.vazio{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--m);padding:30px;pointer-events:none}canvas{display:block}.pal{font-family:var(--mono)}
+button.on{background:var(--t);border-color:var(--t);color:var(--fundo)}select{max-width:260px}
+@media(max-width:900px){.dois{grid-template-columns:1fr;flex:none}body{height:auto}.quadro{min-height:420px}}
+#q{flex:1;min-width:220px}#ir{font-weight:600}#frase{display:flex;flex-wrap:wrap;gap:4px}
+#frase button{padding:2px 7px 5px;font:13px var(--mono);position:relative;white-space:pre}#frase button i{position:absolute;left:0;bottom:0;height:3px;background:#5db1ff}#frase button.neg i{background:var(--er)}#frase button:disabled i{display:none}#frase button.on{background:var(--t);color:var(--fundo)}
+#cv{width:100%;height:100%;cursor:pointer}#leg{display:flex;gap:14px;color:var(--m);font-size:12px}#leg i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
+.lado2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;font:12.5px/1.6 var(--mono)}.lado2 div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.li .pos{color:var(--t)}
+</style></head><body>
+<div class="l"><input id="q" placeholder="Escreva uma pergunta para ver quem empurrou cada palavra da resposta" maxlength="1500"><button id="ir">Ver quem decidiu</button></div>
+<div id="frase" data-nt></div><div class="l"><div id="st" role="status"></div><span class="cresce"></span><div id="leg"><span><i style="background:#5db1ff"></i>atenção</span><span><i style="background:#ff9d4d"></i>especialistas</span><span><i style="background:#8f8b81"></i>entrada ou camada inteira</span></div></div>
+<div class="dois"><div class="quadro" id="cx"><canvas id="cv"></canvas><div class="vazio" id="vz">Faça uma pergunta. Para cada palavra da resposta, este desenho mostra quais camadas empurraram a favor dela e quais empurraram a favor da segunda opção.</div></div>
+<aside><div id="lado"></div></aside></div>
+<script>
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},num=(x,c=1)=>(+x).toLocaleString('pt-BR',{maximumFractionDigits:c});
+async function api(r,c){const x=await fetch('/api/'+r,c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{}),j=await x.json();if(!x.ok)throw new Error(j.erro||'erro');return j}
+function tela(cv){const r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight,g=cv.getContext('2d');if(cv.width!=Math.round(W*r)||cv.height!=Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);return[g,W,H]}
+const fonte=(n,mono)=>n+'px '+(mono?'"Cascadia Mono",Consolas,monospace':'Bahnschrift,"Segoe UI",sans-serif');
+// the model's word in readable form: space and line break become a sign
+const ver=s=>s==null?'':/^<\|?(im_end|endoftext|eot_id|end|end_of_turn|\/s)\|?>$/.test(s)?'(fim)':s.trim()||(s.includes('\n')?'↵':'␣');
+const dica=(e,...ls)=>{let d=$('dica');if(!d){d=el('div');d.id='dica';d.setAttribute('data-nt','');document.body.append(d)}if(!e){d.hidden=true;return}d.replaceChildren(...ls.filter(x=>x).map((x,i)=>el(i?'div':'b','',window.Idioma?Idioma.tr(x):x)));d.hidden=false;
+ d.style.left=Math.max(4,Math.min(e.clientX+14,innerWidth-d.offsetWidth-8))+'px';d.style.top=Math.max(4,e.clientY+16+d.offsetHeight>innerHeight?e.clientY-d.offsetHeight-10:e.clientY+16)+'px'};
+// a single color, from dark to light; and two colors with gray in the middle for differences
+const mis=(a,b,t)=>a.map((x,i)=>Math.round(x+(b[i]-x)*t)),rgb=c=>'rgb('+c+')',P0=[24,26,29],P1=[52,120,184],P2=[190,224,255];
+const seq=t=>{t=Math.max(0,Math.min(1,t));return t<.5?mis(P0,P1,t*2):mis(P1,P2,t*2-1)},dif=t=>{t=Math.max(-1,Math.min(1,t));return mis([42,42,42],t<0?[77,163,255]:[255,123,123],Math.abs(t))};
+const foco=(p,ir)=>window.Foco&&(ir?Foco.ir(ir,p):Foco.mudar(p));
+// the last question of the Activation trace, read from the server: words (with path, rotation and experts) and what each layer would say
+const R={corrida:-1,n:0,K:[],LE:{},LU:{},FR:[],NC:0,pergunta:'',modelo:'',rodando:false,erro:'',fim:null};
+function rLimpa(){Object.assign(R,{n:0,K:[],LE:{},LU:{},FR:[],fim:null})}
+async function rPuxa(){const j=await api('trace_estado?corrida='+R.corrida+'&n='+R.n),nova=j.corrida!=R.corrida;if(nova){R.corrida=j.corrida;rLimpa()}
+ R.n=j.n;R.pergunta=j.pergunta;R.modelo=j.modelo;const era=R.rodando;R.rodando=j.rodando;R.erro=j.erro;
+ for(const e of j.ev){if(e.ev=='pronto')R.NC=e.camadas;else if(e.ev=='tok')R.K[e.i]=e;else if(e.ev=='lente')R.LE[e.i]=e;else if(e.ev=='lugar')R.LU[e.i]=e.k;else if(e.ev=='frase')R.FR=e.pecas;else if(e.ev=='fim')R.fim=e}
+ return nova||j.ev.length>0||era!=j.rodando}
+// columns in sentence order; a question word that was not read goes in without a reading
+function rPalavras(){const ks=R.K.filter(t=>t&&t.de!='moldura'),p=ks.filter(t=>t.de=='pergunta');
+ return[...(R.FR.length?R.FR.map((x,k)=>p.find(t=>R.LU[t.i]===k)||{peca:x,de:'pergunta',falta:1}).filter(t=>t.peca):p),...ks.filter(t=>t.de!='pergunta')]}
+const rNome=t=>t.de=='inicio'?'▸':ver(t.peca),rAntes=(ks,k)=>{for(let i=k-1;i>=0;i--)if(!ks[i].falta)return ks[i];return null};
+const rTroca=(a,b,c)=>{if(!a||!b||!a.esp||!b.esp||!a.esp[c].length||!b.esp[c].length)return null;const s=new Set(a.esp[c].map(x=>x[0]));return 1-b.esp[c].filter(x=>s.has(x[0])).length/Math.max(a.esp[c].length,b.esp[c].length)};
+const rSit=()=>R.erro||(R.rodando?(rPalavras().length?'Respondendo…':'Lendo a pergunta…'):'');
+async function rPergunta(t){t=t.trim();if(!t)return $('q').focus();try{await api(R.rodando?'trace_parar':'trace_perguntar',R.rodando?{}:{texto:t,modelo:'principal',max:120});foco({pergunta:t})}catch(e){$('st').className='er';$('st').textContent=e.message}}
+const X0=14,XR=132,ALT=78,CORES={at:'#5db1ff',es:'#ff9d4d',nt:'#8f8b81'},sn=(x,c=1)=>(x>0?'+':x<0?'−':'')+num(Math.abs(x),c);
+let D={rodando:false,res:null},k=null,sob=null,sel=null,P=[],suja=true,dep=null;
+const w=()=>D.res&&k!=null?D.res.palavras[k]:null;
+const nomeP=p=>p.L<0?'Palavra de entrada':(p.q=='at'?'Atenção da camada ':p.q=='es'?'Especialistas da camada ':'Camada inteira ')+p.L;
+// each part with its own push: in favor stacks on the upper river, against on the lower one; later arrivals join on the inside
+function parte(){P=[];sel=null;const x=w();if(!x||!x.quem)return;const q=x.quem;P.push({L:-1,q:'nt',v:q.entrada});q.toda.forEach((t,L)=>{const a=q.atencao[L];if(a==null)P.push({L,q:'nt',v:t});else P.push({L,q:'at',v:a},{L,q:'es',v:t-a})});let u=0,d=0;for(const p of P){if(p.v>=0){p.b=u;u+=p.v}else{p.b=d;d-=p.v}}P.cima=u;P.baixo=d}
+let G=null;
+function desenha(){const x=w(),ok=x&&x.quem;$('vz').hidden=!!ok;$('cv').hidden=!ok;if(!ok||!$('cx').clientWidth)return;const[g,LW,LH]=tela($('cv')),n=x.quem.toda.length,l=(LW-X0-XR)/(n+1),H=LH-ALT-18,M=54,e=(H-M-26)/Math.max(P.cima+P.baixo,1e-6),y0=22,ym=y0+P.cima*e+4,y1=ym+M,yb=y1+P.baixo*e+4,xf=LW-XR;G={l,ym,y1,y0,yb,e,xf,n};
+ const cx=p=>X0+(p.L+1)*l+l/2+(p.q=='at'?-l*.2:p.q=='es'?l*.2:0),um=sob||sel;
+ for(const p of P){const h=Math.abs(p.v)*e;if(h<.15)continue;const X=cx(p),cima=p.v>=0,a=cima?y0+p.b*e:yb-p.b*e-h,larg=Math.max(1.5,Math.min(h,l*1.6)),meio=(ym+y1)/2,no=cima?ym+13:y1-13;g.fillStyle=CORES[p.q];g.globalAlpha=um?(um===p?.95:.13):(p.v>=0?.62:.5);
+  // the tributary rises (or falls) from the node and becomes a band up to the word
+  g.beginPath();if(cima){g.moveTo(X-larg/2,no);g.bezierCurveTo(X-larg/2,a+h,X-larg/2,a,X+l,a);g.lineTo(xf,a);g.lineTo(xf,a+h);g.lineTo(X+l+larg/2,a+h);g.bezierCurveTo(X+larg/2,a+h,X+larg/2,a+h,X+larg/2,no)}
+  else{g.moveTo(X-larg/2,no);g.bezierCurveTo(X-larg/2,a,X-larg/2,a+h,X+l,a+h);g.lineTo(xf,a+h);g.lineTo(xf,a);g.lineTo(X+l+larg/2,a);g.bezierCurveTo(X+larg/2,a,X+larg/2,a,X+larg/2,no)}g.closePath();g.fill();p.cx=X;p.y=a;p.h=h;p.no=no}
+ g.globalAlpha=1;g.textBaseline='middle';
+ // the nodes, in the middle: attention above, experts below
+ g.fillStyle='#0d0d0d';g.fillRect(X0,ym+13,xf-X0,y1-ym-26);g.fillStyle='#8f8b81';g.font=fonte(10.5,1);g.textAlign='center';for(let L=0;L<n;L+=l<9?10:l<15?5:l<22?2:1)g.fillText(L,X0+(L+1.5)*l,(ym+y1)/2);g.fillText('▸',X0+l/2,(ym+y1)/2);
+ for(const L of new Set([sel&&sel.L,sob&&sob.L].filter(z=>z!=null))){g.strokeStyle='#f2a43a';g.lineWidth=1;g.strokeRect(X0+(L+1)*l+.5,ym+13.5,l-1,y1-ym-27)}
+ // names on the bands that are thick enough, always inside the band
+ g.font=fonte(11.5);g.textAlign='right';for(const p of P)if(p.h>=13&&(!um||um===p)){const t=(p.L<0?'entrada':(p.q=='at'?'atenção ':p.q=='es'?'especialistas ':'camada ')+p.L)+'  '+sn(p.v);const tx=window.Idioma?Idioma.tr(t):t;if(p.cx+l+g.measureText(tx).width+12<xf){g.fillStyle='#0d0d0d';g.globalAlpha=.55;g.fillRect(xf-g.measureText(tx).width-10,p.y+p.h/2-7,g.measureText(tx).width+8,14);g.globalAlpha=1;g.fillStyle='#fff';g.fillText(tx,xf-6,p.y+p.h/2)}}
+ // the two words at the river mouth
+ g.textAlign='left';const foz=(y,h,s,c,v,cor)=>{const yy=Math.max(16,Math.min(LH-ALT-34,y+h/2));g.fillStyle=cor;g.fillRect(xf+2,y,3,Math.max(2,h));g.font='600 '+fonte(16,1);g.fillStyle='#fff';g.save();g.beginPath();g.rect(xf+10,0,XR-14,LH);g.clip();g.fillText(ver(s),xf+12,yy-8);g.restore();g.font=fonte(12);g.fillStyle='#8f8b81';g.fillText(num(c*100,0)+'% · '+sn(v),xf+12,yy+11)};
+ foz(y0,P.cima*e,x.p,x.quem.chance,P.cima,'#e6e3dc');foz(yb-P.baixo*e,P.baixo*e,x.quem.rival,x.quem.rival_chance,P.baixo,'#6a665e');
+ // the score: in favor minus against, adding up layer by layer
+ const S=[];let s=0;for(let L=-1;L<n;L++){for(const p of P)if(p.L==L)s+=p.v;S.push(s)}const a=Math.min(0,...S),b=Math.max(0,...S),T=LH-ALT+14,B=LH-14,yy=v=>B-(v-a)/((b-a)||1)*(B-T);
+ g.fillStyle='#8f8b81';g.font=fonte(11);g.fillText('placar até aqui',X0,LH-ALT+2);g.fillStyle='#363636';g.fillRect(X0,yy(0),xf-X0,1);g.strokeStyle='#e6e3dc';g.lineWidth=2;g.lineJoin='round';g.beginPath();S.forEach((v,i)=>i?g.lineTo(X0+(i+.5)*l,yy(v)):g.moveTo(X0+(i+.5)*l,yy(v)));g.stroke();
+ g.fillText('',0,0);g.fillStyle='#e6e3dc';g.font=fonte(12);g.fillText(sn(S.at(-1)),xf+12,yy(S.at(-1)));const o=sob||sel;if(o){const i=o.L+1;g.fillStyle='#f2a43a';g.beginPath();g.arc(X0+(i+.5)*l,yy(S[i]),4,0,7);g.fill()}G.S=S;P.S=S}
+function acha(ev){if(!G||!P.length)return null;const r=$('cv').getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top,L=Math.floor((x-X0)/G.l)-1;
+ for(const p of P)if(p.h>=2&&y>=p.y&&y<=p.y+p.h&&x>=p.cx-3&&x<=G.xf+4)return p;if(x<X0||x>G.xf||L>=G.n)return null;const c=P.filter(p=>p.L==L);if(!c.length)return null;if(y<G.ym+13&&y>=G.y0||y>G.y1-13&&y<=G.yb){const d=c.filter(p=>Math.abs(x-p.cx)<G.l/2&&(y<G.ym+13)==(p.v>=0));if(!d.length)return null;return d.reduce((a,b)=>Math.abs(b.cx-x)<Math.abs(a.cx-x)?b:a)}return c.reduce((a,b)=>Math.abs(b.cx-x)<Math.abs(a.cx-x)?b:a)}
+$('cv').onmousemove=ev=>{const p=acha(ev);if(p!==sob){sob=p;suja=true}if(!p)return dica();const x=w();dica(ev,nomeP(p)+' '+sn(p.v),'a favor de “'+ver(p.v>=0?x.p:x.quem.rival)+'”',P.S&&'placar até aqui: '+sn(P.S[p.L+1]))};
+$('cv').onmouseleave=()=>{sob=null;suja=true;dica()};$('cv').onclick=ev=>{const p=acha(ev);sel=p===sel?null:p;suja=true;lado();if(sel&&sel.L>=0)foco({camada:sel.L})};
+const linha=(a,b,f,rot)=>{const d=el('div','li');d.append(el('span','',a),el('b','',b));if(f){const x=el('button','',rot||'Ver');x.onclick=f;d.append(x)}return d},pega=p=>()=>{sel=p;suja=true;lado();if(p.L>=0)foco({camada:p.L})};
+// the same word in the last Activation trace reading, if it is the same question and the same answer so far
+function noRastro(){if(!D.res||R.pergunta!==D.res.pergunta||k==null)return null;const i=R.K.findIndex(t=>t&&t.de=='inicio');if(i<0||!R.K[i+k])return null;for(let j=0;j<=k;j++){const t=R.K[i+j+1];if(t&&t.peca!==D.res.palavras[j].p)return null}return R.K[i+k]}
+function lado(){const x=w(),o=[];if(!x||!x.quem)return $('lado').replaceChildren(el('div','c','Clique numa faixa para ver a camada, a força do empurrão e quem trabalhou ali.'));const q=x.quem;
+ if(sel){const p=sel;o.push(el('h2','',nomeP(p)),linha('Empurrão',sn(p.v)),linha('A favor de',ver(p.v>=0?x.p:q.rival)));o.at(-1).querySelector('b').setAttribute('data-nt','');const r=[...P].sort((a,b)=>Math.abs(b.v)-Math.abs(a.v)).indexOf(p)+1;o.push(linha('Força','a '+r+'ª de '+P.length));
+  if(p.L>=0){const d=el('div','l');d.style.margin='8px 0';for(const[rt,a]of[['Trilhas da camada','layer_tracks'],['Ver os pesos','weight_editor']]){const b=el('button','',rt);b.onclick=()=>foco({camada:p.L,...(a=='weight_editor'?{tensor:'blk.'+p.L+(p.q=='at'?'.attn_output.weight':'.ffn_down_exps.weight')}:{})},a);if(a=='weight_editor'&&p.q=='nt')continue;b.style.padding='3px 9px';d.append(b)}const f=el('button','','×');f.title='Voltar para a lista';f.style.padding='3px 9px';f.onclick=()=>{sel=null;suja=true;lado()};d.append(f);o.push(d)}
+  if(p.q=='es'){const t=noRastro();if(t&&t.esp&&t.esp[p.L]&&t.esp[p.L].length){o.push(el('h2','','Quem trabalhou aqui'));for(const[e,v]of t.esp[p.L].slice(0,8))o.push(linha('Especialista '+e,num(v*100,0)+'%',()=>foco({camada:p.L,esp:e,palavra:t.i},'expert_board')))}
+   else{o.push(el('div','c','Para ver quais especialistas trabalharam aqui, leia a mesma pergunta no Rastro.'));const b=el('button','','Ler no Rastro');b.style.marginTop='8px';b.onclick=()=>foco({pergunta:D.res.pergunta,rodar:1},'expert_board');o.push(b)}}}
+ else{const f=P.filter(p=>p.v>.05).sort((a,b)=>b.v-a.v).slice(0,6),c=P.filter(p=>p.v<-.05).sort((a,b)=>a.v-b.v).slice(0,6),h=el('h2','','A favor de “'+ver(x.p)+'”');o.push(h,...f.map(p=>linha(nomeP(p),sn(p.v),pega(p))),el('h2','','A favor de “'+ver(q.rival)+'”'),...c.map(p=>linha(nomeP(p),sn(p.v),pega(p))));
+  const a=P.filter(p=>p.q=='at').reduce((s,p)=>s+p.v,0),e=P.filter(p=>p.q=='es').reduce((s,p)=>s+p.v,0);o.push(el('h2','','No total'),linha('Atenção',sn(a)),linha('Especialistas',sn(e)),linha('Vantagem final',sn(q.vantagem)));
+  const d=el('div','c','Cada ponto a mais deixa a palavra escrita 2,7 vezes mais provável que a outra. Conta só o empurrão direto: o que uma camada faz por meio das seguintes não aparece.');d.style.marginTop='10px';o.push(d)}
+ $('lado').replaceChildren(...o)}
+function frase(){const ps=D.res?D.res.palavras:[],m=Math.max(1e-6,...ps.map(x=>x.quem?Math.abs(x.quem.vantagem):0));$('frase').replaceChildren(...ps.map((x,j)=>{const b=el('button',(j==k?'on':'')+(x.quem&&x.quem.vantagem<0?' neg':''),ver(x.p)),i=el('i');if(x.quem){i.style.width=100*Math.abs(x.quem.vantagem)/m+'%';b.title='vantagem '+sn(x.quem.vantagem)+' sobre “'+ver(x.quem.rival)+'”'}else{b.disabled=true;b.title='esta palavra não foi lida'}b.append(i);b.onclick=()=>poe(j);return b}))}
+function poe(j,quieto){k=j;parte();frase();lado();suja=true;if(!quieto){const t=noRastro();if(t)foco({palavra:t.i})}}
+async function puxa(){if(!$('cx').clientWidth)return;try{const j=await api('trace_decidido'),s=JSON.stringify(j);await rPuxa();if(s===puxa.s){if(R.corrida!==dep){dep=R.corrida;lado()}return}puxa.s=s;const novo=!D.res||!j.res||j.res.quando!=D.res.quando||j.res.pergunta!=D.res.pergunta;D=j;
+  if(novo){k=null;sel=null;if(j.res&&document.activeElement!=$('q'))$('q').value=j.res.pergunta}$('ir').textContent=j.rodando?'Parar':'Ver quem decidiu';$('st').className=j.erro?'er':'';
+  if(k==null&&j.res){const b=j.res.palavras.map((x,i)=>i).filter(i=>j.res.palavras[i].quem);if(b.length)k=b.reduce((a,i)=>Math.abs(j.res.palavras[i].quem.vantagem)<Math.abs(j.res.palavras[a].quem.vantagem)?i:a)}
+  const x=w();$('st').textContent=j.erro||(j.rodando?j.passo+(j.pct?' '+j.pct+'%':'')+'…':x&&x.quem?'A barra embaixo de cada palavra é a vantagem sobre a segunda opção. A mais curta é a mais fácil de virar.':'');parte();frase();lado();suja=true}catch(e){$('st').className='er';$('st').textContent=e.message}}
+$('ir').onclick=async()=>{const t=$('q').value.trim();if(!D.rodando&&!t)return $('q').focus();try{await api(D.rodando?'trace_decidir_parar':'trace_decidir',{texto:t});if(!D.rodando)foco({pergunta:t});puxa.s='';await puxa()}catch(e){$('st').className='er';$('st').textContent=e.message}};$('q').onkeydown=e=>{if(e.key=='Enter')$('ir').onclick()};
+addEventListener('keydown',e=>{if(!D.res||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(!d)return;e.preventDefault();for(let j=k+d;j>=0&&j<D.res.palavras.length;j+=d)if(D.res.palavras[j].quem)return poe(j)});
+(function quadro(){requestAnimationFrame(quadro);if(suja&&$('cx').clientWidth){suja=false;desenha()}})();new ResizeObserver(()=>{suja=true}).observe($('cx'));
+let vez=0;addEventListener('load',()=>{if(window.Foco)Foco.ouvir((f,m)=>{if(m.includes('pergunta')&&f.pergunta&&document.activeElement!=$('q'))$('q').value=f.pergunta;if(m.includes('palavra')&&D.res){const i=R.K.findIndex(t=>t&&t.de=='inicio'),j=f.palavra-i;if(i>=0&&R.pergunta===D.res.pergunta&&D.res.palavras[j]&&D.res.palavras[j].quem&&j!=k)poe(j,1)}});lado();puxa();setInterval(()=>{if(D.rodando||++vez%4==0)puxa()},600)});
+</script><script src="bindings.js"></script></body></html>
+

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-br"><head><meta name="robots" content="noindex"><script src="demo.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Mapa de tensores - Pesos ao vivo</title>
+<link rel="stylesheet" href="panel.css"><style>
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%;margin:0}body{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.l{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.c{color:var(--m)}.cresce{flex:1;min-width:0}#st{color:var(--m)}#st:empty{display:none}label.c{display:flex;align-items:center;gap:6px;white-space:nowrap}#st.er{color:var(--er)}
+.dois{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px}.quadro{background:var(--campo);border:1px solid var(--bl);min-width:0;min-height:0;position:relative}
+aside{overflow:auto;background:var(--caixa);border:1px solid var(--bl);padding:2px 14px 14px;min-width:0}aside #lado>.c:first-child{margin-top:12px}aside h2{font-size:13px;margin:14px 0 6px;color:#fff}aside h2:first-child{margin-top:10px}
+.li{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:4px 0;border-bottom:1px solid var(--bl)}.li b{text-align:right;overflow-wrap:anywhere}.li button{padding:1px 8px;font-size:12px;flex:none}.li>span{flex:1;min-width:0;overflow-wrap:anywhere}
+#dica{position:fixed;z-index:9;pointer-events:none;background:var(--caixa);border:1px solid var(--b2);padding:5px 9px;max-width:340px;font-size:12.5px;line-height:1.35}#dica div{color:var(--m)}#dica b{color:#fff}
+.vazio{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--m);padding:30px;pointer-events:none}canvas{display:block}.pal{font-family:var(--mono)}
+button.on{background:var(--t);border-color:var(--t);color:var(--fundo)}select{max-width:260px}
+@media(max-width:900px){.dois{grid-template-columns:1fr;flex:none}body{height:auto}.quadro{min-height:420px}}
+.dois.form{grid-template-columns:340px minmax(0,1fr)}.campo{margin-top:12px;display:block}.campo>span{display:block;color:var(--m);margin-bottom:4px}.campo textarea,.campo select,.campo input{width:100%;max-width:none}.campo textarea{resize:vertical;min-height:64px;line-height:1.4}
+#res{overflow:auto;padding:14px 16px}#res h2{font-size:13px;margin:18px 0 8px;color:#fff}#res h2:first-child{margin-top:0}.frase{font-size:17px;line-height:1.35;color:#fff;max-width:70ch}.sub{color:var(--m);margin-top:4px;max-width:80ch}
+#bar{height:3px;background:var(--bl)}#bar i{display:block;height:100%;background:var(--realce);width:0}#bar[hidden]{display:none}
+.gd{display:grid;gap:2px;align-items:center}.gd .rot{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px}.gd .cab{color:var(--m);font:12px var(--mono);text-align:center}
+.cel{height:26px;border:0;padding:0;background:#2a2a2a;font-size:12px;color:var(--t);min-width:0}.cel:hover{outline:1px solid var(--t)}.cel.k1{background:#2b4a68}.cel.k2{background:var(--realce);color:var(--sobre)}.cel.nf{background:repeating-linear-gradient(135deg,#1d1d1d 0 4px,#2a2a2a 4px 8px)}.cel.on{outline:2px solid #fff}
+.leg{display:flex;gap:16px;color:var(--m);margin:8px 0;flex-wrap:wrap}.leg i{display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px}
+.par{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}.par>div{border:1px solid var(--bl);background:var(--caixa);padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}.par b{display:block;color:var(--m);font-weight:400;margin-bottom:6px}
+@media(max-width:900px){.dois.form{grid-template-columns:1fr}.par{grid-template-columns:1fr}}
+#area{overflow:auto}.fa{display:grid;grid-template-columns:230px minmax(0,1fr) 84px;align-items:center;height:22px}.fa:hover{background:rgba(255,255,255,.03)}.fa .n{padding:0 10px;font:12px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fa .q{padding-right:10px;text-align:right;color:var(--m);font:12px var(--mono)}.fa .t{display:grid;gap:1px;height:16px}.fa .t button{border:0;padding:0;min-width:0;background:none}.fa .t .p{background:#3478b8}.fa .t .mexida{background:var(--realce)}.fa .t .convertida,.fa .t .dividida,.fa .t .disco,.fa .t .fora,.fa .t .tipo{background:repeating-linear-gradient(135deg,#5a2f28 0 3px,#33201d 3px 6px)}.fa .t .ruim{background:var(--er)}.fa .t .bom{background:#86c06c}.fa .t button.p:hover,.fa .t .on{outline:1px solid #fff}
+#cab{position:sticky;top:0;z-index:2;background:var(--caixa);border-bottom:1px solid var(--bl);height:24px}#cab .t span{font:11px var(--mono);color:var(--m);text-align:center;align-self:center}#resumo{font-size:15px}
+</style></head><body>
+<div class="l"><span id="resumo" class="cresce"></span><button id="ir">Conferir com o arquivo</button><label class="c"><input type="checkbox" id="in"> byte a byte</label><button id="pa" hidden>Parar</button></div>
+<div id="bar" hidden><i></i></div><div id="st" role="status"></div>
+<div class="leg" id="leg"></div>
+<div class="dois"><div class="quadro" id="area"><div class="vazio" id="vz">Lendo as peças do modelo…</div><div id="ls"></div></div><aside><div id="lado"></div></aside></div>
+<script>
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},num=(x,c=1)=>(+x).toLocaleString('pt-BR',{maximumFractionDigits:c});
+async function api(r,c){const x=await fetch('/api/'+r,c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{}),j=await x.json();if(!x.ok)throw new Error(j.erro||'erro');return j}
+function tela(cv){const r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight,g=cv.getContext('2d');if(cv.width!=Math.round(W*r)||cv.height!=Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);return[g,W,H]}
+const fonte=(n,mono)=>n+'px '+(mono?'"Cascadia Mono",Consolas,monospace':'Bahnschrift,"Segoe UI",sans-serif');
+// the model's word in readable form: space and line break become a sign
+const ver=s=>s==null?'':/^<\|?(im_end|endoftext|eot_id|end|end_of_turn|\/s)\|?>$/.test(s)?'(fim)':s.trim()||(s.includes('\n')?'↵':'␣');
+const dica=(e,...ls)=>{let d=$('dica');if(!d){d=el('div');d.id='dica';d.setAttribute('data-nt','');document.body.append(d)}if(!e){d.hidden=true;return}d.replaceChildren(...ls.filter(x=>x).map((x,i)=>el(i?'div':'b','',window.Idioma?Idioma.tr(x):x)));d.hidden=false;
+ d.style.left=Math.max(4,Math.min(e.clientX+14,innerWidth-d.offsetWidth-8))+'px';d.style.top=Math.max(4,e.clientY+16+d.offsetHeight>innerHeight?e.clientY-d.offsetHeight-10:e.clientY+16)+'px'};
+// a single color, from dark to light; and two colors with gray in the middle for differences
+const mis=(a,b,t)=>a.map((x,i)=>Math.round(x+(b[i]-x)*t)),rgb=c=>'rgb('+c+')',P0=[24,26,29],P1=[52,120,184],P2=[190,224,255];
+const seq=t=>{t=Math.max(0,Math.min(1,t));return t<.5?mis(P0,P1,t*2):mis(P1,P2,t*2-1)},dif=t=>{t=Math.max(-1,Math.min(1,t));return mis([42,42,42],t<0?[77,163,255]:[255,123,123],Math.abs(t))};
+const foco=(p,ir)=>window.Foco&&(ir?Foco.ir(ir,p):Foco.mudar(p));
+const linha=(a,b)=>{const d=el('div','li');d.append(el('span','',a),el('b','',b));return d},dataId=i=>i.slice(6,8)+'/'+i.slice(4,6)+' '+i.slice(9,11)+':'+i.slice(11,13);
+const lembra=(id,k)=>{const e=$(id),v=localStorage.getItem(k);if(v!=null)e.value=v;e.addEventListener('change',()=>localStorage.setItem(k,e.value))};
+// one job per tab: Measure/Stop button, progress, stored results
+function trabalho(f,desenha,pedido){let marca='',job={},gd='',nao='';
+ const mostra=j=>{job=j.job;$('ir').hidden=job.rodando;$('pa').hidden=!job.rodando;$('bar').hidden=!job.rodando;$('bar').firstChild.style.width=job.pct+'%';const s=$('st');s.className=job.erro||nao?'er':'';s.textContent=job.rodando?job.passo+(job.pct?' · '+job.pct+'%':''):nao||job.erro||'';
+  const g=$('gu'),m=j.guardados?j.guardados.join()+(j.res&&j.res.id):'';if(g&&m!=gd){gd=m;g.replaceChildren(...j.guardados.map(i=>new Option(dataId(i),i)));g.parentElement.hidden=j.guardados.length<2;if(j.res&&j.res.id)g.value=j.res.id}};
+ const puxa=async()=>{if(!document.documentElement.clientWidth)return;try{const j=await api(f+'_estado');mostra(j);const m=JSON.stringify(j.res);if(m!=marca){marca=m;desenha(j.res||{},j)}}catch(e){$('st').className='er';$('st').textContent=e.message}};
+ $('ir').onclick=async()=>{nao='';$('st').textContent='';try{await api(f+'_'+(pedido.rota||'iniciar'),pedido());await puxa()}catch(e){nao=e.message;$('st').className='er';$('st').textContent=nao}};
+ $('pa').onclick=()=>api(f+'_parar',{}).catch(()=>{});if($('gu'))$('gu').onchange=async()=>{try{await api(f+'_abrir',{id:$('gu').value});puxa()}catch(e){$('st').textContent=e.message}};
+ addEventListener('load',()=>{puxa();setInterval(puxa,2000)});return puxa}
+// answer grid: rows = states, columns = questions. mudou: 0 same, 1 only the chance, 2 the text
+const MUDOU=['resposta igual','só a chance da primeira palavra mudou','o texto mudou'],mudou=(a,b)=>a.texto!=b.texto?2:JSON.stringify(a.topo)!=JSON.stringify(b.topo)?1:0;
+let sel=null;
+function grade(ps,es,firmes){const o=es.find(e=>e.tipo=='original'||e.id=='original'||e.papel=='original'),d=el('div'),g=el('div','gd'),cx=el('div');if(!o)return d;g.style.gridTemplateColumns='minmax(130px,230px) repeat('+ps.length+',minmax(26px,1fr))';
+ g.append(el('span'),...ps.map((p,i)=>{const c=el('span','cab',i+1);c.title=p.p;return c}));
+ const abre=(e,i,c)=>{sel=[e.nome,i];d.querySelectorAll('.on').forEach(x=>x.classList.remove('on'));if(c)c.classList.add('on');const k=mudou(o.r[i],e.r[i]),p=el('div','par');
+  for(const[t,r]of[['original',o.r[i]],[e.nome,e.r[i]]]){const q=el('div');q.setAttribute('data-nt','');q.append(el('b','',t),document.createTextNode(r.texto||'(sem texto)'));p.append(q)}cx.replaceChildren(el('h2','','Pergunta '+(i+1)+': '+ps[i].p),el('div','c',MUDOU[k]),p)};
+ for(const e of es){if(e==o)continue;const n=el('span','rot',e.nome);n.title=e.nome;g.append(n,...ps.map((p,i)=>{if(!e.r[i])return el('span');const k=mudou(o.r[i],e.r[i]),nf=firmes&&!firmes.includes(i),c=el('button','cel k'+k+(nf?' nf':''),e.r[i].certo==null?'':e.r[i].certo?'✓':'✗');
+   c.title='Pergunta '+(i+1)+': '+(nf?'instável, fora da conta':MUDOU[k]);c.onclick=()=>abre(e,i,c);if(sel&&sel[0]==e.nome&&sel[1]==i)setTimeout(()=>abre(e,i,c));return c}))}
+ const l=el('div','leg');for(const[c,t]of[['#2a2a2a','igual ao original'],['#2b4a68','só a chance mudou'],['var(--realce)','texto mudou']]){const s=el('span'),q=el('i');q.style.background=c;s.append(q,document.createTextNode(t));l.append(s)}
+ if(ps.some(p=>p.certa&&p.certa.length))l.append(el('span','','✓ tem a palavra certa   ✗ não tem'));d.append(g,l,cx);return d}
+const voltou=R=>R.bytes_fora===0?'Pesos devolvidos e conferidos byte a byte.':R.bytes_fora?num(R.bytes_fora)+' bytes não voltaram ao original.':'';
+// the stored edits that fit the loaded model
+async function edicoes(...ids){try{const j=await api('edicoes_guardadas');for(const i of ids){const s=$(i),v=s.value;s.replaceChildren(new Option(j.edicoes.length?'escolha':'nenhuma guardada para este modelo',''),...['Editor','Pulso'].map(o=>{const g=el('optgroup');g.label=o=='Editor'?'Salvas no Editor de pesos':'Ajustes do Pulso';g.append(...j.edicoes.filter(e=>e.de.startsWith(o)).map(e=>new Option(e.nome+(o=='Pulso'?' ('+e.de.slice(6)+')':'')+' · '+e.pecas.length+(e.pecas.length==1?' peça':' peças'),e.id)));return g}).filter(g=>g.children.length));s.value=v||'';if(s.selectedIndex<0)s.value=''}return j.edicoes}catch(e){return[]}}
+let D=null,S=null,marca='',nao='';
+const POR={livre:'Dá para editar',mexida:'Editada agora',convertida:'Não dá: o motor converteu ao carregar',dividida:'Não dá: o motor cortou em duas ao carregar',disco:'Não dá: o motor lê do disco quando precisa',tipo:'Não dá: o painel não escreve neste tipo',fora:'Não dá: não achei na placa'};
+const EXP={convertida:'Os números foram para outro formato e a cópia igual ao arquivo saiu da memória. Escrever exigiria a mesma conversão.',dividida:'O arquivo guarda uma matriz; a placa guarda duas partes, em lugares diferentes.',disco:'É grande demais para a placa: o motor busca no arquivo as linhas de cada pergunta.',tipo:'O painel lê, mas não sabe regravar neste formato.',fora:'Pode estar na memória comum ou guardada junto de outras.'};
+const VIA={direto:'achada comparando a placa com o arquivo',vizinha:'achada logo depois da peça vizinha',ficha:'achada pela ficha que o motor guarda'};
+const nome=(f,c)=>(c<0?'':'blk.'+c+'.')+f,tam=b=>b<1024?b+' B':b<1048576?num(b/1024)+' KB':b<1073741824?num(b/1048576)+' MB':num(b/1073741824)+' GB';
+const leg=(c,t)=>{const s=el('span'),i=el('i');i.style.background=c;s.append(i,document.createTextNode(t));return s};
+function monta(){const n=D.camadas,cols='repeat('+(n+1)+',minmax(4px,1fr))',h=el('div','fa'),t=el('div','t');h.id='cab';t.style.gridTemplateColumns=cols;t.style.height='100%';const f0=el('span','','·');f0.title='fora das camadas';t.append(f0);for(let c=0;c<n;c++)t.append(el('span','',c%5&&c!=n-1?'':c));h.append(el('span','n','camada'),t,el('span','q','editáveis'));
+ const cf=(D.conferencia||{}).itens||{},mx=new Set((D.conferencia||{}).mexidas||[]);let ok=0,to=0;
+ const ls=D.familias.map(f=>{const d=el('div','fa'),b=el('div','t'),m={};b.style.gridTemplateColumns=cols;let k=0;for(const p of f.pecas){m[p[0]]=p;to++;if(p[1]=='livre'||p[1]=='mexida'){k++;ok++}}
+  for(let c=-1;c<n;c++){const p=m[c];if(!p){b.append(el('span'));continue}const N=nome(f.familia,c),r=cf[N],x=el('button','p '+p[1]+(r!=null&&!mx.has(N)?r?' ruim':' bom':'')+(S&&S[0]==f.familia&&S[1]==c?' on':''));x.title=N+' · '+POR[p[1]];x.onclick=()=>{S=[f.familia,c];monta();if(p[3])foco({tensor:N})};b.append(x)}
+  const q=el('span','n',f.familia);q.title=f.familia;d.append(q,b,el('span','q',k+' de '+f.pecas.length));return d});
+ $('vz').hidden=true;$('ls').replaceChildren(h,...ls);$('resumo').textContent=ok+' de '+to+' peças podem ser editadas'+(D.carregando?' (o modelo ainda está carregando)':'');
+ const q=Object.entries(cf).filter(([k])=>!mx.has(k)),ru=q.filter(x=>x[1]);$('leg').replaceChildren(...(q.length?[leg('#86c06c','igual ao arquivo'),leg('var(--er)','diferente do arquivo')]:[]),leg('#3478b8','dá para editar'),leg('var(--realce)','editada agora'),leg('repeating-linear-gradient(135deg,#5a2f28 0 3px,#33201d 3px 6px)','não dá'));
+ lado(ru,q.length)}
+function lado(ru,nq){const o=[],C=D.conferencia||{};
+ if(S){const f=D.familias.find(x=>x.familia==S[0]),p=f&&f.pecas.find(x=>x[0]==S[1]);if(p){const N=nome(...S),r=(C.itens||{})[N];o.push(el('h2','',N),el('div','',POR[p[1]]));if(EXP[p[1]])o.push(el('div','c',EXP[p[1]]));if(D.evitar[N])o.push(el('div','er','Evitar: '+D.evitar[N]));
+  o.push(linha('Tipo',f.tipo),linha('Tamanho',f.dims.join(' × ')+' · '+tam(f.bytes)));if(p[3])o.push(linha('Endereço',p[3]),linha('Como',VIA[p[2]]||''));if(r!=null)o.push(linha('Conferência',r==0?'igual ao arquivo':r<0?'a memória não respondeu':C.inteiro?num(r)+' bytes diferentes':'diferente do arquivo'));
+  const l=el('div','l');l.style.marginTop='10px';if(p[3]){const a=el('button','','Abrir no Editor');a.onclick=()=>foco({tensor:N},'weight_editor');const b=el('button','','Teste de efeito');b.onclick=()=>foco({tensor:N},'effect_test');const c=el('button','','Conferir a família');c.onclick=()=>vai(S[0]);l.append(a,b,c)}o.push(l)}}
+ const cs={};for(const f of D.familias)for(const p of f.pecas)cs[p[1]]=(cs[p[1]]||0)+1;o.push(el('h2','','O modelo inteiro'),...Object.keys(POR).filter(k=>cs[k]).map(k=>linha(POR[k],cs[k])));
+ if(nq)o.push(el('h2','','Última conferência'),linha(C.inteiro?'Byte a byte':'Começo, meio e fim de cada peça',C.quando),linha('Iguais ao arquivo',nq-ru.length+' de '+nq));if(ru.length)o.push(el('div','er',ru.slice(0,12).map(x=>x[0]).join(', ')));
+ o.push(linha('Endereços que se cruzam',D.sobrepostos.length));$('lado').replaceChildren(...o)}
+async function vai(alvo){nao='';$('st').textContent='';try{await api('tensor_map_conferir',{alvo,inteiro:$('in').checked});puxa()}catch(e){nao=e.message;$('st').className='er';$('st').textContent=nao}}
+$('ir').onclick=()=>vai('tudo');$('pa').onclick=()=>api('tensor_map_parar',{}).catch(()=>{});
+async function puxa(){if(!document.documentElement.clientWidth)return;try{const j=await api('tensor_map_estado'),J=j.job;$('ir').hidden=J.rodando;$('pa').hidden=$('bar').hidden=!J.rodando;$('bar').firstChild.style.width=J.pct+'%';$('st').className=J.erro||nao?'er':'';$('st').textContent=J.rodando?J.passo+' · '+J.pct+'%':nao||J.erro||'';delete j.job;const m=JSON.stringify(j);if(m!=marca){marca=m;D=j;monta()}}catch(e){$('st').className='er';$('st').textContent=e.message;if(!D)$('vz').textContent='Sem modelo carregado.'}}
+addEventListener('load',()=>{const f=window.Foco&&Foco.atual.tensor,m=/^(?:blk\.(\d+)\.)?(.+)$/.exec(f||'');if(m)S=[m[2],m[1]==null?-1:+m[1]];puxa();setInterval(puxa,3000)});
+</script><script src="bindings.js"></script></body></html>
+

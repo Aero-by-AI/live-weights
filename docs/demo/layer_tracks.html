@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="pt-br"><head><meta name="robots" content="noindex"><script src="demo.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Trilhas por camada - Pesos ao vivo</title>
+<link rel="stylesheet" href="panel.css"><style>
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%;margin:0}body{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.l{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.c{color:var(--m)}.cresce{flex:1;min-width:0}#st{color:var(--m)}#st:empty{display:none}label.c{display:flex;align-items:center;gap:6px;white-space:nowrap}#st.er{color:var(--er)}
+.dois{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px}.quadro{background:var(--campo);border:1px solid var(--bl);min-width:0;min-height:0;position:relative}
+aside{overflow:auto;background:var(--caixa);border:1px solid var(--bl);padding:2px 14px 14px;min-width:0}aside #lado>.c:first-child{margin-top:12px}aside h2{font-size:13px;margin:14px 0 6px;color:#fff}aside h2:first-child{margin-top:10px}
+.li{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:4px 0;border-bottom:1px solid var(--bl)}.li b{text-align:right;overflow-wrap:anywhere}.li button{padding:1px 8px;font-size:12px;flex:none}.li>span{flex:1;min-width:0;overflow-wrap:anywhere}
+#dica{position:fixed;z-index:9;pointer-events:none;background:var(--caixa);border:1px solid var(--b2);padding:5px 9px;max-width:340px;font-size:12.5px;line-height:1.35}#dica div{color:var(--m)}#dica b{color:#fff}
+.vazio{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--m);padding:30px;pointer-events:none}canvas{display:block}.pal{font-family:var(--mono)}
+button.on{background:var(--t);border-color:var(--t);color:var(--fundo)}select{max-width:260px}
+@media(max-width:900px){.dois{grid-template-columns:1fr;flex:none}body{height:auto}.quadro{min-height:420px}}
+#area{overflow:auto}#tr{position:relative;--n:226px;--v:128px}.lin,#eixo{display:grid;grid-template-columns:var(--n) minmax(0,1fr) var(--v);align-items:center}
+#eixo{position:sticky;top:0;z-index:3;height:30px;background:var(--caixa);border-bottom:1px solid var(--bl)}#eixo canvas{width:100%;height:30px;cursor:pointer}#eixo span{padding:0 10px;color:var(--m);font-size:12px;white-space:nowrap;overflow:hidden}
+.gr{padding:9px 10px 3px;color:var(--m);font:12px var(--mono);border-top:1px solid var(--bl)}.gr button{border:0;padding:0;color:var(--m);font:inherit}.gr button:hover{color:var(--t)}
+.lin{height:34px}.lin:hover{background:rgba(255,255,255,.03)}.lin canvas{width:100%;height:30px;cursor:crosshair}.lin.ref{background:rgba(242,164,58,.08)}
+.nm{border:0;padding:0 10px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;height:100%}.nm:hover{color:var(--realce)}.ref .nm{color:var(--realce)}.fraca .nm{color:var(--m2)}
+.vl{padding:0 10px;font-size:12px;white-space:nowrap;overflow:hidden;text-align:right;color:var(--m)}.vl b{color:var(--t);font-weight:400}
+.col{position:absolute;top:0;bottom:0;pointer-events:none;z-index:2}#foc{background:rgba(242,164,58,.13);border:solid var(--realce);border-width:0 1px}#cur{background:rgba(255,255,255,.07)}
+#tit{display:flex;gap:6px;align-items:center}#tit h2{flex:1;font-size:16px;margin:0}#tit{margin-top:10px}
+</style></head><body>
+<div class="l"><span id="grs" class="l"></span><span class="cresce"></span><label class="c">Comparar <select id="ref"><option value="">nenhuma medida</option></select></label></div>
+<div id="st" role="status"></div>
+<div class="dois"><div class="quadro" id="area"><div class="vazio" id="vz">Carregando as medidas…</div><div id="tr" hidden><div id="eixo"><span>camada</span><canvas id="ex"></canvas><span id="exv"></span></div><div id="ls"></div><div class="col" id="foc" hidden></div><div class="col" id="cur" hidden></div></div></div>
+<aside><div id="lado"></div></aside></div>
+<script>
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},num=(x,c=1)=>(+x).toLocaleString('pt-BR',{maximumFractionDigits:c});
+async function api(r,c){const x=await fetch('/api/'+r,c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{}),j=await x.json();if(!x.ok)throw new Error(j.erro||'erro');return j}
+function tela(cv){const r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight,g=cv.getContext('2d');if(cv.width!=Math.round(W*r)||cv.height!=Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);return[g,W,H]}
+const fonte=(n,mono)=>n+'px '+(mono?'"Cascadia Mono",Consolas,monospace':'Bahnschrift,"Segoe UI",sans-serif');
+// the model's word in readable form: space and line break become a sign
+const ver=s=>s==null?'':/^<\|?(im_end|endoftext|eot_id|end|end_of_turn|\/s)\|?>$/.test(s)?'(fim)':s.trim()||(s.includes('\n')?'↵':'␣');
+const dica=(e,...ls)=>{let d=$('dica');if(!d){d=el('div');d.id='dica';d.setAttribute('data-nt','');document.body.append(d)}if(!e){d.hidden=true;return}d.replaceChildren(...ls.filter(x=>x).map((x,i)=>el(i?'div':'b','',window.Idioma?Idioma.tr(x):x)));d.hidden=false;
+ d.style.left=Math.max(4,Math.min(e.clientX+14,innerWidth-d.offsetWidth-8))+'px';d.style.top=Math.max(4,e.clientY+16+d.offsetHeight>innerHeight?e.clientY-d.offsetHeight-10:e.clientY+16)+'px'};
+// a single color, from dark to light; and two colors with gray in the middle for differences
+const mis=(a,b,t)=>a.map((x,i)=>Math.round(x+(b[i]-x)*t)),rgb=c=>'rgb('+c+')',P0=[24,26,29],P1=[52,120,184],P2=[190,224,255];
+const seq=t=>{t=Math.max(0,Math.min(1,t));return t<.5?mis(P0,P1,t*2):mis(P1,P2,t*2-1)},dif=t=>{t=Math.max(-1,Math.min(1,t));return mis([42,42,42],t<0?[77,163,255]:[255,123,123],Math.abs(t))};
+const foco=(p,ir)=>window.Foco&&(ir?Foco.ir(ir,p):Foco.mudar(p));
+let D=null,cam=null,sob=null,ref=localStorage.getItem('trilhas_ref')||'',fora=new Set(JSON.parse(localStorage.getItem('trilhas_fora')||'[]')),L=new Map();
+const T=i=>D.trilhas.find(t=>t.id==i),lig=t=>D.cruza[ref]&&D.cruza[ref].find(x=>x[0]==t.id),valor=(t,v)=>v==null?'—':num(v,Math.abs(v)<10?2:1)+(t.un||''),larg=()=>$('ex').clientWidth;
+async function puxa(){if(!$('area').clientWidth)return;try{const j=await api('layer_tracks_estado'+(D?'?tem='+D.marca:''));if(j.trilhas){D=j;if(ref&&!T(ref))ref='';if(cam==null||cam>=D.n){const f=window.Foco&&Foco.atual.camada;cam=f!=null&&f<D.n?f:0}monta()}$('st').className='';if($('st').dataset.er){$('st').textContent='';delete $('st').dataset.er}}
+ catch(e){$('st').className='er';$('st').textContent=e.message;$('st').dataset.er=1;if(!D)$('vz').textContent='Sem medidas para mostrar.'}}
+const grupos=()=>[...new Set(D.trilhas.map(t=>t.grupo))];
+function monta(){$('vz').hidden=!0;$('tr').hidden=false;
+ $('grs').replaceChildren(...grupos().map(g=>{const b=el('button',fora.has(g)?'':'on',g);b.title='Mostrar ou esconder este grupo';b.onclick=()=>{fora.has(g)?fora.delete(g):fora.add(g);localStorage.setItem('trilhas_fora',JSON.stringify([...fora]));monta()};return b}));
+ const s=$('ref');s.replaceChildren(new Option('nenhuma medida',''),...grupos().map(g=>{const o=el('optgroup');o.label=g;o.append(...D.trilhas.filter(t=>t.grupo==g&&t.cruza).map(t=>new Option(t.nome,t.id)));return o}));s.value=ref;
+ L.clear();const linha=t=>{const d=el('div','lin'),n=el('button','nm',t.nome),c=el('canvas'),v=el('div','vl');n.title=t.dica;n.onclick=()=>compara(ref==t.id?'':t.id);if(!t.cruza)n.disabled=true;d.append(n,c,v);
+  c.onmousemove=e=>{passa(col(e,c));dica(e,t.nome+' · camada '+sob,valor(t,t.v[sob]),t.dica)};c.onmouseleave=()=>{passa(null);dica()};c.onclick=e=>poe(col(e,c));L.set(t.id,{t,d,c,v});return d};
+ const vis=D.trilhas.filter(t=>!fora.has(t.grupo)),sai=[];
+ if(ref){const r=T(ref),jun=vis.filter(t=>t.id!=ref&&lig(t)).sort((a,b)=>Math.abs(lig(b)[1])-Math.abs(lig(a)[1])),resto=vis.filter(t=>t.id!=ref&&!lig(t)),ok=jun.filter(t=>lig(t)[3]),nao=jun.filter(t=>!lig(t)[3]);
+  sai.push(el('div','gr','comparando com'),linha(r));if(ok.length)sai.push(el('div','gr','andam juntas'),...ok.map(linha));if(nao.length)sai.push(el('div','gr','pode ser acaso'),...nao.map(linha));if(resto.length)sai.push(el('div','gr','sem comparação'),...resto.map(linha))}
+ else for(const g of grupos()){const ts=vis.filter(t=>t.grupo==g);if(!ts.length)continue;const h=el('div','gr'),b=el('button','',g);b.title='Abrir a ferramenta que mediu isto';b.onclick=()=>foco({camada:cam},ts[0].aba);h.append(b);sai.push(h,...ts.map(linha))}
+ $('ls').replaceChildren(...sai);pinta();lado()}
+const col=(e,c)=>Math.max(0,Math.min(D.n-1,Math.floor((e.clientX-c.getBoundingClientRect().left)/c.clientWidth*D.n)));
+function risca(o){const{t,c,d}=o,[g,W,H]=tela(c),n=D.n,l=W/n,vs=t.v.filter(x=>x!=null),x=ref&&t.id!=ref?lig(t):null,fr=ref&&t.id!=ref&&!(x&&x[3]);d.className='lin'+(t.id==ref?' ref':fr?' fraca':'');
+ g.fillStyle=g.strokeStyle=t.id==ref?'#f2a43a':fr?'#56636f':'#5db1ff';if(!W||!vs.length)return;
+ if(t.zero){const a=Math.max(0,...vs),b=Math.max(0,...vs.map(v=>-v)),k=(H-4)/((a+b)||1),z=2+a*k;t.v.forEach((v,i)=>{if(v==null)return;const h=Math.max(v?1:0,Math.abs(v)*k);g.fillRect(i*l+1,v>0?z-h:z,Math.max(1,l-2),h)});g.fillStyle='#363636';g.fillRect(0,z,W,1)}
+ else{const a=Math.min(...vs),b=Math.max(...vs),y=v=>H-6-(v-a)/((b-a)||1)*(H-12);g.lineWidth=1.6;g.lineJoin='round';g.beginPath();let ja=false;t.v.forEach((v,i)=>{if(v==null)return;const X=(i+.5)*l;ja?g.lineTo(X,y(v)):g.moveTo(X,y(v));ja=true});g.stroke();
+  if(vs.length<n*.9)t.v.forEach((v,i)=>{if(v==null)return;g.beginPath();g.arc((i+.5)*l,y(v),2.6,0,7);g.fill()})}}
+function pinta(){if(!D||!larg())return;for(const o of L.values())risca(o);const[g,W,H]=tela($('ex')),l=W/D.n;g.font=fonte(11,1);g.textAlign='center';
+ for(let i=0;i<D.n;i++){const at=/atenção/.test(D.camadas[i].papel),ed=D.editados[i];if(i%5==0||i==D.n-1){g.fillStyle='#8f8b81';g.fillText(i,(i+.5)*l,13)}if(ed){g.fillStyle='#f2a43a';g.fillRect(i*l+1,H-7,l-2,5)}else if(at){g.fillStyle='#6a665e';g.fillRect((i+.5)*l-2,H-6,4,4)}}
+ marcas();valores()}
+function marcas(){const l=larg()/D.n,x0=$('ex').offsetLeft;for(const[i,c]of[['foc',cam],['cur',sob]]){const s=$(i);s.hidden=c==null;if(c!=null){s.style.left=x0+c*l+'px';s.style.width=l+'px'}}}
+function valores(){const c=sob??cam;$('exv').textContent=ref&&sob==null?'semelhança':'na camada '+c;for(const{t,v}of L.values()){const x=ref&&sob==null&&t.id!=ref?lig(t):null;v.replaceChildren();
+  if(x){v.append(el('b','',(x[1]>0?'+':'−')+num(Math.abs(x[1]),2)));v.title='Vai de −1 a +1. Camadas vizinhas se parecem, por isso as '+D.n+' camadas valem por '+num(x[2],0)+' pontos independentes.'}else{v.append(el('b','',valor(t,t.v[c])));v.title=''}}}
+function passa(c){if(sob===c)return;sob=c;marcas();valores()}
+function poe(c,quieto){cam=Math.max(0,Math.min(D.n-1,c));marcas();valores();lado();if(!quieto)foco({camada:cam})}
+function compara(i){ref=i;localStorage.setItem('trilhas_ref',i);monta();$('area').scrollTop=0}
+$('ref').onchange=()=>compara($('ref').value);$('ex').onclick=e=>poe(col(e,$('ex')));$('ex').onmousemove=e=>{passa(col(e,$('ex')));const x=D.camadas[sob],ed=D.editados[sob];dica(e,'Camada '+sob,x.papel.replace(/^Camada \d+ · /,''),ed&&'Peças editadas agora: '+ed.length)};$('ex').onmouseleave=()=>{passa(null);dica()};
+function li(a,b,f,rot){const d=el('div','li'),s=el('span');s.append(a);d.append(s,el('b','',b));if(f){const x=el('button','',rot||'Abrir');x.onclick=f;d.append(x)}return d}
+function lado(){const x=D.camadas[cam],ed=D.editados[cam]||[],t=el('div'),h=el('h2','','Camada '+cam),a=el('button','','‹'),b=el('button','','›'),o=[];t.id='tit';a.title='camada anterior';b.title='próxima camada';a.onclick=()=>poe(cam-1);b.onclick=()=>poe(cam+1);t.append(h,a,b);o.push(t);
+ if(x.papel)o.push(li('Tipo',x.papel.replace(/^Camada \d+ · /,'')));if(x.efeito)o.push(li('Se zerar',x.efeito));
+ if(ed.length)o.push(el('h2','','Editado agora'),...ed.map(n=>li(n.replace(/^blk\.\d+\./,''),'',()=>foco({tensor:n,camada:cam},'weight_editor'))));
+ const des=[];for(const t of D.trilhas){const v=t.v[cam];if(v==null)continue;const vs=t.v.filter(x=>x!=null),ac=vs.filter(x=>x>v).length,ab=vs.filter(x=>x<v).length,ig=vs.filter(x=>x===v).length;if(ig>2||vs.length<8)continue;
+  if(ac<3)des.push([ac,t,ac?(ac+1)+'ª maior':'a maior',v]);else if(ab<3&&!t.zero)des.push([ab,t,ab?(ab+1)+'ª menor':'a menor',v])}
+ des.sort((p,q)=>p[0]-q[0]);o.push(el('h2','','Onde ela se destaca'));
+ if(!des.length)o.push(el('div','c','Em nenhuma medida esta camada está entre as três primeiras ou últimas.'));
+ for(const[,t,r,v]of des){const s=el('span','',t.nome),g=el('div','c',t.grupo+' · '+valor(t,v));s.append(g);o.push(li(s,r,()=>foco({camada:cam},t.aba)))}
+ if(ref){const r=T(ref),ls=D.cruza[ref]||[],n=ls.filter(x=>x[3]).length;o.push(el('h2','','A comparação'),el('div','c',(n?n+' de '+ls.length+' medidas de outras ferramentas acompanham “'+r.nome+'” além do acaso, já descontado o número de comparações.':'Nenhuma das '+ls.length+' medidas de outras ferramentas acompanha “'+r.nome+'” além do acaso, já descontado o número de comparações.')+' Andar junto não prova que uma causa a outra.'))}
+ $('lado').replaceChildren(...o)}
+addEventListener('keydown',e=>{if(!D||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key=='ArrowLeft'||e.key=='ArrowRight'){e.preventDefault();poe(cam+(e.key=='ArrowLeft'?-1:1))}});
+new ResizeObserver(()=>pinta()).observe($('area'));
+addEventListener('load',()=>{puxa();setInterval(puxa,3000);if(window.Foco)Foco.ouvir((f,m)=>{if(D&&m.includes('camada')&&f.camada!=null&&f.camada<D.n&&f.camada!=cam)poe(f.camada,1)})});
+</script><script src="bindings.js"></script></body></html>
+

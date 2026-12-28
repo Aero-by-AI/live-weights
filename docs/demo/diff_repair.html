@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="pt-br"><head><meta name="robots" content="noindex"><script src="demo.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Comparar e reparar - Pesos ao vivo</title>
+<link rel="stylesheet" href="panel.css"><style>
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%;margin:0}body{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.l{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.c{color:var(--m)}.cresce{flex:1;min-width:0}#st{color:var(--m)}#st:empty{display:none}label.c{display:flex;align-items:center;gap:6px;white-space:nowrap}#st.er{color:var(--er)}
+.dois{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px}.quadro{background:var(--campo);border:1px solid var(--bl);min-width:0;min-height:0;position:relative}
+aside{overflow:auto;background:var(--caixa);border:1px solid var(--bl);padding:2px 14px 14px;min-width:0}aside #lado>.c:first-child{margin-top:12px}aside h2{font-size:13px;margin:14px 0 6px;color:#fff}aside h2:first-child{margin-top:10px}
+.li{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:4px 0;border-bottom:1px solid var(--bl)}.li b{text-align:right;overflow-wrap:anywhere}.li button{padding:1px 8px;font-size:12px;flex:none}.li>span{flex:1;min-width:0;overflow-wrap:anywhere}
+#dica{position:fixed;z-index:9;pointer-events:none;background:var(--caixa);border:1px solid var(--b2);padding:5px 9px;max-width:340px;font-size:12.5px;line-height:1.35}#dica div{color:var(--m)}#dica b{color:#fff}
+.vazio{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--m);padding:30px;pointer-events:none}canvas{display:block}.pal{font-family:var(--mono)}
+button.on{background:var(--t);border-color:var(--t);color:var(--fundo)}select{max-width:260px}
+@media(max-width:900px){.dois{grid-template-columns:1fr;flex:none}body{height:auto}.quadro{min-height:420px}}
+.dois.form{grid-template-columns:340px minmax(0,1fr)}.campo{margin-top:12px;display:block}.campo>span{display:block;color:var(--m);margin-bottom:4px}.campo textarea,.campo select,.campo input{width:100%;max-width:none}.campo textarea{resize:vertical;min-height:64px;line-height:1.4}
+#res{overflow:auto;padding:14px 16px}#res h2{font-size:13px;margin:18px 0 8px;color:#fff}#res h2:first-child{margin-top:0}.frase{font-size:17px;line-height:1.35;color:#fff;max-width:70ch}.sub{color:var(--m);margin-top:4px;max-width:80ch}
+#bar{height:3px;background:var(--bl)}#bar i{display:block;height:100%;background:var(--realce);width:0}#bar[hidden]{display:none}
+.gd{display:grid;gap:2px;align-items:center}.gd .rot{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px}.gd .cab{color:var(--m);font:12px var(--mono);text-align:center}
+.cel{height:26px;border:0;padding:0;background:#2a2a2a;font-size:12px;color:var(--t);min-width:0}.cel:hover{outline:1px solid var(--t)}.cel.k1{background:#2b4a68}.cel.k2{background:var(--realce);color:var(--sobre)}.cel.nf{background:repeating-linear-gradient(135deg,#1d1d1d 0 4px,#2a2a2a 4px 8px)}.cel.on{outline:2px solid #fff}
+.leg{display:flex;gap:16px;color:var(--m);margin:8px 0;flex-wrap:wrap}.leg i{display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px}
+.par{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}.par>div{border:1px solid var(--bl);background:var(--caixa);padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}.par b{display:block;color:var(--m);font-weight:400;margin-bottom:6px}
+@media(max-width:900px){.dois.form{grid-template-columns:1fr}.par{grid-template-columns:1fr}}
+#lead{color:var(--t)}#gx{margin-left:auto}#gu{max-width:min(520px,60vw)}#map{overflow-x:auto}@media(max-width:900px){#res{order:-1}}
+.nota{color:var(--m);font-size:12px;margin-top:4px;line-height:1.4}#custo{line-height:1.45}#ev{overflow-wrap:anywhere}#ca b{font-weight:600}
+.mp{display:grid;gap:2px;align-items:center;margin-top:10px}.mp .rot{font-family:var(--mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px}.mp .cab{color:var(--m);font:11px var(--mono);text-align:center;overflow:visible;white-space:nowrap;width:0;justify-self:center;display:flex;justify-content:center}
+.q{height:26px;min-width:0;padding:0;border:0;color:#fff;overflow:hidden}button.q:hover{outline:1px solid var(--t)}button.q.on{outline:2px solid #fff}
+.ig,button.q.ig{background:#262626}button.q.sem,.leg .sem{background:repeating-linear-gradient(135deg,#151515 0 4px,#4a4a4a 4px 8px)}button.q.cp,.leg .cp{background:#3d5a3a}button.q.q1,.leg .q1{background:#7a3428}button.q.q2,.leg .q2{background:#b34734}button.q.q3,.leg .q3{background:#f0775f}button.q.dn,.leg .dn{background:#6b6b6b}
+#fora{display:flex;flex-wrap:wrap;gap:6px}#fora .q{font:12px var(--mono);padding:0 10px}#fora .q3{color:#17120a}#fora .sem{text-shadow:0 0 3px #000,0 0 3px #000}
+#cel{border:1px solid var(--bl);background:var(--caixa);padding:12px 14px;margin-top:10px}#cel .l{justify-content:space-between}#cel .li>span{flex:0 0 170px;color:var(--m)}#cel .li b{flex:1;text-align:left;font-weight:400}#cel .bt{justify-content:flex-start;margin-top:12px}
+.acao{margin-top:12px}.fora{margin-top:8px}.per{color:#e2634f;border-color:#363636;background:transparent}.per:hover{border-color:#e2634f}.med{margin-top:12px;display:flex;gap:22px;flex-wrap:wrap}.med span{color:var(--m)}.bom{color:var(--ok)}.mal{color:var(--er)}
+#proc{margin-top:12px}#pe .sub{margin-top:12px}#pe details{margin-top:12px;color:var(--m)}#pe summary{cursor:pointer}#pe details .li b{flex:1;text-align:left;font-weight:400;font-family:var(--mono);font-size:12px}#lis tr[data-k]{cursor:pointer}#lis td:first-child{font-family:var(--mono)}#res table{width:100%;border-collapse:collapse}#res th{text-align:left}#res #lis h2,#res #tme h2,#res #map h2,#res #tca h2{margin:18px 0 8px}#tca td{vertical-align:top}#tca .re{white-space:pre-wrap;font-family:var(--mono);font-size:12px}#tca .med .bom{color:var(--ok)}#tca .med .mal{color:var(--er)}#tca table{margin-top:10px}
+</style></head><body>
+<div id="lead">Compara dois arquivos do mesmo modelo, mostra em quais tensores eles diferem e copia do arquivo bom para o modelo carregado, tensor por tensor, medindo as respostas.</div>
+<div class="l"><button id="ir">Comparar</button><button id="pa" hidden>Parar</button><span id="st" role="status" class="cresce"></span><label class="c" id="gx" hidden>Comparações guardadas <select id="gu"></select></label></div>
+<div id="bar" hidden><i></i></div>
+<div class="c" id="custo"></div>
+<div class="dois form"><aside>
+<label class="campo"><span>Original (o arquivo bom)</span><select id="or"></select></label>
+<label class="campo"><span>Modificado</span><select id="mo"></select></label>
+<div id="proc"><button id="pr">Procurar dano sem o original</button><div class="nota">Olha só o arquivo escolhido em “Modificado”.</div></div>
+<div class="campo" id="ca"><span>Carregado agora:</span><b></b></div>
+<label class="campo"><span>Perguntas para medir</span><select id="ba"></select></label>
+<div class="nota">As baterias são as da aba Mapa de estrago.</div>
+<div class="campo"><span>Não tocar</span><div id="ev" class="pal" data-nt></div></div>
+<div class="nota" id="evn" hidden></div>
+</aside>
+<div class="quadro" id="res"><div class="vazio" id="vz" hidden></div><div id="top"></div><div id="map"></div><div id="cel" hidden></div><div id="pe"></div><div id="tme"></div><div id="tca"></div><div id="lis"></div></div></div>
+<script>
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},num=(x,c=1)=>(+x).toLocaleString('pt-BR',{maximumFractionDigits:c});
+async function api(r,c){const x=await fetch('/api/'+r,c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{}),j=await x.json();if(!x.ok)throw new Error(j.erro||'erro');return j}
+function tela(cv){const r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight,g=cv.getContext('2d');if(cv.width!=Math.round(W*r)||cv.height!=Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);return[g,W,H]}
+const fonte=(n,mono)=>n+'px '+(mono?'"Cascadia Mono",Consolas,monospace':'Bahnschrift,"Segoe UI",sans-serif');
+// the model's word in readable form: space and line break become a sign
+const ver=s=>s==null?'':/^<\|?(im_end|endoftext|eot_id|end|end_of_turn|\/s)\|?>$/.test(s)?'(fim)':s.trim()||(s.includes('\n')?'↵':'␣');
+const dica=(e,...ls)=>{let d=$('dica');if(!d){d=el('div');d.id='dica';d.setAttribute('data-nt','');document.body.append(d)}if(!e){d.hidden=true;return}d.replaceChildren(...ls.filter(x=>x).map((x,i)=>el(i?'div':'b','',window.Idioma?Idioma.tr(x):x)));d.hidden=false;
+ d.style.left=Math.max(4,Math.min(e.clientX+14,innerWidth-d.offsetWidth-8))+'px';d.style.top=Math.max(4,e.clientY+16+d.offsetHeight>innerHeight?e.clientY-d.offsetHeight-10:e.clientY+16)+'px'};
+// a single color, from dark to light; and two colors with gray in the middle for differences
+const mis=(a,b,t)=>a.map((x,i)=>Math.round(x+(b[i]-x)*t)),rgb=c=>'rgb('+c+')',P0=[24,26,29],P1=[52,120,184],P2=[190,224,255];
+const seq=t=>{t=Math.max(0,Math.min(1,t));return t<.5?mis(P0,P1,t*2):mis(P1,P2,t*2-1)},dif=t=>{t=Math.max(-1,Math.min(1,t));return mis([42,42,42],t<0?[77,163,255]:[255,123,123],Math.abs(t))};
+const foco=(p,ir)=>window.Foco&&(ir?Foco.ir(ir,p):Foco.mudar(p));
+const linha=(a,b,c)=>{const d=el('div','li');d.append(el('span','',a),el('b',c||'',b));return d},en=()=>!!window.Idioma&&Idioma.atual=='en',nu=(x,c=1)=>(+x).toLocaleString(en()?'en-US':'pt-BR',{maximumFractionDigits:c}),gb=x=>nu(x/1e9)+' GB';
+const parte=x=>x>0&&x<1e-4?'menos de '+nu(.01,2)+'%':nu(100*x,x<.001?2:x<.995||x==1?1:2)+'%',curto=t=>t.replace(/\.weight$/,''),onde=c=>c<0?'fora das camadas':'camada '+c;
+const hora=t=>new Date(t*1e3).toLocaleTimeString(en()?'en-GB':'pt-BR',{hour:'2-digit',minute:'2-digit'}),dataDe=t=>new Date(t*1e3).toLocaleDateString(en()?'en-GB':'pt-BR',{day:'2-digit',month:'2-digit'})+' '+hora(t);
+let E=null,aberta=null,marca='',mm='',bm='',gm='',nao='',diz='',sel=null,pede='',achar=false;
+const K='reparar_',tem=k=>{try{return localStorage.getItem(K+k)}catch(e){return null}},poe=(k,v)=>{try{localStorage.setItem(K+k,v)}catch(e){}},nt=e=>{e.setAttribute('data-nt','');return e};
+const OUTRO={original:'modificado',modificado:'original'},ocupada=()=>!!pede||!!E.job.rodando;
+// ---- form
+const opcao=(t,mais,v)=>{const o=new Option(t+mais,v);return mais?o:nt(o)};               // only name and size: nothing to translate
+function enche(id,ops,v){const s=$(id);s.replaceChildren(...ops);s.value=v||'';if(s.selectedIndex<0)s.selectedIndex=0}
+function listas(j){const R=j.rodada,m=JSON.stringify([j.modelos,en()]);if(m!=mm){const antes={or:$('or').value,mo:$('mo').value};mm=m;for(const[i,l]of[['or','original'],['mo','modificado']])enche(i,[new Option('escolha',''),...j.modelos.map(x=>opcao(x.nome+' · '+gb(x.tam),x.carregado?' · carregado':'',x.id))],antes[i]||(R&&R[l]?R[l].id:tem(i)))}
+ const b=JSON.stringify([j.baterias,en()]);if(b!=bm){const v=$('ba').value||tem('ba');bm=b;enche('ba',j.baterias.map(x=>new Option(x.nome+' · '+x.perguntas+(x.perguntas==1?' pergunta':' perguntas'),x.nome)),v||(j.baterias[0]||{}).nome)}
+ const g=JSON.stringify([j.comparacoes,en()]);if(g!=gm){gm=g;$('gu').replaceChildren(...j.comparacoes.map(r=>r.busca?new Option(dataDe(r.inicio)+' · procura em '+r.modificado+(r.velha?' · arquivo mudou':''),r.id):opcao(dataDe(r.inicio)+' · '+r.original+' × '+r.modificado,r.velha?' · arquivo mudou':'',r.id)))}
+ $('gx').hidden=!j.comparacoes.length;$('gu').disabled=!!j.viva;if(R&&!j.viva&&document.activeElement!=$('gu'))$('gu').value=R.id;
+ $('ev').textContent=j.evitar.join('  ')||'–';form()}
+// the buttons act on the open comparison: if the selectors name another pair, it is read-only
+const outroPar=()=>!!E.rodada&&!E.rodada.busca&&($('or').value!=E.rodada.original.id||$('mo').value!=E.rodada.modificado.id);
+const doModelo=i=>E.modelos.find(m=>m.id==$(i).value);
+function form(){if(!E)return;const o=doModelo('or'),m=doModelo('mo'),c=$('ca').lastChild,R=E.rodada&&!E.rodada.busca&&E.rodada,ls=[];
+ c.textContent=E.trocado?'o arquivo do modelo carregado mudou no disco depois da carga: recarregue o modelo para copiar':!o||!m?'escolha os dois arquivos':m.carregado?'o modificado: reparar copia do original':o.carregado?'o original: dá para pôr o dano tensor por tensor':'nenhum dos dois: só dá para comparar';
+ if(o&&m&&!(R&&R.original.id==o.id&&R.modificado.id==m.id&&!R.velha))ls.push(`O original tem ${gb(o.tam)} e o modificado ${gb(m.tam)}. A comparação só lê o disco: não usa o modelo.`);
+ if(E.ocupado)ls.push(`Os pesos estão em uso por ${E.ocupado}: a comparação só lê o disco, mas divide processador e disco com esse trabalho.`);
+ if(E.nossos)ls.push('Com um tensor copiado no lugar, a porta do modelo fica fechada para outros programas até você usar “Desfazer”.');
+ const t=ls.join('|');if($('custo').dataset.t!=t){$('custo').dataset.t=t;$('custo').replaceChildren(...ls.map(x=>el('div','',x)))}$('custo').hidden=!ls.length;desenha(E)}
+// ---- progress
+function andamento(j){const R=j.rodada,J=j.job,v=!!j.viva,a=v&&R&&R.andamento,s=$('st');$('ir').hidden=v;$('ir').disabled=ocupada();$('pr').disabled=v||ocupada();$('pa').hidden=!v&&!J.rodando;$('pa').disabled=pede=='pa';
+ $('bar').hidden=!v&&!J.rodando;$('bar').firstChild.style.width=(J.rodando?J.pct:a?a.pct:0)+'%';let t='',er=false;
+ if(pede=='pa')t='parando';else if(J.rodando)t=J.passo||'começando';else if(pede=='ir'||pede=='pr')t='começando';else if(v)t=R.busca?`procurando · ${R.segundos} s`:`comparando · ${R.segundos} s`;
+ else if(nao){t=nao;er=true}else if(diz)t=diz;else if(J.erro){t=J.erro;er=true}else if(J.aviso)t=J.aviso;else if(j.falha){t=(j.falha_busca?'A procura falhou: ':'A comparação falhou: ')+j.falha;er=true}
+ else if(J.tipo=='salvar'&&J.fim&&R&&R.salva)t=`Guardada como ${R.salva.nome} (${R.salva.tensores} ${R.salva.tensores==1?'tensor':'tensores'}).`;
+ s.className='cresce'+(er?' er':'');s.textContent=t}
+// ---- result
+const FORMA={direcao:'uma direção só',linhas:'poucas linhas',colunas:'poucas colunas',espalhada:'espalhada',grande:'não calculada',semtabela:'não se aplica',nada:'só os bytes mudam'};
+const formaDe=l=>l.forma=='direcao'?`uma direção só (a primeira direção carrega ${parte(l.parte)} da diferença)`:l.forma=='linhas'?`poucas linhas (1% das linhas carrega ${parte(l.parte)} da diferença)`:l.forma=='colunas'?`poucas colunas (1% das colunas carrega ${parte(l.parte)} da diferença)`:
+ l.forma=='grande'?'não calculada: o tensor é grande demais':l.forma=='semtabela'?'não se aplica: o tensor não é uma tabela de linhas e colunas':l.forma=='nada'?'os números são os mesmos, só os bytes mudam':FORMA[l.forma]||'não medida';
+const tamDe=l=>l.nivel=='x'||l.nivel=='n'?'não medido':l.tam==null?'o tensor é todo zero no original':parte(l.tam)+' do tensor';
+const cor=l=>l.copiado?'cp':l.nao?'sem':{p:'q1',m:'q2',g:'q3',n:'dn',x:'sem'}[l.nivel];
+const estadoDe=(R,l)=>l.copiado?`copiado às ${l.copiado}`:l.nao?'não dá para copiar':R.carregado?'igual ao '+R.carregado:'';
+const botao=(t,c,f,off)=>{const b=el('button',c,t);b.disabled=!!off||ocupada()||outroPar();b.onclick=f;return b};
+// ---- scan without the original
+const SINAL={size:'tamanho típico dos pesos fora do padrão da família',zeros:'muitos zeros exatos',row_profile:'tamanhos das linhas fora do perfil da família',col_profile:'tamanhos das colunas fora do perfil da família',
+ last_gap:'a direção mais fraca ficou muito menor que a seguinte (sinal de direção removida)',smallest:'a direção mais fraca ficou muito menor que a do meio',tails:'valores extremos fora do padrão',
+ strongest:'energia concentrada demais (ou de menos) na direção mais forte',levels:'poucos valores distintos (sinal de arredondamento)',not_finite:'há valores inválidos (NaN ou infinito)'};
+const LIMITES='Medido no Qwen4 Q8_0, com um tensor estragado por vez, 20 casos por tipo de dano. Tensor zerado, arredondamento a 4 bits ou menos e linhas zeradas passaram do limite em 20 de 20, com nota de 75 para cima. Ruído forte (3 desvios-padrão dos pesos) também passou em 20 de 20, mas com nota de 6 a 40, dentro da faixa dos alarmes falsos. Ruído de 1 desvio passou em 10 de 20, e ruído de 0,3 em nenhum. Cada linha multiplicada por 0,5 a 2: 13 de 20. Uma direção de saída removida: 11 de 20, e 10 dessas em matriz que não tem mais linhas que colunas. Alarme falso: nos dois arquivos sãos medidos (Qwen4 Q8_0 e Qwen3-4B Q4_K_M), de 5 a 8 em cada 100 tensores passaram do limite, a maioria nas primeiras e nas últimas camadas, quase sempre com nota abaixo de 75 (a mais alta foi 102). Outros modelos podem dar outro número. Não acha uma edição feita em quase todas as camadas da mesma família (uma abliteração, por exemplo), porque compara cada tensor com os irmãos das outras camadas. Tensores de 3 dimensões (especialistas), tabela de palavras e saída ficam de fora.';
+const corNota=l=>l.nao?'sem':!l.suspeito?'ig':l.nota==null||l.nota>75?'q3':l.nota>25?'q2':'q1',notaDe=(l,A)=>l.nao?'não examinado: '+l.nao:l.nota==null?'sem nota':`nota ${nu(l.nota)} (limite ${nu(A.limite)})`,sinalDe=l=>l.nao?'':l.suspeito?SINAL[l.sinal]||l.sinal:'nada passou do limite';
+function mapaProcura(A){const o=[],pe=[el('div','sub',LIMITES)],cs=[...Array(A.camadas).keys()],todas=A.familias.flatMap(f=>f.linhas);
+ if(todas.length){const g=el('div','mp');g.style.gridTemplateColumns=`minmax(90px,${A.familias.some(f=>f.nome.includes(' · '))?200:130}px) repeat(${cs.length},minmax(8px,1fr))`;g.append(el('span'),...cs.map(c=>nt(el('span','cab',c%5?'':c))));
+  for(const f of A.familias){const n=nt(el('span','rot',f.nome)),de={};n.title=f.nome;for(const l of f.linhas)de[l.camada]=l;
+   g.append(n,...cs.map(c=>{const l=de[c];if(!l)return el('span','q');const x=nt(el('button','q '+corNota(l)));x.dataset.k=l.nome;x.setAttribute('aria-label',l.nome);x.onmousemove=e=>dica(e,f.nome+' · camada '+c,notaDe(l,A),sinalDe(l));x.onmouseleave=()=>dica();x.onclick=()=>{sel=sel==l.nome?null:l.nome;celula(E)};return x}))}
+  const g2=el('div','leg');for(const[c,t]of[['ig','nada passou do limite'],['q1','passou do limite, nota até 25'],['q2','de 25 a 75'],['q3','acima de 75, a faixa do dano grosso'],...(todas.some(l=>l.nao)?[['sem','não examinado']]:[])]){const s=el('span');s.append(el('i',c),document.createTextNode(t));g2.append(s)}
+  o.push(el('h2','','Quanto cada tensor destoa dos irmãos'),g,g2,el('div','c','Linhas: famílias de tensores. Colunas: camadas. Clique num tensor para ver a nota.'))}
+ if(A.fora.length){const n=A.fora.reduce((s,f)=>s+f.quantos,0),d=el('details');d.append(el('summary','',n==1?'1 tensor não examinado':`${nu(n,0)} tensores não examinados`),...A.fora.map(f=>{const x=linha(f.porque+' · '+nu(f.quantos,0),f.tipos.join('  '));nt(x.lastChild);return x}));pe.push(d)}
+ $('map').replaceChildren(...o);$('pe').replaceChildren(...pe)}
+function topo(j){const R=j.rodada,o=[],M=R&&R.mapa,l=el('div','l acao'),de=R&&R.carregado&&OUTRO[R.carregado];
+ if(R&&R.achados){o.push(el('div','frase',R.achados.frase),nt(el('div','sub pal',R.modificado.nome)));{const ls=R.achados.familias.flatMap(f=>f.linhas).filter(l=>l.suspeito),k=ls.filter(l=>l.nota==null||l.nota>75).length;if(ls.length)o.push(el('div','sub',k>1?`${nu(k,0)} com nota acima de 75, a faixa do dano grosso.`:k?'1 com nota acima de 75, a faixa do dano grosso.':'Nenhum com nota acima de 75, a faixa do dano grosso.'))}if(R.velha)o.push(el('div','sub','O arquivo mudou depois desta procura. Procure de novo.'))}
+ if(M){o.push(el('div','frase',M.frase),nt(el('div','sub pal',R.original.nome+' × '+R.modificado.nome)),...M.baixo.map(x=>el('div','sub',x)));if(R.velha)o.push(el('div','sub','Um dos arquivos mudou depois desta comparação. Compare de novo para copiar.'));
+  if(de&&!R.velha&&M.linhas.length)l.append(botao(de=='original'?'Reparar tudo':'Pôr todo o dano','pv-pri',()=>manda('co','copiar',{id:R.id,tudo:1}),!R.faltam),botao('Medir agora','',()=>manda('me','medir',{id:R.id,bateria:$('ba').value}),!j.baterias.length),
+   botao('Guardar como edição','',()=>manda('sa','salvar',{id:R.id}),!R.faltam&&!R.copiados),acha(R))}
+ if(j.nossos){const b=botao('Desfazer','per',()=>manda('de','desfazer',{}));b.disabled=ocupada();l.append(b)}            // applies to everything this tab copied, whatever the pair
+ if(M&&de&&!R.velha&&M.linhas.length)l.append(el('span','c',`${nu(R.copiados,0)} de ${nu(M.linhas.length,0)} tensores já copiados do ${de}.`));else if(j.nossos)l.append(el('span','c',j.nossos==1?'1 tensor copiado por esta aba ainda está no modelo.':`${j.nossos} tensores copiados por esta aba ainda estão no modelo.`));
+ if(l.children.length)o.push(l);if(M&&outroPar())o.push(el('div','sub','Os arquivos escolhidos não são os desta comparação. Clique em Comparar.'));
+ const pu=!j.job.rodando&&j.job.pulados||[];if(pu.length){const d=el('div','fora');d.append(el('div','sub','Ficaram de fora da última cópia:'),...pu.slice(0,8).map(x=>el('div','c',x.porque)));if(pu.length>8)d.append(el('div','c',`e mais ${pu.length-8}`));o.push(d)}
+ const D=R&&R.medidas;
+ if(D){const a=D.primeira,b=D.ultima,x=el('div','med'),p=(t,m,c)=>{const e=el('div');e.append(el('span','',t),document.createTextNode(' '),el('b',c||'',`${m.certas} de ${m.de} certas`));if(m.outras)e.append(document.createTextNode(' '),el('span','',m.outras==1?'com 1 outra edição na memória':`com ${m.outras} outras edições na memória`));x.append(e)},so=a.quando==b.quando;
+  if(!so||!a.copiados&&!a.outras)p(a.copiados||a.outras?'Primeira medida:':'Como estava:',a);if(!so||a.copiados||a.outras)p(D.atual?'Agora:':'Última medida:',b,so||a.certas==b.certas?'':b.certas>a.certas?'bom':'mal');o.push(x);if(!D.atual)o.push(el('div','sub','O que está na memória mudou depois da última medida.'))}
+ $('top').replaceChildren(...o)}
+function acha(R){const b=botao('Achar os tensores que importam','',async()=>{achar=true;const r=await manda('sa','salvar',{id:R.id,aproveita:1});if(!r)achar=false;else if(r.nome)abreAchar(r.nome)},!R.faltam&&!R.copiados);b.title='Guarda a edição e abre a aba Peças do efeito com ela. O teste de lá parte do modelo como foi carregado: use “Desfazer” antes de medir.';return b}
+const abreAchar=n=>{achar=false;foco({edicao:'salva:'+n},'edit_bisect')};
+function celulaDe(l){const x=el('button','q '+cor(l),l.camada<0?curto(l.nome):'');x.dataset.k=l.nome;x.setAttribute('aria-label',l.nome);nt(x);
+ x.onmousemove=e=>dica(e,curto(l.tipo)+' · '+onde(l.camada),tamDe(l),l.forma?FORMA[l.forma]:'',l.copiado?`copiado às ${l.copiado}`:l.nao?'não dá para copiar: '+l.nao:'');x.onmouseleave=()=>dica();x.onclick=()=>{sel=sel==l.nome?null:l.nome;celula(E)};return x}
+function mapa(j){const M=j.rodada&&j.rodada.mapa,o=[];if(j.rodada&&j.rodada.achados)return mapaProcura(j.rodada.achados);$('pe').replaceChildren();if(!M||!M.linhas.length){$('map').replaceChildren();return}
+ const den=M.linhas.filter(l=>l.camada>=0),fo=M.linhas.filter(l=>l.camada<0),ts=[...new Set(den.map(l=>l.tipo))],acha={};for(const l of den)acha[l.tipo+'|'+l.camada]=l;
+ if(ts.length){const g=el('div','mp'),cs=[...Array(M.camadas).keys()];g.style.gridTemplateColumns='minmax(90px,130px) repeat('+cs.length+',minmax(8px,1fr))';g.append(el('span'),...cs.map(c=>nt(el('span','cab',c%5?'':c))));
+  for(const t of ts){const n=nt(el('span','rot',curto(t))),ha=new Set(M.existe[t]);n.title=t;g.append(n,...cs.map(c=>{const l=acha[t+'|'+c];if(l)return celulaDe(l);const x=el('span','q'+(ha.has(c)?' ig':''));if(ha.has(c)){x.onmousemove=e=>dica(e,curto(t)+' · camada '+c,'igual nos dois');x.onmouseleave=()=>dica()}return x}))}
+  o.push(el('h2','','Onde os dois arquivos diferem'),g)}
+ if(fo.length){const d=el('div');d.id='fora';d.append(...fo.map(celulaDe));o.push(el('h2','','Fora das camadas'),d)}
+ const g=el('div','leg');for(const[c,t]of[['ig','igual nos dois'],['q1','diferença pequena, menos de 1%'],['q2','média, de 1 a 10%'],['q3','grande, mais de 10%'],...(M.linhas.some(l=>cor(l)=='dn')?[['dn','tamanho não medido']]:[]),['cp','já copiado'],['sem','não dá para copiar']]){const s=el('span'),i=el('i',c);s.append(i,document.createTextNode(t));g.append(s)}
+ o.push(g,el('div','c','Colunas: camadas. A cor é o tamanho da diferença em relação ao original. Clique num tensor para ver os detalhes e copiar.'));$('map').replaceChildren(...o)}
+function celula(j){const R=j.rodada,M=R&&R.mapa,A=R&&R.achados,x=$('cel'),l=(M?M.linhas:A?A.familias.flatMap(f=>f.linhas):[]).find(l=>l.nome==sel);for(const b of document.querySelectorAll('#map .q'))b.classList.toggle('on',!!l&&b.dataset.k==l.nome);x.hidden=!l;if(!l)return;
+ if(A){x.replaceChildren(nt(el('b','pal',l.nome)),linha('Nota',l.nao||l.nota==null?notaDe(l,A):`${nu(l.nota)} (limite ${nu(A.limite)})`));if(!l.nao)x.append(linha('O que destoou',sinalDe(l)));return}
+ const a=el('div','l bt'),L=R.carregado,de=L&&OUTRO[L],[t0,t1]=l.tipos,so=l.estado.startsWith('only');
+ x.replaceChildren(nt(el('b','pal',l.nome)),linha('Tamanho da diferença',tamDe(l)));
+ if(l.numeros!=null)x.append(linha('Onde',(l.linhas?`${nu(l.linhas[0],0)} de ${nu(l.linhas[1],0)} linhas, `:'')+parte(l.numeros)+' dos números'),linha('Forma',formaDe(l)));
+ x.append(linha('Tipo',(so?t0:t0==t1?t0+' nos dois arquivos':`${t0} no original, ${t1} no modificado`)+' · '+nu(l.bytes/2**20,l.bytes<2**20?2:0)+' MB'),
+  linha('No modelo carregado',l.copiado?`igual ao ${de} (copiado às ${l.copiado})`:l.nao?'não dá para copiar: '+l.nao:L?'igual ao '+L:'nenhum dos dois arquivos está carregado'));
+ if(L&&l.copiado)a.append(botao('Voltar ao '+L,'',()=>manda('de','desfazer',{tensor:l.nome})));else if(L&&!l.nao&&!R.velha)a.append(botao('Copiar do '+de,'',()=>manda('co','copiar',{id:R.id,tensor:l.nome})));
+ if(L&&!R.velha&&l.camada>=0&&M.linhas.some(m=>m.camada==l.camada&&!m.nao&&!m.copiado))a.append(botao(L=='modificado'?'Reparar esta camada':'Pôr o dano desta camada','',()=>manda('co','copiar',{id:R.id,camada:l.camada})));
+ if(!so){const b=el('button','','Abrir no Editor de pesos');b.onclick=()=>foco({tensor:l.nome},'weight_editor');a.append(b)}if(a.children.length)x.append(a)}
+// ---- validate the repair: the measurement before against the one after, question by question (only reads what Measure now stored)
+let casosDe='';
+async function casos(R){const c=$('tca');try{const j=await api('diff_repair_casos',{id:R.id}),n=j.conta,lado=m=>`${hora(m.quando)}, ${m.copiados} copiados, ${m.certas} de ${m.de} certas`;
+ const h=el('h2','',`Pergunta por pergunta: antes (${lado(j.antes)}) × depois (${lado(j.depois)})`),r=el('div','med');
+ for(const[k,t,cl]of[['regrediu','regrediram','mal'],['passou a acertar','passaram a acertar','bom'],['errada nas duas','erradas nas duas',''],['certa nas duas','certas nas duas','']])r.append(el('span',n[k]?cl:'',`${t}: ${n[k]}`));
+ r.append(el('span','',`resposta com outro texto: ${j.mudaram}`));
+ const t=el('table'),tr=el('tr');tr.append(...['Nº','Situação','Pergunta','Esperado','Antes','Depois'].map(x=>el('th','',x)));t.append(tr);
+ for(const x of j.casos){const l=el('tr');l.append(el('td','',x.n),el('td',x.classe=='regrediu'?'mal':x.classe=='passou a acertar'?'bom':'',x.classe+(x.mudou&&x.classe.endsWith('duas')?' (o texto mudou)':'')),nt(el('td','re',x.pergunta)),nt(el('td','re',[].concat(x.esperado).join(' | '))),nt(el('td','re',x.antes)),nt(el('td','re',x.depois)));t.append(l)}
+ c.replaceChildren(h,r,...(j.outras_iguais?[]:[el('div','sub','As outras edições na memória não eram as mesmas nas duas medidas: a diferença pode não ser só do reparo.')]),t)}catch(e){c.replaceChildren(el('div','sub er',e.message))}}
+function tabelas(j){const R=j.rodada,M=R&&R.mapa,D=R&&R.medidas,tab=(h,cs)=>{const t=el('table'),r=el('tr');r.append(...cs.map(x=>x=='Tensor'?nt(el('th','',x)):el('th','',x)));t.append(r);return[el('h2','',h),t]};
+ if(D){const[h,t]=tab('Medidas desta carga do modelo',['Hora','Tensores copiados','Outras edições','Certas','Bateria']);for(const m of D.lista){const r=el('tr');r.append(el('td','',hora(m.quando)),el('td','',m.copiados),el('td','',m.outras),el('td','',`${m.certas} de ${m.de}`),nt(el('td','',m.bateria)));t.append(r)}const k=R.id+':'+D.lista.length,ac=el('div','acao');if(k!=casosDe){casosDe=k;$('tca').replaceChildren()}if(D.lista.length>1)ac.append(botao('Pergunta por pergunta','',()=>casos(R)));$('tme').replaceChildren(h,t,ac)}else{$('tme').replaceChildren();$('tca').replaceChildren()}
+ if(!M||!M.linhas.length){$('lis').replaceChildren();return}const[h,t]=tab('Tensores que diferem, da maior diferença à menor',['Tensor','Diferença','Forma','Onde','Estado']);
+ for(const l of M.linhas){const r=el('tr'),s=el('td','',estadoDe(R,l));r.dataset.k=l.nome;s.title=l.nao||'';r.append(nt(el('td','',curto(l.nome))),el('td','',l.nivel=='x'||l.nivel=='n'||l.tam==null?'não medido':parte(l.tam)),el('td','',FORMA[l.forma]||'–'),
+   el('td','',l.linhas?`${nu(l.linhas[0],0)} de ${nu(l.linhas[1],0)} linhas`:l.numeros!=null?parte(l.numeros)+' dos números':'–'),s);r.onclick=()=>{sel=l.nome;celula(E);$('cel').scrollIntoView({block:'nearest'})};t.append(r)}$('lis').replaceChildren(h,t)}
+function desenha(j){const R=j.rodada,a=R&&R.andamento,m=JSON.stringify([en(),R&&{...R,segundos:0},j.viva,j.nossos,j.job.rodando,j.job.pulados,pede,j.baterias.length,!!R&&outroPar()]);if(m==marca)return;marca=m;
+ $('vz').hidden=!!(R&&(R.mapa||R.achados));$('vz').textContent=j.viva&&a?R.busca?(a.total?`examinados ${nu(a.feitos,0)} de ${nu(a.total,0)} tensores`:'abrindo o arquivo'):(a.total?`comparando ${nu(a.feitos,0)} de ${nu(a.total,0)} tensores`:'abrindo os dois arquivos'):'Escolha os dois arquivos e clique em Comparar. A comparação lê só o disco: não usa o modelo.';
+ topo(j);mapa(j);celula(j);tabelas(j)}
+// ---- requests
+let vez=0;
+async function puxa(){if(!document.documentElement.clientWidth)return;const v=++vez;try{const j=await api('diff_repair_estado'+(aberta?'?id='+encodeURIComponent(aberta):''));if(v!=vez)return;E=j;listas(j);andamento(j);desenha(j);
+  if(achar&&!pede&&!j.job.rodando&&j.job.tipo=='salvar'){if(j.job.fim&&!j.job.erro&&!j.job.aviso&&j.rodada&&j.rodada.salva)abreAchar(j.rodada.salva.nome);else achar=false}}catch(e){$('st').className='cresce er';$('st').textContent=e.message}}
+async function manda(qual,rota,corpo){let r=null;nao=diz='';pede=qual;if(E){andamento(E);desenha(E)}try{r=await api('diff_repair_'+rota,corpo);if(r.id)aberta=r.id;if(r.guardada)diz=rota=='procurar'?'Este arquivo já foi examinado e não mudou: aberta a procura guardada.':'Estes dois arquivos já foram comparados e não mudaram: aberta a comparação guardada.'}catch(e){nao=e.message}pede='';await puxa();return r}
+$('ir').onclick=()=>manda('ir','comparar',{original:$('or').value,modificado:$('mo').value});$('pr').onclick=()=>manda('pr','procurar',{modificado:$('mo').value});$('pa').onclick=()=>manda('pa','parar',{});
+$('gu').onchange=()=>{aberta=$('gu').value;nao=diz='';sel=null;const r=E.comparacoes.find(r=>r.id==aberta);puxa().then(()=>{if(r&&E.rodada&&E.rodada.id==r.id){if(!r.busca)$('or').value=E.rodada.original.id;$('mo').value=E.rodada.modificado.id;form()}})};
+for(const i of['or','mo','ba'])$(i).onchange=()=>{poe(i,$(i).value);nao=diz='';form()};
+addEventListener('load',()=>{puxa();setInterval(puxa,2000)});
+</script><script src="bindings.js"></script></body></html>
+

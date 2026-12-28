@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-br"><head><meta name="robots" content="noindex"><script src="demo.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Corrigir uma resposta - Pesos ao vivo</title>
+<link rel="stylesheet" href="panel.css"><style>
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%;margin:0}body{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.l{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.c{color:var(--m)}.cresce{flex:1;min-width:0}#st{color:var(--m)}#st:empty{display:none}label.c{display:flex;align-items:center;gap:6px;white-space:nowrap}#st.er{color:var(--er)}
+.dois{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px}.quadro{background:var(--campo);border:1px solid var(--bl);min-width:0;min-height:0;position:relative}
+aside{overflow:auto;background:var(--caixa);border:1px solid var(--bl);padding:2px 14px 14px;min-width:0}aside #lado>.c:first-child{margin-top:12px}aside h2{font-size:13px;margin:14px 0 6px;color:#fff}aside h2:first-child{margin-top:10px}
+.li{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:4px 0;border-bottom:1px solid var(--bl)}.li b{text-align:right;overflow-wrap:anywhere}.li button{padding:1px 8px;font-size:12px;flex:none}.li>span{flex:1;min-width:0;overflow-wrap:anywhere}
+#dica{position:fixed;z-index:9;pointer-events:none;background:var(--caixa);border:1px solid var(--b2);padding:5px 9px;max-width:340px;font-size:12.5px;line-height:1.35}#dica div{color:var(--m)}#dica b{color:#fff}
+.vazio{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--m);padding:30px;pointer-events:none}canvas{display:block}.pal{font-family:var(--mono)}
+button.on{background:var(--t);border-color:var(--t);color:var(--fundo)}select{max-width:260px}
+@media(max-width:900px){.dois{grid-template-columns:1fr;flex:none}body{height:auto}.quadro{min-height:420px}}
+.dois.form{grid-template-columns:340px minmax(0,1fr)}.campo{margin-top:12px;display:block}.campo>span{display:block;color:var(--m);margin-bottom:4px}.campo textarea,.campo select,.campo input{width:100%;max-width:none}.campo textarea{resize:vertical;min-height:64px;line-height:1.4}
+#res{overflow:auto;padding:14px 16px}#res h2{font-size:13px;margin:18px 0 8px;color:#fff}#res h2:first-child{margin-top:0}.frase{font-size:17px;line-height:1.35;color:#fff;max-width:70ch}.sub{color:var(--m);margin-top:4px;max-width:80ch}
+#bar{height:3px;background:var(--bl)}#bar i{display:block;height:100%;background:var(--realce);width:0}#bar[hidden]{display:none}
+.gd{display:grid;gap:2px;align-items:center}.gd .rot{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px}.gd .cab{color:var(--m);font:12px var(--mono);text-align:center}
+.cel{height:26px;border:0;padding:0;background:#2a2a2a;font-size:12px;color:var(--t);min-width:0}.cel:hover{outline:1px solid var(--t)}.cel.k1{background:#2b4a68}.cel.k2{background:var(--realce);color:var(--sobre)}.cel.nf{background:repeating-linear-gradient(135deg,#1d1d1d 0 4px,#2a2a2a 4px 8px)}.cel.on{outline:2px solid #fff}
+.leg{display:flex;gap:16px;color:var(--m);margin:8px 0;flex-wrap:wrap}.leg i{display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px}
+.par{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}.par>div{border:1px solid var(--bl);background:var(--caixa);padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}.par b{display:block;color:var(--m);font-weight:400;margin-bottom:6px}
+@media(max-width:900px){.dois.form{grid-template-columns:1fr}.par{grid-template-columns:1fr}}
+.dois.form{grid-template-columns:380px minmax(0,1fr)}
+.et{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;margin-bottom:16px}.et div{border-top:3px solid #2a2a2a;padding:8px 8px 0 0;color:var(--m2)}.et b{display:block;font-weight:600}.et span{display:block;font-size:12px;color:var(--m);margin-top:3px;line-height:1.35}
+.et .ok{border-color:#86c06c;color:var(--t)}.et .rodando{border-color:var(--realce);color:#fff}.et .nao,.et .erro{border-color:var(--er);color:#fff}.et .parou{border-color:var(--m)}
+.vd{border:1px solid var(--bl);background:var(--caixa);padding:14px 16px;margin-bottom:8px}.vd .l{margin-top:12px}
+.pg{border-top:1px solid var(--bl);padding:10px 0}.pg summary{cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) 240px 120px;gap:12px;list-style:none}.pg summary::-webkit-details-marker{display:none}.pg summary>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pg i{font-style:normal;color:var(--m)}.bom{color:#86c06c}.mal{color:var(--er)}
+@media(max-width:1100px){.et{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style></head><body>
+<div class="l"><button id="ir">Corrigir</button><button id="pa" hidden>Parar</button><span id="st" role="status" class="cresce"></span><label class="c" hidden>Guardados <select id="gu"></select></label></div>
+<div id="bar" hidden><i></i></div>
+<div class="dois form"><aside>
+<label class="campo"><span>Pergunta que ele erra</span><textarea id="pe" rows="2"></textarea></label>
+<div class="l" style="margin-top:6px"><button id="tr">Trazer a resposta de agora</button><span class="c" id="trs"></span></div>
+<label class="campo"><span>Resposta certa: comece igual à dele e mude só onde ele erra</span><textarea id="ce" rows="4"></textarea></label>
+<label class="campo"><span>Palavra que só aparece na resposta certa</span><input id="ac" autocomplete="off"></label>
+<label class="campo"><span>Palavra que só aparece na errada (se houver)</span><input id="er" autocomplete="off"></label>
+<label class="campo"><span>Outros jeitos de perguntar o mesmo, 2 a 8, um por linha. Pelo menos um ele tem de acertar</span><textarea id="fo" rows="5"></textarea></label>
+<label class="campo"><span>O que não pode piorar, 2 a 12: pergunta | palavra certa</span><textarea id="ga" rows="6"></textarea></label>
+</aside><div class="quadro" id="res"><div class="vazio" id="vz">No fim você recebe uma edição pequena, testada e salva, ou o motivo de não ter dado. Nada fica ligado no modelo.</div></div></div>
+<script>
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},num=(x,c=1)=>(+x).toLocaleString('pt-BR',{maximumFractionDigits:c});
+async function api(r,c){const x=await fetch('/api/'+r,c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{}),j=await x.json();if(!x.ok)throw new Error(j.erro||'erro');return j}
+function tela(cv){const r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight,g=cv.getContext('2d');if(cv.width!=Math.round(W*r)||cv.height!=Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);return[g,W,H]}
+const fonte=(n,mono)=>n+'px '+(mono?'"Cascadia Mono",Consolas,monospace':'Bahnschrift,"Segoe UI",sans-serif');
+// the model's word in readable form: space and line break become a sign
+const ver=s=>s==null?'':/^<\|?(im_end|endoftext|eot_id|end|end_of_turn|\/s)\|?>$/.test(s)?'(fim)':s.trim()||(s.includes('\n')?'↵':'␣');
+const dica=(e,...ls)=>{let d=$('dica');if(!d){d=el('div');d.id='dica';d.setAttribute('data-nt','');document.body.append(d)}if(!e){d.hidden=true;return}d.replaceChildren(...ls.filter(x=>x).map((x,i)=>el(i?'div':'b','',window.Idioma?Idioma.tr(x):x)));d.hidden=false;
+ d.style.left=Math.max(4,Math.min(e.clientX+14,innerWidth-d.offsetWidth-8))+'px';d.style.top=Math.max(4,e.clientY+16+d.offsetHeight>innerHeight?e.clientY-d.offsetHeight-10:e.clientY+16)+'px'};
+// a single color, from dark to light; and two colors with gray in the middle for differences
+const mis=(a,b,t)=>a.map((x,i)=>Math.round(x+(b[i]-x)*t)),rgb=c=>'rgb('+c+')',P0=[24,26,29],P1=[52,120,184],P2=[190,224,255];
+const seq=t=>{t=Math.max(0,Math.min(1,t));return t<.5?mis(P0,P1,t*2):mis(P1,P2,t*2-1)},dif=t=>{t=Math.max(-1,Math.min(1,t));return mis([42,42,42],t<0?[77,163,255]:[255,123,123],Math.abs(t))};
+const foco=(p,ir)=>window.Foco&&(ir?Foco.ir(ir,p):Foco.mudar(p));
+const linha=(a,b)=>{const d=el('div','li');d.append(el('span','',a),el('b','',b));return d},dataId=i=>i.slice(6,8)+'/'+i.slice(4,6)+' '+i.slice(9,11)+':'+i.slice(11,13);
+const lembra=(id,k)=>{const e=$(id),v=localStorage.getItem(k);if(v!=null)e.value=v;e.addEventListener('change',()=>localStorage.setItem(k,e.value))};
+// one job per tab: Measure/Stop button, progress, stored results
+function trabalho(f,desenha,pedido){let marca='',job={},gd='',nao='';
+ const mostra=j=>{job=j.job;$('ir').hidden=job.rodando;$('pa').hidden=!job.rodando;$('bar').hidden=!job.rodando;$('bar').firstChild.style.width=job.pct+'%';const s=$('st');s.className=job.erro||nao?'er':'';s.textContent=job.rodando?job.passo+(job.pct?' · '+job.pct+'%':''):nao||job.erro||'';
+  const g=$('gu'),m=j.guardados?j.guardados.join()+(j.res&&j.res.id):'';if(g&&m!=gd){gd=m;g.replaceChildren(...j.guardados.map(i=>new Option(dataId(i),i)));g.parentElement.hidden=j.guardados.length<2;if(j.res&&j.res.id)g.value=j.res.id}};
+ const puxa=async()=>{if(!document.documentElement.clientWidth)return;try{const j=await api(f+'_estado');mostra(j);const m=JSON.stringify(j.res);if(m!=marca){marca=m;desenha(j.res||{},j)}}catch(e){$('st').className='er';$('st').textContent=e.message}};
+ $('ir').onclick=async()=>{nao='';$('st').textContent='';try{await api(f+'_'+(pedido.rota||'iniciar'),pedido());await puxa()}catch(e){nao=e.message;$('st').className='er';$('st').textContent=nao}};
+ $('pa').onclick=()=>api(f+'_parar',{}).catch(()=>{});if($('gu'))$('gu').onchange=async()=>{try{await api(f+'_abrir',{id:$('gu').value});puxa()}catch(e){$('st').textContent=e.message}};
+ addEventListener('load',()=>{puxa();setInterval(puxa,2000)});return puxa}
+// answer grid: rows = states, columns = questions. mudou: 0 same, 1 only the chance, 2 the text
+const MUDOU=['resposta igual','só a chance da primeira palavra mudou','o texto mudou'],mudou=(a,b)=>a.texto!=b.texto?2:JSON.stringify(a.topo)!=JSON.stringify(b.topo)?1:0;
+let sel=null;
+function grade(ps,es,firmes){const o=es.find(e=>e.tipo=='original'||e.id=='original'||e.papel=='original'),d=el('div'),g=el('div','gd'),cx=el('div');if(!o)return d;g.style.gridTemplateColumns='minmax(130px,230px) repeat('+ps.length+',minmax(26px,1fr))';
+ g.append(el('span'),...ps.map((p,i)=>{const c=el('span','cab',i+1);c.title=p.p;return c}));
+ const abre=(e,i,c)=>{sel=[e.nome,i];d.querySelectorAll('.on').forEach(x=>x.classList.remove('on'));if(c)c.classList.add('on');const k=mudou(o.r[i],e.r[i]),p=el('div','par');
+  for(const[t,r]of[['original',o.r[i]],[e.nome,e.r[i]]]){const q=el('div');q.setAttribute('data-nt','');q.append(el('b','',t),document.createTextNode(r.texto||'(sem texto)'));p.append(q)}cx.replaceChildren(el('h2','','Pergunta '+(i+1)+': '+ps[i].p),el('div','c',MUDOU[k]),p)};
+ for(const e of es){if(e==o)continue;const n=el('span','rot',e.nome);n.title=e.nome;g.append(n,...ps.map((p,i)=>{if(!e.r[i])return el('span');const k=mudou(o.r[i],e.r[i]),nf=firmes&&!firmes.includes(i),c=el('button','cel k'+k+(nf?' nf':''),e.r[i].certo==null?'':e.r[i].certo?'✓':'✗');
+   c.title='Pergunta '+(i+1)+': '+(nf?'instável, fora da conta':MUDOU[k]);c.onclick=()=>abre(e,i,c);if(sel&&sel[0]==e.nome&&sel[1]==i)setTimeout(()=>abre(e,i,c));return c}))}
+ const l=el('div','leg');for(const[c,t]of[['#2a2a2a','igual ao original'],['#2b4a68','só a chance mudou'],['var(--realce)','texto mudou']]){const s=el('span'),q=el('i');q.style.background=c;s.append(q,document.createTextNode(t));l.append(s)}
+ if(ps.some(p=>p.certa&&p.certa.length))l.append(el('span','','✓ tem a palavra certa   ✗ não tem'));d.append(g,l,cx);return d}
+const voltou=R=>R.bytes_fora===0?'Pesos devolvidos e conferidos byte a byte.':R.bytes_fora?num(R.bytes_fora)+' bytes não voltaram ao original.':'';
+// the stored edits that fit the loaded model
+async function edicoes(...ids){try{const j=await api('edicoes_guardadas');for(const i of ids){const s=$(i),v=s.value;s.replaceChildren(new Option(j.edicoes.length?'escolha':'nenhuma guardada para este modelo',''),...['Editor','Pulso'].map(o=>{const g=el('optgroup');g.label=o=='Editor'?'Salvas no Editor de pesos':'Ajustes do Pulso';g.append(...j.edicoes.filter(e=>e.de.startsWith(o)).map(e=>new Option(e.nome+(o=='Pulso'?' ('+e.de.slice(6)+')':'')+' · '+e.pecas.length+(e.pecas.length==1?' peça':' peças'),e.id)));return g}).filter(g=>g.children.length));s.value=v||'';if(s.selectedIndex<0)s.value=''}return j.edicoes}catch(e){return[]}}
+const NOME={sabe:'O modelo sabe?',fragil:'O erro é firme?',achar:'Achar a edição',enxugar:'Deixar pequena',provar:'Provar',entregar:'Salvar'},USO={busca:'usada na busca',prova:'só na prova',fora:'fora: ele já errava'},abertos=new Set();
+$('ga').value='What is the capital of France? Answer in one sentence. | Paris\nHow much is 12 times 12? | 144\nWho wrote Hamlet? | Shakespeare\nIn which year did a person first walk on the Moon? | 1969';
+for(const i of['pe','ce','ac','er','fo','ga'])lembra(i,'corrige_'+i);
+$('tr').onclick=async()=>{const p=$('pe').value.trim();if(!p)return;$('tr').disabled=true;$('trs').className='c';$('trs').textContent='perguntando…';try{const r=await api('perguntar',{texto:p,max_tokens:200});$('ce').value=(r.resposta||r.texto||'').trim();$('ce').dispatchEvent(new Event('change'));$('trs').textContent='agora corrija o texto abaixo'}catch(e){$('trs').className='er';$('trs').textContent=e.message}$('tr').disabled=false};
+const ve=v=>{const s=el('span',v==null?'c':v.ok?'bom':'mal',v==null?'—':v.ok?'certa':v.ok===false?'errada':'não diz');return s};
+trabalho('fix_answer',(R,j)=>{const r=$('res');if(!R.etapas)return;const o=[],e=el('div','et');
+ for(const k in NOME){const x=R.etapas[k]||{},d=el('div',x.estado||'');d.append(el('b','',NOME[k]),el('span','',x.estado=='rodando'?'agora':x.estado=='ok'?x.frase:x.estado=='nao'?'parou aqui':x.estado=='erro'?'deu erro':x.estado=='parou'?'parado':''));e.append(d)}o.push(e);
+ if(R.salva||R.motivo||R.parada){const v=el('div','vd');if(R.salva){v.append(el('div','frase',R.vale=='geral'?'Corrigida, também em outros jeitos de perguntar.':'Corrigida, mas só para este jeito de perguntar.'),el('div','sub',R.vale=='geral'?`Acertou ${R.prova.certas} de ${R.prova.formas} jeitos que a busca não viu.`:R.prova.formas?`Acertou ${R.prova.certas} de ${R.prova.formas} jeitos que a busca não viu: pouco para dizer que vale para o assunto.`:'Não sobrou outro jeito errado de perguntar para testar se vale para o assunto.'));
+   const l=el('div','l'),b=el('button','','Ligar no modelo'),t=el('button','','Abrir no Editor de pesos'),s=el('span','c');b.onclick=async()=>{b.disabled=true;try{await api('carregar',{nome:R.salva.nome});s.className='c';s.textContent='Ligada até o modelo recarregar. Para desligar antes: Restaurar tudo, no Editor de pesos.'}catch(x){b.disabled=false;s.className='er';s.textContent=x.message}};t.onclick=()=>foco({tensor:R.pecas[0]},'weight_editor');l.append(b,t,s);v.append(el('div','tec',R.salva.nome+' · '+num(R.salva.mb)+' MB'),l)}
+  else v.append(el('div','frase',R.motivo?'Não deu para corrigir.':'Parado antes do fim.'),el('div','sub',R.motivo||'Os pesos voltaram ao original e nada foi salvo.'));if(R.aviso)v.append(el('div','er',R.aviso));o.push(v)}
+ if(R.perguntas.some(p=>p.antes)){o.push(el('h2','','Respostas'));R.perguntas.forEach((p,i)=>{const d=el('details','pg'),s=el('summary'),q=el('span','',p.p),x=el('span'),a=el('div','par');q.title=p.p;x.append(ve(p.antes),el('i','',' → '),ve(p.depois));s.append(q,el('i','',p.papel=='principal'?'a que ele erra':(p.papel=='forma'?'outro jeito':'não pode piorar')+(USO[p.uso]?' · '+USO[p.uso]:'')),x);
+   for(const[t,v]of[['original',p.antes],['com a edição',p.depois]])if(v){const c=el('div');c.setAttribute('data-nt','');c.append(el('b','',t),document.createTextNode(v.texto||'(sem texto)'));a.append(c)}d.append(s,a);d.open=abertos.has(R.id+i);d.ontoggle=()=>abertos[d.open?'add':'delete'](R.id+i);o.push(d)})}
+ if(R.pecas&&R.pecas.length){const l=el('div','ach');l.style.cssText='display:flex;flex-wrap:wrap;gap:6px';for(const n of R.pecas){const b=el('button','tec',n);b.onclick=()=>foco({tensor:n},'weight_editor');l.append(b)}o.push(el('h2','','Peças da edição'),l)}
+ r.replaceChildren(...o)},()=>({pergunta:$('pe').value,certa:$('ce').value,acerto:$('ac').value,erro:$('er').value,formas:$('fo').value,guardas:$('ga').value}));
+</script><script src="bindings.js"></script></body></html>
+

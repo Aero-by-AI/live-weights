@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="pt-br"><head><meta name="robots" content="noindex"><script src="demo.js"></script><meta charset="utf-8"><title>Formas dos pesos - Pesos ao vivo</title>
+<style>
+body{margin:14px}
+.linha{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
+#modos button{padding:7px 16px;font-size:14px}
+#fams{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+#fams button{padding:4px 10px;font-size:12.5px}
+#fams button small{color:var(--m);margin-left:5px}
+#modos button.on,#fams button.on,#lados button.on{background:var(--t);border-color:var(--t);color:var(--fundo)}
+#fams button.on small{color:var(--fundo)}
+.tela{display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,560px);gap:16px;align-items:start}
+@media(max-width:1000px){.tela{grid-template-columns:1fr}}
+#grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.cartao{border:1px solid var(--bl);border-radius:0;background:var(--caixa);padding:8px;cursor:pointer}
+.cartao:hover{border-color:var(--b2)}
+.cartao.on{border-color:var(--realce);box-shadow:0 0 0 1px rgba(242,164,58,.45)}
+.cartao canvas{width:100%;aspect-ratio:1;display:block;border-radius:0;background:var(--fundo)}
+.cartao .t{display:flex;justify-content:space-between;gap:6px;margin-top:6px;font-size:12px;color:#fff}
+#det{position:sticky;top:10px;border:1px solid var(--bl);border-radius:0;background:var(--caixa);padding:12px}
+#det h3{margin:0 0 2px;font-size:15px;color:#fff;word-break:break-all}
+#grande{width:100%;aspect-ratio:1;display:block;border-radius:0;background:var(--fundo);margin-top:10px;cursor:grab}
+#mapa{width:100%;aspect-ratio:16/9;display:block;border-radius:0;background:var(--fundo);cursor:grab}
+#grande:active,#mapa:active{cursor:grabbing}
+#esp{width:100%;height:110px;display:block;border-radius:0;background:var(--fundo);margin-top:10px}
+.num{font-size:22px;font-weight:600;color:#fff;font-family:var(--fonte) !important}
+.num small{font-family:var(--fonte) !important;font-size:13px;font-weight:400;color:var(--m)}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:-1px;margin:0 4px 0 10px}
+input.cor{-webkit-appearance:none;appearance:none;width:18px !important;height:18px !important;min-width:0 !important;padding:0 !important;border:0 !important;border-radius:50% !important;background:none !important;vertical-align:-4px;margin:0 5px 0 10px;cursor:pointer}
+input.cor::-webkit-color-swatch-wrapper{padding:0}
+input.cor::-webkit-color-swatch{border:1px solid #fff;border-radius:50%}
+#dTec{font-size:12px;margin-top:2px;overflow-wrap:anywhere}
+#dAcoes button{padding:4px 10px;font-size:12.5px}
+#fams button small,#mLeg button small{font-size:11px}
+.nao{color:var(--er)}
+#mLeg{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+#mLeg button{padding:3px 9px;font-size:12px}
+#mLeg button i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+#mLeg button small{color:var(--m);margin-left:4px}
+#mEsc{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap}#mEsc i{display:inline-block;width:120px;height:10px}#mEsc i.p{width:10px;border-radius:50%;margin-right:6px}#mCor{max-width:100%}
+#mLeg button.on{background:var(--t);border-color:var(--t);color:var(--fundo)}
+html,body{height:100%}
+html body{margin:0;padding:10px 14px;box-sizing:border-box;display:flex;flex-direction:column;overflow:auto}
+body>*{flex:none}
+html body #fams,html body #lados,html body #formas{display:inline-block;margin:0;padding:6px 10px;font-size:13.5px;max-width:560px;width:auto}
+html body .tela{display:flex;flex-direction:column;align-items:stretch;gap:10px;flex:1 1 auto;min-height:440px;min-width:0}
+html body #det{order:1;flex:1;min-height:0;position:static;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;padding:12px}
+#palco{display:flex;flex-direction:column;min-width:0;min-height:0}
+#quadro{flex:1;min-height:260px;position:relative}
+html body #grande{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;margin:0}
+#info{overflow:auto;min-height:0}
+html body #grade{order:2;display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;min-width:0;max-width:100%}
+html body #grade .cartao{flex:0 0 118px;min-width:0;padding:6px}
+#grade .cartao .t{font-size:11.5px;margin-top:4px}
+@media(max-width:900px){html body #det{grid-template-columns:1fr}#quadro{min-height:340px}}
+html body #fams{min-width:430px;max-width:none;text-align:center;color:#fff;padding:6px 4px}
+#famA,#famP{padding:6px 14px;font-size:15px}
+html body #preset{max-width:190px;padding:2px 6px;font-size:12px;margin-left:8px}
+.cartao .cn{font-size:10.5px;line-height:1.2;color:var(--m);padding:0 6px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#selecao{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
+#inspecao input{width:6em}
+#resultado{white-space:pre-line}
+#palavras{margin-top:10px}#iPalavra{width:13em}
+#pulsoBox{margin-top:10px}#pulsoCaso{max-width:34em}#pulsoBox .pl{font-family:var(--mono);color:#fff}
+#pulsoDica{margin-top:5px;font-size:12.5px;overflow-wrap:anywhere}#pulsoBox .bol{font-size:15px;margin-left:10px}
+#pulsoDica b{font-weight:600;color:#fff}#pulsoDica b.sim{color:#86c06c}#pulsoDica b.meio{color:#ffd166}
+#palavras .pl,#dPonto .pl{font-family:var(--mono);color:#fff}
+#foco,#pDica{margin-top:5px;overflow-wrap:anywhere}#pDica{font-size:12.5px}
+#achados{max-height:150px;overflow:auto;margin-top:6px}
+#achados button{font-family:var(--mono);font-size:12.5px;padding:2px 7px;margin:0 6px 5px 0}
+#achados button.on{border-color:var(--realce);color:#fff}
+#foco button{padding:2px 9px;font-size:12px;margin-left:6px}
+</style>
+<link rel="stylesheet" href="panel.css">
+</head><body>
+<div class="linha" id="modos"><button id="mPesos" onclick="modo('pesos')">Pesos do modelo</button><button id="mMapa" onclick="modo('mapa')">Mapa do modelo</button><button id="mConceitos" onclick="modo('conceitos')">Conceitos</button><span id="perfilCx" style="margin-left:auto;display:none"><span class="cinza">Modelo</span> <select id="perfis" onchange="trocaPerfil(this.value)"></select></span></div>
+<div id="explica" class="cinza"></div>
+<div id="areaP" class="linha"><span class="cinza">Tensor</span><button id="famA" onclick="passa(-1)" title="tensor anterior">◀</button><span id="fams"></span><button id="famP" onclick="passa(1)" title="próximo tensor">▶</button><span class="cinza">Cada ponto é</span><select id="lados" onchange="lado(this.value)"></select><span class="cinza">Forma</span><select id="formas" onchange="filtra(this.value)" disabled><option>carregando…</option></select></div>
+<div class="linha"><span id="passo" class="cinza"></span></div>
+<div id="areaM" style="display:none">
+ <div class="linha"><label class="cinza" for="mCor">Cor</label><select id="mCor" onchange="trocaCor(this.value)"></select><span id="mEsc" class="cinza"></span></div>
+ <div id="mLeg"></div>
+ <canvas id="mapa"></canvas>
+ <div class="linha" style="justify-content:space-between"><span id="mPonto" class="cinza"></span><span id="mNum" class="cinza"></span></div>
+</div>
+<div class="tela" id="tela">
+ <div id="grade"></div>
+ <div id="det" style="display:none">
+  <div id="palco"><div id="quadro"><canvas id="grande"></canvas><canvas id="selecao" hidden aria-label="Arraste para selecionar linhas na projeção"></canvas></div>
+   <div class="linha" style="justify-content:space-between;margin:6px 0 0"><span id="dPonto" class="cinza"></span><span id="dLeg" class="cinza leg"></span></div>
+   <div id="palavras" hidden>
+    <div class="linha"><label>Palavra <input type="search" id="iPalavra" placeholder="texto ou número" aria-label="Palavra: texto ou número"></label><button id="acharPalavra">Achar na nuvem</button><button id="limparPalavra" hidden>Limpar</button><span id="pAviso" class="cinza" aria-live="polite"></span></div>
+    <div id="foco"></div><div id="achados" data-nt></div><div id="pDica" class="cinza"></div></div>
+   <div id="pulsoBox" hidden>
+    <div class="linha"><label>Caso do Pulso <select id="pulsoCaso" aria-label="Caso do Pulso"></select></label><span id="pulsoAviso" class="cinza" aria-live="polite"></span></div>
+    <div id="pulsoDica" class="cinza"></div></div></div>
+  <div id="info">
+  <h3 id="dNome"></h3><div id="dTec" class="cinza"></div><div id="dSub" class="cinza"></div><div class="linha" id="dAcoes"></div>
+  <section id="inspecao" hidden>
+   <div class="linha" id="par"><label>Linha <input type="number" min="0" id="iLinha"></label><label>Coluna <input type="number" min="0" id="iColuna"></label><button id="medirPar">Conferir par</button></div>
+   <div class="linha"><button id="grupo">Selecionar grupo de linhas</button><button id="nucleo" hidden>Comparar com um núcleo</button></div>
+   <div id="resultado" aria-live="polite"></div></section>
+  <div class="num" id="dNum"></div>
+  <div id="dForma" class="cinza" style="margin-top:4px"></div>
+  <div id="dMeia" class="cinza" style="margin-top:4px"></div>
+  <div id="dEsp"><canvas id="esp" width="560" height="110"></canvas>
+   <div class="cinza" style="margin-top:4px;font-size:12px">Força de cada direção, da mais forte para a mais fraca. As três azuis são as do desenho. Ponto muito afastado fica fora do quadro: afaste com a roda do mouse para ver.</div></div></div>
+ </div>
+</div>
+<script>
+const $=i=>document.getElementById(i);
+const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const mil=n=>Number(n).toLocaleString('pt-BR');
+const pct=x=>(100*x).toFixed(x<.1?1:0).replace('.',',')+'%';
+async function api(r,c){const o=c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{};
+ const x=await fetch('/api/'+r,o);const j=await x.json();if(!x.ok)throw new Error(j.erro||'erro');return j}
+const FUNDO=[13,13,13],MEIO=[232,236,245];
+const CORES=Object.assign({l:'#3cff64',l2:'#4682ff',c:'#ff3c32',c2:'#ffdc28',f:'#3cbeff',q:'#ff9628'},(()=>{try{return JSON.parse(localStorage.getItem('weight_shapes_cores')||'{}')}catch(e){return {}}})());
+const rgbDe=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+let FRIO=rgbDe(CORES.f),QUENTE=rgbDe(CORES.q),COR_L=rgbDe(CORES.l),COR_C=rgbDe(CORES.c),COR_L2=rgbDe(CORES.l2),COR_C2=rgbDe(CORES.c2);
+function tinge(N){tinge0(N);const m=N.marca;if(!m)return;const c=N.rgb;      // words found: white; the rest darkens
+ for(let i=0;i<N.n;i++){const k=m[i];if(k==1)c[3*i]=c[3*i+1]=c[3*i+2]=255;else if(k){const x=k==2?COR_MODELO:COR_CERTA;c[3*i]=x[0];c[3*i+1]=x[1];c[3*i+2]=x[2]}else for(let h=0;h<3;h++)c[3*i+h]=FUNDO[h]+(c[3*i+h]-FUNDO[h])*.3}}
+const COR_MODELO=[255,154,46],COR_CERTA=[57,215,255];      // points of a Pulse case: they write towards the model's side, or towards the side of the right answer
+function tinge0(N){const {n,P,rgb}=N;
+ if(N.nl!=null){for(let i=0;i<n;i++){const l=i<N.nl,u=(Math.max(-1,Math.min(1,P[3*i+2]/(l?N.znl:N.znc)))+1)/2,x=l?COR_L:COR_C,y=l?COR_L2:COR_C2;for(let h=0;h<3;h++)rgb[3*i+h]=x[h]+(y[h]-x[h])*u}return}   // together: each group goes from one side's color to the other's along the 3rd direction
+ for(let i=0;i<n;i++){const t=Math.max(-1,Math.min(1,P[3*i+2]/N.zn)),a=Math.abs(t),al=t<0?FRIO:QUENTE;for(let h=0;h<3;h++)rgb[3*i+h]=MEIO[h]+(al[h]-MEIO[h])*a}}
+function cor(k,v,fim){CORES[k]=v;localStorage.setItem('weight_shapes_cores',JSON.stringify(CORES));FRIO=rgbDe(CORES.f);QUENTE=rgbDe(CORES.q);COR_L=rgbDe(CORES.l);COR_C=rgbDe(CORES.c);COR_L2=rgbDe(CORES.l2);COR_C2=rgbDe(CORES.c2);
+ if(MODO=='pesos'&&ATUAL&&ATUAL.N){tinge(ATUAL.N);VG.pede()}
+ if(fim)Promise.all(Object.values(DADOS).map(p=>p.then(r=>tinge(r.N),()=>{}))).then(()=>{if(MODO=='pesos')galeria()})}
+let PRESETS={};
+const presetHtml=()=>' <select id="preset" title="presets de cores" onchange="preset(this.value)"><option value="">preset de cores</option>'+Object.keys(PRESETS).map((n,i)=>'<option value="'+i+'">'+esc(n)+'</option>').join('')+'<option value="+">salvar as cores atuais…</option></select>';
+async function preset(v){if(v==='')return;
+ if(v=='+'){const n=(prompt('Nome do preset de cores:','Minhas cores')||'').trim();$('preset').value='';if(!n)return;
+  try{PRESETS=(await api('weight_shapes_cores',{salvar:n,cores:CORES})).presets||{}}catch(e){erro(e);return}$('preset').outerHTML=presetHtml();return}
+ const c=PRESETS[Object.keys(PRESETS)[+v]];if(!c)return;Object.assign(CORES,c);document.querySelectorAll('input.cor').forEach(i=>{if(CORES[i.dataset.k])i.value=CORES[i.dataset.k]});cor('l',CORES.l,1);$('preset').value=''}
+const bolinha=(k,rot)=>'<input type="color" class="cor" data-k="'+k+'" value="'+CORES[k]+'" title="clique para trocar a cor" oninput="cor(\''+k+'\',this.value)" onchange="cor(\''+k+'\',this.value,1)">'+rot;
+// names already given to the tensors (Tensor names tab) and links to the other tools
+let CAMS={};const camDe=n=>{const m=/^blk\.(\d+)\./.exec(n);return m&&CAMS[m[1]]||null};
+let NOMES=null,PEDIDO=null,SEM=false,PERFIL=localStorage.getItem('weight_shapes_perfil')||'',PRINC=true;
+function perfis(r){CAMS=r.camadas||{};PERFIL=r.perfil||'';PRINC=r.principal!==false;SEM=!!r.sem_modelo;const ps=r.perfis||[];$('perfilCx').style.display=ps.length>1||(ps.length&&!PERFIL)?'':'none';
+ $('perfis').innerHTML=(PERFIL?'':'<option value="" selected>modelo carregado (sem perfil)</option>')+ps.map(x=>'<option value="'+esc(x.id)+'"'+(x.id==PERFIL?' selected':'')+'>'+esc(x.nome)+(x.principal?' · carregado':'')+'</option>').join('')}
+function trocaPerfil(x){PERFIL=x;localStorage.setItem('weight_shapes_perfil',x);FAMS=null;FAM=null;NOMES=null;MAPA=null;CON=null;SEL='';REALCE='';FORMA='';TIPOS={};++TVEZ;listaFormas(1);modo(MODO)}
+async function nomes(){if(!NOMES){try{const r=await api('weight_shapes_estado',{perfil:PERFIL});NOMES=r.nomes||{};perfis(r)}catch(e){NOMES={}}}return NOMES}
+const nomeFam=f=>NOMES&&(NOMES[f+'.weight']||NOMES[f])||null;
+function apelido(n){const m=/^blk\.(\d+)\.(.+?)(\.weight)?$/.exec(n),a=nomeFam(m?m[2]:n.replace(/\.weight$/,''));return a?[(m?'Camada '+m[1]+' · ':'')+a[0],a[1]]:null}
+function abrirEm(aba,d){parent.postMessage(Object.assign({tipo:'abrir',aba},d),'*')}
+function pedido(d){if(d.modelo&&d.palavra!=null){pedidoPalavra(d);return}let fam=d.fam||'';if(d.tensor){const m=/^blk\.\d+\.(.+?)(\.weight)?$/.exec(d.tensor);fam=m?m[1]:d.tensor.replace(/\.weight$/,'')}
+ if(!PRINC){PERFIL='';localStorage.removeItem('weight_shapes_perfil');FAMS=null;FAM=null;NOMES=null;MAPA=null;CON=null}
+ PEDIDO={fam,tensor:d.tensor||''};localStorage.setItem('formas_fam',fam);localStorage.setItem('formas_sel',d.tensor||'');SEL=d.tensor||'';modo('pesos')}
+const NAV='arraste para girar · roda do mouse aproxima · Shift + arrastar move · duplo clique volta';
+let MODO='pesos',FAMS=null,FAM=null,LADO='linhas',SEL='',VEZ=0,ATUAL=null,CON=null,CSEL='';const DADOS={};
+const palavra=x=>x<.03?'muito pouco':(x<.1?'pouco':(x<.3?'uma parte':'boa parte'));
+const um=l=>l=='linhas'?'linha':'coluna';
+function erro(e){$('passo').innerHTML='<span class="nao">'+esc(e.message||e)+'</span>'}
+
+/* ---------- desenho em 3D ----------
+ d = {n, P (x,y,z de -1 a 1), margem, caber:[meiaLargura,meiaAltura]} mais
+   nuvem densa: denso=true, rgb (cor de cada ponto)
+   poucos pontos: css[], raio[], alfa[], anel[], linhas:[{idx,cor,alfa,larg,fecha}], rot:[{i,txt,cor,alfa}], rotLado
+ v = {gx,gy,zoom,tx,ty,sobre}   (giro, aproximacao, deslocamento, ponto sob o mouse) */
+const VISTA0={gx:0,gy:0,zoom:1,tx:0,ty:0,sobre:-1};
+function pinta(cv,d,v){const dpr=window.devicePixelRatio||1,w=Math.round(cv.clientWidth*dpr),h=Math.round(cv.clientHeight*dpr);
+ if(w&&h&&(cv.width!=w||cv.height!=h)){cv.width=w;cv.height=h}
+ const W=cv.width,H=cv.height,c=cv.getContext('2d');c.globalAlpha=1;c.fillStyle='#121212';c.fillRect(0,0,W,H);if(!d)return null;
+ const n=d.n,P=d.P,cy=Math.cos(v.gy),sy=Math.sin(v.gy),cx=Math.cos(v.gx),sx=Math.sin(v.gx),m=(d.margem||12)*dpr,cb=d.caber||[1,1];
+ const s=Math.max(1,Math.min((W/2-m)/cb[0],(H/2-m)/cb[1]))*v.zoom,ox=W/2+v.tx,oy=H/2+v.ty;
+ const X=d._X||(d._X=new Float32Array(n)),Y=d._Y||(d._Y=new Float32Array(n)),Z=d._Z||(d._Z=new Float32Array(n));
+ for(let i=0;i<n;i++){const x=P[3*i],y=P[3*i+1],z=P[3*i+2],x1=x*cy+z*sy,z1=z*cy-x*sy;X[i]=ox+x1*s;Y[i]=oy-(y*cx-z1*sx)*s;Z[i]=y*sx+z1*cx}
+ if(d.denso){
+  if(!cv._im||cv._im.width!=W||cv._im.height!=H){cv._im=c.createImageData(W,H);cv._b=new Uint32Array(cv._im.data.buffer);cv._z=new Float32Array(W*H)}
+  const b=cv._b,zb=cv._z,rgb=d.rgb,mais=d.mais,peq=W<420,f0=d.claro?.82:.55;b.fill(0xFF000000|FUNDO[2]<<16|FUNDO[1]<<8|FUNDO[0]);zb.fill(-1e9);
+  const area=W*H/n,r0=Math.min(6,(area>400?2:(area>25?1:0))+Math.floor(Math.log2(Math.max(1,v.zoom))));
+  for(let i=0;i<n;i++){const r=mais?r0+(peq?Math.min(1,mais[i]):mais[i]):r0,lim=r*r+r*.8,px=Math.round(X[i]),py=Math.round(Y[i]);if(px<-r||py<-r||px>=W+r||py>=H+r)continue;
+   const zr=Z[i],z=mais&&mais[i]?zr+4:zr,f=f0+(1-f0)*Math.max(0,Math.min(1,(zr+1)/2));
+   const cor=0xFF000000|(FUNDO[2]+(rgb[3*i+2]-FUNDO[2])*f)<<16|(FUNDO[1]+(rgb[3*i+1]-FUNDO[1])*f)<<8|(FUNDO[0]+(rgb[3*i]-FUNDO[0])*f);
+   for(let dy=-r;dy<=r;dy++){const yy=py+dy;if(yy<0||yy>=H)continue;
+    for(let dx=-r;dx<=r;dx++){if(dx*dx+dy*dy>lim)continue;const xx=px+dx;if(xx<0||xx>=W)continue;const j=yy*W+xx;if(z>=zb[j]){zb[j]=z;b[j]=cor}}}}
+  c.putImageData(cv._im,0,0);
+  if(d.centro){const t=(W<420?4:7)*dpr;c.strokeStyle='#fff';c.lineWidth=1.5*dpr;c.beginPath();c.moveTo(ox-t,oy);c.lineTo(ox+t,oy);c.moveTo(ox,oy-t);c.lineTo(ox,oy+t);c.stroke()}
+   if(d.guias){c.save();c.setLineDash([5*dpr,5*dpr]);c.lineWidth=dpr;c.strokeStyle='rgba(255,255,255,.42)';
+    for(const x0 of d.guias){const x1=x0*cy,z1=-x0*sy,px=ox+x1*s;c.beginPath();c.moveTo(px,oy-(-cx-z1*sx)*s);c.lineTo(px,oy-(cx-z1*sx)*s);c.stroke()}c.restore()}}
+ else{const zf=Math.max(.7,Math.min(2.4,Math.sqrt(v.zoom)));
+  for(const l of d.linhas||[]){if(l.idx.length<2)continue;c.globalAlpha=l.alfa;c.strokeStyle=l.cor;c.lineWidth=(l.larg||1)*dpr;c.beginPath();
+   l.idx.forEach((i,k)=>k?c.lineTo(X[i],Y[i]):c.moveTo(X[i],Y[i]));if(l.fecha)c.closePath();c.stroke()}
+  const o=Array.from({length:n},(_,i)=>i).sort((a,b)=>Z[a]-Z[b]);
+  for(const i of o){const f=Math.max(0,Math.min(1,(Z[i]+1)/2));c.globalAlpha=(d.alfa?d.alfa[i]:1)*(.5+.5*f);c.fillStyle=d.css[i];
+   c.beginPath();c.arc(X[i],Y[i],d.raio[i]*dpr*zf*(.8+.2*f),0,7);c.fill();if(d.anel&&d.anel[i]){c.strokeStyle='#fff';c.lineWidth=1.3*dpr;c.stroke()}}
+  c.font=13*dpr+'px "Segoe UI",Bahnschrift,Segoe UI,sans-serif';
+  for(const t of d.rot||[]){const dir=d.rotLado?X[t.i]>ox:true;c.globalAlpha=t.alfa==null?1:t.alfa;c.fillStyle=t.cor||'#e6e3dc';c.textAlign=dir?'left':'right';
+   c.fillText(t.txt,X[t.i]+(dir?10:-10)*dpr,Y[t.i]+4*dpr)}
+  c.globalAlpha=1}
+ if(v.sobre>=0&&v.sobre<n){c.strokeStyle='#fff';c.lineWidth=2*dpr;c.beginPath();c.arc(X[v.sobre],Y[v.sobre],9*dpr,0,7);c.stroke()}
+ if(v!==VISTA0&&d.foco!=null&&d.foco>=0&&d.foco<n){const i=d.foco,esq=X[i]>W*.7,tx=X[i]+(esq?-17:17)*dpr,ty=Y[i]+5*dpr;c.globalAlpha=1;c.strokeStyle='#f2a43a';c.lineWidth=2.5*dpr;c.beginPath();c.arc(X[i],Y[i],11*dpr,0,7);c.stroke();
+  if(d.focoTxt){c.font='600 '+14*dpr+'px Consolas,"Segoe UI",sans-serif';c.textAlign=esq?'right':'left';c.lineWidth=4*dpr;c.strokeStyle='#121212';c.strokeText(d.focoTxt,tx,ty);c.fillStyle='#fff';c.fillText(d.focoTxt,tx,ty)}}
+ return {X,Y,dpr}}
+const VISORES=[];
+class Visor{
+ constructor(cv,o){this.cv=cv;this.o=o||{};this.d=null;this.v=Object.assign({},VISTA0);this.pr=null;this.q=0;let a=null;const dpr=()=>window.devicePixelRatio||1;
+  cv.style.touchAction='none';
+  cv.addEventListener('pointerdown',e=>{if(!this.d)return;cv.setPointerCapture(e.pointerId);a={x:e.clientX,y:e.clientY,mov:false,pan:e.button!=0||e.shiftKey};e.preventDefault()});
+  cv.addEventListener('pointermove',e=>{if(!this.d)return;
+   if(a){const dx=e.clientX-a.x,dy=e.clientY-a.y;if(!a.mov&&Math.abs(dx)+Math.abs(dy)<4)return;a.mov=true;a.x=e.clientX;a.y=e.clientY;
+    if(a.pan){this.v.tx+=dx*dpr();this.v.ty+=dy*dpr()}else{this.v.gy+=dx*.008;this.v.gx=Math.max(-1.55,Math.min(1.55,this.v.gx+dy*.008))}
+    this.pede();return}
+   const i=this.perto(e);if(i!=this.v.sobre){this.v.sobre=i;this.pede();this.o.sobre&&this.o.sobre(i)}});
+  cv.addEventListener('pointerup',e=>{const b=a;a=null;if(b&&!b.mov&&this.d&&this.o.clique){const i=this.perto(e);if(i>=0)this.o.clique(i)}});
+  cv.addEventListener('pointercancel',()=>{a=null});
+  cv.addEventListener('wheel',e=>{if(!this.d)return;e.preventDefault();const r=cv.getBoundingClientRect(),mx=(e.clientX-r.left)*dpr()-cv.width/2,my=(e.clientY-r.top)*dpr()-cv.height/2;
+   const z=Math.max(this.d.zmin||.3,Math.min(80,this.v.zoom*Math.exp(-e.deltaY*.0015))),g=z/this.v.zoom;this.v.tx=mx-(mx-this.v.tx)*g;this.v.ty=my-(my-this.v.ty)*g;this.v.zoom=z;this.pede()},{passive:false});
+  cv.addEventListener('dblclick',()=>{Object.assign(this.v,VISTA0);this.pede()});
+  cv.addEventListener('contextmenu',e=>e.preventDefault());
+  cv.addEventListener('pointerleave',()=>{if(!a&&this.v.sobre>=0){this.v.sobre=-1;this.pede();this.o.sobre&&this.o.sobre(-1)}});
+  VISORES.push(this)}
+ poe(d,manter){this.d=d;this.v.sobre=-1;if(!manter)Object.assign(this.v,VISTA0);this.pede()}
+ pede(){if(this.q)return;this.q=requestAnimationFrame(()=>{this.q=0;this.pr=pinta(this.cv,this.d,this.v)})}
+ perto(e){const p=this.pr,d=this.d;if(!p||!d)return -1;const r=this.cv.getBoundingClientRect(),mx=(e.clientX-r.left)*p.dpr,my=(e.clientY-r.top)*p.dpr;let m=-1,md=(12*p.dpr)**2;
+  for(let i=0;i<d.n;i++){if(d.alfa&&d.alfa[i]<.5)continue;const dx=p.X[i]-mx,dy=p.Y[i]-my,q=dx*dx+dy*dy;if(q<md){md=q;m=i}}return m}}
+window.addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(()=>VISORES.forEach(v=>v.pede()),200)});
+
+/* ---------- model weights ---------- */
+function bytes(s){const b=atob(s),n=b.length,u=new Uint8Array(n);for(let i=0;i<n;i++)u[i]=b.charCodeAt(i);return u}
+function longe(P,L){let m=1;for(const [i,x,y,z] of L||[]){P[3*i]=x;P[3*i+1]=y;P[3*i+2]=z;m=Math.max(m,Math.hypot(x,y,z))}return Math.min(.3,.9/m)}      // a very distant point in its true place; returns how far the view can be pulled back
+function nuvem(P16,L){const n=P16.length/3,P=new Float32Array(3*n);for(let i=0;i<3*n;i++)P[i]=P16[i]/32767;const zmin=longe(P,L);
+ const am=[],p=Math.max(1,Math.floor(n/4000));for(let i=0;i<n;i+=p)am.push(Math.abs(P[3*i+2]));am.sort((a,b)=>a-b);const zn=am[Math.floor(am.length*.99)]||1;
+ const N={n,P,zmin,rgb:new Uint8Array(3*n),zn,denso:true,margem:8};tinge(N);return N}
+function nuvemJ(P16,nl,L){const n=P16.length/3,nc=n-nl,P=new Float32Array(3*n);for(let i=0;i<3*n;i++)P[i]=P16[i]/32767;const zmin=longe(P,L);
+ const rgb=new Uint8Array(3*n),mais=new Uint8Array(n),m=Math.min(3,Math.round(Math.log2(Math.max(nl,nc)/Math.min(nl,nc))/2)),poucasL=nl<nc;
+ for(let i=0;i<n;i++)if(m&&(i<nl)==poucasL)mais[i]=m;
+ const zq=(a,b)=>{const am=[],p=Math.max(1,Math.floor((b-a)/4000));for(let i=a;i<b;i+=p)am.push(Math.abs(P[3*i+2]));am.sort((x,y)=>x-y);return am[Math.floor(am.length*.99)]||1};
+ const N={n,P,zmin,rgb,nl,znl:zq(0,nl),znc:zq(nl,n),mais,denso:true,margem:8,centro:true,claro:true};tinge(N);return N}
+function barras(cv,e){const g=cv.getContext('2d'),W=cv.width,H=cv.height,n=e.length,l=(W-16)/n;g.clearRect(0,0,W,H);
+ for(let i=0;i<n;i++){const h=Math.max(1,(H-14)*e[i]);g.fillStyle=i<3?'#f2a43a':'#4a4a4a';g.fillRect(8+i*l,H-7-h,Math.max(1,l-1),h)}}
+function pega(nome){const k=PERFIL+'|'+nome+'|'+LADO;
+ return DADOS[k]||(DADOS[k]=api('weight_shapes_ver',{t:nome,lado:LADO,perfil:PERFIL}).then(r=>{const p=new Int16Array(bytes(r.dados).buffer);r.N=r.lado=='juntas'?nuvemJ(p,r.nl,r.longe):nuvem(p,r.longe);delete r.dados;return r}).catch(e=>{delete DADOS[k];throw e}))}
+
+// ---- filter by drawing category ----
+const FORMAS={bola:['Bola','redonda, sem lado preferido'],caroco:['Bola com caroço','centro muito denso e pontos soltos longe'],alongada:['Alongada','esticada ou achatada'],grupos:['Grupos','blocos ou braços separados'],cometa:['Cometa','puxada para um lado'],poucos:['Poucos pontos','menos de 100 pontos: não dá para julgar a forma']};
+let FORMA='',TIPOS={},TVEZ=0;
+const tiposDe=(nome,l)=>{const t=TIPOS[nome]||[];return l=='juntas'?t:[t[l=='linhas'?0:1]]};
+const casa=(nome,l)=>!FORMA||tiposDe(nome,l).includes(FORMA);
+const itens=()=>FAM.itens.filter(x=>casa(x[1],LADO));
+const famsF=()=>FAMS.filter(f=>f.itens.some(x=>casa(x[1],'juntas')));
+function ladoDe(f){const l=f.dims[1]>=f.dims[0]?'linhas':'colunas';return f.itens.some(x=>casa(x[1],l))?l:(l=='linhas'?'colunas':'linhas')}
+function listaFormas(faltam,erroT){const n={};for(const k in TIPOS)for(const c of TIPOS[k])if(c)n[c]=(n[c]||0)+1;
+ const s=$('formas');s.disabled=!!faltam||!Object.keys(n).length;
+ s.innerHTML=s.disabled?'<option>'+(erroT?'erro ao classificar':(faltam?'classificando: faltam '+mil(faltam):'nenhuma classificada'))+'</option>':'<option value="">todas</option>'+Object.entries(FORMAS).filter(([k])=>n[k]).map(([k,[r]])=>'<option value="'+k+'"'+(k==FORMA?' selected':'')+'>'+r+' ('+mil(n[k])+')</option>').join('');
+ s.title=erroT||(FORMA?FORMAS[FORMA][1]:'mostra só os desenhos dessa forma; linhas e colunas contam separado')}
+async function leTipos(){const vez=++TVEZ;let r;try{r=await api('weight_shapes_tipos',{perfil:PERFIL})}catch(e){if(vez==TVEZ)listaFormas(0,e.message||'erro');return}
+ if(vez!=TVEZ)return;TIPOS=r.tipos;listaFormas(r.faltam,r.erro);rotulos();if(r.faltam&&!r.erro)setTimeout(()=>{if(vez==TVEZ)leTipos()},4000)}
+const rotulo=(nome)=>LADO=='juntas'?'':(FORMAS[tiposDe(nome,LADO)[0]]||[''])[0];
+function rotulos(){if(MODO!='pesos'||!FAM)return;document.querySelectorAll('.cartao .fo').forEach(x=>x.textContent=rotulo(x.dataset.n));
+ const c=ATUAL&&LADO!='juntas'&&FORMAS[tiposDe(SEL,LADO)[0]];$('dForma').textContent=c?'Forma: '+c[0]+' ('+c[1]+')':''}
+function filtra(v){if(!FAMS)return;FORMA=v;listaFormas(0);const L=famsF();escolhe(FAMS.indexOf(L.includes(FAM)?FAM:L[0]))}
+function semFiltro(){FORMA='';if(!$('formas').disabled)listaFormas(0)}
+
+function passa(d){if(FAMS){const L=famsF();escolhe(FAMS.indexOf(L[(L.indexOf(FAM)+d+L.length)%L.length]))}}
+function botoes(){{const f=FAM,a=nomeFam(f.id);$('fams').innerHTML=(a?'<b>'+esc(a[0])+'</b> ':'')+'<span class="cinza">'+esc(f.id)+(f.itens.length>1?' · '+(FORMA?itens().length+' de ':'')+f.itens.length+' camadas':'')+' · '+(famsF().indexOf(f)+1)+' de '+famsF().length+(FORMA?' com essa forma':'')+'</span>';$('fams').title=a?a[1]:''}
+ const d=FAM.dims;$('lados').innerHTML=[['linhas','uma linha ('+mil(d[1])+' pontos)'],['colunas','uma coluna ('+mil(d[0])+' pontos)'],['juntas','linhas e colunas juntas ('+mil(d[0]+d[1])+' pontos)']].map(([l,x])=>'<option value="'+l+'"'+(l==LADO?' selected':'')+'>'+x+'</option>').join('')}
+
+async function galeria(){const vez=++VEZ,f=FAM,its=itens(),total=its.length;
+ $('grade').innerHTML=its.map(([c,nome],i)=>'<div class="cartao'+(nome==SEL?' on':'')+'" id="c'+i+'" onclick="abre('+i+')"><canvas></canvas><div class="t"><span>'+(c==null?esc(f.id):'camada '+c)+'</span><span class="cinza" id="p'+i+'"></span></div>'+(c!=null&&CAMS[c]?'<div class="cn" title="'+esc(CAMS[c][1])+'">'+esc(CAMS[c][0])+'</div>':'')+'<div class="cn fo" data-n="'+esc(nome)+'">'+esc(rotulo(nome))+'</div></div>').join('')||'<span class="cinza">Nenhuma camada desta peça tem essa forma vista por '+LADO+'.</span>';
+ for(let i=0;i<total;i++){if(vez!=VEZ)return;const nome=its[i][1];
+  $('passo').textContent=total>1?'desenhando '+(i+1)+' de '+total+'…':'desenhando…';
+  let r;try{r=await pega(nome)}catch(e){if(vez!=VEZ)return;$('p'+i).innerHTML='<span class="nao">'+esc(e.message||e)+'</span>';continue}
+  if(vez!=VEZ)return;pinta($('c'+i).querySelector('canvas'),r.N,VISTA0);
+  $('p'+i).textContent='2D · '+pct(r.duas);$('p'+i).title=LADO=='juntas'?'quanto da força dos pesos aparece visto de frente':'quanto da variação aparece visto de frente';
+  if(!SEL)abre(i)}
+ $('passo').textContent=''}
+
+async function abre(i){limpaInspecao();ATUAL=null;$('det').style.display='none';const perfil=PERFIL;const nome=itens()[i][1];SEL=nome;localStorage.setItem('formas_sel',nome);
+ document.querySelectorAll('.cartao').forEach((c,j)=>c.className='cartao'+(j==i?' on':''));{const ca=document.querySelectorAll('.cartao')[i];if(ca)ca.scrollIntoView({block:'nearest',inline:'nearest'})}
+ let r;try{r=await pega(nome)}catch(e){if(MODO==='pesos'&&PERFIL===perfil&&SEL===nome)erro(e);return}
+ if(MODO!='pesos'||SEL!=nome||r.lado!=LADO||PERFIL!=perfil)return;ATUAL=r;rotulos();$('inspecao').hidden=false;$('par').style.display=r.lado==='juntas'?'':'none';
+ $('grupo').hidden=r.lado==='colunas';$('iLinha').max=r.dims[1]-1;$('iColuna').max=r.dims[0]-1;
+ abrePalavras(r);abrePulso(r);
+ $('det').style.display='';
+ const ap=apelido(nome);$('dNome').textContent=ap?ap[0]:nome;$('dTec').innerHTML=esc(nome)+(ap?'<br>'+esc(ap[1]):(PRINC?' · ainda sem nome':''));{const k=camDe(nome);if(k)$('dTec').innerHTML+='<br><b style="color:#e6e3dc">Camada '+/^blk\.(\d+)/.exec(nome)[1]+': '+esc(k[0])+'</b> — '+esc(k[1])}
+ $('dAcoes').innerHTML=PRINC?'<button onclick="abrirEm(\'weight_editor\',{tensor:SEL})">Abrir no Editor de pesos</button><button onclick="abrirEm(\'tensor_names\',{})">Ver em Nomes dos tensores</button>':'';
+ $('dPonto').textContent=NAV;VG.poe(r.N);
+ $('dEsp').style.display='';barras($('esp'),r.espectro);
+ if(r.lado=='juntas'){
+  $('dSub').textContent=mil(r.dims[1])+' linhas × '+mil(r.dims[0])+' colunas · arquivo original · '+r.tipo+' · as '+mil(r.nl)+' linhas e as '+mil(r.nc)+' colunas no mesmo espaço';
+  $('dLeg').innerHTML='linhas:'+bolinha('l','um lado')+bolinha('l2','o outro')+' · colunas:'+bolinha('c','um lado')+bolinha('c2','o outro')+' · + = centro · clique na bolinha para trocar a cor'+presetHtml();
+  $('dNum').innerHTML='3D · '+pct(r.tres)+' <small>da força dos pesos aparece no desenho em 3D ('+palavra(r.tres)+')</small>';
+  $('dMeia').textContent='Linha e coluna para o mesmo lado do centro: estimativa positiva. Lados opostos: estimativa negativa. Em ângulo reto: perto de zero. A escala visual comprime extremos. Clique nos pontos ou digite seus índices para conferir o peso. '+(r.meia==null?'Todos os pesos são zero.':'Metade da energia está em '+mil(r.meia)+' de '+mil(r.direcoes)+' direções.');return}
+ $('dSub').textContent=mil(r.dims[1])+' linhas × '+mil(r.dims[0])+' colunas · arquivo original · '+r.tipo+' · cada ponto é uma '+um(r.lado)+': '+mil(r.pontos)+' pontos, cada um com '+mil(r.tamanho)+' números';
+ $('dLeg').innerHTML='cor = 3ª direção'+bolinha('f','um lado')+bolinha('q','o outro')+' · clique na bolinha para trocar a cor'+presetHtml();
+ $('dNum').innerHTML='3D · '+pct(r.tres)+' <small>da variação entre os pontos aparece no desenho em 3D ('+palavra(r.tres)+')</small>';
+ $('dMeia').textContent=r.meia==null?'Sem variação entre os pontos.':'Metade da variação está em '+mil(r.meia)+' de '+mil(r.direcoes)+' direções.'}
+
+function escolhe(i){limpaInspecao();ATUAL=null;$('det').style.display='none';FAM=FAMS[i];localStorage.setItem('formas_fam',FAM.id);if(LADO!='juntas')LADO=ladoDe(FAM);
+ const j=itens().findIndex(x=>x[1]==SEL);if(j<0)SEL='';botoes();galeria();if(j>=0)abre(j)}
+function lado(l){if(l==LADO)return;LADO=l;botoes();const i=itens().findIndex(x=>x[1]==SEL);if(i<0){limpaInspecao();SEL='';ATUAL=null;$('det').style.display='none'}galeria();if(i>=0)abre(i)}
+
+async function entraPesos(){
+ $('explica').textContent='A forma de cada tensor. Cada linha (ou cada coluna) do tensor vira um ponto, e a nuvem de pontos é posta nas três direções em que ela mais varia. Lido do arquivo original no disco: não usa o modelo nem muda nada.';
+ if(!FAMS){try{const r=await api('weight_shapes_estado',{perfil:PERFIL});FAMS=r.familias;NOMES=r.nomes||{};perfis(r)}catch(e){erro(e);return}
+  if(!FAMS.length){$('passo').textContent='Este modelo não tem tensores em 2D que dê para desenhar.';return}
+  SEL=localStorage.getItem('formas_sel')||'';const g=localStorage.getItem('formas_fam');
+  let i=FAMS.findIndex(f=>f.id==g);if(i<0)i=FAMS.findIndex(f=>f.id=='hc_attn_up');FAM=FAMS[i<0?0:i]}
+ if(!FAM)FAM=FAMS[0];
+ await nomes();if(SEM&&MODO=='pesos')$('explica').textContent+=' O modelo está desligado: lendo direto do arquivo.';
+ if(PEDIDO){const f=FAMS.find(x=>x.id==PEDIDO.fam),q=PEDIDO.tensor||PEDIDO.fam;PEDIDO=null;semFiltro();if(f)FAM=f;
+  else $('explica').innerHTML='<span class="nao">'+esc(q)+' não é uma tabela de linhas e colunas, então não tem forma para desenhar aqui.</span>'}
+ if(FORMA&&!famsF().includes(FAM))semFiltro();
+ if(MODO=='pesos'){escolhe(FAMS.indexOf(FAM));leTipos()}}
+
+/* ---------- concepts ---------- */
+const CORES_G=['#4da3ff','#f2a43a','#5fe08a','#d98cff','#ff7a9c','#ffe14d','#6fe0e0','#8f8b81'];
+const TINTA={vermelho:'#ff4d4d',laranja:'#ff9a3c',amarelo:'#ffe14d',verde:'#4dd06a',azul:'#4d8dff',roxo:'#a45dff',rosa:'#ff8ac8',marrom:'#a0673a',preto:'#2a2a2a',branco:'#ffffff',cinza:'#8f8b81'};
+function corDe(g,p,i){if(p.g!=null)return CORES_G[p.g%CORES_G.length];if(TINTA[p.txt])return TINTA[p.txt];
+ const n=g.pontos.length,t=n>1?i/(n-1)*2-1:0,a=Math.abs(t),al=t<0?FRIO:QUENTE;return 'rgb('+MEIO.map((m,h)=>Math.round(m+(al[h]-m)*a)).join(',')+')'}
+function nuvemCon(g,gr){const ps=g.pontos,n=ps.length,P=new Float32Array(3*n),css=[],raio=new Float32Array(n);
+ ps.forEach((p,i)=>{P[3*i]=p.x;P[3*i+1]=p.y;P[3*i+2]=p.z||0;css.push(corDe(g,p,i));raio[i]=gr?6:3.2});
+ return {n,P,css,raio,anel:ps.map(p=>p.txt=='preto'),rotLado:true,margem:gr?95:14,rot:gr?ps.map((p,i)=>({i,txt:p.txt})):[],
+  linhas:g.ordem?[{idx:ps.map((_,i)=>i),cor:'#8f8b81',alfa:.5,larg:gr?1.5:1,fecha:g.ordem=='roda'}]:[]}}
+const listaCon=()=>CON.grupos.concat(CON.todos?[CON.todos]:[]);
+function abreCon(i){const g=listaCon()[i];CSEL=g.id;localStorage.setItem('formas_csel',g.id);ATUAL=g;
+ document.querySelectorAll('.cartao').forEach((c,j)=>c.className='cartao'+(j==i?' on':''));{const ca=document.querySelectorAll('.cartao')[i];if(ca)ca.scrollIntoView({block:'nearest',inline:'nearest'})}
+ $('det').style.display='';$('dEsp').style.display='none';$('dNome').textContent=g.nome;$('dTec').textContent='';$('dAcoes').innerHTML='';$('dPonto').textContent=NAV;
+ $('dSub').textContent=mil(g.pontos.length)+' palavras · cada ponto é o estado final do modelo quando ele vai dizer a palavra'+(g.quando?' · medido em '+g.quando:'');
+ VG.poe(nuvemCon(g,true));const m3=g.mostra3==null?g.mostra:g.mostra3;
+ $('dLeg').innerHTML=g.grupos?g.grupos.map((n,k)=>'<i style="background:'+CORES_G[k%CORES_G.length]+'"></i>'+esc(n)).join(''):(g.ordem?'linha = ordem da lista'+(g.ordem=='roda'?' (a última volta para a primeira)':''):'');
+ $('dNum').innerHTML=pct(m3)+' <small>da variação entre as palavras aparece no desenho em 3D ('+palavra(m3)+')</small>';
+ const v=g.vizinhos;$('dMeia').textContent=v?v[0]+' de '+v[1]+' palavras têm como vizinha mais próxima a anterior ou a seguinte da lista (ao acaso seriam cerca de '+String(v[2]).replace('.',',')+').':''}
+async function entraConceitos(){
+ $('explica').textContent='A forma de cada conceito. Cada palavra é um ponto: o estado final do modelo no momento em que ele vai dizer a palavra (pedido: “Repita só esta palavra: …”). É a saída do modelo, depois da última camada, não uma camada do meio. Palavras que o modelo trata de forma parecida ficam perto.';
+ await nomes();try{CON=await api('weight_shapes_conceitos',{perfil:PERFIL})}catch(e){erro(e);return}
+ if(MODO!='conceitos')return;const gs=listaCon();
+ if(!gs.length){$('grade').innerHTML='<span class="cinza">'+(PRINC?'Nenhum grupo de palavras medido ainda.':'Nenhum grupo de palavras medido neste modelo: a medida usa o modelo carregado.')+'</span>';$('det').style.display='none';return}
+ $('grade').innerHTML=gs.map((g,i)=>'<div class="cartao" onclick="abreCon('+i+')"><canvas></canvas><div class="t"><span>'+esc(g.nome)+'</span><span class="cinza" title="quanto da variação aparece visto de frente">'+pct(g.mostra)+'</span></div></div>').join('');
+ gs.forEach((g,i)=>pinta($('grade').children[i].querySelector('canvas'),nuvemCon(g,false),VISTA0));
+ CSEL=CSEL||localStorage.getItem('formas_csel')||'';let i=gs.findIndex(g=>g.id==CSEL);abreCon(i<0?0:i)}
+
+/* ---------- words: in the input table and in the output table each row is a word of the extracted vocabulary (Model inspection tab) ---------- */
+const PALS=new Map(),DICA_P={entrada:'Tabela de entrada: cada linha é uma palavra do vocabulário, e o número da linha é o número da palavra. Passe o mouse num ponto para ver a palavra; clique nele para pôr em foco.',
+ saida:'Tabela de saída: cada linha é uma palavra do vocabulário, e o número da linha é o número da palavra. Passe o mouse num ponto para ver a palavra; clique nele para pôr em foco.'};
+let tPal=0,FOCAR=null;
+const ePalavra=i=>!!(ATUAL&&ATUAL.palavras&&ATUAL.palavras.pronto&&i>=0&&i<ATUAL.dims[1]&&(ATUAL.lado=='linhas'||ATUAL.lado=='juntas'));
+const plv=x=>'<span class="pl" data-nt>'+esc(x)+'</span>';
+const rotP=(i,w)=>'<b style="color:#fff">linha '+mil(i)+'</b>'+(w?'<span> · palavra </span>'+plv(w[0])+' <span class="cinza">'+esc(w[1])+'</span><span class="cinza"> · tabela de '+(ATUAL.palavras.tabela=='saida'?'saída':'entrada')+'</span>':'');
+async function pegaPal(i,p,t){const k=p+'|'+i;if(!PALS.has(k)){const r=await api('weight_shapes_palavras',{perfil:p,t,ids:[i]});for(const [n,x,ty] of r.palavras)PALS.set(p+'|'+n,[x,ty])}return PALS.get(k)}
+function palavraDe(i,f,ja){const k=PERFIL+'|'+i;if(PALS.has(k)){f(PALS.get(k));return}const p=PERFIL,t=SEL,vai=()=>pegaPal(i,p,t).then(w=>{if(w)f(w)},()=>{});
+ if(ja)vai();else{clearTimeout(tPal);tPal=setTimeout(vai,70)}}
+function abrePalavras(r){const v=r.palavras,on=!!v&&r.lado!='colunas',i=FOCAR;FOCAR=null;$('palavras').hidden=!on;if(!on)return;
+ $('acharPalavra').disabled=$('iPalavra').disabled=!v.pronto;$('pDica').innerHTML='<span>'+DICA_P[v.tabela]+'</span>'+(r.lado=='juntas'?'<span> Aqui só os pontos de linha são palavras.</span>':'');
+ $('pAviso').innerHTML=v.pronto?'':'<span>O vocabulário deste modelo ainda não foi extraído.</span> <button id="irExtrair">Extrair na Inspeção do modelo</button>';
+ if(!v.pronto)$('irExtrair').onclick=()=>abrirEm('model_inspection',{modelo:v.modelo});else if(i!=null)foca(i)}
+function foca(i){const r=ATUAL,N=r&&r.N;if(!N||!ePalavra(i))return;N.foco=i;N.focoTxt='';VG.pede();mostraFoco(i,null);
+ palavraDe(i,w=>{if(ATUAL!==r||N.foco!==i)return;N.focoTxt=w[0];VG.pede();mostraFoco(i,w)},1)}
+function mostraFoco(i,w){const m=ATUAL.palavras.modelo;$('foco').innerHTML='<span class="cinza">Em foco:</span> '+rotP(i,w)+'<button id="verInsp">Ver na Inspeção do modelo</button>';
+ $('verInsp').onclick=()=>abrirEm('model_inspection',{modelo:m,busca:String(i)});
+ document.querySelectorAll('#achados button').forEach(b=>b.classList.toggle('on',+b.dataset.i==i))}
+function tiraMarca(N){if(!N)return;const e=tiraEixo(N);if(!N.marca&&N.foco==null){if(e)VG.pede();return}N.marca=null;if('mais0' in N){N.mais=N.mais0;delete N.mais0}N.foco=null;N.focoTxt='';tinge(N);VG.pede()}
+function limpaPalavra(){tiraMarca(ATUAL&&ATUAL.N);$('limparPalavra').hidden=true;$('pAviso').textContent='';$('achados').innerHTML='';$('foco').innerHTML='';$('iPalavra').value=''}
+async function achaPalavra(){const b=$('iPalavra').value,r0=ATUAL,p=PERFIL;if(!r0||!r0.palavras||!r0.palavras.pronto||!b.trim())return;$('pAviso').textContent='Procurando…';let r;
+ try{r=await api('weight_shapes_palavras',{perfil:p,t:SEL,busca:b})}catch(e){if(ATUAL===r0)$('pAviso').innerHTML='<span class="nao">'+esc(e.message||e)+'</span>';return}
+ if(ATUAL!==r0)return;const N=r0.N;tiraMarca(N);$('foco').innerHTML='';$('achados').innerHTML='';$('limparPalavra').hidden=false;
+ if(!r.achados){$('pAviso').textContent='Nenhuma palavra do vocabulário casa com essa busca.';return}
+ for(const [n,x,ty] of r.itens)PALS.set(p+'|'+n,[x,ty]);
+ N.marca=new Uint8Array(N.n);N.mais0=N.mais||null;N.mais=N.mais0?N.mais0.slice():new Uint8Array(N.n);for(const i of r.ids){N.marca[i]=1;N.mais[i]=Math.max(N.mais[i],2)}
+ tinge(N);VG.pede();
+ $('pAviso').innerHTML='<span>'+(r.achados==1?'1 palavra acesa na nuvem':mil(r.achados)+' palavras acesas na nuvem')+'</span>'+(r.achados>r.ids.length?'<span> (só as primeiras '+mil(r.ids.length)+')</span>':'')+(r.achados>r.itens.length?'<span> · a lista mostra as primeiras '+mil(r.itens.length)+'</span>':'');
+ $('achados').innerHTML=r.itens.map(([n,x])=>'<button data-i="'+n+'" title="'+mil(n)+'">'+esc(x)+'</button>').join('');
+ if(r.achados==1||/^\s*\d+\s*$/.test(b))foca(r.itens[0][0])}
+async function pedidoPalavra(d){let r;try{r=await api('weight_shapes_palavras',{modelo:d.modelo})}catch(e){modo('pesos');$('explica').innerHTML='<span class="nao">'+esc(e.message||e)+'</span>';return}
+ if(r.perfil!=PERFIL||!FAMS){PERFIL=r.perfil;localStorage.setItem('weight_shapes_perfil',PERFIL);FAMS=null;FAM=null;NOMES=null;MAPA=null;CON=null;REALCE='';FORMA='';TIPOS={};++TVEZ;listaFormas(1)}
+ const fam=r.tensor.replace(/\.weight$/,'');LADO='linhas';PEDIDO={fam,tensor:r.tensor};localStorage.setItem('formas_fam',fam);localStorage.setItem('formas_sel',r.tensor);SEL=r.tensor;modo('pesos');FOCAR=+d.palavra}
+/* ---------- casos do Pulso: nas pecas que o pulso mexe, acende as colunas que tem na direcao do caso mais do que em direcoes sorteadas.
+   As medidas vem dos testes que o usuario roda na aba Pulso: a lista e relida de tempos em tempos e a tela se refaz sozinha quando entra teste novo ---------- */
+const p1=x=>(100*x).toFixed(1).replace('.',',')+'%',sinal=x=>(x<0?'−':'+')+Math.abs(x).toFixed(2).replace('.',','),faixa=v=>v[0]==v[1]?sinal(v[0]):sinal(v[0])+' a '+sinal(v[1]);
+let PCASO=localStorage.getItem('formas_pulso')||'',pedidoPulso=0,PSINAL='';
+function opcoesPulso(l){const s=$('pulsoCaso');
+ s.innerHTML='<option value="">nenhum</option>'+l.casos.map(c=>'<option value="'+c.id+'" data-nt>'+esc(c.quando+' · '+(c.pergunta.length>72?c.pergunta.slice(0,70)+'…':c.pergunta))+'</option>').join('');
+ s.value=l.casos.some(c=>c.id==PCASO)?PCASO:''}
+async function abrePulso(r){const on=!!r.pulso;$('pulsoBox').hidden=!on;if(!on)return;const s=$('pulsoCaso'),vez=++pedidoPulso;
+ $('pulsoAviso').textContent='';$('pulsoDica').textContent='';s.innerHTML='<option value="">nenhum</option>';PSINAL='';
+ let l;try{l=await api('weight_shapes_pulso',{perfil:PERFIL,t:r.nome})}catch(e){if(ATUAL===r&&vez==pedidoPulso)$('pulsoAviso').innerHTML='<span class="nao">'+esc(e.message||e)+'</span>';return}
+ if(ATUAL!==r||vez!=pedidoPulso)return;PSINAL=JSON.stringify(l.casos);
+ if(!l.casos.length){$('pulsoAviso').textContent='Nenhum caso do Pulso guardado para este modelo.';return}
+ opcoesPulso(l);if(s.value)acendePulso()}
+function testesPulso(t){
+ if(!t.pulsos)return '<span> Este caso ainda não tem pulso. Quando você rodar o Pulso nele, as medidas entram aqui sozinhas.</span>';
+ if(!t.medidas)return '<span> O Pulso ainda não testou esta camada (pulsos neste caso: '+t.pulsos+'). Quando testar, a medida entra aqui sozinha.</span>';
+ const v={sim:['sim','Efeito medido.'],nao:['nao','Sem efeito medido.'],dividido:['meio','Medidas divididas.']}[t.efeito];
+ return ' <b class="'+v[0]+'">'+v[1]+'</b><span> Pulso nesta camada · medidas: '+t.medidas+' · pulsos: '+t.pulsos+' · passou do controle aleatório: '+t.passou+'.</span><span> Ganho no ln da chance da palavra certa:</span>'
+  +['afrouxar','tensionar','acaso'].filter(x=>t[x]).map((x,i)=>'<span>'+(i?', ':' ')+x+' '+faixa(t[x])+'</span>').join('')}
+// with a case chosen and the cloud in columns, the measurement becomes the horizontal axis: position = cosine of the point with the case direction, with the limit of
+// chance as two dashed lines. The vertical axis and the color carry the 1st and the 3rd direction of the overall shape. With no case, the usual drawing returns.
+function eixoPulso(r,p){const N=r.N,b=r.lado=='juntas'?r.nl:0;N.pcos=new Float32Array(N.n).fill(NaN);for(let j=0;j<p.cos.length;j++)N.pcos[b+j]=p.cos[j]/10000;
+ if(r.lado!='colunas'||p.cos.length!=N.n)return;
+ const e=Math.max(p.maior,p.limite)/.9,P0=N.P,P=new Float32Array(3*N.n);
+ for(let i=0;i<N.n;i++){P[3*i]=N.pcos[i]/e;P[3*i+1]=P0[3*i];P[3*i+2]=P0[3*i+2]}
+ N.P0=P0;N.P=P;N.guias=[-p.limite/e,p.limite/e]}
+function tiraEixo(N){if(!N)return false;delete N.pcos;delete N.guias;if(!N.P0)return false;N.P=N.P0;delete N.P0;return true}
+function pulsoPonto(i){const c=ATUAL&&ATUAL.N&&ATUAL.N.pcos;if(!c||!(Math.abs(c[i])>=0))return '';
+ return '<span> · '+p1(Math.abs(c[i]))+' na direção do caso, '+(c[i]>0?'lado do modelo':'lado da resposta certa')+'</span>'}
+async function acendePulso(){const r=ATUAL,id=$('pulsoCaso').value,vez=++pedidoPulso;PCASO=id;localStorage.setItem('formas_pulso',id);if(!r||!r.pulso)return;
+ tiraMarca(r.N);$('pulsoDica').textContent='';$('pulsoAviso').textContent='';if(!id)return;
+ if(r.lado=='linhas'){lado('colunas');return}                 // the points the pulse touches are the columns; on reopening, the chosen case lights up
+ $('pulsoAviso').textContent='Calculando…';let p;
+ try{p=await api('weight_shapes_pulso',{perfil:PERFIL,t:r.nome,caso:id})}catch(e){if(ATUAL===r&&vez==pedidoPulso)$('pulsoAviso').innerHTML='<span class="nao">'+esc(e.message||e)+'</span>';return}
+ if(ATUAL!==r||vez!=pedidoPulso)return;const N=r.N,b=r.lado=='juntas'?r.nl:0,c=p.caso,cor=x=>'rgb('+x.join(',')+')';
+ eixoPulso(r,p);
+ if(p.ids.length){N.marca=new Uint8Array(N.n);N.mais0=N.mais||null;N.mais=N.mais0?N.mais0.slice():new Uint8Array(N.n);const folga=Math.max(1e-9,p.maior-p.limite);
+  for(const [j,v] of p.ids){N.marca[b+j]=v>0?2:3;N.mais[b+j]=Math.max(N.mais[b+j],1+Math.round(5*(Math.abs(v)-p.limite)/folga))}tinge(N)}       // size follows strength: from barely passing (+1) to the strongest (+6)
+ VG.pede();
+ $('pulsoAviso').innerHTML=(p.acima?'<span>'+(p.acima==1?'1 ponto acima do acaso':mil(p.acima)+' pontos acima do acaso')+'</span>':'<span>Nenhum ponto acima do acaso nesta camada</span>')
+  +'<span> · de '+mil(p.pontos)+' pontos · maior '+p1(p.maior)+' · limite do acaso '+p1(p.limite)+'</span>'
+  +(p.acima?'<span class="bol" style="color:'+cor(COR_MODELO)+'">●</span> <span>lado do modelo</span> <span class="pl" data-nt>'+esc(c.modelo)+'</span><span data-nt>: '+mil(p.modelo)+'</span>'
+   +'<span class="bol" style="color:'+cor(COR_CERTA)+'">●</span> <span>lado da resposta certa</span> <span class="pl" data-nt>'+esc(c.certa)+'</span><span data-nt>: '+mil(p.certa)+'</span>':'');
+ $('pulsoDica').innerHTML='<span>Camada '+p.camada+'. O pulso tira de cada ponto a parte dele que está na direção do caso; a porcentagem é essa parte. O limite é o maior valor em '+p.sorteios+' direções sorteadas.</span>'
+  +(N.P0?'<span> Na horizontal está essa medida: à direita o lado do modelo, à esquerda o lado da resposta certa. As linhas tracejadas marcam o limite do acaso.</span>':'')
+  +(p.acima?'<span> O tamanho do ponto aceso acompanha a força.</span>':'')+testesPulso(c.testes)}
+// a new test in the Pulse tab comes in by itself: the list is reread every 30 s while the screen is visible; the box and the points are rebuilt only if something changed
+async function vigiaPulso(){const r=ATUAL;if(!r||!r.pulso||!PSINAL||document.visibilityState!='visible'||!$('pulsoBox').offsetParent)return;const vez=pedidoPulso;
+ let l;try{l=await api('weight_shapes_pulso',{perfil:PERFIL,t:r.nome})}catch(e){return}
+ if(ATUAL!==r||vez!=pedidoPulso)return;const s=JSON.stringify(l.casos);if(s==PSINAL)return;PSINAL=s;opcoesPulso(l);if($('pulsoCaso').value)acendePulso()}
+setInterval(vigiaPulso,30000);
+$('pulsoCaso').onchange=acendePulso;
+
+$('acharPalavra').onclick=achaPalavra;$('limparPalavra').onclick=limpaPalavra;$('iPalavra').onkeydown=e=>{if(e.key=='Enter')achaPalavra()};
+$('achados').onclick=e=>{const b=e.target.closest('button');if(b)foca(+b.dataset.i)};
+
+const VG=new Visor($('grande'),{clique:i=>{
+ if(MODO!=='pesos'||!ATUAL)return;
+ if(ePalavra(i))foca(i);
+ if(ATUAL.lado!=='juntas')return;
+ const linha=i<ATUAL.nl;
+ $(linha?'iLinha':'iColuna').value=linha?i:i-ATUAL.nl;
+ conferirPar();
+},sobre:i=>{if(i<0||!ATUAL){$('dPonto').textContent=NAV;return}
+ if(MODO=='pesos'){const j=ATUAL.lado=='juntas';$('dPonto').innerHTML='<b style="color:#fff">'+(j?(i<ATUAL.nl?'linha '+mil(i):'coluna '+mil(i-ATUAL.nl)):um(ATUAL.lado)+' '+mil(i))+'</b>'+pulsoPonto(i);
+  if(ePalavra(i))palavraDe(i,w=>{if(VG.v.sobre==i&&MODO=='pesos'&&ePalavra(i))$('dPonto').innerHTML=rotP(i,w)});return}
+ const p=ATUAL.pontos[i];$('dPonto').innerHTML='<b style="color:#fff">'+esc(p.txt)+'</b> · o modelo começou a responder com “'+esc(p.resposta)+'”'}});
+
+let pedidoInspecao=0, inicioSelecao=null, grupoSalvo=null, marcandoNucleo=false;
+const numeroPeso = new Intl.NumberFormat('pt-BR',{maximumSignificantDigits:6});
+function limpaInspecao(){
+ limpaPalavra();$('palavras').hidden=true;$('pulsoBox').hidden=true;++pedidoPulso;
+ ++pedidoInspecao;inicioSelecao=null;grupoSalvo=null;marcandoNucleo=false;$('nucleo').hidden=true;
+ $('selecao').hidden=true;$('inspecao').hidden=true;
+ $('iLinha').value='';$('iColuna').value='';$('resultado').textContent='';
+ $('grupo').textContent='Selecionar grupo de linhas';
+}
+async function consultarForma(rota, dados, mostrar){
+ const pedido=++pedidoInspecao;
+ $('resultado').textContent='Calculando…';
+ try{
+  const r=await api(rota,{perfil:PERFIL,t:SEL,...dados});
+  if(pedido===pedidoInspecao)$('resultado').textContent=mostrar(r);
+ }catch(e){if(pedido===pedidoInspecao)$('resultado').textContent=e.message}
+}
+function conferirPar(){
+ const l=$('iLinha'),c=$('iColuna');
+ if(!l.value||!c.value||!l.checkValidity()||!c.checkValidity()){
+  ++pedidoInspecao;$('resultado').textContent='Informe uma linha e uma coluna válidas (índices a partir de zero).';return
+ }
+ const linha=l.valueAsNumber,coluna=c.valueAsNumber;
+ consultarForma('weight_shapes_par',{linha,coluna},r=>
+  'Linha '+linha+' × coluna '+coluna+' · peso no arquivo: '+numeroPeso.format(r.peso)+
+  ' · estimativa 3D: '+numeroPeso.format(r.estimativa)+' · diferença (arquivo menos estimativa): '+numeroPeso.format(r.diferenca));
+}
+$('medirPar').onclick=conferirPar;
+for(const id of ['iLinha','iColuna'])$(id).oninput=()=>{++pedidoInspecao;$('resultado').textContent=''};
+const telaSelecao=$('selecao');
+function fimSelecao(){
+ inicioSelecao=null;telaSelecao.hidden=true;$('nucleo').hidden=!grupoSalvo;$('grupo').textContent='Selecionar grupo de linhas';
+}
+$('grupo').onclick=()=>iniciarSelecao(false);
+$('nucleo').onclick=()=>iniciarSelecao(true);
+function iniciarSelecao(nucleo){
+ marcandoNucleo=nucleo;
+ ++pedidoInspecao;
+ if(!telaSelecao.hidden){fimSelecao();$('resultado').textContent='';return}
+ $('nucleo').hidden=true;const cv=$('grande');
+ telaSelecao.hidden=false;telaSelecao.width=cv.width;telaSelecao.height=cv.height;
+ $('grupo').textContent='Cancelar seleção';
+ $('resultado').textContent=nucleo?'Arraste sobre o núcleo de referência. Escolha linhas fora do primeiro grupo.':'Arraste um retângulo sobre as linhas. A seleção inclui toda a profundidade e será comparada às demais linhas.';
+};
+function posSelecao(e){
+ const r=telaSelecao.getBoundingClientRect();
+ return [(e.clientX-r.left)*telaSelecao.width/r.width,(e.clientY-r.top)*telaSelecao.height/r.height];
+}
+telaSelecao.onpointerdown=e=>{
+ telaSelecao.setPointerCapture(e.pointerId);inicioSelecao=posSelecao(e);
+};
+telaSelecao.onpointermove=e=>{
+ if(!inicioSelecao)return;
+ const [x,y]=inicioSelecao,[x2,y2]=posSelecao(e),ctx=telaSelecao.getContext('2d');
+ ctx.clearRect(0,0,telaSelecao.width,telaSelecao.height);ctx.strokeStyle='#fff';ctx.lineWidth=2;
+ ctx.strokeRect(x,y,x2-x,y2-y);
+};
+telaSelecao.onpointercancel=()=>{fimSelecao();$('resultado').textContent=''};
+telaSelecao.onpointerup=e=>{
+ if(!inicioSelecao||!ATUAL)return;
+ const [x,y]=inicioSelecao,[x2,y2]=posSelecao(e);
+ const pr=pinta(VG.cv,VG.d,VG.v),linhas=[],nl=ATUAL.dims[1];
+ for(let i=0;i<nl;i++){
+  if(pr.X[i]>=Math.min(x,x2)&&pr.X[i]<=Math.max(x,x2)&&pr.Y[i]>=Math.min(y,y2)&&pr.Y[i]<=Math.max(y,y2))linhas.push(i);
+ }
+ fimSelecao();
+ if(!linhas.length||linhas.length===nl){$('resultado').textContent='Selecione pelo menos uma linha e deixe outras fora do retângulo.';return}
+ if(marcandoNucleo){
+  const primeiro=new Set(grupoSalvo);
+  if(linhas.some(i=>primeiro.has(i))){$('resultado').textContent='Os grupos têm linhas em comum. Selecione um núcleo separado.';return}
+ }else{grupoSalvo=linhas;$('nucleo').hidden=false}
+ const dados=marcandoNucleo?{linhas:grupoSalvo,referencia:linhas}:{linhas};
+ const comparacao=marcandoNucleo?' no núcleo':' restantes';
+ consultarForma('weight_shapes_grupo',dados,r=>r.linhas+' linhas selecionadas × '+r.restantes+comparacao+'. Colunas por diferença absoluta de média (seleção menos referência):\n'+
+  r.colunas.map(([j,d])=>'Coluna '+j+'   '+numeroPeso.format(d)).join('\n'));
+};
+
+/* ---------- model map ---------- */
+let MAPA=null,REALCE='',MVEZ=0;
+const DICA=NAV+' · clique num ponto abre o tensor · clique num nome acima destaca a peça';
+const corFam=k=>'hsl('+Math.round(360*k/MAPA.familias.length)+',75%,62%)';
+// color by measure: the value belongs to the whole layer, so every tensor of the layer gets the same color
+let MEDS=[],MCOR=localStorage.getItem('formas_cor_mapa')||'';
+const medida=()=>MEDS.find(m=>m.id==MCOR),SEMV='#4a4f55',mnum=(m,v)=>v.toLocaleString('pt-BR',{maximumFractionDigits:Math.abs(v)<10?2:1})+(m.un||'');
+function faixaM(m){const v=m.v.filter(x=>x!=null),a=Math.min(...v),b=Math.max(...v),lg=a>0&&b/a>30;return {a,b,meio:lg?Math.sqrt(a*b):null,t:x=>b==a?.5:lg?Math.log(x/a)/Math.log(b/a):(x-a)/(b-a)}}
+const corM=t=>{const p=[[38,70,110],[52,140,190],[240,215,90]],i=t<.5?0:1,f=t*2-i;return 'rgb('+p[i].map((x,k)=>Math.round(x+(p[i+1][k]-x)*f))+')'};
+function pintaCor(){const s=$('mCor'),m=medida(),gs=[...new Set(MEDS.map(x=>x.grupo))];
+ s.innerHTML='<option value="">Por peça</option>'+gs.map(g=>'<optgroup label="'+esc(g)+'">'+MEDS.filter(x=>x.grupo==g).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.nome)+'</option>').join('')+'</optgroup>').join('');s.value=m?m.id:'';s.disabled=!MEDS.length;
+ if(!m){$('mEsc').innerHTML=MEDS.length?'':'<span>Nenhuma medida por camada salva deste modelo.</span>';return}
+ const f=faixaM(m);$('mEsc').innerHTML='<span>'+esc(mnum(m,f.a))+'</span><i style="background:linear-gradient(90deg,'+[0,.25,.5,.75,1].map(corM)+')"></i><span>'+esc(mnum(m,f.b))+'</span>'+(f.meio==null?'':'<span>meio da escala: '+esc(mnum(m,f.meio))+'</span>')+'<span><i class="p" style="background:'+SEMV+'"></i><span>sem medida</span></span><span>'+esc(m.dica)+'</span><span>A cor vale para a camada inteira, não para cada peça.</span>'}
+function trocaCor(x){MCOR=x;localStorage.setItem('formas_cor_mapa',x);pintaCor();legenda();VM.poe(nuvemMapa(),true)}
+async function leMedidas(){const p=PERFIL;let r;try{r=await api('weight_shapes_medidas',{perfil:p})}catch(e){r={medidas:[]}}if(p==PERFIL)MEDS=r.medidas||[]}
+function nuvemMapa(){const M=medida(),FM=M&&faixaM(M),corP=p=>{const v=M&&p.cam!=null?M.v[p.cam]:null;return v==null?SEMV:corM(FM.t(v))};const ULT=Math.max(1,...MAPA.pontos.map(p=>p.cam||0));const ps=MAPA.pontos,n=ps.length,P=new Float32Array(3*n),css=[],raio=new Float32Array(n),alfa=new Float32Array(n),anel=[],idx={},por={},linhas=[],rot=[];
+ let xr=.01,yr=.01;MAPA.familias.forEach((f,k)=>idx[f[0]]=k);
+ ps.forEach((p,i)=>{P[3*i]=p.x;P[3*i+1]=p.y;P[3*i+2]=p.z||0;xr=Math.max(xr,Math.abs(p.x));yr=Math.max(yr,Math.abs(p.y),Math.abs(p.z||0));
+  css.push(M?corP(p):corFam(idx[p.fam]));raio[i]=p.cam==null?7:3+3*p.cam/ULT;alfa[i]=!REALCE||REALCE==p.fam?1:.1;anel.push(p.cam==null);(por[p.fam]=por[p.fam]||[]).push(i)});
+ for(const f in por){const l=por[f].filter(i=>ps[i].cam!=null).sort((a,b)=>ps[a].cam-ps[b].cam);
+  if(l.length>1)linhas.push({idx:l,cor:M?'#6a7078':corFam(idx[f]),alfa:REALCE?(REALCE==f?.9:.04):.28,larg:REALCE==f?2:1})}
+ ps.forEach((p,i)=>{if(p.cam==null)rot.push({i,txt:nomeFam(p.fam)?nomeFam(p.fam)[0]:p.fam,cor:'#fff',alfa:alfa[i]<1?.15:1});else if(REALCE==p.fam&&(p.cam%6==0||p.cam==ULT))rot.push({i,txt:String(p.cam),cor:'#fff'})});
+ return {n,P,css,raio,alfa,anel,linhas,rot,margem:30,caber:[xr,yr]}}
+function legenda(){$('mLeg').innerHTML=MAPA.familias.map(([f,n],k)=>'<button class="'+(REALCE==f?'on':'')+'" onclick="realce(\''+esc(f)+'\')"><i style="background:'+(medida()?SEMV:corFam(k))+'"></i>'+esc(nomeFam(f)?nomeFam(f)[0]:f)+'<small>'+(nomeFam(f)?esc(f)+' · ':'')+n+'</small></button>').join('')}
+function realce(f){REALCE=REALCE==f?'':f;legenda();VM.poe(nuvemMapa(),true)}
+async function entraMapa(abrindo=0){const vez=++MVEZ;
+ $('explica').textContent='O modelo inteiro num desenho só. Cada tensor é um ponto, e tensores de feitio parecido ficam perto. O feitio é como a força se divide entre as direções, como os valores se distribuem e o quanto as linhas e as colunas diferem em força. A linha liga a mesma peça de camada em camada. Ponto maior = camada mais funda.';
+ await nomes();let r;try{r=await api('weight_shapes_mapa',{perfil:PERFIL})}catch(e){erro(e);return}
+ if(MODO!='mapa'||vez!=MVEZ)return;
+ if(abrindo&&!r.pronto&&!r.rodando)r={...r,rodando:true,erro:''};else abrindo=0;      // the compute program takes 1 to 2 s to report that it started
+ if(!r.pronto){$('areaM').style.display='none';
+  $('passo').innerHTML=r.erro?'<span class="nao">'+esc(r.erro)+'</span>':(r.rodando?'calculando os tensores: '+mil(r.feitos)+' de '+mil(r.total)+'…':'Faltam '+mil(r.total-r.feitos)+' de '+mil(r.total)+' tensores para o mapa. <button onclick="calculaMapa()">Calcular o mapa</button> Roda uma vez, fora do painel e com prioridade baixa (de minutos a pouco mais de uma hora, conforme o tamanho do modelo); não usa o modelo.');
+  if(r.rodando)setTimeout(()=>{if(MODO=='mapa'&&vez==MVEZ)entraMapa(Math.max(0,abrindo-1))},5000);return}
+ await Promise.all([nomes(),leMedidas()]);if(MODO!='mapa'||vez!=MVEZ)return;
+ MAPA=r;pintaCor();$('passo').textContent='';$('areaM').style.display='';legenda();VM.poe(nuvemMapa());const m3=r.mostra3==null?r.mostra:r.mostra3;
+ $('mNum').textContent=mil(r.pontos.length)+' tensores · '+pct(m3)+' da variação entre eles aparece no desenho em 3D ('+palavra(m3)+')';$('mPonto').textContent=DICA}
+async function calculaMapa(){try{await api('weight_shapes_mapa',{calcular:1,perfil:PERFIL})}catch(e){erro(e);return}entraMapa(3)}
+function abreTensor(p){semFiltro();localStorage.setItem('formas_fam',p.fam);localStorage.setItem('formas_sel',p.nome);SEL=p.nome;if(FAMS)FAM=FAMS.find(f=>f.id==p.fam)||FAM;modo('pesos')}
+const VM=new Visor($('mapa'),{clique:i=>abreTensor(MAPA.pontos[i]),sobre:i=>{if(i<0||!MAPA){$('mPonto').textContent=DICA;return}const p=MAPA.pontos[i],m=medida(),v=m&&p.cam!=null?m.v[p.cam]:null;
+ $('mPonto').innerHTML='<b style="color:#fff">'+esc((apelido(p.nome)||[p.nome])[0])+'</b> · '+esc(p.nome)+(m?' · '+(v==null?'sem medida':'camada '+p.cam+': '+esc(mnum(m,v))):'')+' · clique para abrir'}});
+
+/* ---------- common ---------- */
+function modo(m){limpaInspecao();MODO=m;localStorage.setItem('formas_modo',m);for(const [id,k] of [['mPesos','pesos'],['mMapa','mapa'],['mConceitos','conceitos']])$(id).className=m==k?'on':'';
+ ATUAL=null;++VEZ;VG.poe(null);$('det').style.display='none';$('grade').innerHTML='';$('passo').textContent='';$('areaM').style.display='none';
+ $('tela').style.display=m=='mapa'?'none':'';$('areaP').style.display=m=='pesos'?'':'none';
+ if(m=='pesos')entraPesos();else if(m=='mapa')entraMapa();else entraConceitos()}
+$('grade').addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){$('grade').scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
+window.addEventListener('message',e=>{const d=e.data;if(d&&d.tipo=='abrir'&&d.aba=='weight_shapes'){localStorage.removeItem('pedido_weight_shapes');pedido(d)}});
+// color presets stored in the panel; the first time, the colors already chosen in this browser become the preset "Minhas cores"
+api('weight_shapes_cores',{}).then(r=>{PRESETS=r.presets||{};if(!Object.keys(PRESETS).length&&localStorage.getItem('weight_shapes_cores'))return api('weight_shapes_cores',{salvar:'Minhas cores',cores:CORES}).then(r=>{PRESETS=r.presets||{}})}).catch(()=>{}).then(()=>{const s=$('preset');if(s)s.outerHTML=presetHtml()});
+const P0=localStorage.getItem('pedido_weight_shapes');
+if(P0){localStorage.removeItem('pedido_weight_shapes');pedido(JSON.parse(P0))}
+else modo(['pesos','mapa','conceitos'].includes(localStorage.getItem('formas_modo'))?localStorage.getItem('formas_modo'):'pesos');
+</script><script src="bindings.js"></script></body></html>
+

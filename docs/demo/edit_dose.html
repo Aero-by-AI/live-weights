@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="pt-br"><head><meta name="robots" content="noindex"><script src="demo.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Intensidade da edição - Pesos ao vivo</title>
+<link rel="stylesheet" href="panel.css"><style>
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%;margin:0}body{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.l{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.c{color:var(--m)}.cresce{flex:1;min-width:0}#st{color:var(--m)}#st:empty{display:none}label.c{display:flex;align-items:center;gap:6px;white-space:nowrap}#st.er{color:var(--er)}
+.dois{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px}.quadro{background:var(--campo);border:1px solid var(--bl);min-width:0;min-height:0;position:relative}
+aside{overflow:auto;background:var(--caixa);border:1px solid var(--bl);padding:2px 14px 14px;min-width:0}aside #lado>.c:first-child{margin-top:12px}aside h2{font-size:13px;margin:14px 0 6px;color:#fff}aside h2:first-child{margin-top:10px}
+.li{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:4px 0;border-bottom:1px solid var(--bl)}.li b{text-align:right;overflow-wrap:anywhere}.li button{padding:1px 8px;font-size:12px;flex:none}.li>span{flex:1;min-width:0;overflow-wrap:anywhere}
+#dica{position:fixed;z-index:9;pointer-events:none;background:var(--caixa);border:1px solid var(--b2);padding:5px 9px;max-width:340px;font-size:12.5px;line-height:1.35}#dica div{color:var(--m)}#dica b{color:#fff}
+.vazio{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--m);padding:30px;pointer-events:none}canvas{display:block}.pal{font-family:var(--mono)}
+button.on{background:var(--t);border-color:var(--t);color:var(--fundo)}select{max-width:260px}
+@media(max-width:900px){.dois{grid-template-columns:1fr;flex:none}body{height:auto}.quadro{min-height:420px}}
+.dois.form{grid-template-columns:340px minmax(0,1fr)}.campo{margin-top:12px;display:block}.campo>span{display:block;color:var(--m);margin-bottom:4px}.campo textarea,.campo select,.campo input{width:100%;max-width:none}.campo textarea{resize:vertical;min-height:64px;line-height:1.4}
+#res{overflow:auto;padding:14px 16px}#res h2{font-size:13px;margin:18px 0 8px;color:#fff}#res h2:first-child{margin-top:0}.frase{font-size:17px;line-height:1.35;color:#fff;max-width:70ch}.sub{color:var(--m);margin-top:4px;max-width:80ch}
+#bar{height:3px;background:var(--bl)}#bar i{display:block;height:100%;background:var(--realce);width:0}#bar[hidden]{display:none}
+.gd{display:grid;gap:2px;align-items:center}.gd .rot{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px}.gd .cab{color:var(--m);font:12px var(--mono);text-align:center}
+.cel{height:26px;border:0;padding:0;background:#2a2a2a;font-size:12px;color:var(--t);min-width:0}.cel:hover{outline:1px solid var(--t)}.cel.k1{background:#2b4a68}.cel.k2{background:var(--realce);color:var(--sobre)}.cel.nf{background:repeating-linear-gradient(135deg,#1d1d1d 0 4px,#2a2a2a 4px 8px)}.cel.on{outline:2px solid #fff}
+.leg{display:flex;gap:16px;color:var(--m);margin:8px 0;flex-wrap:wrap}.leg i{display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px}
+.par{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}.par>div{border:1px solid var(--bl);background:var(--caixa);padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}.par b{display:block;color:var(--m);font-weight:400;margin-bottom:6px}
+@media(max-width:900px){.dois.form{grid-template-columns:1fr}.par{grid-template-columns:1fr}}
+.dz{display:grid;grid-template-columns:100px minmax(0,1fr) minmax(0,1fr);gap:6px 14px;align-items:center;max-width:860px}.dz .cab{color:var(--m)}.dz .es{color:#fff;font-weight:600}.dz .es:after{content:" ◄"}.dz .nada{grid-column:2/4;margin:0}
+.bz{position:relative;height:22px;background:#242424}.bz i{position:absolute;inset:0 auto 0 0;background:#2b4a68}.bz.ga i{background:#3d6b2f}.bz.pd i{background:#7a3434}.bz b{position:relative;font:12px/22px var(--mono);padding-left:8px;color:#fff}
+</style></head><body>
+<div class="l"><button id="ir">Medir</button><button id="pa" hidden>Parar</button><span id="st" role="status" class="cresce"></span><label class="c" hidden>Guardados <select id="gu"></select></label></div>
+<div id="bar" hidden><i></i></div>
+<div class="dois form"><aside>
+<label class="campo"><span>Edição guardada</span><select id="e"></select></label>
+<label class="campo"><span>Intensidades (1 = a edição como foi salva)</span><input id="ds" value="0.25 0.5 0.75 1 1.25"></label>
+<label class="campo"><span>O que ela deve acertar: pergunta | palavra certa</span><textarea id="al" rows="5"></textarea></label>
+<label class="campo"><span>O que não pode piorar: pergunta | palavra certa</span><textarea id="co" rows="5"></textarea></label>
+<label class="campo"><span>Meta: % das perguntas que ela deve acertar</span><input id="me" value="100" inputmode="numeric"></label>
+<label class="campo"><span>Acertos que pode perder, no máximo</span><input id="pe" value="0" inputmode="numeric"></label>
+</aside><div class="quadro" id="res"><div class="vazio" id="vz">Escolha uma edição. Cada intensidade parte do original; metade das perguntas escolhe, a outra metade confirma.</div></div></div>
+<script>
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},num=(x,c=1)=>(+x).toLocaleString('pt-BR',{maximumFractionDigits:c});
+async function api(r,c){const x=await fetch('/api/'+r,c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{}),j=await x.json();if(!x.ok)throw new Error(j.erro||'erro');return j}
+function tela(cv){const r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight,g=cv.getContext('2d');if(cv.width!=Math.round(W*r)||cv.height!=Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);return[g,W,H]}
+const fonte=(n,mono)=>n+'px '+(mono?'"Cascadia Mono",Consolas,monospace':'Bahnschrift,"Segoe UI",sans-serif');
+// the model's word in readable form: space and line break become a sign
+const ver=s=>s==null?'':/^<\|?(im_end|endoftext|eot_id|end|end_of_turn|\/s)\|?>$/.test(s)?'(fim)':s.trim()||(s.includes('\n')?'↵':'␣');
+const dica=(e,...ls)=>{let d=$('dica');if(!d){d=el('div');d.id='dica';d.setAttribute('data-nt','');document.body.append(d)}if(!e){d.hidden=true;return}d.replaceChildren(...ls.filter(x=>x).map((x,i)=>el(i?'div':'b','',window.Idioma?Idioma.tr(x):x)));d.hidden=false;
+ d.style.left=Math.max(4,Math.min(e.clientX+14,innerWidth-d.offsetWidth-8))+'px';d.style.top=Math.max(4,e.clientY+16+d.offsetHeight>innerHeight?e.clientY-d.offsetHeight-10:e.clientY+16)+'px'};
+// a single color, from dark to light; and two colors with gray in the middle for differences
+const mis=(a,b,t)=>a.map((x,i)=>Math.round(x+(b[i]-x)*t)),rgb=c=>'rgb('+c+')',P0=[24,26,29],P1=[52,120,184],P2=[190,224,255];
+const seq=t=>{t=Math.max(0,Math.min(1,t));return t<.5?mis(P0,P1,t*2):mis(P1,P2,t*2-1)},dif=t=>{t=Math.max(-1,Math.min(1,t));return mis([42,42,42],t<0?[77,163,255]:[255,123,123],Math.abs(t))};
+const foco=(p,ir)=>window.Foco&&(ir?Foco.ir(ir,p):Foco.mudar(p));
+const linha=(a,b)=>{const d=el('div','li');d.append(el('span','',a),el('b','',b));return d},dataId=i=>i.slice(6,8)+'/'+i.slice(4,6)+' '+i.slice(9,11)+':'+i.slice(11,13);
+const lembra=(id,k)=>{const e=$(id),v=localStorage.getItem(k);if(v!=null)e.value=v;e.addEventListener('change',()=>localStorage.setItem(k,e.value))};
+// one job per tab: Measure/Stop button, progress, stored results
+function trabalho(f,desenha,pedido){let marca='',job={},gd='',nao='';
+ const mostra=j=>{job=j.job;$('ir').hidden=job.rodando;$('pa').hidden=!job.rodando;$('bar').hidden=!job.rodando;$('bar').firstChild.style.width=job.pct+'%';const s=$('st');s.className=job.erro||nao?'er':'';s.textContent=job.rodando?job.passo+(job.pct?' · '+job.pct+'%':''):nao||job.erro||'';
+  const g=$('gu'),m=j.guardados?j.guardados.join()+(j.res&&j.res.id):'';if(g&&m!=gd){gd=m;g.replaceChildren(...j.guardados.map(i=>new Option(dataId(i),i)));g.parentElement.hidden=j.guardados.length<2;if(j.res&&j.res.id)g.value=j.res.id}};
+ const puxa=async()=>{if(!document.documentElement.clientWidth)return;try{const j=await api(f+'_estado');mostra(j);const m=JSON.stringify(j.res);if(m!=marca){marca=m;desenha(j.res||{},j)}}catch(e){$('st').className='er';$('st').textContent=e.message}};
+ $('ir').onclick=async()=>{nao='';$('st').textContent='';try{await api(f+'_'+(pedido.rota||'iniciar'),pedido());await puxa()}catch(e){nao=e.message;$('st').className='er';$('st').textContent=nao}};
+ $('pa').onclick=()=>api(f+'_parar',{}).catch(()=>{});if($('gu'))$('gu').onchange=async()=>{try{await api(f+'_abrir',{id:$('gu').value});puxa()}catch(e){$('st').textContent=e.message}};
+ addEventListener('load',()=>{puxa();setInterval(puxa,2000)});return puxa}
+// answer grid: rows = states, columns = questions. mudou: 0 same, 1 only the chance, 2 the text
+const MUDOU=['resposta igual','só a chance da primeira palavra mudou','o texto mudou'],mudou=(a,b)=>a.texto!=b.texto?2:JSON.stringify(a.topo)!=JSON.stringify(b.topo)?1:0;
+let sel=null;
+function grade(ps,es,firmes){const o=es.find(e=>e.tipo=='original'||e.id=='original'||e.papel=='original'),d=el('div'),g=el('div','gd'),cx=el('div');if(!o)return d;g.style.gridTemplateColumns='minmax(130px,230px) repeat('+ps.length+',minmax(26px,1fr))';
+ g.append(el('span'),...ps.map((p,i)=>{const c=el('span','cab',i+1);c.title=p.p;return c}));
+ const abre=(e,i,c)=>{sel=[e.nome,i];d.querySelectorAll('.on').forEach(x=>x.classList.remove('on'));if(c)c.classList.add('on');const k=mudou(o.r[i],e.r[i]),p=el('div','par');
+  for(const[t,r]of[['original',o.r[i]],[e.nome,e.r[i]]]){const q=el('div');q.setAttribute('data-nt','');q.append(el('b','',t),document.createTextNode(r.texto||'(sem texto)'));p.append(q)}cx.replaceChildren(el('h2','','Pergunta '+(i+1)+': '+ps[i].p),el('div','c',MUDOU[k]),p)};
+ for(const e of es){if(e==o)continue;const n=el('span','rot',e.nome);n.title=e.nome;g.append(n,...ps.map((p,i)=>{if(!e.r[i])return el('span');const k=mudou(o.r[i],e.r[i]),nf=firmes&&!firmes.includes(i),c=el('button','cel k'+k+(nf?' nf':''),e.r[i].certo==null?'':e.r[i].certo?'✓':'✗');
+   c.title='Pergunta '+(i+1)+': '+(nf?'instável, fora da conta':MUDOU[k]);c.onclick=()=>abre(e,i,c);if(sel&&sel[0]==e.nome&&sel[1]==i)setTimeout(()=>abre(e,i,c));return c}))}
+ const l=el('div','leg');for(const[c,t]of[['#2a2a2a','igual ao original'],['#2b4a68','só a chance mudou'],['var(--realce)','texto mudou']]){const s=el('span'),q=el('i');q.style.background=c;s.append(q,document.createTextNode(t));l.append(s)}
+ if(ps.some(p=>p.certa&&p.certa.length))l.append(el('span','','✓ tem a palavra certa   ✗ não tem'));d.append(g,l,cx);return d}
+const voltou=R=>R.bytes_fora===0?'Pesos devolvidos e conferidos byte a byte.':R.bytes_fora?num(R.bytes_fora)+' bytes não voltaram ao original.':'';
+// the stored edits that fit the loaded model
+async function edicoes(...ids){try{const j=await api('edicoes_guardadas');for(const i of ids){const s=$(i),v=s.value;s.replaceChildren(new Option(j.edicoes.length?'escolha':'nenhuma guardada para este modelo',''),...['Editor','Pulso'].map(o=>{const g=el('optgroup');g.label=o=='Editor'?'Salvas no Editor de pesos':'Ajustes do Pulso';g.append(...j.edicoes.filter(e=>e.de.startsWith(o)).map(e=>new Option(e.nome+(o=='Pulso'?' ('+e.de.slice(6)+')':'')+' · '+e.pecas.length+(e.pecas.length==1?' peça':' peças'),e.id)));return g}).filter(g=>g.children.length));s.value=v||'';if(s.selectedIndex<0)s.value=''}return j.edicoes}catch(e){return[]}}
+for(const i of['ds','al','co','me','pe'])lembra(i,'dose_'+i);
+trabalho('edit_dose',R=>{const r=$('res');if(!R.original)return;const V=R.veredito||{},o=[],q=(c,k)=>c[k].length,k=V.escolhida;
+ const conta=c=>'acerta '+q(c,'ganhou')+' de '+q(c,'alvos')+' e perde '+q(c,'perdeu')+' de '+q(c,'guarda');
+ if(V.frase=='sem alvo')o.push(el('div','frase','O original já acerta as perguntas da busca, ou muda de resposta sozinho.'),el('div','sub','Use perguntas que o original erra sempre.'));
+ else if(V.frase=='nenhuma')o.push(el('div','frase','Nenhuma intensidade testada atinge a meta dentro do limite.'));
+ else if(k!=null){o.push(el('div','frase','Menor intensidade que atinge a meta: '+num(k,3)+'.'));
+  if(V.reserva)o.push(el('div','sub',{'confirmada':'Confirmada','nao confirmou':'Não confirmada','sem reserva':'Sem como confirmar: o original já acerta as perguntas reservadas'}[V.frase]),el('div','sub','Nas perguntas reservadas: '+conta(V.reserva)+'.'));
+  if(V.sorteio){const n=q(V.sorteio.busca,'ganhou')+q(V.sorteio.reserva,'ganhou'),t=q(V.sorteio.busca,'alvos')+q(V.sorteio.reserva,'alvos');o.push(el('div','sub','A mesma mudança com o sinal sorteado acerta '+n+' de '+t+'.'))}}
+ if((V.doses||[]).length){o.push(el('h2','','Na busca'));const g=el('div','dz');g.append(el('span','cab','intensidade'),el('span','cab','acertou'),el('span','cab','perdeu'));
+  for(const d of V.doses){const b=(c,n,t)=>{const x=el('div','bz '+c),i=el('i');i.style.width=(t?100*n/t:0)+'%';x.append(i,el('b','',n+' de '+t));return x};g.append(el('span',d.dose===k?'es':'',num(d.dose,3)),b('ga',q(d,'ganhou'),q(d,'alvos')),b('pd',q(d,'perdeu'),q(d,'guarda')));
+   if(!d.mudou)g.append(el('span','nada sub','Esta intensidade some no arredondamento: nenhum byte mudou.'))}o.push(g)}
+ const f=voltou(R);if(f)o.push(el('div','sub',f));if(R.parada)o.push(el('div','sub','Parado antes do fim.'));r.replaceChildren(...o)},()=>({edicao:$('e').value,doses:$('ds').value,alvo:$('al').value,controle:$('co').value,meta:$('me').value,perdas:$('pe').value}));
+addEventListener('load',()=>{edicoes('e');addEventListener('focus',()=>edicoes('e'))});
+</script><script src="bindings.js"></script></body></html>
+

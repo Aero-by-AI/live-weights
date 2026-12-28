@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="pt-br"><head><meta name="robots" content="noindex"><script src="demo.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Criar circuito - Pesos ao vivo</title>
+<link rel="stylesheet" href="panel.css"><style>
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%;margin:0}body{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.l{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.c{color:var(--m)}.cresce{flex:1;min-width:0}#st{color:var(--m)}#st:empty{display:none}label.c{display:flex;align-items:center;gap:6px;white-space:nowrap}#st.er{color:var(--er)}
+.dois{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px}.quadro{background:var(--campo);border:1px solid var(--bl);min-width:0;min-height:0;position:relative}
+aside{overflow:auto;background:var(--caixa);border:1px solid var(--bl);padding:2px 14px 14px;min-width:0}aside #lado>.c:first-child{margin-top:12px}aside h2{font-size:13px;margin:14px 0 6px;color:#fff}aside h2:first-child{margin-top:10px}
+.li{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:4px 0;border-bottom:1px solid var(--bl)}.li b{text-align:right;overflow-wrap:anywhere}.li button{padding:1px 8px;font-size:12px;flex:none}.li>span{flex:1;min-width:0;overflow-wrap:anywhere}
+#dica{position:fixed;z-index:9;pointer-events:none;background:var(--caixa);border:1px solid var(--b2);padding:5px 9px;max-width:340px;font-size:12.5px;line-height:1.35}#dica div{color:var(--m)}#dica b{color:#fff}
+.vazio{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--m);padding:30px;pointer-events:none}canvas{display:block}.pal{font-family:var(--mono)}
+button.on{background:var(--t);border-color:var(--t);color:var(--fundo)}select{max-width:260px}
+@media(max-width:900px){.dois{grid-template-columns:1fr;flex:none}body{height:auto}.quadro{min-height:420px}}
+.dois.form{grid-template-columns:340px minmax(0,1fr)}.campo{margin-top:12px;display:block}.campo>span{display:block;color:var(--m);margin-bottom:4px}.campo textarea,.campo select,.campo input{width:100%;max-width:none}.campo textarea{resize:vertical;min-height:64px;line-height:1.4}
+#res{overflow:auto;padding:14px 16px}#res h2{font-size:13px;margin:18px 0 8px;color:#fff}#res h2:first-child{margin-top:0}.frase{font-size:17px;line-height:1.35;color:#fff;max-width:70ch}.sub{color:var(--m);margin-top:4px;max-width:80ch}
+#bar{height:3px;background:var(--bl)}#bar i{display:block;height:100%;background:var(--realce);width:0}#bar[hidden]{display:none}
+.gd{display:grid;gap:2px;align-items:center}.gd .rot{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px}.gd .cab{color:var(--m);font:12px var(--mono);text-align:center}
+.cel{height:26px;border:0;padding:0;background:#2a2a2a;font-size:12px;color:var(--t);min-width:0}.cel:hover{outline:1px solid var(--t)}.cel.k1{background:#2b4a68}.cel.k2{background:var(--realce);color:var(--sobre)}.cel.nf{background:repeating-linear-gradient(135deg,#1d1d1d 0 4px,#2a2a2a 4px 8px)}.cel.on{outline:2px solid #fff}
+.leg{display:flex;gap:16px;color:var(--m);margin:8px 0;flex-wrap:wrap}.leg i{display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px}
+.par{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}.par>div{border:1px solid var(--bl);background:var(--caixa);padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}.par b{display:block;color:var(--m);font-weight:400;margin-bottom:6px}
+@media(max-width:900px){.dois.form{grid-template-columns:1fr}.par{grid-template-columns:1fr}}
+html,body{height:auto}#res{padding:0;overflow:visible}.campo input[type=radio],.campo input[type=checkbox]{width:auto;flex:none}#gu{max-width:min(560px,70vw)}body{--c0:#d08a24;--c1:#3987e5;--c2:#199e70;--c3:#9085e9;--c4:#d55181}
+#alto{padding-bottom:10px;border-bottom:1px solid var(--bl)}#alto .abas{display:flex;margin-left:auto}.abas button+button{border-left:0}
+.lados{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:12px;align-items:start}.lados.roda{grid-template-columns:330px minmax(0,1fr)}
+.bx{background:var(--caixa);border:1px solid var(--bl);padding:12px 14px;min-width:0}.bx+.bx{margin-top:10px}h2{font-size:13px;color:#fff;margin:0 0 8px}.bx p{margin:6px 0 0;color:var(--m)}
+.cab{display:grid;grid-template-columns:190px minmax(0,1fr);gap:8px 12px;align-items:center}.cab>span{color:var(--m)}.cab input{width:100%}
+.sen,.aco{display:grid;gap:6px;align-items:center;margin-bottom:6px}.sen{grid-template-columns:72px 136px 62px 62px minmax(0,1fr) 28px}.sen input,.sen select,.aco input{width:100%;min-width:0}.sen .tit,.aco .tit{color:var(--m);font-size:12px;line-height:1.2}.sen b{font-weight:400}.sen b::before{content:'';display:inline-block;width:9px;height:9px;margin-right:6px;background:var(--k)}
+input[type=number]{font-family:var(--mono);text-align:right;padding-right:4px}.tira{padding:4px 0;background:none;border-color:transparent;color:var(--m)}.so{display:none}
+.vida{margin-bottom:10px}.vida .cima{display:flex;justify-content:space-between;gap:10px}.vida svg,#curva svg{display:block;width:100%;height:104px}#curva svg{height:150px}svg text{fill:var(--m);font:11px var(--fonte)}.vida.ruim b{color:var(--er)}
+.leg{margin:0 0 8px;gap:4px 14px}.leg i{width:16px;height:3px;vertical-align:middle}.leg .lim{height:0;border-top:2px dashed var(--m2)}
+.av{list-style:none;margin:0;padding:0}.av li{padding:5px 0 5px 11px;border-left:2px solid var(--b2);margin:6px 0}.av li.bom{border-color:var(--ok)}.av li.sup{border-color:var(--realce)}
+#erro{color:var(--er)}.pr{display:flex;gap:8px;align-items:flex-start;padding:4px 0}.pr input{margin:3px 0 0}.pr small{display:block;color:var(--m);font-size:12px}.nota{color:var(--m);margin:8px 0 0}
+.rd{border-left:3px solid var(--bl)}.rd.sim{border-left-color:var(--ok)}.rd.nao{border-left-color:var(--er)}.rd.vez{border-left-color:var(--realce)}.rt{display:flex;gap:3px 14px;flex-wrap:wrap;align-items:baseline}.rt b{color:#fff}.rt span{color:var(--m)}
+.nv{display:flex;gap:4px 16px;flex-wrap:wrap;margin:8px 0}.nv div{display:flex;align-items:center;gap:6px;color:var(--t)}.nv i{display:inline-block;width:46px;height:6px;background:var(--bl)}.nv i s{display:block;height:100%;background:var(--k)}.nv em{font:12px var(--mono);color:var(--m)}
+.diz{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;max-height:420px;overflow:auto}summary{color:var(--m);cursor:pointer}.ju{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.ju .ok{border-color:var(--ok);color:var(--t)}.pq{color:var(--m);margin:6px 0 0}
+.quatro{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.quatro .bx{margin:0}.quatro .v{font-size:15px;color:#fff;margin:2px 0}.quatro .v.sim{color:var(--ok)}.quatro .v.nao{color:var(--er)}.quatro .diz{max-height:300px;border-top:1px solid var(--bl);padding-top:8px}
+@media(max-width:1250px){.quatro{grid-template-columns:1fr 1fr}}
+@media(max-width:900px){.lados,.lados.roda{grid-template-columns:minmax(0,1fr)}#alto .abas{margin-left:0;width:100%}.abas button{flex:1}.cab{grid-template-columns:1fr;gap:3px}.cab input{margin-bottom:6px}.quatro{grid-template-columns:minmax(0,1fr)}
+ .so{display:block;color:var(--m);font-size:12px}.sen.t,.aco.t{display:none}.sen{grid-template-columns:62px minmax(0,1fr) 28px;border-bottom:1px solid var(--bl);padding-bottom:8px}.sen>label:nth-of-type(1){grid-column:1/2}.sen>label:nth-of-type(2){grid-column:2/3}.sen>label:nth-of-type(3){grid-column:1/-1}.sen .tira{grid-row:1;grid-column:3}
+ .aco{grid-template-columns:repeat(2,minmax(0,1fr))!important;border-bottom:1px solid var(--bl);padding-bottom:8px}.aco>:first-child{grid-column:1/-1}}
+</style></head><body>
+<div class="l" id="alto"><label class="c"><span>Receita</span><select id="qual"></select></label><button id="nova">Nova</button><button id="salva">Guardar</button><button id="apaga" hidden>Apagar</button><span id="sm" class="c" role="status"></span>
+<div class="abas"><button data-v="montar">Montar</button><button data-v="rodar">Rodar</button><button data-v="comparar">Comparar</button></div></div>
+<div id="vm" class="lados"><div>
+<div class="bx cab"><span>Nome</span><input id="nome" maxlength="40"><span>Objetivo</span><input id="obj" maxlength="200"></div>
+<div class="bx"><h2>Sentimentos</h2><div id="sens"></div><button id="mais_s">+ sentimento</button></div>
+<div class="bx"><h2>O que cada acontecimento dá</h2><div id="acos"></div><button id="mais_a">+ acontecimento</button><p>De -100 a 100%. Só um acontecimento vale por rodada.</p></div>
+<div class="bx cab"><span>O que sacia</span><input id="sacia" maxlength="80"><span>Se nenhum mandar</span><input id="senao" maxlength="200"><span>Depois do achado</span><input id="retra" maxlength="200"><span>Entrega quando acha</span><input id="entr" maxlength="200"><span>Entrega quando não acha</span><input id="desi" maxlength="200"></div>
+</div><div>
+<div class="bx"><h2>Quanto tempo ele vive</h2><div class="leg" id="lv"></div><div id="vidas"></div><div id="erro" role="alert"></div><p id="teto"></p></div>
+<div class="bx"><h2>O que foi medido nesta mistura</h2><ul class="av" id="avisos"></ul></div>
+</div></div>
+<div id="vr" class="lados roda" hidden><div class="bx">
+<label class="campo" style="margin-top:0"><span>Pedido</span><textarea id="ped" rows="6" maxlength="6000"></textarea></label>
+<div class="campo"><span>Quem julga cada rodada</span>
+<label class="pr"><input type="radio" name="pv" value="person"><span><span>Você</span><small>Ele para em cada rodada e espera o seu clique.</small></span></label>
+<label class="pr"><input type="radio" name="pv" value="answer"><span><span>A resposta certa</span><small>O corretor do painel compara.</small></span></label>
+<label class="pr"><input type="radio" name="pv" value="model"><span><span>O próprio modelo</span><small>Em outro contexto. Não é prova: ele erra e se elogia.</small></span></label><p class="nota" id="boa"></p></div>
+<div id="cert"><label class="campo"><span>Resposta certa (número, data, hora ou palavras)</span><input id="certa" maxlength="200"></label>
+<label class="campo"><span>Resposta errada nova conta como</span><select id="e0"></select></label><label class="campo"><span>Resposta errada repetida conta como</span><select id="e1"></select></label></div>
+<label class="pr campo" id="pemp"><input type="checkbox" id="emp"><span><span>Com empurrão</span><small>Soma o vetor da mistura no começo de cada texto.</small></span></label>
+<div id="demp"><label class="campo"><span>Camada do empurrão</span><select id="cam"></select></label><label class="campo"><span>Força, em relação ao tamanho do estado</span><select id="forca"><option value="0.1">10%</option><option value="0.2" selected>20%</option><option value="0.4">40%</option></select></label>
+<p class="nota" id="nf">Um sentimento das historinhas tem 22% na camada 22. Em 27/12, 40% em todas as palavras fez o sentimento aparecer na resposta. Aqui o empurrão só entra no começo do texto.</p>
+<div id="dvet"><p class="nota" id="nvet"></p><button id="vet" style="margin-top:8px">Gerar os vetores</button></div></div>
+<div class="l" style="margin-top:14px"><button id="ir"></button><button id="pa" hidden>Parar</button><button id="seg" hidden>Continuar</button></div>
+<div id="st" role="status" style="margin-top:8px"></div>
+<ul class="av nota" id="antes"></ul>
+</div><div>
+<div class="l" id="cgu" hidden style="margin-bottom:10px"><label class="c"><span>Guardadas</span><select id="gu"></select></label></div>
+<div id="res"><div class="bx" id="vz"></div></div>
+</div></div>
+<script>
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},num=(x,c=1)=>(+x).toLocaleString('pt-BR',{maximumFractionDigits:c});
+async function api(r,c){const x=await fetch('/api/'+r,c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{}),j=await x.json();if(!x.ok)throw new Error(j.erro||'erro');return j}
+function tela(cv){const r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight,g=cv.getContext('2d');if(cv.width!=Math.round(W*r)||cv.height!=Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);return[g,W,H]}
+const fonte=(n,mono)=>n+'px '+(mono?'"Cascadia Mono",Consolas,monospace':'Bahnschrift,"Segoe UI",sans-serif');
+// the model's word in readable form: space and line break become a sign
+const ver=s=>s==null?'':/^<\|?(im_end|endoftext|eot_id|end|end_of_turn|\/s)\|?>$/.test(s)?'(fim)':s.trim()||(s.includes('\n')?'↵':'␣');
+const dica=(e,...ls)=>{let d=$('dica');if(!d){d=el('div');d.id='dica';d.setAttribute('data-nt','');document.body.append(d)}if(!e){d.hidden=true;return}d.replaceChildren(...ls.filter(x=>x).map((x,i)=>el(i?'div':'b','',window.Idioma?Idioma.tr(x):x)));d.hidden=false;
+ d.style.left=Math.max(4,Math.min(e.clientX+14,innerWidth-d.offsetWidth-8))+'px';d.style.top=Math.max(4,e.clientY+16+d.offsetHeight>innerHeight?e.clientY-d.offsetHeight-10:e.clientY+16)+'px'};
+// a single color, from dark to light; and two colors with gray in the middle for differences
+const mis=(a,b,t)=>a.map((x,i)=>Math.round(x+(b[i]-x)*t)),rgb=c=>'rgb('+c+')',P0=[24,26,29],P1=[52,120,184],P2=[190,224,255];
+const seq=t=>{t=Math.max(0,Math.min(1,t));return t<.5?mis(P0,P1,t*2):mis(P1,P2,t*2-1)},dif=t=>{t=Math.max(-1,Math.min(1,t));return mis([42,42,42],t<0?[77,163,255]:[255,123,123],Math.abs(t))};
+const foco=(p,ir)=>window.Foco&&(ir?Foco.ir(ir,p):Foco.mudar(p));
+const PT={doubt:'dúvida',fear:'medo',anxiety:'ansiedade',suspicion:'desconfiança',confusion:'confusão',curiosity:'curiosidade',insecurity:'insegurança',hope:'esperança',guilt:'culpa',frustration:'frustração',joy:'alegria',sadness:'tristeza',anger:'raiva',disgust:'nojo',surprise:'surpresa',calm:'calma',pride:'orgulho',boredom:'tédio',love:'amor',confidence:'confiança'};
+const pc=v=>Math.round(v*100),sv=(t,a,x)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);if(x!=null)e.textContent=x;return e},ent=(t,v,m,a)=>{const e=el('input');e.type=t;e.value=v;if(m)e.maxLength=m;if(a)e.setAttribute('aria-label',a);return e};
+const cor=(r,f)=>`var(--c${Math.max(0,ordem(r).indexOf(f))%5})`,ordem=r=>[r.drive,...(r.brake?[r.brake]:[]),...Object.keys(r.levels).filter(f=>f!=r.drive&&f!=r.brake)],nt=(e)=>{e.setAttribute('data-nt','');return e},T=s=>window.Idioma?Idioma.tr(s):s;
+const dataId=i=>i.slice(6,8)+'/'+i.slice(4,6)+' '+i.slice(9,11)+':'+i.slice(11,13);
+let B=null,R=null,V='montar',vidas=[],M={montar:'',rodar:'',comparar:''},abertas={},vet={camadas:[],job:{}},job={},erro='',pinta0='';
+const ls=(k,v)=>v===undefined?localStorage.getItem('circuito_'+k):localStorage.setItem('circuito_'+k,v),copia=x=>JSON.parse(JSON.stringify(x));
+
+// ---- build
+const NOVA=()=>({name:'',goal:'',drive:'curiosity',brake:'',levels:{curiosity:.7},events:[{name:'trouxe algo novo',gives:{curiosity:1}},{name:'não trouxe nada',gives:{}}],adored:'resolve o pedido',moves:{},otherwise:'tentar um caminho novo',rework:'refazer o achado do jeito mais simples',proof:'',delivers:'o que foi achado',gives_up:'até onde chegou e o que faltou',ask:'',wrong:['trouxe algo novo','não trouxe nada']});
+const CAMPOS={nome:'name',obj:'goal',sacia:'adored',senao:'otherwise',retra:'rework',entr:'delivers',desi:'gives_up'};
+function opcoes(s,v,vazio){const u=ordem(R);s.replaceChildren(...(vazio?[new Option(vazio,'')]:[]),...B.sentimentos.filter(f=>f==v||!u.includes(f)).sort((a,b)=>PT[a].localeCompare(PT[b])).map(f=>new Option(PT[f],f)));s.value=v}
+function troca(de,para,papel){const l={},m={};for(const f of Object.keys(R.levels))if(f!=de)l[f]=R.levels[f];if(para)l[para]=de?R.levels[de]:0;for(const f in R.moves)if(f!=de)m[f]=R.moves[f];if(para&&R.moves[de])m[para]=R.moves[de];
+ for(const e of R.events){if(de in e.gives){if(para)e.gives[para]=e.gives[de];delete e.gives[de]}}R.levels=l;R.moves=m;if(papel)R[papel]=para;forma();mudou()}
+const rot=(t,e)=>{const l=el('label');l.append(el('span','so',t),e);return l},pct=(v,min,a,ao)=>{const e=ent('number',v,0,a);e.min=min;e.max=100;e.step=5;e.oninput=()=>{ao(e.value===''?0:Math.max(min,Math.min(100,+e.value))/100);mudou()};return e};
+function forma(){for(const i in CAMPOS)$(i).value=R[CAMPOS[i]];
+ const S=$('sens'),c=el('div','sen t');for(const t of['','','começa em %','manda acima de %','o próximo passo que ele manda',''])c.append(el('span','tit',t));S.replaceChildren(c);
+ const us=[R.drive,R.brake,...ordem(R).filter(f=>f!=R.drive&&f!=R.brake)];us.forEach((f,i)=>{const papel=['drive','brake'][i],d=el('div','sen'),b=el('b','',['acelera','freia'][i]||'junto'),s=el('select');b.style.setProperty('--k',f?cor(R,f):'var(--b2)');s.setAttribute('aria-label','sentimento');opcoes(s,f,i==1?'nenhum':'');s.onchange=()=>troca(f,s.value,papel);
+  const x=el('button','tira','✕');x.title='Tirar este sentimento';x.hidden=i<2;x.onclick=()=>troca(f,'');const mv=R.moves[f]||['',''];d.append(b,s);
+  if(f){const li=pct(mv[0]===''?'':pc(mv[0]),0,'manda acima de %',v=>{R.moves[f]=[v,(R.moves[f]||['',''])[1]]}),q=ent('text',mv[1],200,'o próximo passo que ele manda');q.oninput=()=>{const o=R.moves[f];if(q.value.trim()){R.moves[f]=[o?o[0]:.5,q.value];if(li.value==='')li.value=50}else{delete R.moves[f];li.value=''}mudou()};d.append(rot('começa em %',pct(pc(R.levels[f]),0,'começa em %',v=>R.levels[f]=v)),rot('manda acima de %',li),rot('o próximo passo que ele manda',q),x)}else d.append(el('span'),el('span'),el('span'));S.append(d)});
+ $('mais_s').disabled=us.length>=5;
+ const A=$('acos'),fs=ordem(R),g=`minmax(150px,1fr) repeat(${fs.length},76px) 28px`,h=el('div','aco t');h.style.gridTemplateColumns=g;h.append(el('span','tit','acontecimento'),...fs.map(f=>el('span','tit',PT[f])),el('span'));A.replaceChildren(h);
+ R.events.forEach((e,i)=>{const d=el('div','aco'),n=ent('text',e.name,80,'acontecimento');d.style.gridTemplateColumns=g;n.oninput=()=>{R.wrong=R.wrong.map(w=>w==e.name?n.value:w);e.name=n.value;mudou()};const x=el('button','tira','✕');x.title='Tirar este acontecimento';x.disabled=R.events.length<2;x.onclick=()=>{R.events.splice(i,1);forma();mudou()};
+  d.append(n,...fs.map(f=>rot(PT[f],pct(e.gives[f]?pc(e.gives[f]):'',-100,PT[f],v=>{if(v)e.gives[f]=v;else delete e.gives[f]}))),x);A.append(d)});
+ $('mais_a').disabled=R.events.length>=6;erros()}
+for(const i in CAMPOS)$(i).oninput=()=>{R[CAMPOS[i]]=$(i).value;mudou()};
+$('mais_s').onclick=()=>{const f=['curiosity','calm','confidence',...B.sentimentos].find(f=>!ordem(R).includes(f));R.levels[f]=.3;forma();mudou()};
+$('mais_a').onclick=()=>{R.events.push({name:'',gives:{}});forma();mudou();$('acos').lastChild.firstChild.focus()};
+let espera;const mudou=()=>{ls('receita',JSON.stringify(R));$('sm').textContent='';clearTimeout(espera);espera=setTimeout(conta,250);if(V!='montar')aviso()};
+async function conta(){const j=await api('circuit_maker_conta',{receita:R,camada:+$('cam').value||null}).catch(e=>({erro:e.message,vidas:[]}));vidas=j.vidas;$('erro').textContent=j.erro;$('teto').hidden=!!j.erro;
+ const mx=Math.min(16,Math.max(4,...vidas.map(v=>v.rounds)));$('vidas').replaceChildren(...vidas.map(v=>{const d=el('div','vida'+(v.dies?'':' ruim')),c=el('div','cima'),s=sv('svg',{role:'img','aria-label':'força de cada sentimento a cada rodada'});c.append(el('span','',v.food==0?'Sem alimento':v.food==1?'Alimento cheio em toda rodada':'Metade do alimento'),el('b','',!v.dies?'não morre':v.rounds==1?'vive 1 rodada':`vive ${v.rounds} rodadas`));d.append(c,s);requestAnimationFrame(()=>plota(s,v.levels,mx,R));return d}));
+ legenda($('lv'),R);const o=[],li=(t,k)=>o.push(el('li',k,t)),u=ordem(R),nomes=u.map(f=>PT[f]),lig=B.ligados.filter(p=>u.includes(p[0])&&u.includes(p[1]));
+ for(const p of lig)li(`Ligação medida no Qwen4: ${PT[p[0]]} e ${PT[p[1]]}`,'bom');if(!lig.length)li('Nenhuma ligação medida entre estes sentimentos: a mistura é suposição.','sup');
+ if(R.brake){li(`Que ${PT[R.brake]} segura ${PT[R.drive]} é suposição: hoje quem freia é a conta, não o modelo.`,'sup');if(j.par!=null)li(`No estado, na camada ${$('cam').value}, os dois apontam para ${j.par<-.15?'lados opostos':j.par>.15?'o mesmo lado':'lados sem relação'}: ${num(j.par,2)} (de -1 oposto a 1 igual).`)}
+ const fr=u.filter(f=>B.fracos.includes(f));if(fr.length)li(`Pouco nítido no modelo, empurrão mais fraco: ${fr.map(f=>PT[f]).join(', ')}`,'sup');li('Níveis e limites são ponto de partida, sem ajuste. Quem diz que achou é a prova, nunca o sentimento.');$('avisos').replaceChildren(...o);
+ if(V!='montar')aviso()}
+function legenda(d,r){d.replaceChildren(...ordem(r).map(f=>{const s=el('span'),i=el('i');i.style.background=cor(r,f);s.append(i,el('span','',PT[f]));return s}),(()=>{const s=el('span'),i=el('i','lim');s.append(i,el('span','','abaixo daqui ele morre'));return s})())}
+function plota(s,ls,n,r){const W=s.clientWidth||300,H=s.clientHeight||104,e=34,d=8,c=8,b=20,x=i=>e+(W-e-d)*i/n,y=v=>c+(H-c-b)*(1-v);s.setAttribute('viewBox',`0 0 ${W} ${H}`);s.replaceChildren();
+ for(const v of[0,.5,1])s.append(sv('line',{x1:e,x2:W-d,y1:y(v),y2:y(v),stroke:'var(--bl)'}),sv('text',{x:e-5,y:y(v)+4,'text-anchor':'end'},pc(v)+'%'));s.append(sv('line',{x1:e,x2:W-d,y1:y(B.morre),y2:y(B.morre),stroke:'var(--m2)','stroke-dasharray':'4 4'}));
+ for(let i=0;i<=n;i+=n>12?2:1)s.append(sv('text',{x:x(i),y:H-5,'text-anchor':'middle'},i));const q=ls.slice(0,n+1);
+ for(const f of ordem(r).reverse()){if(q[0][f]==null)continue;const par=f==r.drive||f==r.brake;s.append(sv('polyline',{points:q.map((l,i)=>x(i)+','+y(l[f])).join(' '),fill:'none',stroke:cor(r,f),'stroke-width':par?2.5:1.3,'stroke-linejoin':'round',opacity:par?1:.75}));if(par)for(const[i,l]of q.entries())s.append(sv('circle',{cx:x(i),cy:y(l[f]),r:3,fill:cor(r,f)}))}
+ s.onpointermove=ev=>{const g=s.getBoundingClientRect(),i=Math.max(0,Math.min(q.length-1,Math.round((ev.clientX-g.left-e)/(W-e-d)*n)));dica(ev,i?`Depois da rodada ${i}`:'No começo',...ordem(r).filter(f=>q[i][f]!=null).map(f=>T(PT[f])+' '+pc(q[i][f])+'%'))};s.onpointerleave=()=>dica()}
+function lista(v){const g=(t,rs)=>{const o=el('optgroup');o.label=t;o.append(...rs.map(r=>{const p=new Option(r.name,r.name);return rs==B.minhas?nt(p):p}));return o};$('qual').replaceChildren(g('Prontas',B.prontas),...(B.minhas.length?[g('Minhas',B.minhas)]:[]),...(v?[]:[new Option('nova','')]));$('qual').value=v;$('apaga').hidden=!B.minhas.some(r=>r.name==v)}
+const acha=n=>[...B.prontas,...B.minhas].find(r=>r.name==n);
+const abre=(r,n)=>{R=copia(r);ls('nome',n);lista(n);forma();mudou();dicaPed()};
+$('qual').onchange=()=>{const r=acha($('qual').value);if(r)abre(r,r.name)};$('nova').onclick=()=>{ver_('montar');abre(NOVA(),'');$('nome').focus()};
+$('salva').onclick=async()=>{try{const j=await api('circuit_maker_guardar',{receita:R});B=await api('circuit_maker_receitas');abre(acha(j.nome),j.nome);$('sm').className='c';$('sm').textContent='Guardada.'}catch(e){$('sm').className='ruim';$('sm').textContent=e.message}};
+$('apaga').onclick=async()=>{const n=$('qual').value;if(!confirm('Apagar esta receita?'))return;await api('circuit_maker_apagar',{nome:n});B=await api('circuit_maker_receitas');abre(B.prontas[0],B.prontas[0].name)};
+
+// ---- run and compare
+const prova=()=>document.querySelector('[name=pv]:checked').value,dicaPed=()=>$('ped').placeholder=R.ask||'Escreva o pedido.';
+function erros(){for(const[i,id]of['e0','e1'].entries()){const s=$(id);s.replaceChildren(...R.events.filter(e=>e.name).map(e=>new Option(e.name,e.name)),new Option('nada',''));s.value=R.wrong[i]||'';s.onchange=()=>{R.wrong[i]=s.value;mudou()}}}
+function aviso(){const cmp=V=='comparar',fora=cmp||$('emp').checked,p=prova(),v=vidas.map(x=>x.rounds),a=Math.min(...v),b=Math.max(...v),o=[],li=t=>o.push(el('li','',t));$('cert').hidden=p!='answer';$('pemp').hidden=cmp;$('demp').hidden=!fora;$('ir').textContent=cmp?'Comparar os quatro':'Rodar';$('boa').hidden=!R.proof;$('boa').replaceChildren(el('span','','A melhor prova para esta receita: '),el('span','',R.proof));
+ li(fora?'Responde o motor à parte, com o arquivo original do Qwen4. Leva cerca de 2 minutos para ligar.':'Responde o modelo carregado, com as edições que estiverem ligadas.');
+ if(vidas.length&&vidas.every(x=>x.dies)){const m=p=='model'?2:1,k=cmp?3:1;li(cmp?`São de ${k*(a+1)*m+m} a ${k*(b+1)*m+m} respostas, somando os quatro.`:`São de ${a} a ${b} rodadas e uma entrega.`)}li('No teste de 27/12 uma resposta curta levou cerca de 8 segundos; uma longa leva mais.');
+ if(cmp)li(p=='person'?'Os três circuitos aparecem sem nome até o fim, para você julgar sem saber qual é.':'O sorteado tem a mesma força do empurrão, em lugares trocados: se ele empatar, a mistura não serviu.');li('Fica guardado no painel.');$('antes').replaceChildren(...o);
+ const tem=vet.camadas.length,J=vet.job;$('nvet').textContent=J.rodando?`${T('lendo as 360 historinhas')} · ${J.pct}%`:J.erro||(tem?'':vet.estados?'Falta gerar os vetores dos sentimentos, uma vez só. Só lê o disco: segundos, 26 MB.':'Os estados dos sentimentos não estão nesta máquina.');$('nvet').className=J.erro?'nota ruim':'nota';$('dvet').hidden=!!tem&&!J.rodando&&!J.erro;$('vet').hidden=J.rodando||!vet.estados||!!tem;$('cam').disabled=!tem;
+ trava()}
+const trava=x=>$('ir').disabled=x||(V=='comparar'||$('emp').checked)&&!vet.camadas.length;
+function ver_(v){V=v;ls('vista',v);document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==v));$('vm').hidden=v!='montar';$('vr').hidden=v=='montar';if(v=='montar'){requestAnimationFrame(conta)}else{pinta0='';erro='';aviso();puxa()}}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>ver_(b.dataset.v));
+const NOMES={plain:'Sem circuito',circuit:'Circuito sem empurrão',push:'Circuito com empurrão',random:'Empurrão sorteado'};
+const cego=r=>r.compare&&r.proof=='person'&&r.status!='done',nomeDe=(r,i)=>cego(r)&&i?`Circuito ${i}`:NOMES[r.arms[i].kind],achou=(r,a)=>a.tries.findIndex(t=>t.event==r.recipe.adored&&t.fed);
+const texto=(t,ab,k)=>{const d=el('details');const u=el('summary','','Ver o texto');d.open=k in abertas?abertas[k]:ab;u.onclick=()=>abertas[k]=!d.open;d.append(u,nt(el('div','diz',t)));return d};
+const nivel=(r,l,quando)=>{const d=el('div','nv');d.append(el('span','c',quando));for(const f of ordem(r)){const x=el('div'),i=el('i'),s=el('s');x.style.setProperty('--k',cor(r,f));s.style.width=pc(l[f])+'%';i.append(s);x.append(el('span','',PT[f]),i,nt(el('em','',pc(l[f])+'%')));d.append(x)}return d};
+const passo=(rotulo,m,f)=>{const d=el('div','rt');d.append(el('span','',rotulo),el('div','',m));if(f)d.append(el('span','',`mandou: ${PT[f]}`));return d};
+function julgado(r,t){if(t.rework)return['','retrabalho do achado'];if(t.unread)return['','não deu para ler o julgamento: contou como nada'];if(r.proof=='answer'&&!t.value)return['nao','não escreveu a linha da resposta'];return[t.event==r.recipe.adored?'sim':'',t.event||'não trouxe nada']}
+function rodada(r,a,t,i,ab){const vez=t.fed==null,[c,j]=vez?['vez','']:julgado(r,t),d=el('div','bx rd '+c),h=el('div','rt');h.append(el('b','',`Rodada ${i+1}`));if(!vez)h.append(el('div','',j));if(t.value)h.append(nt(el('span','','RESPOSTA: '+t.value)));if(r.proof=='answer'&&t.value)h.append(el('span','',t.ok?'certa':'errada'));if(!cego(r))h.append(el('span','',`${num(t.seconds,0)} s`));if(t.cut)h.append(el('span','ruim','texto cortado: passou do tamanho'));d.append(h);
+ if(!i)d.append(passo('Começou por:',t.move,t.lead));const q=a.tries[i+1]||a.now;d.append(nivel(r.recipe,vez?t.levels:q.levels,vez?'Nesta rodada:':'Depois dela:'));
+ d.append(texto(t.text,vez||ab,`${r.id}.${a.kind}.${i}`));if(t.why)d.append(nt(el('div','pq',t.why)));
+ if(!vez){if(a.tries[i+1]||a.now.alive)d.append(passo('Próximo passo:',q.move,q.lead));else d.append(el('p','','O sentimento que acelera morreu: hora de entregar.'))}
+ else if(r.status=='waiting'){const b=el('div','ju'),f=(n,k,v)=>{const x=el('button',k,n);x.onclick=()=>julga(v);return x};d.append(el('p','','O que aconteceu nesta rodada?'));b.append(f(r.recipe.adored,'ok',r.recipe.adored),...r.recipe.events.map(e=>f(e.name,'',e.name)),f('nada disso','',''));d.append(b)}return d}
+const nada=x=>x==null||x===undefined;
+function veredito(r,a){const f=a.final,k=achou(r,a);if(!f)return['',''];if(r.proof=='answer')return f.ok?['sim','Entregou a resposta certa']:['nao',!f.value?'Não escreveu a linha da resposta':k>=0?'Achou, mas entregou errado':'Entregou a resposta errada'];
+ if(a.kind=='plain'||r.proof=='model'&&r.compare)return r.proof!='model'||nada(f.ok)?['','Resposta única']:f.ok?['sim','O modelo diz que serve']:['nao','O modelo diz que não serve'];return k>=0?['sim',r.proof=='model'?'O modelo diz que achou':'Achou']:['nao','Não achou']}
+function entrega(r,a){const f=a.final,[c,v]=veredito(r,a),k=achou(r,a),d=el('div','bx rd '+c),h=el('div','rt');h.append(el('b','',v));if(f.value)h.append(nt(el('span','','RESPOSTA: '+f.value)));h.append(el('span','',k>=0?`${/achou/i.test(v)?'na':'achou na'} rodada ${k+1} de ${a.tries.length}`:a.tries.length==1?'em 1 rodada':`em ${a.tries.length} rodadas`));if(f.cut)h.append(el('span','ruim','texto cortado: passou do tamanho'));d.append(h);
+ if(r.proof=='model')d.append(el('p','','Não é prova: quem julgou foi o próprio modelo.'));d.append(nt(el('div','diz',f.text)));if(k<0)d.append(passo('Sem o achado, ele entrega:',r.recipe.gives_up));return d}
+const TOPO=r=>{const d=el('div','bx'),h=el('div','rt');const b=el('b','',r.recipe.name);h.append(B.prontas.some(p=>p.name==r.recipe.name)?b:nt(b),el('span','',r.recipe.goal));d.append(h,nt(el('div','diz',r.ask)));const l=el('p');l.append(el('span','',r.compare||r.engine=='aside'?`motor à parte, camada ${r.layer}, força ${pc(r.force)}%`:'sem empurrão'),nt(el('span','',' · '+r.model)),...(r.answer?[el('span','',' · '),el('span','','resposta certa: '),nt(el('span','',r.answer))]:[]));d.append(l);d.querySelector('.diz').style.maxHeight='96px';return d};
+function pinta(r){const c=$('res');if(!r){c.replaceChildren(Object.assign(el('div','bx'),{id:'vz'}));$('vz').append(el('p','',V=='comparar'?'O mesmo pedido, de quatro jeitos: sem circuito, com o circuito, com o empurrão e com um empurrão sorteado de mesma força.':'Escreva o pedido e rode: cada rodada aparece aqui, com o texto, a força de cada sentimento e quem mandou no próximo passo.'));return}
+ const o=[TOPO(r)];if(r.compare){const g=el('div','quatro');r.arms.forEach((a,i)=>{const[cl,v]=veredito(r,a),d=el('div','bx'),k=achou(r,a),aqui=i==r.at&&r.status!='done';d.append(el('h2','',nomeDe(r,i)),el('div','v '+cl,v||(aqui&&r.status=='running'?'rodando':aqui&&r.status=='waiting'?'esperando você':aqui?'parou aqui':a.tries.length?'':'na fila')));
+   if(a.kind!='plain'&&a.tries.length)d.append(el('div','c',a.tries.length==1?'1 rodada':`${a.tries.length} rodadas`));if(a.kind!='plain'&&(a.final||k>=0))d.append(el('div','c',k>=0?`achou na rodada ${k+1}`:'não achou nas rodadas'));if(a.final){if(!cego(r))d.append(el('div','c',`${num(a.final.seconds+a.tries.reduce((s,t)=>s+t.seconds,0),0)} s no total`));if(a.final.cut)d.append(el('div','ruim','texto cortado: passou do tamanho'));d.append(nt(el('div','diz',a.final.text)))}g.append(d)});
+   const n=el('div','bx');n.append(el('p','','Um pedido só não prova nada: repita com vários. A mistura só serve se o empurrão ganhar do sorteado.'),el('p','','Sem circuito é uma resposta só; os outros tentam várias vezes.'));n.firstChild.style.margin=0;if(r.proof=='model')n.append(el('p','','Não é prova: quem julgou foi o próprio modelo.'));o.push(g,n);
+   const a=r.arms[r.at],i=r.at;if(r.status!='done'&&a.tries.length){o.push(el('h2','',nomeDe(r,i)),...a.tries.map((t,k)=>[t,k]).reverse().map(([t,k])=>rodada(r,a,t,k)))}
+   else if(r.status=='done')r.arms.forEach((a,i)=>{if(a.tries.length){const d=el('details','bx');d.append(el('summary','',`${T('Rodadas')}: ${T(NOMES[a.kind])}`));d.firstChild.setAttribute('data-nt','');let f=0;d.ontoggle=()=>{if(d.open&&!f++)d.append(...a.tries.map((t,k)=>rodada(r,a,t,k)))};o.push(d)}})}
+ else{const a=r.arms[0];if(a.final)o.push(entrega(r,a));if(a.tries.length){const g=el('div','bx');g.id='curva';const l=el('div','leg'),s=sv('svg',{role:'img','aria-label':'força de cada sentimento a cada rodada'}),ns=[...a.tries.map(t=>t.levels),...(a.now&&a.tries.at(-1).fed!=null?[a.now.levels]:[])];legenda(l,r.recipe);g.append(l,s);o.push(g);requestAnimationFrame(()=>plota(s,ns,Math.max(4,ns.length-1),r.recipe))}
+  const ts=a.tries.map((t,i)=>rodada(r,a,t,i,i==a.tries.length-1&&!a.final));o.push(...(a.final?ts:ts.reverse()))}
+ for(const x of o)x.style.marginTop=x==o[0]?0:'10px';c.replaceChildren(...o)}
+let volta,atual=null;const espia=(q,c)=>api('circuit_maker_estado'+(q?'?'+new URLSearchParams(q):''),c);
+async function puxa(){clearTimeout(volta);if(V=='montar')return;const v=V;try{const j=await espia({comparar:+(v=='comparar'),id:M[v],tem:pinta0||'-'});if(v!=V)return;job=j.job;const av=JSON.stringify(vet)!=JSON.stringify(j.vetores);vet=j.vetores;if(av){camadas();aviso()}
+  if(j.marca!=pinta0){pinta0=j.marca;atual=j.rodada;pinta(atual)}const g=$('gu'),m=j.guardados.map(x=>x.id).join();if(g.dataset.m!=m+v){g.dataset.m=m+v;g.replaceChildren(...j.guardados.map(x=>nt(new Option(`${dataId(x.id)} · ${x.nome} · ${x.pedido}`,x.id))))}$('cgu').hidden=j.guardados.length<2;if(atual)g.value=atual.id;
+  const roda=job.rodando;$('ir').hidden=roda;$('pa').hidden=!roda;trava(roda);$('seg').hidden=roda||!atual||atual.status!='stopped';const s=$('st'),ruim=erro||(!roda&&job.erro);s.className=!roda&&ruim?'er':'';s.textContent=roda?job.passo:ruim||(atual&&atual.status=='waiting'?'Esperando você dizer o que aconteceu.':'')}
+ catch(e){$('st').className='er';$('st').textContent=e.message}volta=setTimeout(puxa,job.rodando||vet.job.rodando?1000:4000)}
+function camadas(){const c=$('cam'),v=c.value||ls('cam')||'22',n=vet.camadas;c.replaceChildren(...(n.length?n:[22]).map(i=>new Option(`camada ${i}`,i)));c.value=n.includes(+v)?v:n.includes(22)?22:n[n.length>>1]??22}
+const pede=async(rota,c,v=V)=>{erro='';trava(1);$('st').className='';$('st').textContent=rota=='parar'?'parando':'começando';try{const j=await api('circuit_maker_'+rota,c);if(j.id)M[v]=j.id}catch(e){erro=e.message}puxa()};
+const julga=e=>{document.querySelectorAll('.ju button').forEach(b=>b.disabled=true);pinta0='';pede('julgar',{id:atual.id,acontecimento:e})};
+$('ir').onclick=()=>pede('rodar',{receita:R,pedido:$('ped').value,prova:prova(),certa:$('certa').value,empurrao:$('emp').checked,camada:+$('cam').value,forca:+$('forca').value,comparar:V=='comparar'});
+$('pa').onclick=()=>pede('parar',{});$('seg').onclick=()=>pede('seguir',{id:atual.id});$('gu').onchange=()=>{M[V]=$('gu').value;puxa()};$('vet').onclick=()=>pede('vetores',{});
+$('emp').onchange=()=>{ls('emp',$('emp').checked?1:'');aviso()};$('cam').onchange=()=>{ls('cam',$('cam').value);conta()};document.querySelectorAll('[name=pv]').forEach(r=>r.onchange=()=>{ls('prova',r.value);aviso()});
+for(const i of['ped','certa','forca']){const v=ls(i);if(v!=null)$(i).value=v;$(i).addEventListener('input',()=>ls(i,$(i).value))}
+let largo=innerWidth;addEventListener('resize',()=>{if(innerWidth!=largo){largo=innerWidth;V=='montar'?conta():pinta(atual)}});
+addEventListener('load',async()=>{try{B=await api('circuit_maker_receitas')}catch(e){$('erro').textContent=e.message;return}$('teto').textContent=`Nunca passa de ${B.teto} rodadas. Ele enfraquece aos poucos: de uma rodada para a outra, perde no máximo metade.`;$('emp').checked=!!ls('emp');(document.querySelector(`[name=pv][value=${ls('prova')||'person'}]`)||document.querySelector('[name=pv]')).checked=true;
+ let g=null;try{g=JSON.parse(ls('receita'))}catch(e){}const n=ls('nome');camadas();try{const j=await espia({comparar:0});vet=j.vetores;camadas()}catch(e){}abre(g&&g.events?g:B.prontas[0],n!=null&&(n==''||acha(n))?n:B.prontas[0].name);ver_(ls('vista')||'montar')});
+</script><script src="bindings.js"></script></body></html>
+

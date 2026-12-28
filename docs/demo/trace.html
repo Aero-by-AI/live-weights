@@ -1,0 +1,158 @@
+<!doctype html><html lang="en"><head><meta name="robots" content="noindex"><script src="demo.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Activation trace - Live weights</title><link rel="stylesheet" href="panel.css"><style>
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{padding:14px 18px;display:flex;flex-direction:column;gap:10px;font-size:14px}
+.l{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#q{flex:1;min-width:220px;font-size:15px;padding:8px 11px}#m{max-width:330px;padding:8px}#ir{padding:8px 18px;font-weight:600}
+#st{color:var(--m);min-height:20px}#st.er{color:var(--er)}
+#tudo{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px}@media(max-width:860px){body{height:auto}#tudo{grid-template-columns:1fr}#cx{height:420px}}
+#esq{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}#cx{flex:1;min-height:260px;background:var(--campo);border:1px solid var(--bl);border-radius:0;position:relative}canvas{display:block;width:100%;height:100%}#cv{cursor:grab;touch-action:none;position:absolute;inset:0}
+#vazio{position:absolute;inset:0;display:grid;place-items:center;color:var(--m);text-align:center;padding:30px;pointer-events:none}
+#toks{max-height:150px;overflow:auto;line-height:1.9}#toks b{font-weight:400;color:var(--m);margin-right:6px}#toks span{cursor:pointer;border-radius:0;padding:2px 0;white-space:pre-wrap;border-bottom:2px solid transparent}#toks div:first-child{position:sticky;top:0;background:var(--fundo,var(--fundo));max-height:58px;overflow:auto}#toks .nl{color:var(--m);cursor:default}#toks .nl:hover{background:none}#toks .p{color:var(--realce)}#toks .r{color:#ffb27a}#toks span:hover{background:var(--bl)}#toks .on{background:var(--b2);color:#fff;border-color:#fff}
+#info{overflow:auto;background:var(--caixa);border:1px solid var(--bl);border-radius:0;padding:4px 14px 12px}#info h2{font-size:13px;margin:14px 0 6px;color:#fff}.c{color:var(--m)}
+.li{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--bl)}.li b{overflow-wrap:anywhere}.li button{padding:1px 8px;font-size:12px}#pal{font-size:21px;font-weight:600;color:#fff;overflow-wrap:anywhere}
+#cam{flex:1;min-width:120px;accent-color:var(--realce)}#gr{height:92px;cursor:pointer}#cg{height:92px;cursor:pointer;margin-top:8px}#cs.er,#ds.er{color:var(--er)}#bs.er{color:var(--er)}#bw{margin:8px 0 4px;line-height:2}#bw span{border-radius:0;padding:2px 1px;white-space:pre-wrap;color:#ffb27a}#bw .no{color:var(--m)}#bw .on{background:#a33a3a;color:#fff}#bx{color:#fff}#dg{height:120px;cursor:pointer;margin-top:6px}#dw{margin:8px 0 4px;line-height:2}#dw span{cursor:pointer;border-radius:0;padding:2px 1px;white-space:pre-wrap;color:#ffb27a}#dw .on{background:var(--b2);color:#fff}#dw .no{color:var(--m);cursor:default}#dt{color:#fff}#cr .t,#bl .t{padding:5px 0;border-bottom:1px solid var(--bl);overflow-wrap:anywhere}#cr .t small,#bl .t small{display:block;color:var(--m)}
+</style><style>/* main button */#ir{background:var(--realce)!important;border-color:var(--realce)!important;color:var(--sobre)!important;font-weight:600}</style></head><body>
+<div class="l"><input id="q" placeholder="Ask any question and watch its path inside the model" maxlength="2000"><select id="m" aria-label="Model"></select><button id="ir">Ask</button></div>
+<div id="st" role="status"></div>
+<div id="tudo"><div id="esq"><div id="cx"><canvas id="cv"></canvas><div id="vazio">Each word becomes a line that crosses the layers of the model, from input to output.<br>The lines appear while it answers.</div></div>
+<div class="l"><button id="play" title="Walk through the layers">▶</button><input type="range" id="cam" min="0" max="1" value="1" aria-label="Layer"><span id="nc" style="min-width:80px"></span><button id="frente">Side view</button></div>
+<div id="toks"></div></div>
+<aside id="info"><div id="bC" hidden><h2>What the edit changed inside</h2><button id="cmp">Compare with the original</button> <span class="c" id="cs" role="status"></span><div id="cr" hidden><canvas id="cg"></canvas><div class="c" id="cx1"></div><div id="cl"></div></div></div>
+<div id="bB" hidden><h2>Breakpoint: where the experts change</h2><button id="brk">Run until the change</button> <span class="c" id="bs" role="status"></span><div id="brr" hidden><div id="bw" data-nt></div><div id="bx"></div><div id="bl"></div><div class="c" id="by"></div></div></div>
+<div id="bD" hidden><h2>What decided the word</h2><button id="dec">See what decided</button> <span class="c" id="ds" role="status"></span><div id="dr" hidden><div id="dw" data-nt></div><div id="dt"></div><canvas id="dg"></canvas><div class="c" id="dx"></div><div id="dl"></div></div></div>
+<h2 id="t1">If it stopped at this layer, the model would say</h2><div id="pal">–</div><div class="c" id="palc"></div>
+<h2>When the final word appears</h2><canvas id="gr"></canvas><div class="c" id="grc"></div>
+<h2>Where the path turned most</h2><div id="gi" class="c">–</div>
+<div id="bE"><h2 id="tE">Experts used in this layer</h2><div id="es"></div></div>
+<h2>How to read it</h2><div class="c" id="nota"></div></aside></div>
+<script>
+const $=i=>document.getElementById(i),AZ='#5db1ff',LA='#ff9d4d',api=async(r,c)=>{const x=await fetch('/api/'+r,c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{}),j=await x.json();if(!x.ok)throw new Error(j.erro||'error');return j};
+const foco=(f,ir)=>window.Foco&&(ir?Foco.ir(ir,f):Foco.mudar(f)),pct=x=>x>=.995?'100%':x<.005?'less than 1%':Math.round(x*100)+'%',ver1=s=>/^<\|?(im_end|endoftext|eot_id|end|end_of_turn|\/s)\|?>$/.test(s)?'(end of the answer)':s.trim()||(s.includes('\n')?'(line break)':'(space)');
+let K=[],LE={},NC=0,sel=-1,segue=true,cam=0,corrida=-1,n=0,roda=false,info={},corte=null,FR=[],LU={},ry=-.35,rx=.42,zoom=1,timer=null,gota=null,linhaTok='',vivo=0,suja=true;
+function st(t,er){$('st').textContent=t||'';$('st').className=er?'er':''}
+function limpa(){K=[];FR=[];LU={};enq=null;LE={};sel=-1;segue=true;info={};corte=null;n=0;linhaTok='';$('toks').replaceChildren();suja=true;pinta()}
+async function modelos(){try{const j=await api('trace_modelos'),m=$('m'),era=m.value||localStorage.getItem('trace_model')||'principal';m.replaceChildren(...j.modelos.map(x=>{const o=new Option(x.nome+' · '+x.nota,x.id);o.disabled=!x.pode;return o}));if(j.erro)st(j.erro,1);m.value=era;if(!m.value||m.selectedOptions[0].disabled)m.value=(j.modelos.find(x=>x.pode)||{}).id||''}catch(e){st(e.message,1)}}
+async function perguntar(t){t=(t??$('q').value).trim();if(!t){$('q').focus();return}$('q').value=t;localStorage.setItem('trace_model',$('m').value);
+ try{const j=await api('trace_perguntar',{texto:t,modelo:$('m').value,max:120});corrida=j.corrida;limpa();roda=true;foco({pergunta:t});botao();st('Opening the reader…')}catch(e){st(e.message,1)}}
+function botao(){$('ir').textContent=roda?'Stop':'Ask'}
+$('m').onchange=()=>{localStorage.setItem('trace_model',$('m').value);api('trace_abrir',{modelo:$('m').value}).catch(e=>st(e.message,1))};
+$('ir').onclick=()=>roda?api('trace_parar',{}).catch(()=>0):perguntar();$('q').onkeydown=e=>{if(e.key=='Enter')perguntar()};
+let ocupa=false;async function puxa(){if(ocupa)return;ocupa=true;try{const j=await api('trace_estado?corrida='+corrida+'&n='+n);
+ if(j.corrida!=corrida){corrida=j.corrida;limpa();const fp=window.Foco&&Foco.atual.pergunta;if((fp||j.pergunta)&&document.activeElement!=$('q'))$('q').value=fp||j.pergunta;if(j.modelo)$('m').value=j.modelo}
+ n=j.n;for(const e of j.ev)evento(e);if(j.ev.length)pinta();roda=j.rodando;botao();
+ if(j.erro)st(j.erro,1);else if(roda&&!K.length)st(info.passo||(NC&&info.pronto?'Reading the question…':'Opening the reader… this can take a minute after the model loads.'));
+ else if(K.length)st((info.escrito?(info.escrito.por=='limite'?'Answer cut at '+K.filter(t=>t.de=='resposta').length+' pieces. ':'')+(info.fim?'':'Working out the word at each layer… '):roda?'Answering… ':'Stopped halfway. ')+(info.fim&&info.fim.vistos?'Check: the reading predicted the next word in '+info.fim.certos+' of '+info.fim.vistos+'. ':'')+(corte?'Long question: showing the last '+corte.mostra+' words of '+corte.de+'. ':'')+(info.fim&&info.fim.perdidos?info.fim.perdidos+' could not be read. ':''));
+ }catch(e){st('No answer from the panel: '+e.message,1)}ocupa=false}
+function evento(e){if(e.ev=='pronto'){info.pronto=1;if(NC!=e.camadas){NC=e.camadas;const fc=window.Foco&&Foco.atual.camada;cam=fc!=null&&fc<NC?fc:NC-1;$('cam').max=NC-1;$('cam').value=cam}}
+ else if(e.ev=='passo')info.passo=e.msg+'…';else if(e.ev=='corte')corte=e;else if(e.ev=='lente')LE[e.i]=e;else if(e.ev=='escrito'||e.ev=='fim')info[e.ev]=e;
+ else if(e.ev=='plano')e.i.forEach((i,k)=>{if(K[i]){K[i].p=e.p[k];K[i].visto=e.visto[k]}});
+ else if(e.ev=='frase')FR=e.pecas;else if(e.ev=='lugar')LU[e.i]=e.k;
+ else if(e.ev=='tok'){K[e.i]=e;e.k=LU[e.i];if(segue&&e.de!='moldura'&&(e.de=='resposta'||e.de=='inicio'||sel<0)){sel=e.i;gota=performance.now()}}suja=true}
+// drawing
+let CP={},DC={},dcW=null;let ESC=.05;const cv=$('cv'),c=cv.getContext('2d');
+function pr(L,p,W,H){const X=(L/Math.max(1,NC-1)-.5)*2.3,Y=p[0]/ESC*.8,Z=p[1]/ESC*.8,x=X*Math.cos(ry)+Z*Math.sin(ry),z=-X*Math.sin(ry)+Z*Math.cos(ry),y=Y*Math.cos(rx)-z*Math.sin(rx),q=Y*Math.sin(rx)+z*Math.cos(rx),f=3.6/(3.6-q),s=1;return[x*f*s,-y*f*s]}
+function tela(el,x){const r=devicePixelRatio||1,W=el.clientWidth,H=el.clientHeight;if(el.width!=Math.round(W*r)||el.height!=Math.round(H*r)){el.width=Math.round(W*r);el.height=Math.round(H*r)}x.setTransform(r,0,0,r,0,0);x.clearRect(0,0,W,H);return[W,H]}
+// the whole question, in order: a word that was not read stays grey
+const frase=ks=>{const p=ks.filter(t=>t.de=='pergunta');return FR.length?FR.map((x,k)=>p.find(t=>t.k===k)||{peca:x}).filter(t=>t.peca):p};
+const lista=()=>K.filter(t=>t&&t.de!='moldura');let enq=null;
+const fu=document.createElement('canvas'),fx=fu.getContext('2d');let ult=0,antes=0;
+function des(agora,rapido){const[W,H]=tela(cv,c),ks=lista(),R=1-Math.exp(-Math.min(400,Math.max(8,agora-ult))/90);ult=agora;$('vazio').style.display=ks.length?'none':'';if(!NC||!ks.length)return false;
+ const vis=ks.filter(t=>t.p.length==NC);if(!vis.length)return false;let mexe=false,m=.05;
+ // when the plane is redone, the lines slide to the new place instead of jumping
+ for(const t of vis){if(!t.v||t.v.length!=NC)t.v=t.p;else if(t.v!==t.p){let d=0;const v=t.v.map((q,L)=>{const x=t.p[L][0]-q[0],y=t.p[L][1]-q[1];d=Math.max(d,Math.abs(x),Math.abs(y));return[q[0]+x*R,q[1]+y*R]});t.v=d<.004?t.p:v;mexe=true}for(const p of t.v)m=Math.max(m,Math.abs(p[0]),Math.abs(p[1]))}
+ if(Math.abs(m-ESC)>.002){ESC+=(m-ESC)*R;mexe=true}
+ // frame: the whole drawing fits the screen at any turn
+ let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const t of vis)for(let L=0;L<NC;L+=3){const q=pr(L,t.v[L],0,0,1);x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])}
+ const al=[Math.min((W-90)/(x1-x0),(H-64)/(y1-y0)),(x0+x1)/2,(y0+y1)/2];if(!enq)enq=al;else for(let k=0;k<3;k++){const d=al[k]-enq[k];if(Math.abs(d)>(k?.004:1)){enq[k]+=d*R;mexe=true}}
+ const P=(L,p)=>{const q=pr(L,p,0,0,1);return[W/2+(q[0]-enq[1])*enq[0]*zoom,H/2-8+(q[1]-enq[2])*enq[0]*zoom]};
+ const s=K[sel],oc=vis.filter(t=>t!=s);rapido=rapido&&!mexe&&fu.width==cv.width&&fu.height==cv.height;
+ if(rapido){c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(fu,0,0);c.restore()}else{
+ c.lineWidth=1;c.strokeStyle='#363636';c.beginPath();const a=P(0,[0,0]),b=P(NC-1,[0,0]);c.moveTo(...a);c.lineTo(...b);c.stroke();
+ c.strokeStyle='#4da3ff';c.globalAlpha=.35;c.beginPath();[[1,1],[1,-1],[-1,-1],[-1,1],[1,1]].forEach((q,i)=>{const z=P(cam,[q[0]*ESC,q[1]*ESC]);i?c.lineTo(...z):c.moveTo(...z)});c.stroke();c.globalAlpha=1}
+ let anda=false;const guarda=()=>{c.globalAlpha=1;fu.width=cv.width;fu.height=cv.height;fx.drawImage(cv,0,0)};if(!oc.length&&!rapido)guarda();for(const t of [...(rapido?[]:oc),...(vis.includes(s)?[s]:[])]){if(t==s&&!rapido&&oc.length)guarda();const on=t==s,cor=t.de=='resposta'||t.de=='inicio'?LA:AZ,q=t.v.map((p,L)=>P(L,p));let ate=on?cam:NC-1;
+  if(on&&gota&&cam==NC-1){const u=Math.max(0,agora-gota)/450;if(u<1){ate=u*(NC-1);anda=true}else gota=null}
+  c.strokeStyle=cor;c.lineWidth=on?3:1.2;c.globalAlpha=on?1:.32;c.lineJoin='round';c.beginPath();const f=Math.floor(ate);for(let L=0;L<=f;L++)L?c.lineTo(...q[L]):c.moveTo(...q[L]);
+  let z=q[f];if(f<ate&&q[f+1]){const u=ate-f;z=[q[f][0]+(q[f+1][0]-q[f][0])*u,q[f][1]+(q[f+1][1]-q[f][1])*u];c.lineTo(...z)}c.stroke();
+  if(on){c.globalAlpha=1;c.fillStyle='#fff';c.beginPath();c.arc(z[0],z[1],6,0,7);c.fill();c.fillStyle=cor;c.beginPath();c.arc(z[0],z[1],4,0,7);c.fill();c.font='600 14px "Segoe UI",system-ui';const dir=z[0]>W-150;c.textAlign=dir?'right':'left';c.lineWidth=4;c.strokeStyle='#0d0d0d';const tx=t.de=='inicio'?'start of the answer':ver1(t.peca);c.strokeText(tx,z[0]+(dir?-11:11),z[1]-8);c.fillStyle='#fff';c.fillText(tx,z[0]+(dir?-11:11),z[1]-8)}}
+ c.globalAlpha=1;c.textAlign='center';c.font='12px "Segoe UI",system-ui';c.fillStyle='#8f8b81';for(const L of [0,Math.round((NC-1)/3),Math.round((NC-1)*2/3),NC-1]){const q=P(L,[0,0]);c.fillText(L?(L==NC-1?'output':'layer '+L):'input',q[0],H-10);c.globalAlpha=.25;c.fillRect(q[0],H-24,1,-6);c.globalAlpha=1}
+ return mexe?2:anda?1:0}
+function quadro(t){requestAnimationFrame(quadro);if((suja||antes)&&cv.clientWidth){const r=!suja&&antes==1;suja=false;antes=des(t,r)}}requestAnimationFrame(quadro);
+new ResizeObserver(()=>{enq=null;suja=true;graf()}).observe($('cx'));
+// side column
+function graf(){const g=$('gr'),x=g.getContext('2d');if(!g.clientWidth)return;const[W,H]=tela(g,x),l=LE[sel];x.strokeStyle='#363636';x.lineWidth=1;x.beginPath();x.moveTo(2,H-4);x.lineTo(W-2,H-4);x.moveTo(2,6);x.lineTo(W-2,6);x.stroke();
+ if(!l){$('grc').textContent=K.length?'working it out…':'';return}const X=L=>4+L/(NC-1)*(W-8),Y=v=>H-4-v*(H-10);x.strokeStyle=LA;x.lineWidth=2;x.lineJoin='round';x.beginPath();l.fim.forEach((v,L)=>L?x.lineTo(X(L),Y(v)):x.moveTo(X(L),Y(v)));x.stroke();
+ x.fillStyle='#fff';x.beginPath();x.arc(X(cam),Y(l.fim[cam]),4,0,7);x.fill();let k=NC-1;while(k>0&&l.pal[k-1][0]==l.pal[NC-1][0])k--;
+ $('grc').textContent='“'+ver1(l.pal[NC-1][0])+'” becomes the top choice, and stays there, from layer '+k+' of '+(NC-1)+'.'}
+function pinta(){suja=true;if(CP.res)cpGraf();if(DC.res)dcGraf();const s=K[sel],l=LE[sel];$('nc').textContent=NC?(cam==NC-1?'layer '+cam+' (output)':'layer '+cam):'';
+ const ks=lista(),as=ks.map(t=>t.i+(t.i==sel?'*':'')).join()+'|'+FR.length+!!info.fim;if(as!=linhaTok){linhaTok=as;const T=$('toks'),fim=T.scrollHeight-T.scrollTop-T.clientHeight<30;const f=(rot,xs,cl)=>{const d=document.createElement('div'),b=document.createElement('b');b.textContent=rot;d.append(b,...xs.map(t=>{const e=document.createElement('span');e.textContent=t.de=='inicio'?'▸':t.peca.replace(/\n/g,'↵');if(t.de=='inicio')e.title='start of the answer';if(t.i==null){e.className='nl';e.title=info.fim?'too unlikely a word here: it could not be read':'not read yet';return e}e.className=cl+(t.i==sel?' on':'');e.dataset.i=t.i;return e}));return d};
+  T.replaceChildren(f('Question',frase(ks),'p'),f('Answer',ks.filter(t=>t.de=='inicio'||t.de=='resposta'),'r'));if(fim)T.scrollTop=T.scrollHeight}
+ $('pal').textContent=l?ver1(l.pal[cam][0]):'–';$('pal').toggleAttribute('data-aviso',!!l&&ver1(l.pal[cam][0])!=l.pal[cam][0].trim());$('palc').textContent=l?'with '+pct(l.pal[cam][1])+' chance'+(l.pal[cam][1]<.1?': not an answer yet':''):(s?'working it out…':'');graf();
+ if(s){const o=s.giro.map((v,L)=>[v,L]).slice(1).sort((a,b)=>b[0]-a[0]).slice(0,3);$('gi').replaceChildren(...o.map(([v,L])=>linha('Layer '+L,Math.round(v)+'°',()=>poeCam(L),'Go')))}else $('gi').textContent='–';
+ $('bE').hidden=!s||!s.esp;if(s&&s.esp){$('tE').textContent='Experts used in layer '+cam;$('es').replaceChildren(...s.esp[cam].slice(0,5).map(([e,w])=>linha('no. '+e,Math.round(w*100)+'%',()=>foco({camada:cam,esp:e,tensor:'blk.'+cam+'.ffn_down_exps.weight'},'weight_editor'),'Open')))}
+ $('nota').textContent=s?'Blue: words of the question. Orange: answer. Lines that run together are words the model treats in a similar way. The drawing holds '+(s.visto||0)+'% of what sets this word apart from the others; the rest lies in directions that do not fit in one drawing.':'Blue: words of the question. Orange: answer.'}
+function linha(a,b,f,rot){const d=document.createElement('div'),x=document.createElement('span'),y=document.createElement('b');d.className='li';x.textContent=a;y.textContent=b;d.append(x,y);if(f){const z=document.createElement('button');z.textContent=rot;z.onclick=f;d.append(z)}return d}
+function poeCam(L){cam=Math.max(0,Math.min(NC-1,L));$('cam').value=cam;gota=null;pinta();clearTimeout(poeCam.t);poeCam.t=setTimeout(()=>foco({camada:cam}),400)}
+$('cam').oninput=()=>{para();poeCam(+$('cam').value)};$('toks').onclick=e=>{if(e.target.dataset.i){sel=+e.target.dataset.i;segue=sel==K.length-1;gota=performance.now();pinta()}};
+$('gr').onclick=e=>poeCam(Math.round((e.offsetX-4)/($('gr').clientWidth-8)*(NC-1)));
+function para(){clearInterval(timer);timer=null;$('play').textContent='▶'}$('play').onclick=()=>{if(timer)return para();if(!NC)return;$('play').textContent='❚❚';if(cam>=NC-1)poeCam(0);timer=setInterval(()=>{if(cam>=NC-1)return para();poeCam(cam+1)},140)};
+$('frente').onclick=()=>{const l=ry==0;ry=l?-.35:0;rx=l?.42:0;zoom=1;$('frente').textContent=l?'Side view':'3D view';suja=true};
+let ar=null;cv.onpointerdown=e=>{ar=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};cv.onpointermove=e=>{if(!ar)return;ry+=(e.clientX-ar[0])*.006;rx=Math.max(-1.5,Math.min(1.5,rx+(e.clientY-ar[1])*.006));ar=[e.clientX,e.clientY];suja=true};cv.onpointerup=cv.onpointercancel=()=>ar=null;cv.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.5,Math.min(5,zoom*(e.deltaY<0?1.1:.9)));suja=true},{passive:false});
+function ligar(){if(!window.Foco)return;Foco.ouvir((f,m,rodar)=>{if(m.includes('pergunta')&&f.pergunta&&f.pergunta!=$('q').value&&document.activeElement!=$('q'))$('q').value=f.pergunta;if(rodar&&f.pergunta)perguntar(f.pergunta);else if(m.includes('camada')&&f.camada!=null&&NC&&f.camada!=cam&&f.camada<NC){cam=f.camada;$('cam').value=cam;pinta()}})}
+// what the edit changed: the same sentence, with the edit and with the original
+let cpVez=0;const num=x=>(x*100).toLocaleString('en-US',{maximumSignificantDigits:2})+'%';
+function cpGraf(){const r=CP.res,g=$('cg'),x=g.getContext('2d');if(!r||!g.clientWidth)return;const[W,H]=tela(g,x),n=r.camadas.length,m=Math.max(...r.camadas,1e-12),l=(W-4)/n;
+ r.camadas.forEach((v,L)=>{const h=r.primeira==null?0:v/m*(H-10);x.fillStyle=NC&&L==cam?'#fff':r.primeira!=null&&L>=r.primeira?LA:'#363636';x.fillRect(2+L*l,H-2-Math.max(1,h),Math.max(1,l-1),Math.max(1,h))})}
+function cpTexto(rot,t){const d=document.createElement('div'),s=document.createElement('small'),b=document.createElement('span');d.className='t';s.textContent=rot;b.textContent=t;b.setAttribute('data-nt','');d.append(s,b);return d}
+function cpPinta(){const r=CP.res,on=$('m').value=='principal'&&(CP.editados||CP.rodando||r);$('bC').hidden=!on;if(!on)return;
+ $('cmp').textContent=CP.rodando?'Stop':'Compare with the original';$('cmp').disabled=!CP.rodando&&!CP.editados;
+ $('cs').className=CP.erro?'er':'c';$('cs').textContent=CP.erro||(CP.rodando?CP.passo+(CP.pct?' '+CP.pct+'%':'')+'…':CP.editados?'':'No tensor is edited now.');
+ $('cr').hidden=!r;if(!r)return;const o=[];
+ if(r.primeira==null)$('cx1').textContent=r.saida?'No layer changed: the edit only acts on the model\'s output.':'No layer changed: the edit does not touch the path of this question.';
+ else{$('cx1').textContent='How much each layer changed, averaged over the words read.';o.push(linha('Starts at layer '+r.primeira,num(r.camadas[r.primeira]),NC&&(()=>poeCam(r.primeira)),'Go'),linha('Strongest at layer '+r.maior,num(r.camadas[r.maior]),NC&&(()=>poeCam(r.maior)),'Go'))}
+ o.push(cpTexto('Question',r.pergunta),cpTexto('With the edit',r.com),cpTexto('Original',r.sem));
+ const a=r.com.split(/\s+/),b=r.sem.split(/\s+/),k=a.findIndex((x,i)=>x!=b[i]);if(k>=0)o.push(cpTexto('Where the answers part','“'+a[k]+'” instead of “'+(b[k]||'…')+'”'));else o.push(cpTexto('Where the answers part',b.length>a.length?'The original goes on.':'Nowhere: they are the same.'));
+ $('cl').replaceChildren(...o);cpGraf()}
+async function cpPuxa(){try{const j=await api('trace_comparado'),k=JSON.stringify(j)+$('m').value+NC;if(k!=cpPuxa.k){cpPuxa.k=k;CP=j;cpPinta()}}catch(e){}}
+$('cmp').onclick=async()=>{const t=$('q').value.trim();if(!CP.rodando&&!t){$('q').focus();return}try{await api(CP.rodando?'trace_comparar_parar':'trace_comparar',{texto:t});cpPuxa.k='';await cpPuxa()}catch(e){$('cs').className='er';$('cs').textContent=e.message}};
+$('cg').onclick=e=>CP.res&&NC&&poeCam(Math.floor((e.offsetX-2)/($('cg').clientWidth-4)*CP.res.camadas.length));
+setInterval(()=>{if(cv.clientWidth&&(CP.rodando||++cpVez%4==0))cpPuxa()},700);cpPuxa();
+// breakpoint: the same answer read with the edit and with the original, up to the earliest word where the experts change
+let BK={};const espTx=l=>l.map(([e,w])=>e+' ('+Math.round(w*100)+'%)').join(', ');
+function bkPinta(){const r=BK.res,on=$('m').value=='principal'&&(CP.editados||BK.rodando||r);$('bB').hidden=!on;if(!on)return;
+ $('brk').textContent=BK.rodando?'Stop':'Run until the change';$('brk').disabled=!BK.rodando&&!CP.editados;
+ $('bs').className=BK.erro?'er':'c';$('bs').textContent=BK.erro||(BK.rodando?BK.passo+(BK.pct?' '+BK.pct+'%':'')+'…':CP.editados?'':'No tensor is edited now.');
+ $('brr').hidden=!r;if(!r)return;const x=r.parou,n=r.palavras.filter(p=>!p.lida).length,o=[cpTexto('Question',r.pergunta)];
+ $('bw').replaceChildren(...r.palavras.map((p,i)=>{const s=document.createElement('span');s.textContent=p.p;s.className=x&&i==r.palavras.length-1?'on':p.lida?'':'no';return s}));
+ if(!x)$('bx').textContent='It did not stop: the experts were the same in the words read.';
+ else{const k=x.camadas[0],a=k.sem.map(e=>e[0]),b=k.com.map(e=>e[0]);
+  $('bx').textContent='Stopped at “'+ver1(x.p)+'”, at layer '+k.c+'.';
+  o.push(cpTexto('Original',espTx(k.sem)),cpTexto('With the edit',espTx(k.com)),cpTexto('Left',a.filter(e=>!b.includes(e)).join(', ')),cpTexto('Came in',b.filter(e=>!a.includes(e)).join(', ')));
+  o.push(...x.camadas.slice(0,6).map(c=>linha('Layer '+c.c,c.sem.filter(e=>!c.com.some(f=>f[0]==e[0])).length+' of '+c.sem.length+' changed',NC&&(()=>poeCam(c.c)),'Go')));
+  if(x.camadas.length>6)o.push(cpTexto('Other layers that changed',x.camadas.slice(6).map(c=>c.c).join(', ')))}
+ $('bl').replaceChildren(...o);
+ $('by').textContent=(r.piso?'From one reading to the next, with nothing touched, the model already changes up to '+r.piso+' of 8. Only a bigger change counts.':'From one reading to the next, with nothing touched, the experts did not change.')+(n?' In grey, '+n+' not read: the change may have started earlier.':'')}
+async function bkPuxa(){try{const j=await api('trace_breakpoint_estado'),k=JSON.stringify(j)+$('m').value+NC+CP.editados;if(k!=bkPuxa.k){bkPuxa.k=k;BK=j;bkPinta()}}catch(e){}}
+$('brk').onclick=async()=>{const t=$('q').value.trim();if(!BK.rodando&&!t){$('q').focus();return}try{await api(BK.rodando?'trace_breakpoint_parar':'trace_breakpoint',{texto:t});bkPuxa.k='';await bkPuxa()}catch(e){$('bs').className='er';$('bs').textContent=e.message}};
+setInterval(()=>{if(cv.clientWidth&&(BK.rodando||cpVez%4==0))bkPuxa()},700);bkPuxa();
+// what decided the word: attention and experts of each layer, for the chosen word (up) or for the second one (down)
+const pt=x=>(x>0?'+':'')+x.toLocaleString('en-US',{maximumFractionDigits:1,minimumFractionDigits:1}),dcAlvo=()=>{const P=DC.res?DC.res.palavras:[],b=P.map((w,i)=>i).filter(i=>P[i].quem);return dcW!=null&&P[dcW]&&P[dcW].quem?dcW:b.length?b.reduce((a,i)=>Math.abs(P[i].quem.vantagem)<Math.abs(P[a].quem.vantagem)?i:a):null};
+function dcGraf(){const i=dcAlvo(),g=$('dg'),x=g.getContext('2d');if(i==null||!g.clientWidth)return;const q=DC.res.palavras[i].quem,[W,H]=tela(g,x),n=q.toda.length,l=(W-4)/n;let a=0,b=0;
+ const S=q.toda.map((t,L)=>{const p=q.atencao[L]==null?[[t,'#6a665e']]:[[q.atencao[L],AZ],[t-q.atencao[L],LA]];let u=0,d=0;for(const[v]of p)v>0?u+=v:d-=v;a=Math.max(a,u);b=Math.max(b,d);return p}),k=(H-6)/Math.max(a+b,1e-9),z=3+a*k;
+ if(NC==n){x.fillStyle='#2a2a2a';x.fillRect(2+cam*l,0,l,H)}
+ S.forEach((p,L)=>{let u=0,d=0;for(const[v,c]of p){const h=Math.abs(v)*k;x.fillStyle=c;x.fillRect(2+L*l,v>0?z-u-h:z+d,Math.max(1,l-1),h);v>0?u+=h:d+=h}});x.fillStyle='#4a4a4a';x.fillRect(0,z,W,1)}
+function dcPinta(){const r=DC.res,on=$('m').value=='principal';$('bD').hidden=!on;if(!on)return;
+ $('dec').textContent=DC.rodando?'Stop':'See what decided';$('ds').className=DC.erro?'er':'c';$('ds').textContent=DC.erro||(DC.rodando?DC.passo+(DC.pct?' '+DC.pct+'%':'')+'…':'');
+ const i=dcAlvo();$('dr').hidden=i==null;if(i==null)return;
+ if(!NC){NC=r.palavras[i].quem.toda.length;cam=NC-1;$('cam').max=NC-1;$('cam').value=cam;pinta()}      // with no question open here, the number of layers comes from this reading
+ $('dw').replaceChildren(...r.palavras.map((w,k)=>{const s=document.createElement('span');s.textContent=w.p;if(!w.quem){s.className='no'}else{s.className=k==i?'on':'';s.onclick=()=>{dcW=k;dcPinta()}}return s}));
+ const w=r.palavras[i],q=w.quem,A='“'+ver1(w.p)+'” ('+pct(q.chance)+')',B='“'+ver1(q.rival)+'” ('+pct(q.rival_chance)+')';
+ $('dt').textContent=q.vantagem>=0?A+' beat '+B:A+' was written, but in this reading '+B+' was ahead';
+ $('dx').textContent='Blue: attention. Orange: experts. Up, for the word written; down, for the other one.'+(q.atencao.some(v=>v==null)?' Grey: whole layer, not separated.':'');
+ const p=[['Input word',q.entrada]];q.toda.forEach((t,L)=>{const a=q.atencao[L];if(a==null)p.push(['Whole layer '+L,t,L]);else p.push(['Attention, layer '+L,a,L],['Experts, layer '+L,t-a,L])});
+ const lin=([t,v,L])=>linha(t,pt(v),NC&&L!=null&&(()=>poeCam(L)),'Go'),tit=t=>{const d=document.createElement('div');d.className='c';d.style.marginTop='8px';d.textContent=t;return d},fav=p.filter(x=>x[1]>.05).sort((a,b)=>b[1]-a[1]).slice(0,4),con=p.filter(x=>x[1]<-.05).sort((a,b)=>a[1]-b[1]).slice(0,4);
+ $('dl').replaceChildren(linha('Lead',pt(q.vantagem)),tit('Pushed most in favour'),...fav.map(lin),...(con.length?[tit('Pushed most against'),...con.map(lin)]:[]),tit('Each extra point makes the written word 2.7 times more likely against the other. Only the direct push counts: what a layer does through the later ones does not show.'));dcGraf()}
+async function dcPuxa(){try{const j=await api('trace_decidido'),k=JSON.stringify(j)+$('m').value+NC;if(k!=dcPuxa.k){if(j.res&&(!DC.res||j.res.quando!=DC.res.quando||j.res.pergunta!=DC.res.pergunta))dcW=null;dcPuxa.k=k;DC=j;dcPinta()}}catch(e){}}
+$('dec').onclick=async()=>{const t=$('q').value.trim();if(!DC.rodando&&!t){$('q').focus();return}try{await api(DC.rodando?'trace_decidir_parar':'trace_decidir',{texto:t});dcPuxa.k='';await dcPuxa()}catch(e){$('ds').className='er';$('ds').textContent=e.message}};
+$('dg').onclick=e=>{const i=dcAlvo();if(i!=null&&NC)poeCam(Math.floor((e.offsetX-2)/($('dg').clientWidth-4)*DC.res.palavras[i].quem.toda.length))};
+setInterval(()=>{if(cv.clientWidth&&(DC.rodando||cpVez%4==0))dcPuxa()},700);dcPuxa();
+addEventListener('load',()=>{modelos().then(()=>{ligar();puxa()});setInterval(()=>{if(cv.clientWidth)(roda||++vivo%8==0)&&puxa()},200);setInterval(()=>{if(cv.clientWidth&&document.activeElement!=$('m'))modelos()},60000)});
+</script><script src="bindings.js"></script></body></html>
+

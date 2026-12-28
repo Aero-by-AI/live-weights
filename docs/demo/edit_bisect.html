@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pt-br"><head><meta name="robots" content="noindex"><script src="demo.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Peças do efeito - Pesos ao vivo</title>
+<link rel="stylesheet" href="panel.css"><style>
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%;margin:0}body{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.l{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.c{color:var(--m)}.cresce{flex:1;min-width:0}#st{color:var(--m)}#st:empty{display:none}label.c{display:flex;align-items:center;gap:6px;white-space:nowrap}#st.er{color:var(--er)}
+.dois{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px}.quadro{background:var(--campo);border:1px solid var(--bl);min-width:0;min-height:0;position:relative}
+aside{overflow:auto;background:var(--caixa);border:1px solid var(--bl);padding:2px 14px 14px;min-width:0}aside #lado>.c:first-child{margin-top:12px}aside h2{font-size:13px;margin:14px 0 6px;color:#fff}aside h2:first-child{margin-top:10px}
+.li{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:4px 0;border-bottom:1px solid var(--bl)}.li b{text-align:right;overflow-wrap:anywhere}.li button{padding:1px 8px;font-size:12px;flex:none}.li>span{flex:1;min-width:0;overflow-wrap:anywhere}
+#dica{position:fixed;z-index:9;pointer-events:none;background:var(--caixa);border:1px solid var(--b2);padding:5px 9px;max-width:340px;font-size:12.5px;line-height:1.35}#dica div{color:var(--m)}#dica b{color:#fff}
+.vazio{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--m);padding:30px;pointer-events:none}canvas{display:block}.pal{font-family:var(--mono)}
+button.on{background:var(--t);border-color:var(--t);color:var(--fundo)}select{max-width:260px}
+@media(max-width:900px){.dois{grid-template-columns:1fr;flex:none}body{height:auto}.quadro{min-height:420px}}
+.dois.form{grid-template-columns:340px minmax(0,1fr)}.campo{margin-top:12px;display:block}.campo>span{display:block;color:var(--m);margin-bottom:4px}.campo textarea,.campo select,.campo input{width:100%;max-width:none}.campo textarea{resize:vertical;min-height:64px;line-height:1.4}
+#res{overflow:auto;padding:14px 16px}#res h2{font-size:13px;margin:18px 0 8px;color:#fff}#res h2:first-child{margin-top:0}.frase{font-size:17px;line-height:1.35;color:#fff;max-width:70ch}.sub{color:var(--m);margin-top:4px;max-width:80ch}
+#bar{height:3px;background:var(--bl)}#bar i{display:block;height:100%;background:var(--realce);width:0}#bar[hidden]{display:none}
+.gd{display:grid;gap:2px;align-items:center}.gd .rot{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px}.gd .cab{color:var(--m);font:12px var(--mono);text-align:center}
+.cel{height:26px;border:0;padding:0;background:#2a2a2a;font-size:12px;color:var(--t);min-width:0}.cel:hover{outline:1px solid var(--t)}.cel.k1{background:#2b4a68}.cel.k2{background:var(--realce);color:var(--sobre)}.cel.nf{background:repeating-linear-gradient(135deg,#1d1d1d 0 4px,#2a2a2a 4px 8px)}.cel.on{outline:2px solid #fff}
+.leg{display:flex;gap:16px;color:var(--m);margin:8px 0;flex-wrap:wrap}.leg i{display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px}
+.par{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}.par>div{border:1px solid var(--bl);background:var(--caixa);padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}.par b{display:block;color:var(--m);font-weight:400;margin-bottom:6px}
+@media(max-width:900px){.dois.form{grid-template-columns:1fr}.par{grid-template-columns:1fr}}
+.fx{display:grid;grid-template-columns:150px minmax(0,1fr) 74px;gap:10px;align-items:center;height:20px}.fx .t{display:flex;gap:1px;height:12px}.fx .t i{flex:1;background:#242424;min-width:1px}.fx .t i.on{background:#5b6f80}.fx.ok .t i.on{background:var(--realce)}.fx b{font:12px var(--mono);font-weight:400;text-align:right}.fx span{color:var(--m);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ach{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.ach button{font:12px var(--mono);border-color:var(--realce)}
+.es label{display:flex;gap:8px;align-items:center;padding:3px 0}.es input{width:auto}.es b{min-width:1.2em;color:var(--realce)}.es span{overflow-wrap:anywhere}.cur{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--bl);background:var(--caixa);padding:10px 12px;margin:0}.fl{color:var(--er)}#res table{border-collapse:collapse}#res td{padding:3px 18px 3px 0}#res td.n{font-family:var(--mono);color:var(--m)}
+</style></head><body>
+<div class="l"><button id="ir">Medir</button><button id="pa" hidden>Parar</button><span id="st" role="status" class="cresce"></span><label class="c" hidden>Guardados <select id="gu"></select></label></div>
+<div id="bar" hidden><i></i></div>
+<div class="dois form"><aside>
+<label class="campo"><span>O que reduzir</span><select id="ti"><option value="pecas">As peças de uma edição</option><option value="caso">Um caso de falha: edições e prompt</option></select></label>
+<div id="fp"><label class="campo"><span>Edição guardada</span><select id="e"></select></label>
+<label class="campo"><span>Perguntas que ela muda: pergunta | palavra que só aparece com ela</span><textarea id="ps" rows="6"></textarea></label></div>
+<div id="fc" hidden><div class="campo"><span>Edições do caso, na ordem em que foram marcadas</span><div id="es" class="es"></div></div>
+<label class="campo"><span>Prompt em que a falha aparece</span><textarea id="pr" rows="8"></textarea></label>
+<label class="campo"><span>Palavra que só aparece na resposta errada</span><input id="fa"></label></div>
+<label class="campo"><span>Conjuntos a testar, no máximo</span><input id="li" value="40" inputmode="numeric"></label>
+</aside><div class="quadro" id="res"><div class="vazio" id="vz">Escolha uma edição de várias peças. O teste liga metades dela até sobrar só o que o efeito precisa.</div></div></div>
+<script>
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},num=(x,c=1)=>(+x).toLocaleString('pt-BR',{maximumFractionDigits:c});
+async function api(r,c){const x=await fetch('/api/'+r,c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{}),j=await x.json();if(!x.ok)throw new Error(j.erro||'erro');return j}
+function tela(cv){const r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight,g=cv.getContext('2d');if(cv.width!=Math.round(W*r)||cv.height!=Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);return[g,W,H]}
+const fonte=(n,mono)=>n+'px '+(mono?'"Cascadia Mono",Consolas,monospace':'Bahnschrift,"Segoe UI",sans-serif');
+// the model's word in readable form: space and line break become a sign
+const ver=s=>s==null?'':/^<\|?(im_end|endoftext|eot_id|end|end_of_turn|\/s)\|?>$/.test(s)?'(fim)':s.trim()||(s.includes('\n')?'↵':'␣');
+const dica=(e,...ls)=>{let d=$('dica');if(!d){d=el('div');d.id='dica';d.setAttribute('data-nt','');document.body.append(d)}if(!e){d.hidden=true;return}d.replaceChildren(...ls.filter(x=>x).map((x,i)=>el(i?'div':'b','',window.Idioma?Idioma.tr(x):x)));d.hidden=false;
+ d.style.left=Math.max(4,Math.min(e.clientX+14,innerWidth-d.offsetWidth-8))+'px';d.style.top=Math.max(4,e.clientY+16+d.offsetHeight>innerHeight?e.clientY-d.offsetHeight-10:e.clientY+16)+'px'};
+// a single color, from dark to light; and two colors with gray in the middle for differences
+const mis=(a,b,t)=>a.map((x,i)=>Math.round(x+(b[i]-x)*t)),rgb=c=>'rgb('+c+')',P0=[24,26,29],P1=[52,120,184],P2=[190,224,255];
+const seq=t=>{t=Math.max(0,Math.min(1,t));return t<.5?mis(P0,P1,t*2):mis(P1,P2,t*2-1)},dif=t=>{t=Math.max(-1,Math.min(1,t));return mis([42,42,42],t<0?[77,163,255]:[255,123,123],Math.abs(t))};
+const foco=(p,ir)=>window.Foco&&(ir?Foco.ir(ir,p):Foco.mudar(p));
+const linha=(a,b)=>{const d=el('div','li');d.append(el('span','',a),el('b','',b));return d},dataId=i=>i.slice(6,8)+'/'+i.slice(4,6)+' '+i.slice(9,11)+':'+i.slice(11,13);
+const lembra=(id,k)=>{const e=$(id),v=localStorage.getItem(k);if(v!=null)e.value=v;e.addEventListener('change',()=>localStorage.setItem(k,e.value))};
+// one job per tab: Measure/Stop button, progress, stored results
+function trabalho(f,desenha,pedido){let marca='',job={},gd='',nao='';
+ const mostra=j=>{job=j.job;$('ir').hidden=job.rodando;$('pa').hidden=!job.rodando;$('bar').hidden=!job.rodando;$('bar').firstChild.style.width=job.pct+'%';const s=$('st');s.className=job.erro||nao?'er':'';s.textContent=job.rodando?job.passo+(job.pct?' · '+job.pct+'%':''):nao||job.erro||'';
+  const g=$('gu'),m=j.guardados?j.guardados.join()+(j.res&&j.res.id):'';if(g&&m!=gd){gd=m;g.replaceChildren(...j.guardados.map(i=>new Option(dataId(i),i)));g.parentElement.hidden=j.guardados.length<2;if(j.res&&j.res.id)g.value=j.res.id}};
+ const puxa=async()=>{if(!document.documentElement.clientWidth)return;try{const j=await api(f+'_estado');mostra(j);const m=JSON.stringify(j.res);if(m!=marca){marca=m;desenha(j.res||{},j)}}catch(e){$('st').className='er';$('st').textContent=e.message}};
+ $('ir').onclick=async()=>{nao='';$('st').textContent='';try{await api(f+'_'+(pedido.rota||'iniciar'),pedido());await puxa()}catch(e){nao=e.message;$('st').className='er';$('st').textContent=nao}};
+ $('pa').onclick=()=>api(f+'_parar',{}).catch(()=>{});if($('gu'))$('gu').onchange=async()=>{try{await api(f+'_abrir',{id:$('gu').value});puxa()}catch(e){$('st').textContent=e.message}};
+ addEventListener('load',()=>{puxa();setInterval(puxa,2000)});return puxa}
+// answer grid: rows = states, columns = questions. mudou: 0 same, 1 only the chance, 2 the text
+const MUDOU=['resposta igual','só a chance da primeira palavra mudou','o texto mudou'],mudou=(a,b)=>a.texto!=b.texto?2:JSON.stringify(a.topo)!=JSON.stringify(b.topo)?1:0;
+let sel=null;
+function grade(ps,es,firmes){const o=es.find(e=>e.tipo=='original'||e.id=='original'||e.papel=='original'),d=el('div'),g=el('div','gd'),cx=el('div');if(!o)return d;g.style.gridTemplateColumns='minmax(130px,230px) repeat('+ps.length+',minmax(26px,1fr))';
+ g.append(el('span'),...ps.map((p,i)=>{const c=el('span','cab',i+1);c.title=p.p;return c}));
+ const abre=(e,i,c)=>{sel=[e.nome,i];d.querySelectorAll('.on').forEach(x=>x.classList.remove('on'));if(c)c.classList.add('on');const k=mudou(o.r[i],e.r[i]),p=el('div','par');
+  for(const[t,r]of[['original',o.r[i]],[e.nome,e.r[i]]]){const q=el('div');q.setAttribute('data-nt','');q.append(el('b','',t),document.createTextNode(r.texto||'(sem texto)'));p.append(q)}cx.replaceChildren(el('h2','','Pergunta '+(i+1)+': '+ps[i].p),el('div','c',MUDOU[k]),p)};
+ for(const e of es){if(e==o)continue;const n=el('span','rot',e.nome);n.title=e.nome;g.append(n,...ps.map((p,i)=>{if(!e.r[i])return el('span');const k=mudou(o.r[i],e.r[i]),nf=firmes&&!firmes.includes(i),c=el('button','cel k'+k+(nf?' nf':''),e.r[i].certo==null?'':e.r[i].certo?'✓':'✗');
+   c.title='Pergunta '+(i+1)+': '+(nf?'instável, fora da conta':MUDOU[k]);c.onclick=()=>abre(e,i,c);if(sel&&sel[0]==e.nome&&sel[1]==i)setTimeout(()=>abre(e,i,c));return c}))}
+ const l=el('div','leg');for(const[c,t]of[['#2a2a2a','igual ao original'],['#2b4a68','só a chance mudou'],['var(--realce)','texto mudou']]){const s=el('span'),q=el('i');q.style.background=c;s.append(q,document.createTextNode(t));l.append(s)}
+ if(ps.some(p=>p.certa&&p.certa.length))l.append(el('span','','✓ tem a palavra certa   ✗ não tem'));d.append(g,l,cx);return d}
+const voltou=R=>R.bytes_fora===0?'Pesos devolvidos e conferidos byte a byte.':R.bytes_fora?num(R.bytes_fora)+' bytes não voltaram ao original.':'';
+// the stored edits that fit the loaded model
+async function edicoes(...ids){try{const j=await api('edicoes_guardadas');for(const i of ids){const s=$(i),v=s.value;s.replaceChildren(new Option(j.edicoes.length?'escolha':'nenhuma guardada para este modelo',''),...['Editor','Pulso'].map(o=>{const g=el('optgroup');g.label=o=='Editor'?'Salvas no Editor de pesos':'Ajustes do Pulso';g.append(...j.edicoes.filter(e=>e.de.startsWith(o)).map(e=>new Option(e.nome+(o=='Pulso'?' ('+e.de.slice(6)+')':'')+' · '+e.pecas.length+(e.pecas.length==1?' peça':' peças'),e.id)));return g}).filter(g=>g.children.length));s.value=v||'';if(s.selectedIndex<0)s.value=''}return j.edicoes}catch(e){return[]}}
+lembra('ps','reduz_ps');lembra('li','reduz_li');
+lembra('pr','caso_pr');lembra('fa','caso_fa');lembra('ti','reduz_ti');
+let ordem=[];const tipo=()=>{const c=$('ti').value=='caso';$('fp').hidden=c;$('fc').hidden=!c};$('ti').addEventListener('change',tipo);tipo();
+async function marcas(){const es=await edicoes('e');if(!es.length){$('es').replaceChildren(el('span','c','nenhuma guardada para este modelo'));return}ordem=ordem.filter(i=>es.some(e=>e.id==i));
+ $('es').replaceChildren(...es.map(e=>{const l=el('label'),c=el('input'),n=el('b','',ordem.includes(e.id)?ordem.indexOf(e.id)+1:'');c.type='checkbox';c.checked=ordem.includes(e.id);c.onchange=()=>{ordem=ordem.filter(i=>i!=e.id);if(c.checked)ordem.push(e.id);marcas()};const s=el('span','',e.nome);s.setAttribute('data-nt','');l.append(c,n,s);return l}))}
+const PC={inteiro:'caso inteiro',repetido:'caso inteiro, de novo',original:'sem edições',edicoes:'menos edições',prompt:'prompt menor',final:'caso menor','original curto':'caso menor, sem edições'};
+function caso(R){const r=$('res'),o=[];if(!R.passos.length)return;const n=R.nomes.length;
+ if(R.frase=='nao falha')o.push(el('div','frase','A falha não apareceu com este prompt e estas edições.'));
+ else if(R.frase=='instavel')o.push(el('div','frase','A falha aparece numa vez e some na outra: não dá para reduzir.'));
+ else if(R.frase){o.push(el('div','frase',(n&&!R.original_falha?R.achou.length+' de '+n+(n==1?' edição e ':' edições e '):'')+R.curto.length+' de '+R.prompt.length+' letras do prompt bastam para a mesma falha.'));
+  if(R.original_falha)o.push(el('div','sub','A falha também aparece sem nenhuma edição: ela não vem das edições.'));
+  o.push(el('div','sub',R.minimo_prompt&&R.minimo_edicoes!==false?'Tirar qualquer parte que sobrou faz a falha sumir; pode existir outro caso menor.':'O limite de testes acabou antes de provar que nada sobra.'));
+  if(R.original_curto)o.push(el('div','sub','Atenção: neste prompt menor a falha aparece mesmo sem as edições.'));
+  if((R.achou||[]).length){o.push(el('h2','','Edições que ficaram'));const a=el('div','ach');a.setAttribute('data-nt','');a.append(...R.achou.map(i=>el('span','pal',R.nomes[i])));o.push(a)}
+  const b=el('button','','Copiar');b.onclick=()=>navigator.clipboard.writeText(R.curto);const h=el('div','l');h.append(el('h2','','Prompt que ficou'),b);const p=el('pre','cur',R.curto);p.setAttribute('data-nt','');o.push(h,p)}
+ o.push(el('h2','','Testes'));const t=el('table');for(const p of R.passos){const l=el('tr');l.append(el('td','',PC[p.papel]),el('td','n',n?p.edicoes.length+' de '+n+(n==1?' edição':' edições'):''),el('td','n',p.tam+' letras'),el('td',p.falhou?'fl':'',p.falhou?'falhou':'não falhou'));l.title=p.texto;t.append(l)}o.push(t);
+ const f=voltou(R);if(f)o.push(el('div','sub',f));if(R.parada)o.push(el('div','sub','Parado antes do fim.'));r.replaceChildren(...o)}
+const PAPEL={original:'original',repetido:'original, de novo',inteira:'edição inteira',busca:'',"sem elas":'sem as que ficaram',sorteio:'peças sorteadas'};
+trabalho('edit_bisect',R=>{if(R.tipo=='caso')return caso(R);const r=$('res');if(!R.passos||!R.passos.length)return;const o=[],n=R.pecas.length,ac=R.achou||[],al=(R.alvo||[]).length;
+ if(R.frase=='sem efeito')o.push(el('div','frase','A edição inteira não mudou nenhuma destas perguntas.'),el('div','sub','Use uma pergunta que o original erra e a edição acerta.'));
+ else if(R.frase){o.push(el('div','frase',R.frase=='todas'?'O efeito precisa das '+n+' peças.':ac.length+' de '+n+' peças bastam para o efeito.'));
+  const s=R.passos.find(p=>p.papel=='sem elas'),x=R.passos.filter(p=>p.papel=='sorteio').map(p=>p.tem);
+  o.push(el('div','sub',(R.minimo?'Tirar qualquer uma delas desfaz o efeito; pode existir outro conjunto que também sirva.':'O limite de testes acabou antes de provar que nenhuma sobra.')+(s?' Sem elas, o resto da edição acerta '+s.tem+' de '+al+'.':'')+(x.length?' Peças sorteadas no mesmo número acertam '+x.join(', ')+' de '+al+'.':'')));
+  const a=el('div','ach');a.append(...ac.map(i=>{const b=el('button','',R.pecas[i]);b.title='Abrir no Editor de pesos';b.onclick=()=>foco({tensor:R.pecas[i]},'weight_editor');return b}));o.push(a)}
+ o.push(el('h2','','Conjuntos testados'));let k=0;
+ for(const p of R.passos){const d=el('div','fx'+(p.passa||p.papel=='inteira'?' ok':'')),t=el('div','t'),on=new Set(p.pecas),c=p.tem!=null?p.tem:(R.alvo?R.alvo.filter(i=>p.r[i].certo).length:p.r.filter(x=>x.certo).length);t.title=p.pecas.length+' de '+n+' peças ligadas';
+  for(let i=0;i<n;i++)t.append(el('i',on.has(i)?'on':''));d.append(el('span','',PAPEL[p.papel]||'conjunto '+(++k)+' · '+p.pecas.length+(p.pecas.length==1?' peça':' peças')),t,el('b','',c+' de '+(R.alvo?al:p.r.length)));o.push(d)}
+ o.push(el('div','sub','Cada quadradinho é uma peça da edição, da primeira camada à última. À direita, em quantas perguntas o efeito apareceu.'));
+ const f=voltou(R);if(f)o.push(el('div','sub',f));if(R.parada)o.push(el('div','sub','Parado antes do fim.'));r.replaceChildren(...o)},()=>$('ti').value=='caso'?{tipo:'caso',edicoes:ordem,prompt:$('pr').value,falha:$('fa').value,limite:$('li').value}:{edicao:$('e').value,perguntas:$('ps').value,limite:$('li').value});
+addEventListener('load',()=>{marcas();addEventListener('focus',marcas)});
+</script><script src="bindings.js"></script></body></html>
+

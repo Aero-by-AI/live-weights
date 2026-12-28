@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="pt-br"><head><meta name="robots" content="noindex"><script src="demo.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Palavras e especialistas - Pesos ao vivo</title>
+<link rel="stylesheet" href="panel.css"><style>
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%;margin:0}body{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.l{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.c{color:var(--m)}.cresce{flex:1;min-width:0}#st{color:var(--m)}#st:empty{display:none}label.c{display:flex;align-items:center;gap:6px;white-space:nowrap}#st.er{color:var(--er)}
+.dois{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px}.quadro{background:var(--campo);border:1px solid var(--bl);min-width:0;min-height:0;position:relative}
+aside{overflow:auto;background:var(--caixa);border:1px solid var(--bl);padding:2px 14px 14px;min-width:0}aside #lado>.c:first-child{margin-top:12px}aside h2{font-size:13px;margin:14px 0 6px;color:#fff}aside h2:first-child{margin-top:10px}
+.li{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:4px 0;border-bottom:1px solid var(--bl)}.li b{text-align:right;overflow-wrap:anywhere}.li button{padding:1px 8px;font-size:12px;flex:none}.li>span{flex:1;min-width:0;overflow-wrap:anywhere}
+#dica{position:fixed;z-index:9;pointer-events:none;background:var(--caixa);border:1px solid var(--b2);padding:5px 9px;max-width:340px;font-size:12.5px;line-height:1.35}#dica div{color:var(--m)}#dica b{color:#fff}
+.vazio{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--m);padding:30px;pointer-events:none}canvas{display:block}.pal{font-family:var(--mono)}
+button.on{background:var(--t);border-color:var(--t);color:var(--fundo)}select{max-width:260px}
+@media(max-width:900px){.dois{grid-template-columns:1fr;flex:none}body{height:auto}.quadro{min-height:420px}}
+.dois.form{grid-template-columns:340px minmax(0,1fr)}.campo{margin-top:12px;display:block}.campo>span{display:block;color:var(--m);margin-bottom:4px}.campo textarea,.campo select,.campo input{width:100%;max-width:none}.campo textarea{resize:vertical;min-height:64px;line-height:1.4}
+#res{overflow:auto;padding:14px 16px}#res h2{font-size:13px;margin:18px 0 8px;color:#fff}#res h2:first-child{margin-top:0}.frase{font-size:17px;line-height:1.35;color:#fff;max-width:70ch}.sub{color:var(--m);margin-top:4px;max-width:80ch}
+#bar{height:3px;background:var(--bl)}#bar i{display:block;height:100%;background:var(--realce);width:0}#bar[hidden]{display:none}
+.gd{display:grid;gap:2px;align-items:center}.gd .rot{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px}.gd .cab{color:var(--m);font:12px var(--mono);text-align:center}
+.cel{height:26px;border:0;padding:0;background:#2a2a2a;font-size:12px;color:var(--t);min-width:0}.cel:hover{outline:1px solid var(--t)}.cel.k1{background:#2b4a68}.cel.k2{background:var(--realce);color:var(--sobre)}.cel.nf{background:repeating-linear-gradient(135deg,#1d1d1d 0 4px,#2a2a2a 4px 8px)}.cel.on{outline:2px solid #fff}
+.leg{display:flex;gap:16px;color:var(--m);margin:8px 0;flex-wrap:wrap}.leg i{display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px}
+.par{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}.par>div{border:1px solid var(--bl);background:var(--caixa);padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}.par b{display:block;color:var(--m);font-weight:400;margin-bottom:6px}
+@media(max-width:900px){.dois.form{grid-template-columns:1fr}.par{grid-template-columns:1fr}}
+.dois.form{grid-template-columns:320px minmax(0,1fr)}form.cx{border:1px solid var(--bl);background:var(--campo);padding:10px 12px;margin-top:12px}form.cx h2{margin:0 0 8px}form.cx input{width:100%;min-width:0}form.cx .l{flex-wrap:nowrap;margin-bottom:8px}form.cx button{width:100%}
+.blocos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:12px;margin-top:14px;align-items:start}.bl{border:1px solid var(--bl);background:var(--caixa);padding:12px 14px;min-width:0}.bl h2:first-child{margin:0 0 2px!important}
+.it{display:grid;grid-template-columns:minmax(0,1fr) 110px 40px auto;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--bl)}.it .ab{background:none;border:0;padding:2px 0;text-align:left;color:var(--t)}.it .ab:hover{color:var(--realce);text-decoration:underline}.it .ab small{display:block;color:var(--m);font-size:11.5px}.it b{text-align:right;font:12.5px var(--mono)}.it .pv{padding:1px 8px;font-size:12px}
+.ba{height:9px;background:#0d0d0d;position:relative}.ba i{position:absolute;inset:0 auto 0 0;background:#3478b8}.ba u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--realce)}
+.tira{display:flex;gap:2px;margin:10px 0 2px}.tira i{flex:1;height:18px;min-width:0;background:#2a2a2a}.eixo{display:flex;justify-content:space-between;color:var(--m);font-size:11.5px;margin-bottom:8px}
+.lados{display:grid;grid-template-columns:1fr 1fr;gap:12px}.lados h3{font-size:12px;font-weight:400;color:var(--m);margin:8px 0 2px}.pl{display:flex;justify-content:space-between;gap:8px;width:100%;background:none;border:0;border-bottom:1px solid var(--bl);padding:3px 0;text-align:left}.pl span{overflow-wrap:anywhere;min-width:0}.pl:hover span{color:var(--realce)}.pl b{font:12px var(--mono);color:var(--m)}
+.cabe{display:flex;gap:12px;align-items:center;flex-wrap:wrap}@media(max-width:900px){.it{grid-template-columns:minmax(0,1fr) 60px 36px auto}.dois.form{grid-template-columns:1fr}}
+</style></head><body>
+<div class="l"><select id="le" aria-label="Varredura"></select><button id="ir" hidden>Montar índice</button><button id="pa" hidden>Parar</button><button id="sc" hidden>Abrir Scanner MoE</button><span class="c" id="oq"></span></div>
+<div id="st" role="status"></div>
+<div class="dois form"><aside>
+<form class="cx" id="f1"><h2>Da palavra aos especialistas</h2><div class="l"><input id="pl" placeholder="palavra, como fear" aria-label="Palavra" autocomplete="off"></div><button>Ver especialistas</button></form>
+<form class="cx" id="f2"><h2>Do especialista às palavras</h2><div class="l"><input id="ca" placeholder="camada" aria-label="Camada" autocomplete="off"><input id="es" placeholder="especialista" aria-label="Especialista" autocomplete="off"></div><button>Ver palavras</button></form>
+<div id="lado"></div></aside><div class="quadro" id="res"><div class="vazio" id="vz"></div><div id="sai"></div></div></div>
+<script>
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},num=(x,c=1)=>(+x).toLocaleString('pt-BR',{maximumFractionDigits:c});
+async function api(r,c){const x=await fetch('/api/'+r,c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{}),j=await x.json();if(!x.ok)throw new Error(j.erro||'erro');return j}
+function tela(cv){const r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight,g=cv.getContext('2d');if(cv.width!=Math.round(W*r)||cv.height!=Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);return[g,W,H]}
+const fonte=(n,mono)=>n+'px '+(mono?'"Cascadia Mono",Consolas,monospace':'Bahnschrift,"Segoe UI",sans-serif');
+// the model's word in readable form: space and line break become a sign
+const ver=s=>s==null?'':/^<\|?(im_end|endoftext|eot_id|end|end_of_turn|\/s)\|?>$/.test(s)?'(fim)':s.trim()||(s.includes('\n')?'↵':'␣');
+const dica=(e,...ls)=>{let d=$('dica');if(!d){d=el('div');d.id='dica';d.setAttribute('data-nt','');document.body.append(d)}if(!e){d.hidden=true;return}d.replaceChildren(...ls.filter(x=>x).map((x,i)=>el(i?'div':'b','',window.Idioma?Idioma.tr(x):x)));d.hidden=false;
+ d.style.left=Math.max(4,Math.min(e.clientX+14,innerWidth-d.offsetWidth-8))+'px';d.style.top=Math.max(4,e.clientY+16+d.offsetHeight>innerHeight?e.clientY-d.offsetHeight-10:e.clientY+16)+'px'};
+// a single color, from dark to light; and two colors with gray in the middle for differences
+const mis=(a,b,t)=>a.map((x,i)=>Math.round(x+(b[i]-x)*t)),rgb=c=>'rgb('+c+')',P0=[24,26,29],P1=[52,120,184],P2=[190,224,255];
+const seq=t=>{t=Math.max(0,Math.min(1,t));return t<.5?mis(P0,P1,t*2):mis(P1,P2,t*2-1)},dif=t=>{t=Math.max(-1,Math.min(1,t));return mis([42,42,42],t<0?[77,163,255]:[255,123,123],Math.abs(t))};
+const foco=(p,ir)=>window.Foco&&(ir?Foco.ir(ir,p):Foco.mudar(p));
+const linha=(a,b)=>{const d=el('div','li');d.append(el('span','',a),el('b','',b));return d},dataId=i=>i.slice(6,8)+'/'+i.slice(4,6)+' '+i.slice(9,11)+':'+i.slice(11,13);
+const lembra=(id,k)=>{const e=$(id),v=localStorage.getItem(k);if(v!=null)e.value=v;e.addEventListener('change',()=>localStorage.setItem(k,e.value))};
+// one job per tab: Measure/Stop button, progress, stored results
+function trabalho(f,desenha,pedido){let marca='',job={},gd='',nao='';
+ const mostra=j=>{job=j.job;$('ir').hidden=job.rodando;$('pa').hidden=!job.rodando;$('bar').hidden=!job.rodando;$('bar').firstChild.style.width=job.pct+'%';const s=$('st');s.className=job.erro||nao?'er':'';s.textContent=job.rodando?job.passo+(job.pct?' · '+job.pct+'%':''):nao||job.erro||'';
+  const g=$('gu'),m=j.guardados?j.guardados.join()+(j.res&&j.res.id):'';if(g&&m!=gd){gd=m;g.replaceChildren(...j.guardados.map(i=>new Option(dataId(i),i)));g.parentElement.hidden=j.guardados.length<2;if(j.res&&j.res.id)g.value=j.res.id}};
+ const puxa=async()=>{if(!document.documentElement.clientWidth)return;try{const j=await api(f+'_estado');mostra(j);const m=JSON.stringify(j.res);if(m!=marca){marca=m;desenha(j.res||{},j)}}catch(e){$('st').className='er';$('st').textContent=e.message}};
+ $('ir').onclick=async()=>{nao='';$('st').textContent='';try{await api(f+'_'+(pedido.rota||'iniciar'),pedido());await puxa()}catch(e){nao=e.message;$('st').className='er';$('st').textContent=nao}};
+ $('pa').onclick=()=>api(f+'_parar',{}).catch(()=>{});if($('gu'))$('gu').onchange=async()=>{try{await api(f+'_abrir',{id:$('gu').value});puxa()}catch(e){$('st').textContent=e.message}};
+ addEventListener('load',()=>{puxa();setInterval(puxa,2000)});return puxa}
+// answer grid: rows = states, columns = questions. mudou: 0 same, 1 only the chance, 2 the text
+const MUDOU=['resposta igual','só a chance da primeira palavra mudou','o texto mudou'],mudou=(a,b)=>a.texto!=b.texto?2:JSON.stringify(a.topo)!=JSON.stringify(b.topo)?1:0;
+let sel=null;
+function grade(ps,es,firmes){const o=es.find(e=>e.tipo=='original'||e.id=='original'||e.papel=='original'),d=el('div'),g=el('div','gd'),cx=el('div');if(!o)return d;g.style.gridTemplateColumns='minmax(130px,230px) repeat('+ps.length+',minmax(26px,1fr))';
+ g.append(el('span'),...ps.map((p,i)=>{const c=el('span','cab',i+1);c.title=p.p;return c}));
+ const abre=(e,i,c)=>{sel=[e.nome,i];d.querySelectorAll('.on').forEach(x=>x.classList.remove('on'));if(c)c.classList.add('on');const k=mudou(o.r[i],e.r[i]),p=el('div','par');
+  for(const[t,r]of[['original',o.r[i]],[e.nome,e.r[i]]]){const q=el('div');q.setAttribute('data-nt','');q.append(el('b','',t),document.createTextNode(r.texto||'(sem texto)'));p.append(q)}cx.replaceChildren(el('h2','','Pergunta '+(i+1)+': '+ps[i].p),el('div','c',MUDOU[k]),p)};
+ for(const e of es){if(e==o)continue;const n=el('span','rot',e.nome);n.title=e.nome;g.append(n,...ps.map((p,i)=>{if(!e.r[i])return el('span');const k=mudou(o.r[i],e.r[i]),nf=firmes&&!firmes.includes(i),c=el('button','cel k'+k+(nf?' nf':''),e.r[i].certo==null?'':e.r[i].certo?'✓':'✗');
+   c.title='Pergunta '+(i+1)+': '+(nf?'instável, fora da conta':MUDOU[k]);c.onclick=()=>abre(e,i,c);if(sel&&sel[0]==e.nome&&sel[1]==i)setTimeout(()=>abre(e,i,c));return c}))}
+ const l=el('div','leg');for(const[c,t]of[['#2a2a2a','igual ao original'],['#2b4a68','só a chance mudou'],['var(--realce)','texto mudou']]){const s=el('span'),q=el('i');q.style.background=c;s.append(q,document.createTextNode(t));l.append(s)}
+ if(ps.some(p=>p.certa&&p.certa.length))l.append(el('span','','✓ tem a palavra certa   ✗ não tem'));d.append(g,l,cx);return d}
+const voltou=R=>R.bytes_fora===0?'Pesos devolvidos e conferidos byte a byte.':R.bytes_fora?num(R.bytes_fora)+' bytes não voltaram ao original.':'';
+// the stored edits that fit the loaded model
+async function edicoes(...ids){try{const j=await api('edicoes_guardadas');for(const i of ids){const s=$(i),v=s.value;s.replaceChildren(new Option(j.edicoes.length?'escolha':'nenhuma guardada para este modelo',''),...['Editor','Pulso'].map(o=>{const g=el('optgroup');g.label=o=='Editor'?'Salvas no Editor de pesos':'Ajustes do Pulso';g.append(...j.edicoes.filter(e=>e.de.startsWith(o)).map(e=>new Option(e.nome+(o=='Pulso'?' ('+e.de.slice(6)+')':'')+' · '+e.pecas.length+(e.pecas.length==1?' peça':' peças'),e.id)));return g}).filter(g=>g.children.length));s.value=v||'';if(s.selectedIndex<0)s.value=''}return j.edicoes}catch(e){return[]}}
+let E={leituras:[],job:{}},nao='',lista='',R=null;const X=()=>E.leituras.find(x=>x.id==$('le').value),I=()=>(X()||{}).indice;
+const pal=(s,t='span')=>{const e=el(t,'pal',ver(s));e.setAttribute('data-nt','');return e},frase=(a,s,b)=>{const d=el('div','frase');d.append(el('span','',a),' ',pal('"'+s.trim()+'"'),' ',el('span','',b));return d};
+const f1=x=>x.toFixed(1).replace('.',','),nEsp=e=>e<0?'especialista comum':'especialista '+e;
+function editor(L,e){const p=(I().pecas||{})[L];if(p&&p[e<0?1:0])foco(e<0?{tensor:p[1],camada:L,esp:null}:{tensor:p[0],camada:L,esp:e},'weight_editor')}
+async function puxa(){if(!document.documentElement.clientWidth)return;try{const j=await api('token_experts_estado'),antes=JSON.stringify([I(),E.leituras.length]);E=j;const l=j.leituras.map(x=>x.id).join();
+  if(l!=lista){lista=l;const v=$('le').value||localStorage.getItem('te_leitura');$('le').replaceChildren(...j.leituras.map(x=>new Option(x.nome,x.id)));if(j.leituras.some(x=>x.id==v))$('le').value=v}
+  topo_();if(JSON.stringify([I(),E.leituras.length])!=antes||!puxa.ja){puxa.ja=true;abre()}}catch(e){$('st').className='er';$('st').textContent=e.message}}
+function topo_(){const x=X(),J=E.job,i=I();$('le').hidden=!x;$('pa').hidden=!J.rodando;$('ir').hidden=J.rodando||!x||!!x.trava||!!(i&&!x.velho);$('ir').textContent=i?'Montar de novo':'Montar índice';$('sc').hidden=!!(x&&!x.trava&&!x.aviso.includes('Refaça'));
+ $('oq').textContent=!x||J.rodando?'':x.trava?'':i?x.velho?'A varredura mudou depois deste índice.':'Índice montado em '+i.quando+'.':'Lê só o que o Scanner MoE guardou: não usa o modelo. Leva poucos segundos e ocupa cerca de 30 MB.';
+ $('st').className=J.erro||nao?'er':'';$('st').textContent=J.rodando?'Montando o índice.':nao||J.erro||'';for(const f of ['f1','f2'])for(const c of $(f).elements)c.disabled=!i}
+function abre(){const x=X(),i=I();$('sai').replaceChildren();$('vz').hidden=false;$('vz').textContent=!x?'Nenhum modelo com especialistas foi escaneado. Faça a varredura na aba Scanner MoE.':x.trava||(i?'Digite uma palavra, ou uma camada e um especialista.':'Monte o índice para buscar.');
+ const o=[];if(i){const s=i.sentidos;o.push(el('h2','','Este índice'),linha('Palavras com alguma ligação',num(i.ligadas,0)+' de '+num(i.palavras,0)));
+  for(const[k,t]of[['write','Direções de escrita ligadas a palavras'],['read','Direções de leitura ligadas a palavras']])if(s[k])o.push(linha(t,num(100*s[k].passam/s[k].direcoes,0)+'%'));o.push(el('div','c','Por sorteio seriam 5%.'))}
+ if(x&&!x.trava&&x.aviso)o.push(el('h2','','O que falta'),el('div','c',x.aviso));$('lado').replaceChildren(...o);
+ const p=JSON.parse(localStorage.getItem('te_busca')||'null');if(i&&p){if(p.palavra!=null){$('pl').value=p.palavra;busca('palavra',p)}else{$('ca').value=p.camada;$('es').value=p.esp;busca('especialista',p)}}}
+async function busca(qual,p){nao='';try{R=await api('token_experts_'+qual,{leitura:$('le').value,...p});localStorage.setItem('te_busca',JSON.stringify(p));for(const i of qual=='palavra'?['ca','es']:['pl'])$(i).value='';$('vz').hidden=true;$('sai').replaceChildren(...(qual=='palavra'?dePalavra(R):deEsp(R)));$('res').scrollTop=0}catch(e){nao=e.message}topo_()}
+const vaiP=s=>{$('pl').value=s.trim()||s;busca('palavra',{palavra:$('pl').value})},vaiE=(L,e)=>{$('ca').value=L;$('es').value=e<0?'comum':e;busca('especialista',{camada:L,esp:$('es').value})};
+const falta=()=>el('div','c',X().aviso),POR={write:'',key:'pela chave que chama o especialista',gate:'pela porta de entrada'};
+const NAO='A ligação está nos pesos. Ela não prova que o especialista é usado quando a palavra aparece.';
+function dePalavra(r){if(!r.formas.length){const d=el('div','blocos'),b=el('div','bl');b.append(el('h2','',r.perto.length?'Palavras inteiras parecidas':'Nenhuma palavra parecida'),...r.perto.map(p=>{const e=el('button','pl');e.append(pal(p));e.onclick=()=>vaiP(p);return e}));d.append(b);return[frase('O modelo não guarda',r.palavra,'como uma palavra inteira.'),d]}
+ const n=r.total,d=el('div','blocos');
+ for(const[s,t,o]of[['write','Escrevem esta palavra','o que o especialista devolve aponta para ela ou contra ela'],['read','Leem esta palavra','a entrada do especialista responde a ela']]){const b=el('div','bl'),q=r[s];b.append(el('h2','',t),el('div','c',o));d.append(b);if(!q){b.append(el('div','c',''),falta());continue}
+  if(!q.total){b.append(el('p','','Nenhum especialista passa do sorteio nesta palavra.'));continue}
+  const cs=I().camadas,m=new Map(q.camadas),mx=Math.max(...m.values()),ti=el('div','tira'),ex=el('div','eixo');ti.append(...cs.map(L=>{const c=el('i'),k=m.get(L)||0;if(k)c.style.background=rgb(seq(.35+.6*k/mx));c.onmousemove=e=>dica(e,'Camada '+L,k==1?'1 especialista':k+' especialistas');c.onmouseleave=()=>dica();return c}));ex.append(el('span','','camada '+cs[0]),el('span','',q.total==1?'1 especialista':num(q.total,0)+' especialistas'),el('span','','camada '+cs[cs.length-1]));b.append(ti,ex);
+  const top=q.itens[0].forca;b.append(...q.itens.map(x=>{const l=el('div','it'),a=el('button','ab'),ba=el('div','ba'),i=el('i'),u=el('u'),v=el('button','pv','palavras');a.append(document.createTextNode('Camada '+x.camada+', '+nEsp(x.esp)));const por=x.por.map(k=>POR[k]).filter(Boolean);if(por.length)a.append(el('small','',por.length>1?'pela chave e pela porta':por[0]));a.title='Abrir no Editor de pesos';a.onclick=()=>editor(x.camada,x.esp);
+   i.style.width=100*x.forca/top+'%';u.style.left=100*x.acaso/top+'%';ba.append(i,u);ba.onmousemove=e=>dica(e,'Força '+f1(x.forca),'o sorteio chega a '+f1(x.acaso));ba.onmouseleave=()=>dica();v.title='Ver as palavras deste especialista';v.onclick=()=>vaiE(x.camada,x.esp);l.append(a,ba,el('b','',f1(x.forca)),v);return l}));
+  if(q.total>q.itens.length)b.append(el('div','c','Os '+q.itens.length+' mais fortes de '+num(q.total,0)+'.'))}
+ return[frase('A palavra',r.palavra,n?n==1?'está ligada a 1 especialista.':'está ligada a '+num(n,0)+' especialistas.':'não está ligada a nenhum especialista.'),el('div','sub',NAO),el('div','sub','Força: quanto a palavra se destaca das outras do vocabulário. O traço laranja é até onde chega um sorteio. Clique num especialista para abrir no Editor.'),d]}
+function deEsp(r){const c=el('div','cabe'),ed=el('button','','Abrir no Editor');ed.onclick=()=>editor(r.camada,r.esp);c.append(el('div','frase','Camada '+r.camada+', '+nEsp(r.esp)),ed);const o=[c,el('div','sub',NAO),el('div','sub','Cada direção tem dois lados opostos: empurrar para um afasta do outro. O número é a força; só aparece o que passa do sorteio, que chega a '+f1(r.acaso)+'.')];
+ for(const[s,t,z]of[['write','O que ele escreve','Nenhuma palavra passa do sorteio no que ele escreve.'],['read','O que ele lê','Nenhuma palavra passa do sorteio no que ele lê.']]){o.push(el('h2','',t));if(!r[s]){o.push(falta());continue}if(!r[s].length){o.push(el('div','c',z));continue}
+  const d=el('div','blocos');d.append(...r[s].map(b=>{const q=el('div','bl'),l=el('div','lados');q.append(el('h2','',b.por=='key'?'Chave que chama o especialista':(b.por=='gate'?'Porta, direção ':'Direção ')+b.dir));for(const[i,ps]of b.lados.entries()){const y=el('div');y.append(el('h3','',i?'lado B':'lado A'),...(ps.length?ps.filter(([p],k)=>ps.findIndex(q=>ver(q[0])==ver(p))==k).map(([p,f])=>{const e=el('button','pl');e.append(pal(p),el('b','',f1(f)));e.title='Ver os especialistas desta palavra';e.onclick=()=>vaiP(p);return e}):[el('div','c','nada acima do sorteio')]));l.append(y)}q.append(l);return q}));o.push(d)}return o}
+$('f1').onsubmit=e=>{e.preventDefault();busca('palavra',{palavra:$('pl').value})};$('f2').onsubmit=e=>{e.preventDefault();busca('especialista',{camada:$('ca').value,esp:$('es').value})};
+$('le').onchange=()=>{localStorage.setItem('te_leitura',$('le').value);nao='';topo_();abre()};$('sc').onclick=()=>foco({},'moe_scanner');
+$('ir').onclick=async()=>{nao='';try{await api('token_experts_montar',{leitura:$('le').value});puxa()}catch(e){nao=e.message;topo_()}};$('pa').onclick=()=>api('token_experts_parar',{}).then(puxa).catch(()=>{});
+addEventListener('load',()=>{puxa();setInterval(puxa,2000)});
+</script><script src="bindings.js"></script></body></html>
+

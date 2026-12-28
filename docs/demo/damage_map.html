@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="pt-br"><head><meta name="robots" content="noindex"><script src="demo.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Mapa de estrago - Pesos ao vivo</title>
+<link rel="stylesheet" href="panel.css"><style>
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%;margin:0}body{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.l{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.c{color:var(--m)}.cresce{flex:1;min-width:0}#st{color:var(--m)}#st:empty{display:none}label.c{display:flex;align-items:center;gap:6px;white-space:nowrap}#st.er{color:var(--er)}
+.dois{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px}.quadro{background:var(--campo);border:1px solid var(--bl);min-width:0;min-height:0;position:relative}
+aside{overflow:auto;background:var(--caixa);border:1px solid var(--bl);padding:2px 14px 14px;min-width:0}aside #lado>.c:first-child{margin-top:12px}aside h2{font-size:13px;margin:14px 0 6px;color:#fff}aside h2:first-child{margin-top:10px}
+.li{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:4px 0;border-bottom:1px solid var(--bl)}.li b{text-align:right;overflow-wrap:anywhere}.li button{padding:1px 8px;font-size:12px;flex:none}.li>span{flex:1;min-width:0;overflow-wrap:anywhere}
+#dica{position:fixed;z-index:9;pointer-events:none;background:var(--caixa);border:1px solid var(--b2);padding:5px 9px;max-width:340px;font-size:12.5px;line-height:1.35}#dica div{color:var(--m)}#dica b{color:#fff}
+.vazio{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--m);padding:30px;pointer-events:none}canvas{display:block}.pal{font-family:var(--mono)}
+button.on{background:var(--t);border-color:var(--t);color:var(--fundo)}select{max-width:260px}
+@media(max-width:900px){.dois{grid-template-columns:1fr;flex:none}body{height:auto}.quadro{min-height:420px}}
+.dois.form{grid-template-columns:340px minmax(0,1fr)}.campo{margin-top:12px;display:block}.campo>span{display:block;color:var(--m);margin-bottom:4px}.campo textarea,.campo select,.campo input{width:100%;max-width:none}.campo textarea{resize:vertical;min-height:64px;line-height:1.4}
+#res{overflow:auto;padding:14px 16px}#res h2{font-size:13px;margin:18px 0 8px;color:#fff}#res h2:first-child{margin-top:0}.frase{font-size:17px;line-height:1.35;color:#fff;max-width:70ch}.sub{color:var(--m);margin-top:4px;max-width:80ch}
+#bar{height:3px;background:var(--bl)}#bar i{display:block;height:100%;background:var(--realce);width:0}#bar[hidden]{display:none}
+.gd{display:grid;gap:2px;align-items:center}.gd .rot{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px}.gd .cab{color:var(--m);font:12px var(--mono);text-align:center}
+.cel{height:26px;border:0;padding:0;background:#2a2a2a;font-size:12px;color:var(--t);min-width:0}.cel:hover{outline:1px solid var(--t)}.cel.k1{background:#2b4a68}.cel.k2{background:var(--realce);color:var(--sobre)}.cel.nf{background:repeating-linear-gradient(135deg,#1d1d1d 0 4px,#2a2a2a 4px 8px)}.cel.on{outline:2px solid #fff}
+.leg{display:flex;gap:16px;color:var(--m);margin:8px 0;flex-wrap:wrap}.leg i{display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px}
+.par{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}.par>div{border:1px solid var(--bl);background:var(--caixa);padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}.par b{display:block;color:var(--m);font-weight:400;margin-bottom:6px}
+@media(max-width:900px){.dois.form{grid-template-columns:1fr}.par{grid-template-columns:1fr}}
+#lead{color:var(--t)}#map{overflow-x:auto}#ti details{border:0;margin:2px 0 0;padding:0}#ti summary{cursor:pointer;padding:3px 0}
+@media(max-width:900px){#res{order:-1}}
+.cx{display:flex;align-items:center;gap:7px;padding:2px 0}.campo .cx input{width:15px;flex:none}.cx span{overflow-wrap:anywhere}.cx i{font-style:normal;color:var(--m);margin-left:auto;white-space:nowrap;font-size:12px}
+.tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tr .campo>span{min-height:2.9em;display:flex;align-items:flex-end}.nota{color:var(--m);font-size:12px;margin-top:4px;line-height:1.4}
+aside details{border-top:1px solid var(--bl);margin-top:14px;padding-top:10px}aside summary{color:var(--m)}#custo{line-height:1.45}
+.mp{display:grid;gap:2px;align-items:center;margin-top:10px}.mp .rot{font-family:var(--mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px}.mp .cab{color:var(--m);font:11px var(--mono);text-align:center;overflow:visible;white-space:nowrap;width:0;justify-self:center;display:flex;justify-content:center}
+.q{height:26px;min-width:0;padding:0;border:0;font:600 12px var(--mono);color:#fff;overflow:hidden}button.q:hover{outline:1px solid var(--t)}button.q.on{outline:2px solid #fff}
+.sem{background:repeating-linear-gradient(135deg,#151515 0 4px,#242424 4px 8px)}button.q.q0,.leg .q0{background:#3d5a3a}button.q.q1,.leg .q1{background:#7a3428}button.q.q2,.leg .q2{background:#b34734}button.q.q3,.leg .q3{background:#f0775f;color:#17120a}
+#cel{border:1px solid var(--bl);background:var(--caixa);padding:12px 14px;margin-top:10px}#cel .l{justify-content:space-between}.df{border-top:1px solid var(--bl);padding:8px 0 4px;margin-top:8px}.df ul{margin:4px 0 0;padding-left:18px}.df li{margin:2px 0}.df b{font-weight:600}
+.aviso{border:1px solid var(--er);padding:10px 12px;margin-bottom:12px}.aviso .l{margin-top:8px}.bom{color:var(--ok)}.mal{color:var(--er)}#lis tr{cursor:pointer}#lis td:first-child{font-family:var(--mono)}#res table{width:100%;border-collapse:collapse}#res th{text-align:left}
+#res #lis h2,#res #ver h2{margin:18px 0 8px}.vd{border:1px solid var(--bl);background:var(--caixa);padding:14px 16px}.vd .li>span{color:var(--m)}.vd ul{margin:10px 0 0;padding-left:18px;color:var(--m)}.vd li{margin:3px 0}
+</style></head><body>
+<div id="lead">Estraga de propósito o modelo carregado, um tensor por vez e sempre devolvido, para mostrar qual tensor quebra qual tipo de pergunta e se o seu teste rápido perceberia.</div>
+<div class="l"><button id="ir">Começar</button><button id="co" hidden>Continuar</button><button id="pa" hidden>Parar</button><span id="st" role="status" class="cresce"></span><label class="c" id="gx" hidden>Rodadas guardadas <select id="gu"></select></label></div>
+<div id="bar" hidden><i></i></div>
+<div class="c" id="custo"></div>
+<div class="dois form"><aside>
+<label class="campo"><span>Bateria a julgar: o seu teste rápido</span><select id="ba"></select></label>
+<label class="campo"><span>Referência: mais ampla, decide o que é estrago de verdade</span><select id="re"></select></label>
+<div class="campo"><span>Tensores a estragar</span><div id="ti"></div></div>
+<label class="campo"><span>Não tocar</span><textarea id="ev" rows="2" class="pal" spellcheck="false"></textarea></label>
+<div class="nota" id="evn" hidden></div>
+<div id="avancado">
+<label class="campo"><span>Outros tensores, um por linha; * vale qualquer trecho</span><textarea id="pe" rows="6" class="pal" spellcheck="false"></textarea></label>
+<div class="campo"><span>Jeitos de estragar</span><label class="cx"><input type="checkbox" class="fa" value="zero"><span>apagar</span><i>tudo zero</i></label><label class="cx"><input type="checkbox" class="fa" value="noise"><span>ruído</span><i>0,3 · 1 · 3 desvios</i></label><label class="cx"><input type="checkbox" class="fa" value="precision"><span>arredondar</span><i>4 · 3 · 2 bits</i></label></div>
+<div class="tr"><label class="campo"><span>Quantos defeitos</span><input id="de" type="number" min="1" max="2000"></label><label class="campo"><span>Segundos de trabalho</span><input id="tb" type="number" min="5" max="3600"></label><label class="campo"><span>Segundos de descanso</span><input id="ds" type="number" min="1" max="3600"></label></div>
+<details id="nb"><summary>Guardar outra bateria</summary><label class="campo"><span>Nome</span><input id="bn" autocomplete="off"></label><label class="campo"><span>JSON: [{"prompt": "...", "expect": "...", "group": "..."}]</span><textarea id="bt" rows="6" class="pal" spellcheck="false"></textarea></label><div class="l" style="margin-top:8px"><button id="bg">Guardar bateria</button><span id="bs" class="c"></span></div></details>
+</div></aside>
+<div class="quadro" id="res"><div class="vazio" id="vz" hidden>Nenhuma rodada ainda. O mapa se enche aqui, um defeito por vez.</div><div class="aviso" id="so" hidden></div><div id="map"></div><div id="cel" hidden></div><div id="lis"></div><div id="ver"></div></div></div>
+<script>
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},num=(x,c=1)=>(+x).toLocaleString('pt-BR',{maximumFractionDigits:c});
+async function api(r,c){const x=await fetch('/api/'+r,c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{}),j=await x.json();if(!x.ok)throw new Error(j.erro||'erro');return j}
+function tela(cv){const r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight,g=cv.getContext('2d');if(cv.width!=Math.round(W*r)||cv.height!=Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);return[g,W,H]}
+const fonte=(n,mono)=>n+'px '+(mono?'"Cascadia Mono",Consolas,monospace':'Bahnschrift,"Segoe UI",sans-serif');
+// the model's word in readable form: space and line break become a sign
+const ver=s=>s==null?'':/^<\|?(im_end|endoftext|eot_id|end|end_of_turn|\/s)\|?>$/.test(s)?'(fim)':s.trim()||(s.includes('\n')?'↵':'␣');
+const dica=(e,...ls)=>{let d=$('dica');if(!d){d=el('div');d.id='dica';d.setAttribute('data-nt','');document.body.append(d)}if(!e){d.hidden=true;return}d.replaceChildren(...ls.filter(x=>x).map((x,i)=>el(i?'div':'b','',window.Idioma?Idioma.tr(x):x)));d.hidden=false;
+ d.style.left=Math.max(4,Math.min(e.clientX+14,innerWidth-d.offsetWidth-8))+'px';d.style.top=Math.max(4,e.clientY+16+d.offsetHeight>innerHeight?e.clientY-d.offsetHeight-10:e.clientY+16)+'px'};
+// a single color, from dark to light; and two colors with gray in the middle for differences
+const mis=(a,b,t)=>a.map((x,i)=>Math.round(x+(b[i]-x)*t)),rgb=c=>'rgb('+c+')',P0=[24,26,29],P1=[52,120,184],P2=[190,224,255];
+const seq=t=>{t=Math.max(0,Math.min(1,t));return t<.5?mis(P0,P1,t*2):mis(P1,P2,t*2-1)},dif=t=>{t=Math.max(-1,Math.min(1,t));return mis([42,42,42],t<0?[77,163,255]:[255,123,123],Math.abs(t))};
+const foco=(p,ir)=>window.Foco&&(ir?Foco.ir(ir,p):Foco.mudar(p));
+const linha=(a,b,c)=>{const d=el('div','li');d.append(el('span','',a),el('b',c||'',b));return d},en=()=>!!window.Idioma&&Idioma.atual=='en',nu=(x,c=1)=>(+x).toLocaleString(en()?'en-US':'pt-BR',{maximumFractionDigits:c}),pct=x=>x==null?'n/a':nu(100*x,0)+'%';
+const curto=t=>t.replace(/\.weight$/,''),muda=d=>d.familia=='zero'?'apagado':d.familia=='noise'?`ruído de ${nu(d.nivel)} ${d.nivel>1?'desvios':'desvio'}`:`arredondado em ${nu(d.nivel)} bits`,qb=n=>n?`quebrou ${n}`:'nada quebrou',cor=n=>n>3?3:n>1?2:n?1:0;
+const dataDe=t=>new Date(t*1e3).toLocaleString(en()?'en-GB':'pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(',','');
+let E=null,aberta=null,marca='',tm='',bm='',gm='',nao='',sel=null,pede=false,pronto=false;
+// ---- form: what the person changed is kept in this browser; the rest follows the server default
+const K='estrago_',tem=k=>{try{return localStorage.getItem(K+k)}catch(e){return null}},poe=(k,v)=>{try{localStorage.setItem(K+k,v)}catch(e){}};
+const CAMPOS={ev:'evitar',pe:'pecas',de:'defeitos',tb:'trabalho',ds:'descanso'},nomes=t=>t.split(/\s+/).filter(x=>x);
+const tipos=()=>[...document.querySelectorAll('#ti input:checked')].map(x=>x.value),fams=()=>[...document.querySelectorAll('.fa:checked')].map(x=>x.value);
+function padrao(p){for(const[i,k]of Object.entries(CAMPOS)){const e=$(i),v=tem(i);e.value=v!=null?v:Array.isArray(p[k])?p[k].join('\n'):p[k];e.addEventListener('input',()=>{poe(i,e.value);custo()})}
+ const f=tem('fa');for(const x of document.querySelectorAll('.fa')){x.checked=(f!=null?f.split(' '):p.familias).includes(x.value);x.onchange=()=>{poe('fa',fams().join(' '));custo()}}
+ for(const i of['ba','re'])$(i).onchange=()=>{poe(i,$(i).value);custo()}}
+function listas(j){const m=JSON.stringify([j.tipos,j.modelo]);if(m!=tm){tm=m;const v=tem('ti'),on=v!=null?v.split(' '):j.padrao.tipos;const rot=j.tipos.map(t=>{const l=el('label','cx'),c=el('input');c.type='checkbox';c.value=t.tipo;c.checked=on.includes(t.tipo);c.onchange=()=>{poe('ti',tipos().join(' '));custo()};
+   const n=el('span','pal',curto(t.tipo));n.setAttribute('data-nt','');l.append(c,n,el('i','',t.so_zero?'só apagar':t.camadas+(t.camadas==1?' camada':' camadas')));l.title=t.so_zero?'O tipo deste tensor não aceita ruído nem arredondamento.':'';return l}),fica=rot.filter((l,i)=>l.firstChild.checked||j.padrao.tipos.includes(j.tipos[i].tipo)),resto=rot.filter(l=>!fica.includes(l));$('ti').replaceChildren(...fica);if(resto.length){const dt=el('details'),sm=el('summary','','Mais tipos de tensor');dt.append(sm,...resto);$('ti').append(dt)}if(!j.tipos.length)$('ti').append(el('div','nota','O painel ainda não leu o modelo carregado.'))}
+ const b=JSON.stringify(j.baterias);if(b!=bm){bm=b;['ba','re'].forEach((i,k)=>{const s=$(i),ps=[...j.baterias].sort((a,b)=>a.perguntas-b.perguntas),v=s.value||tem(i)||(ps.length?ps[k?ps.length-1:0].nome:'');s.replaceChildren(...j.baterias.map(x=>new Option(x.nome+' · '+x.perguntas+(x.perguntas==1?' pergunta':' perguntas'),x.nome)));s.value=v;if(s.selectedIndex<0&&s.options.length)s.selectedIndex=0})}
+ const g=JSON.stringify([j.rodadas,en()]);if(g!=gm){gm=g;$('gu').replaceChildren(...j.rodadas.map(r=>new Option(dataDe(r.inicio)+' · '+r.modelo+({rodando:' · em andamento',parada:' · parada',falhou:' · não rodou'}[r.situacao]||''),r.id)))}
+ $('gx').hidden=!j.rodadas.length;$('gu').disabled=!!j.viva;if(j.rodada&&document.activeElement!=$('gu'))$('gu').value=j.rodada.id}
+function custo(){if(!E)return;const c=i=>(E.baterias.find(b=>b.nome==$(i).value)||{}).perguntas||0,q=c('ba')+c('re'),d=+$('de').value||0,t=+$('tb').value||1,s=+$('ds').value||0;$('custo').hidden=!!E.viva||!q||!d;
+ $('custo').textContent=`${d} defeitos × ${q} perguntas: cerca de ${Math.max(1,Math.round((d+E.padrao.iguais+1)*q*E.padrao.seg*(1+s/t)/60))} min. Com um defeito posto, a porta do modelo fica fechada para outros programas.`}
+// ---- progress
+const FASE={comecando:'começando',original:'perguntando ao modelo sem defeito',descansando:'descansando',medindo:'medindo'};
+function andamento(j){const r=j.rodada,a=r&&r.andamento,v=!!j.viva,s=$('st');$('ir').hidden=v;$('pa').hidden=!v;$('co').hidden=v||!r||!['parada','falhou'].includes(r.situacao);$('ir').disabled=pede;$('co').disabled=pede;$('pa').disabled=pede;
+ $('bar').hidden=!v;$('bar').firstChild.style.width=(v&&a&&a.total?100*a.feitos/a.total:0)+'%';let t='',er=false;
+ if(v&&a){t=pede=='pa'?'parando: devolvendo os pesos':(a.total?`${a.feitos} de ${a.total} · `:'')+(a.fase=='descansando'?`descansando, faltam ${a.falta_descanso} s`:FASE[a.fase])+(a.segundos!=null?` · ${a.segundos} s`:'')}
+ else if(pede=='ir')t='começando';
+ else if(nao){t=nao;er=true}
+ else if(r&&r.situacao=='parada')t=(r.pedido.parada?'Parada':'Interrompida')+(a.total?` com ${a.feitos} de ${a.total} medidos. Continuar retoma daí.`:` com ${a.feitos} medidos. Continuar retoma daí.`);
+ else if(r&&r.situacao=='falhou'){t='Esta rodada não chegou a medir nada.';er=true}
+ else if(j.ocupado)t=j.ocupado;
+ s.className='cresce'+(er?' er':'');s.textContent=t;s.title=!v&&a&&a.erro||'';
+ const o=$('so');if(!v&&j.sobrou.length&&!o.dataset.vai){if(o.hidden||o.dataset.n!=j.sobrou.join()){o.dataset.n=j.sobrou.join();const l=el('div','l'),b=el('button','','Restaurar tudo'),x=el('span','c'),n=el('div','pal',j.sobrou.join('  '));n.setAttribute('data-nt','');b.onclick=async()=>{b.disabled=true;o.dataset.vai=1;try{await api('restaurar',{t:'tudo'});nao=''}catch(e){x.className='er';x.textContent=e.message;b.disabled=false}delete o.dataset.vai;puxa()};l.append(b,x);
+   o.replaceChildren(el('b','','O programa saiu sem devolver tudo. Estes tensores ainda estão estragados no modelo:'),n,l);o.hidden=false}}else if(!j.sobrou.length)o.hidden=true}
+// ---- map
+const defs=(M,t,c)=>M.defeitos.filter(d=>d.tipo==t&&d.camada==c),onde=c=>c<0?'fora das camadas':'camada '+c;
+const pega=(R,t,c)=>(R.pedido.evitar||[]).concat(Object.keys(R.veredito?R.veredito.fora.tensores:{})).some(p=>{const n=c<0?t:'blk.'+c+'.'+t;return new RegExp('^'+p.replace(/[.+^${}()|\\]/g,'\\$&').replace(/\*/g,'.*').replace(/\?/g,'.')+'$').test(n)});
+const fora=(R,n)=>{const k=R.veredito&&R.veredito.fora.tensores[n];return k?`${k} planejados aqui ficaram de fora por “não tocar”`:''};
+function mapa(R){const M=R.mapa,o=[],ts=Object.keys(M.celulas).sort((a,b)=>Math.max(...Object.values(M.celulas[b]))-Math.max(...Object.values(M.celulas[a]))||a.localeCompare(b));if(!ts.length){$('map').replaceChildren();return}
+ const v=M.defeitos.filter(d=>d.quebrou.length),h=el('h2','','Que tensor quebra o quê'),g=el('div','mp');
+ o.push(h,el('div','frase',v.length?`${v.length} de ${M.defeitos.length} defeitos quebraram alguma pergunta.`:`Nenhum dos ${M.defeitos.length} defeitos quebrou uma pergunta.`));
+ g.style.gridTemplateColumns='minmax(90px,130px) repeat('+M.camadas.length+',minmax(8px,1fr))';g.append(el('span'),...M.camadas.map(c=>{const x=el('span','cab',c<0?'–':c%5?'':c);x.setAttribute('data-nt','');return x}));
+ for(const t of ts){const n=el('span','rot',curto(t));n.title=t;n.setAttribute('data-nt','');g.append(n,...M.camadas.map(c=>{const k=M.celulas[t][c],x=el(k==null?'span':'button','q '+(k==null?'sem':'q'+cor(k)),k||'');x.dataset.k=t+'|'+c;
+   if(k==null)x.onmousemove=e=>dica(e,curto(t)+' · '+onde(c),pega(R,t,c)?'não testado: está em “não tocar”':'não testado');
+   else{const ds=defs(M,t,c);x.setAttribute('aria-label',curto(t)+' '+c+': '+qb(k));x.onmousemove=e=>dica(e,curto(t)+' · '+onde(c),...ds.map(d=>muda(d)+': '+qb(d.quebrou.length)),fora(R,ds[0].tensor));x.onclick=()=>{sel=sel&&sel[0]==t&&sel[1]==c?null:[t,c];celula(R)}}
+   x.onmouseleave=()=>dica();return x}))}
+ const l=el('div','leg');for(const[c,t]of[['sem','não testado'],['q0','testado, nada quebrou'],['q1','quebrou 1'],['q2','quebrou 2 ou 3'],['q3','quebrou 4 ou mais']]){const s=el('span'),i=el('i',c);s.append(i,document.createTextNode(t));l.append(s)}
+ o.push(g,l,el('div','c','Colunas: camadas. O número é o pior defeito daquele tensor: quantas perguntas da referência passaram de certas a erradas. Clique para ver quais.'));if(M.sem_mudar)o.push(el('div','c',`${M.sem_mudar} defeitos não mudaram nenhum byte e não contam.`));$('map').replaceChildren(...o)}
+function grupos(M,d){const g={};for(const i of d.quebrou){const p=M.perguntas[i]||{texto:'?',grupo:''};(g[p.grupo]=g[p.grupo]||[]).push(p.texto)}return g}
+const avisa=d=>el('span',d.avisou?'bom':d.quebrou.length?'mal':'c',d.avisou?'a bateria avisou':d.quebrou.length?'a bateria ficou calada':'a bateria não acusou');
+function celula(R){const M=R.mapa,x=$('cel');for(const b of document.querySelectorAll('.mp .q'))b.classList.toggle('on',!!sel&&b.dataset.k==sel.join('|'));const ds=sel?defs(M,...sel):[];x.hidden=!ds.length;if(!ds.length)return;
+ const l=el('div','l'),n=el('b','pal',ds[0].tensor),b=el('button','','Abrir no Editor de pesos');n.setAttribute('data-nt','');b.onclick=()=>foco({tensor:ds[0].tensor},'weight_editor');l.append(n,b);
+ x.replaceChildren(l,...ds.map(d=>{const e=el('div','df'),h=el('div','l');h.append(el('b','',muda(d)),el('span',d.quebrou.length?'':'c',qb(d.quebrou.length)),avisa(d));e.append(h);for(const[g,ps]of Object.entries(grupos(M,d))){const u=el('ul');u.setAttribute('data-nt','');u.append(...ps.map(p=>el('li','',p)));const t=el('div','c',g||'sem grupo');if(g)t.setAttribute('data-nt','');e.append(t,u)}
+  if(d.quebrou.length&&!d.conta)e.append(el('div','c','Não conta como estrago: outras perguntas melhoraram na mesma medida.'));return e}));const f=fora(R,ds[0].tensor);if(f)x.append(el('div','c df',f))}
+function lista(R){const M=R.mapa,v=M.defeitos.filter(d=>d.quebrou.length);if(!v.length){$('lis').replaceChildren();return}const t=el('table'),h=el('tr');h.append(...['Tensor','Defeito','Quebrou','Onde','Sua bateria'].map(x=>el('th','',x)));t.append(h);
+ for(const d of v){const r=el('tr'),w=el('td','',Object.entries(grupos(M,d)).map(([g,p])=>(g||'?')+' '+p.length).join(' · ')),n=el('td','',curto(d.tensor)),a=el('td');w.setAttribute('data-nt','');n.setAttribute('data-nt','');a.append(avisa(d));r.append(n,el('td','',muda(d)),el('td','',d.quebrou.length),w,a);r.onclick=()=>{sel=[d.tipo,d.camada];celula(R);$('cel').scrollIntoView({block:'nearest'})};t.append(r)}
+ $('lis').replaceChildren(el('h2','','Defeitos que quebraram, do pior ao menor'),t)}
+// ---- the test set, with the program's rules
+const PAL={sensivel:['Sua bateria é sensível.','bom'],parcial:['Sua bateria é parcial.',''],cega:['Sua bateria é cega.','mal'],sem:['Sem veredito: poucos defeitos estragaram.','c']},de=t=>`${t.caught} de ${t.degraded} (${pct(t.score)})`;
+function veredito(R){const V=R.veredito,o=$('ver');if(!V){o.replaceChildren();return}const d=el('div','vd'),p=PAL[V.palavra],n=[],L=V.limites;
+ d.append(el('div','frase '+p[1],p[0]),el('div','sub',`Percebeu ${de(V.placar)} dos defeitos que pioraram o modelo de verdade.`),el('div','sub',`Sensível: ${pct(L.sensitive)} ou mais. Cega: menos de ${pct(L.blind)}. Menos de ${L.enough} defeitos que estragam: sem veredito.`));
+ const ls=el('div');ls.style.marginTop='10px';ls.append(linha('Estragos sutis percebidos',de(V.gravidade.subtle)),linha('Catastróficos (a referência perde metade ou mais)',de(V.gravidade.catastrophic)),linha('Nas duas metades dos defeitos',de(V.metades[0])+' / '+de(V.metades[1])),
+  linha(`Alarmes falsos em ${V.iguais} rodadas sem defeito`,pct(V.alarme_falso)));
+ if(V.acaso)ls.append(linha(`Baterias sorteadas do mesmo tamanho (${V.acaso.n})`,`média ${pct(V.acaso.media)}, de ${pct(V.acaso.menor)} a ${pct(V.acaso.maior)}`));if(V.justo)ls.append(linha('Julgadas só pelas perguntas de fora do sorteio',`sorteadas ${pct(V.justo.acaso)}, a sua ${pct(V.justo.sua)}`));
+ ls.append(linha('Modelo sem defeito: certas na bateria e na referência',`${V.limpo.battery_right}/${V.limpo.battery_items} · ${V.limpo.reference_right}/${V.limpo.reference_items}`));
+ for(const g of V.cegos){const x=linha('',`${g.quebras} ${g.quebras==1?'quebra':'quebras'}, ${g.na_bateria} ${g.na_bateria==1?'pergunta':'perguntas'} na sua bateria`,'mal'),s=x.firstChild,b=el('b','',g.grupo);b.setAttribute('data-nt','');s.append(el('span','','Quebrou com a bateria calada: '),b);ls.append(x)}d.append(ls);
+ const f=V.fora,A=V.queda_alarme,B=V.queda_estrago,W=V.limpo.battery_items-V.limpo.battery_right;if(f.defeitos)n.push(`${f.defeitos} defeitos planejados ficaram de fora por “não tocar”, em ${Object.keys(f.tensores).length} tensores. Nada se sabe do estrago ali.`);
+ if(A[0]!=A[1])n.push(`O modelo sem defeito acionou o alarme em ${pct(A[2])} das rodadas, então agora o alarme pede queda de ${A[1]} perguntas em vez de ${A[0]}.`);if(B[0]!=B[1])n.push(`A própria referência mudou sem defeito, então estrago agora é queda de ${B[1]} perguntas em vez de ${B[0]}.`);
+ if(V.repetidas)n.push(`${V.repetidas} perguntas da bateria também estão na referência: ali ela não é independente, e o resultado fica inflado.`);if(!V.acaso&&V.limpo.battery_items>=V.limpo.reference_items)n.push('Sem baterias sorteadas para comparar: a referência precisa ter mais perguntas que a bateria.');
+ if(W)n.push(`${W} perguntas da bateria já estavam erradas no modelo sem defeito e nunca acionam o alarme.`);for(const[k,t]of[['battery','da bateria'],['reference','da referência']])if(V.sem_resposta[k])n.push(`${V.sem_resposta[k]} perguntas ${t} não têm "expect" e ficaram de fora.`);
+ if(V.alarme_sem_estrago)n.push(`${V.alarme_sem_estrago} defeitos acionaram a bateria sem estrago na referência: ela pode ser estreita demais ali.`);for(const x of V.nao_cabe)n.push(`Não se aplica: ${x[0]=='noise'?'ruído':'arredondar'} em tensores ${x[1]} (${x[2]} combinações), porque esse tipo não pode ser regravado.`);
+ n.push('Leitura exploratória: com poucos defeitos que estragam, o resultado depende de quais tensores foram atingidos.');const u=el('ul');u.append(...n.map(x=>el('li','',x)));d.append(u);o.replaceChildren(el('h2','','A sua bateria perceberia?'),d)}
+// ---- requests
+async function puxa(){if(!document.documentElement.clientWidth)return;try{const j=await api('damage_map_estado'+(aberta?'?id='+encodeURIComponent(aberta):''));E=j;if(!pronto){pronto=true;padrao(j.padrao)}listas(j);andamento(j);custo();
+  const R=j.rodada,m=JSON.stringify([en(),R&&[R.id,R.situacao,R.mapa,R.veredito]]);if(m!=marca){if(!R||!marca.includes(JSON.stringify(R.id)))sel=null;marca=m;$('vz').hidden=!!R&&(!!R.mapa.defeitos.length||!j.viva);$('vz').textContent=j.viva?'Os primeiros resultados aparecem depois das perguntas ao modelo sem defeito.':'Nenhuma rodada ainda. O mapa se enche aqui, um defeito por vez.';
+   if(R){mapa(R);celula(R);lista(R);veredito(R)}else for(const i of['map','lis','ver'])$(i).replaceChildren()}}catch(e){$('st').className='cresce er';$('st').textContent=e.message}}
+async function manda(qual,rota,corpo){nao='';pede=qual;if(E)andamento(E);try{const r=await api('damage_map_'+rota,corpo);if(r.aviso)nao=r.aviso;if(r.id)aberta=r.id}catch(e){nao=e.message}pede=false;await puxa()}
+const ritmo=()=>({evitar:nomes($('ev').value).join(' '),trabalho:$('tb').value,descanso:$('ds').value});
+$('ir').onclick=()=>manda('ir','iniciar',{bateria:$('ba').value,referencia:$('re').value,tipos:tipos(),pecas:nomes($('pe').value).join(' '),familias:fams(),defeitos:$('de').value,...ritmo()});
+$('co').onclick=()=>manda('ir','iniciar',{continuar:E.rodada.id,...ritmo()});$('pa').onclick=()=>manda('pa','parar',{});$('gu').onchange=()=>{aberta=$('gu').value;nao='';puxa()};
+$('bg').onclick=async()=>{const s=$('bs');try{const r=await api('damage_map_bateria',{nome:$('bn').value,texto:$('bt').value});s.className='c';s.textContent='guardada';$('bn').value=$('bt').value='';await puxa();$('ba').value=r.nome;$('ba').onchange()}catch(e){s.className='er';s.textContent=e.message}};
+addEventListener('load',()=>{puxa();setInterval(puxa,2000)});
+</script><script src="bindings.js"></script></body></html>
+

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="pt-br"><head><meta name="robots" content="noindex"><script src="demo.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cabeças de atenção - Pesos ao vivo</title>
+<link rel="stylesheet" href="panel.css"><style>
+* { box-sizing:border-box; } [hidden] { display:none !important; }
+body { margin:0; padding:0 14px 20px; }
+#barra { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:12px 0 8px; }
+#texto { flex:1 1 420px; min-width:0; } #velhas { max-width:340px; }
+#st { color:var(--m); } #st.er { color:var(--er); }
+#faixa { position:sticky; top:0; z-index:2; background:var(--fundo); border-bottom:1px solid var(--bl); padding:8px 0; }
+.frase { display:flex; flex-wrap:wrap; row-gap:4px; }
+.frase button { display:inline-flex; flex-direction:column; align-items:center; padding:1px 3px; border:0; background:none; font-size:16px; line-height:1.3; }
+.frase button.pal { margin-left:5px; } .frase small { font-size:10px; color:var(--m); line-height:1.1; }
+.frase button:hover { background:var(--sel); } .frase button.dep { color:var(--m2); }
+.frase button.on { background:var(--realce); color:var(--sobre); } .frase button.on small { color:var(--sobre); }
+.lendo { color:var(--m); margin-top:5px; } .lendo b { color:#fff; }
+.notas:first-of-type { margin-top:10px !important; }
+.notas { color:var(--m); margin:0; padding:0; list-style:none; } .notas li { margin:2px 0; } .notas b { color:var(--t); }
+h2 { font-size:13px; color:#fff; margin:16px 0 6px; }
+.cabs { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:6px; }
+@media (max-width:1150px) { .cabs { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@media (max-width:620px) { .cabs { grid-template-columns:repeat(2,minmax(0,1fr)); } #faixa { position:static; } #velhas { max-width:100%; } }
+.cab { background:var(--caixa); border:1px solid var(--bl); padding:6px 8px; text-align:left; display:block; min-width:0; }
+.cab .n { display:block; font-size:11.5px; color:var(--m); white-space:nowrap; }
+.barras { display:flex; align-items:flex-end; gap:1px; height:44px; border-bottom:1px solid var(--b2); margin:4px 0; } .longa .barras { gap:0; }
+.barras i { flex:1 1 0; height:100%; display:flex; align-items:flex-end; min-width:0; } .barras i::after { content:""; width:100%; height:var(--v); background:var(--realce); } .barras i:hover { background:var(--sel); }
+.cab .mais { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+dialog { width:min(880px,94vw); max-height:92vh; border:1px solid var(--b2); background:var(--caixa); color:var(--t); padding:0; } dialog::backdrop { background:rgb(0 0 0 / .6); }
+#dt { position:sticky; top:0; background:var(--caixa); padding:12px 16px 10px; border-bottom:1px solid var(--bl); } #dt h2 { font-size:16px; margin:0 0 8px; padding-right:80px; } #fechar { position:absolute; right:14px; top:12px; }
+#linhas { padding:8px 16px 14px; font-variant-numeric:tabular-nums; }
+.li { display:grid; grid-template-columns:30px 110px minmax(0,1fr) 62px; gap:0 8px; align-items:center; line-height:1.55; } .li:hover { background:var(--sel); } .li.cb { color:var(--m); font-size:11.5px; }
+.li > :first-child { color:var(--m); } .li > :nth-child(2) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .li > :last-child { text-align:right; } .li u { display:block; height:12px; min-width:1px; background:var(--realce); text-decoration:none; }
+#efeito { padding:12px 16px; border-bottom:1px solid var(--bl); } #efeito p { margin:6px 0 0; color:var(--m); } #efeito p.er { color:var(--er); }
+#efeito h3 { margin:0; font-size:16px; color:#fff; } #efeito .resp { display:grid; grid-template-columns:130px minmax(0,1fr); gap:4px 10px; margin:10px 0 0; padding:8px 10px; } .resp dt { color:var(--m); } .resp dd { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.dezesseis { display:grid; grid-template-columns:repeat(16,minmax(0,1fr)); gap:3px; margin-top:12px; font-variant-numeric:tabular-nums; }
+.dezesseis button { border:0; background:none; padding:2px 0; display:flex; flex-direction:column; align-items:stretch; min-width:0; font-size:11.5px; text-align:center; color:var(--t); } .dezesseis button:hover { background:var(--sel); }
+.dezesseis i { height:56px; display:flex; align-items:flex-end; border-bottom:1px solid var(--b2); } .dezesseis i::after { content:""; width:100%; height:var(--v); min-height:1px; background:var(--m2); } .dezesseis .on i::after { background:var(--realce); } .dezesseis small { color:var(--m); } .dezesseis .on small { color:#fff; font-weight:700; }
+#efeito table { border-collapse:collapse; margin-top:12px; font-variant-numeric:tabular-nums; } #efeito th { font-weight:400; color:var(--m); font-size:11.5px; } #efeito th, #efeito td { text-align:right; padding:1px 0 1px 22px; } #efeito :is(th,td):first-child { text-align:left; padding-left:0; }
+@media (max-width:620px) { .dezesseis { grid-template-columns:repeat(8,minmax(0,1fr)); } #efeito .resp { grid-template-columns:1fr; } }
+#dica { position:fixed; z-index:9; pointer-events:none; background:var(--caixa); border:1px solid var(--b2); padding:4px 8px; }
+</style></head><body>
+<form id="barra"><input id="texto" type="text" placeholder="Escreva uma frase" aria-label="Frase" autocomplete="off"><button id="ir">Escanear</button><button id="parar" type="button" hidden>Parar</button><button id="off" type="button" hidden>Desligar o motor</button><select id="velhas" aria-label="Frases já lidas" hidden></select></form>
+<div id="st" role="status"></div>
+<div id="tudo" hidden>
+<div id="faixa"><div class="frase" id="frase" data-nt></div><div class="lendo" id="lendo"></div></div>
+<ul class="notas"><li>Clique num token da frase. Cada quadro é uma cabeça, e as barras mostram o peso que ela deu a cada token, do primeiro até o escolhido. Barra cheia = 100%; as barras de um quadro somam 100%. Clique num quadro para abrir em grande.</li>
+<li><b>O número da cabeça não tem correspondência entre camadas:</b> <span>a cabeça 3 da camada 7 não tem ligação com a cabeça 3 da camada 11.</span></li>
+</ul><ul class="notas" id="mais"><li>O peso diz quanto a cabeça leu de cada token. Para saber quanto ela pesa na resposta, abra a cabeça e clique em "Desligar esta cabeça".</li>
+<li>A leitura usa o arquivo original do modelo, sem as edições ao vivo. São as 10 camadas com atenção; as outras 30 usam SSM e não aparecem. Os pesos são recalculados com as consultas e chaves que o motor usou.</li></ul>
+<div id="camadas"></div></div>
+<dialog id="grande"><div id="dt"><h2 id="qual"></h2><button id="fechar">Fechar</button><div class="frase" id="frase2" data-nt></div><div class="lendo" id="lendo2"></div></div><div id="efeito"></div><div id="linhas"></div></dialog>
+<div id="dica" data-nt hidden></div>
+<script>
+const $ = i => document.getElementById(i), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+const en = () => window.Idioma && Idioma.atual == 'en';
+async function api(r, q) { const x = await fetch('/api/' + r, q && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(q) }), j = await x.json(); if (!x.ok) throw new Error(j.erro || 'erro'); return j; }
+let R = null, W, tok = 0, aberta = null;                       // the reading on screen, its weights, the token that reads, the enlarged head
+const palavra = i => R.tokens[i].trim() || (R.tokens[i].includes('\n') ? '↵' : '␣'), com = i => `${palavra(i)} (${i + 1})`;
+const pct = v => v > 0 && v < .0005 ? (en() ? '< 0.1%' : '< 0,1%') : en() ? (v * 100).toFixed(1) + '%' : (v * 100).toFixed(1).replace('.', ',') + '%';
+const pesos = (c, h) => { const n = R.tokens.length, i = R.heads * (R.layers.indexOf(c) * n * (n + 1) / 2 + tok * (tok + 1) / 2) + h * (tok + 1); return Array.from(W.subarray(i, i + tok + 1), x => x / 65535); };
+
+function abre(r) {
+  const b = atob(r.pesos), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+  R = r; delete R.pesos; W = new Uint16Array(u.buffer); tok = R.tokens.length - 1;
+  document.body.classList.toggle('longa', R.tokens.length > 45); $('texto').value = R.text; $('velhas').value = R.id;
+  $('camadas').replaceChildren(...R.layers.flatMap(c => { const g = el('div', 'cabs');
+    for (let h = 0; h < R.heads; h++) { const q = el('button', 'cab'), m = el('span', 'mais'); m.setAttribute('data-nt', ''); q.camada = c; q.cabeca = h; q.append(el('span', 'n', `camada ${c} · cabeça ${h}`), el('span', 'barras'), m); q.onclick = () => { aberta = [c, h]; $('dica').hidden = true; pinta2(); $('grande').showModal(); $('grande').scrollTop = 0; }; g.append(q); }
+    return [el('h2', '', `Camada ${c}`), g]; }));
+  $('tudo').hidden = false; pinta();
+}
+function frase(cx) {
+  const foco = cx.contains(document.activeElement);
+  cx.replaceChildren(...R.tokens.map((t, i) => { const b = el('button', (/^\s/.test(t) ? 'pal' : '') + (i == tok ? ' on' : i > tok ? ' dep' : ''), palavra(i)); b.append(el('small', '', i + 1)); b.setAttribute('aria-pressed', i == tok); b.onclick = () => { tok = i; pinta(); }; return b; }));
+  if (foco) cx.children[tok].focus();
+}
+function lendo(cx) { const b = el('b', '', com(tok)); b.setAttribute('data-nt', ''); cx.replaceChildren(el('span', '', 'Token que está lendo:'), ' ', b, ' ', el('span', '', tok ? `Pode ler os tokens de 1 a ${tok + 1}, ele mesmo incluído.` : 'É o primeiro: só pode ler a si mesmo.')); }
+function pinta() {
+  frase($('frase')); lendo($('lendo'));
+  for (const q of document.querySelectorAll('.cab')) {
+    const w = pesos(q.camada, q.cabeca), m = w.indexOf(Math.max(...w));
+    q.children[1].replaceChildren(...R.tokens.map((_, i) => { const x = el('i'); if (i <= tok) { x.style.setProperty('--v', w[i] * 100 + '%'); x.dataset.dica = pct(w[i]) + '  ' + com(i); } return x; }));   // one place per token of the whole sentence: changing the token moves nobody
+    q.children[2].textContent = com(m) + ' ' + pct(w[m]);
+  }
+  if (aberta) pinta2();
+}
+function pinta2() {
+  $('qual').textContent = `Camada ${aberta[0]}, cabeça ${aberta[1]}`; frase($('frase2')); lendo($('lendo2')); pinta3();
+  const cb = el('div', 'li cb'); cb.append(...['nº', 'token lido', 'peso', ''].map(x => el('span', '', x)));
+  $('linhas').replaceChildren(cb, ...pesos(...aberta).map((v, i) => { const l = el('div', 'li'), g = el('span'), u = el('u'); l.setAttribute('data-nt', ''); u.style.width = v * 100 + '%'; g.append(u); l.append(el('span', '', i + 1), el('span', '', palavra(i)), g, el('span', '', pct(v))); return l; }));
+}
+// ---- turn off the open head: the whole layer is measured at once, so the chosen one has others to be compared with
+const cem = v => { const x = v * 100, t = x > 0 && x < .1 ? '< 0.1' : x < 10 ? x.toFixed(1) : x.toFixed(0); return en() ? t : t.replace('.', ','); };
+const nt = (t, c, x) => { const e = el(t, c, x); e.setAttribute('data-nt', ''); return e; };
+let visto = '';
+function pinta3() {
+  if (!aberta) return;
+  const [c, h] = aberta, m = R.medidas[c], cx = $('efeito'), k = [R.id, c, h, !!m, J.rodando, ligado, erro, en()].join();
+  if (k == visto) { if (!m && J.rodando) cx.lastChild.textContent = J.passo; return; }       // rebuilds the frame only when something changed: the button does not vanish under the click
+  visto = k;
+  if (!m) {
+    const b = el('button', '', J.rodando ? 'Parar' : 'Desligar esta cabeça');
+    b.onclick = J.rodando ? para : async () => { erro = ''; b.disabled = true; try { await api('attention_heads_medir', { id: R.id, camada: c }); eu = 1; } catch (x) { erro = x.message; } puxa(); };
+    cx.replaceChildren(b, J.rodando ? el('p', '', J.passo) : erro ? el('p', 'er', erro) : el('p', '', 'O modelo continua a frase com e sem esta cabeça, e a página mostra o que mudou. As outras 15 da camada são medidas junto, para comparar. ' + (ligado ? 'Leva cerca de 25 segundos.' : 'Leva cerca de 2 minutos e meio, porque liga o motor de leitura.')));
+    return;
+  }
+  const eu1 = m.heads[h], outras = m.heads.filter((_, i) => i != h), comum = outras.map(x => x.change).sort((a, b) => a - b)[7], tambem = outras.filter(x => x.text != m.answer).length, topo = Math.max(...m.heads.map(x => x.change)) || 1;
+  const resp = el('dl', 'resp'); resp.append(el('dt', '', 'Resposta normal'), nt('dd', '', m.answer.trim()), el('dt', '', 'Sem esta cabeça'), eu1.text == m.answer ? el('dd', '', 'a mesma resposta') : nt('dd', '', eu1.text.trim()));
+  const bs = el('div', 'dezesseis'); bs.append(...m.heads.map((x, i) => { const b = nt('button', i == h ? 'on' : ''), g = el('i'); g.style.setProperty('--v', x.change / topo * 100 + '%'); b.append(el('span', '', cem(x.change)), g, el('small', '', i)); b.setAttribute('aria-label', `${i}: ${cem(x.change)}`); b.setAttribute('aria-pressed', i == h); b.onclick = () => { aberta = [c, i]; pinta2(); $('efeito').querySelector('.on').focus(); }; return b; }));
+  const tb = el('table'), cab = el('tr'); cab.append(...['token da resposta normal', 'chance normal', 'sem esta cabeça'].map(x => el('th', '', x))); tb.append(cab);
+  m.words.forEach((w, i) => { const l = nt('tr'); l.append(el('td', '', w.trim() || (w.includes('\n') ? '↵' : '␣')), ...[m.chances[i], eu1.chances[i]].map(v => el('td', '', v == null ? '–' : pct(v)))); tb.append(l); });
+  cx.replaceChildren(el('h3', '', `Mudança na resposta: ${cem(eu1.change)} de 100`), el('p', '', !eu1.change ? 'Nenhuma chance mudou ao desligar esta cabeça.' : eu1.change > 2 * comum ? `Destaca-se: mais que o dobro do comum nas outras 15 da camada, que é ${cem(comum)}.` : `Não se destaca: o comum nas outras 15 da camada é ${cem(comum)}.`), el('p', '', '0 = nada mudou; 100 = o modelo passou a esperar outras palavras.'), resp,
+    el('p', '', `Das outras 15, ${tambem} mudam o texto quando desligadas.`),
+    el('p', '', 'Mudança ao desligar cada cabeça desta camada, uma por vez:'), bs, tb, el('p', '', `Média dos ${m.words.length} primeiros tokens da resposta normal. Traço = fora dos 20 mais prováveis. Desligar qualquer cabeça já mexe um pouco na resposta, mais ainda nas primeiras camadas: por isso a nota só vale comparada com as outras da mesma camada. É uma frase só; repita com outras antes de concluir. Mudança pequena não prova que a cabeça é inútil: outra pode ter feito o trabalho no lugar dela.`));
+}
+$('fechar').onclick = () => $('grande').close(); $('grande').onclick = ev => { if (ev.target == $('grande')) $('grande').close(); }; $('grande').onclose = () => { aberta = null; };
+document.addEventListener('pointermove', ev => { const t = ev.target.dataset?.dica, d = $('dica'); d.hidden = !t; if (t) { d.textContent = t; d.style.left = Math.min(ev.clientX + 12, innerWidth - d.offsetWidth - 8) + 'px'; d.style.top = ev.clientY - 34 + 'px'; } });
+
+// ---- scan: the reading engine starts only when a new sentence arrives
+let volta, lista = '', eu = 0, erro = '', pediu = 0, J = { rodando: false }, ligado = false;        // eu: 1 = I requested a measurement, 2 = I requested a reading
+const diz = (t, ruim) => { $('st').textContent = t; $('st').className = ruim ? 'er' : ''; };
+async function mostra(id) { const v = ++pediu, r = await api('attention_heads_ler?id=' + encodeURIComponent(id)); if (v == pediu) abre(r); }
+async function puxa() {
+  clearTimeout(volta);
+  try {
+    const j = await api('attention_heads_estado'), l = JSON.stringify(j.leituras); J = j.job; ligado = j.ligado;
+    if (l != lista) { lista = l; $('velhas').hidden = !j.leituras.length; $('velhas').replaceChildren(...j.leituras.map(x => { const o = new Option(x.texto.length > 60 ? x.texto.slice(0, 58) + '…' : x.texto, x.id); o.title = new Date(x.quando * 1000).toLocaleString(en() ? 'en' : 'pt-BR'); o.setAttribute('data-nt', ''); return o; })); if (R) $('velhas').value = R.id; }
+    $('ir').disabled = J.rodando; $('parar').hidden = !J.rodando; $('off').hidden = J.rodando || !j.ligado;
+    if (J.rodando) diz(J.passo);
+    else if (eu) { const o = eu; eu = 0; if (J.erro) erro = J.erro; else if (o == 1) R.medidas = (await api('attention_heads_ler?id=' + encodeURIComponent(R.id))).medidas; else if (j.nova) await mostra(j.nova); }
+    if (!J.rodando) diz(erro || (j.ligado ? 'Motor de leitura ligado: a próxima frase sai em segundos. Ele desliga sozinho depois de 5 minutos parado.' : `A primeira frase leva cerca de 2 minutos, porque liga o motor de leitura (${j.modelo||'Qwen4-35B-A3B'}). Limite: ${j.limite} tokens.`), erro);
+    pinta3();
+    if (!R && !J.rodando && j.leituras.length) await mostra(j.leituras[0].id);
+    volta = setTimeout(puxa, J.rodando ? 1000 : 5000);
+  } catch (x) { diz(x.message, 1); volta = setTimeout(puxa, 5000); }
+}
+$('barra').onsubmit = async ev => {
+  ev.preventDefault(); erro = ''; $('ir').disabled = true;
+  try { const j = await api('attention_heads_escanear', { texto: $('texto').value }); if (j.ja) await mostra(j.ja); else eu = 2; } catch (x) { erro = x.message; }
+  puxa();
+};
+$('parar').onclick = $('off').onclick = para;
+async function para() { try { await api('attention_heads_desligar', {}); } catch (x) { erro = x.message; } puxa(); }
+$('velhas').onchange = () => mostra($('velhas').value).catch(x => diz(x.message, 1));
+let lingua = ''; addEventListener('resize', () => { const l = en() ? 'en' : 'pt'; if (l != lingua) { lingua = l; if (R) pinta(); } });       // changing the language changes how numbers are written
+addEventListener('load', () => { lingua = en() ? 'en' : 'pt'; puxa(); });
+</script><script src="bindings.js"></script></body></html>
+

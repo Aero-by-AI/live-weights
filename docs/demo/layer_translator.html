@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="pt-br"><head><meta name="robots" content="noindex"><script src="demo.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tradutor por camada - Pesos ao vivo</title>
+<link rel="stylesheet" href="panel.css"><style>
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%;margin:0}body{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.l{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.c{color:var(--m)}.cresce{flex:1;min-width:0}#st{color:var(--m)}#st:empty{display:none}label.c{display:flex;align-items:center;gap:6px;white-space:nowrap}#st.er{color:var(--er)}
+.dois{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px}.quadro{background:var(--campo);border:1px solid var(--bl);min-width:0;min-height:0;position:relative}
+aside{overflow:auto;background:var(--caixa);border:1px solid var(--bl);padding:2px 14px 14px;min-width:0}aside #lado>.c:first-child{margin-top:12px}aside h2{font-size:13px;margin:14px 0 6px;color:#fff}aside h2:first-child{margin-top:10px}
+.li{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:4px 0;border-bottom:1px solid var(--bl)}.li b{text-align:right;overflow-wrap:anywhere}.li button{padding:1px 8px;font-size:12px;flex:none}.li>span{flex:1;min-width:0;overflow-wrap:anywhere}
+#dica{position:fixed;z-index:9;pointer-events:none;background:var(--caixa);border:1px solid var(--b2);padding:5px 9px;max-width:340px;font-size:12.5px;line-height:1.35}#dica div{color:var(--m)}#dica b{color:#fff}
+.vazio{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--m);padding:30px;pointer-events:none}canvas{display:block}.pal{font-family:var(--mono)}
+button.on{background:var(--t);border-color:var(--t);color:var(--fundo)}select{max-width:260px}
+@media(max-width:900px){.dois{grid-template-columns:1fr;flex:none}body{height:auto}.quadro{min-height:420px}}
+.dois.form{grid-template-columns:340px minmax(0,1fr)}.campo{margin-top:12px;display:block}.campo>span{display:block;color:var(--m);margin-bottom:4px}.campo textarea,.campo select,.campo input{width:100%;max-width:none}.campo textarea{resize:vertical;min-height:64px;line-height:1.4}
+#res{overflow:auto;padding:14px 16px}#res h2{font-size:13px;margin:18px 0 8px;color:#fff}#res h2:first-child{margin-top:0}.frase{font-size:17px;line-height:1.35;color:#fff;max-width:70ch}.sub{color:var(--m);margin-top:4px;max-width:80ch}
+#bar{height:3px;background:var(--bl)}#bar i{display:block;height:100%;background:var(--realce);width:0}#bar[hidden]{display:none}
+.gd{display:grid;gap:2px;align-items:center}.gd .rot{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px}.gd .cab{color:var(--m);font:12px var(--mono);text-align:center}
+.cel{height:26px;border:0;padding:0;background:#2a2a2a;font-size:12px;color:var(--t);min-width:0}.cel:hover{outline:1px solid var(--t)}.cel.k1{background:#2b4a68}.cel.k2{background:var(--realce);color:var(--sobre)}.cel.nf{background:repeating-linear-gradient(135deg,#1d1d1d 0 4px,#2a2a2a 4px 8px)}.cel.on{outline:2px solid #fff}
+.leg{display:flex;gap:16px;color:var(--m);margin:8px 0;flex-wrap:wrap}.leg i{display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px}
+.par{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}.par>div{border:1px solid var(--bl);background:var(--caixa);padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}.par b{display:block;color:var(--m);font-weight:400;margin-bottom:6px}
+@media(max-width:900px){.dois.form{grid-template-columns:1fr}.par{grid-template-columns:1fr}}
+body{--tra:#f2a43a;--dir:#4d9be6;--fal:#8f8b81}.dois.form{grid-template-columns:380px minmax(0,1fr)}
+.lado{overflow:auto;display:flex;flex-direction:column;gap:12px;min-width:0}.cx{background:var(--caixa);border:1px solid var(--bl);padding:12px 14px;flex:none}.cx>h2{font-size:14px;margin:0 0 6px;color:#fff}
+.cx .campo:first-of-type{margin-top:0}.cx p{margin:8px 0 0;color:var(--m)}label.c{margin-top:8px}.cx .l{margin-top:10px}#ir,.passo button{border-color:var(--realce)}#ir:disabled,.passo button:disabled{border-color:var(--bl)}
+#st{margin-top:8px;overflow-wrap:anywhere}#bar{margin-top:8px}
+.passo{border-top:1px solid var(--bl);padding:10px 0}.passo:first-of-type{border-top:0;padding-top:4px}.passo .cb{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.passo .cb b{color:#fff;font-weight:600}.passo .cb .sim{color:var(--ok)}.passo p{margin:4px 0 0}.passo button{margin-top:8px}
+#nota p{color:var(--m)}#graf{position:relative;margin-top:6px}#graf svg{display:block;width:100%;height:170px;cursor:pointer}#graf text{fill:var(--m);font:11px var(--fonte)}.leg{margin:8px 0 0;gap:4px 14px}.leg i{height:3px;width:14px;vertical-align:3px}
+#res{padding:14px 16px;flex:1;min-height:0}#res.so{flex:none}#dir{overflow:hidden}#dir>#nota{background:var(--caixa);border:1px solid var(--bl);padding:12px 14px;flex:none}#dir>#nota svg{height:300px}#res .frase{white-space:pre-wrap;overflow-wrap:anywhere}#res .frase b{background:var(--realce);color:var(--sobre);padding:0 5px;font-weight:400}
+.tb{margin-top:14px}.cam{display:grid;grid-template-columns:72px minmax(0,1fr) 64px minmax(0,1fr) 64px 190px;gap:2px 12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--bl)}.cam.cab{color:var(--m);font-size:12px;align-items:end;position:sticky;top:-14px;background:var(--campo);z-index:1;padding-top:14px}
+.cam>b{color:#fff;font-weight:600;white-space:nowrap}#res .sub{max-width:none}#res .sub span+span{margin-left:6px}#res .sub.vd{color:var(--t)}#res .sub.er{color:var(--er)}.pals{display:flex;flex-wrap:wrap;gap:4px;min-width:0}.pals span{border:1px solid var(--bl);background:var(--caixa);padding:1px 7px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pals span.sim{border-color:var(--realce);color:#fff}.pals small{color:var(--m);margin-left:6px;font-size:11.5px}
+.lug{font-family:var(--mono);text-align:right}.lug.sim{color:var(--realce)}.nota small{display:block;color:var(--m);font-size:12px}.cam.fora>b,.cam.fora .tra,.cam.fora .nota>span{opacity:.38}.cam.marca{outline:1px solid var(--realce)}.cel2{display:none}
+.vazio{position:static;padding:26px}.leg i{border-radius:0}
+@media(max-width:1250px){.dois.form{grid-template-columns:330px minmax(0,1fr)}.cam{grid-template-columns:72px minmax(0,1fr) 52px minmax(0,1fr) 52px 130px;gap:2px 8px}}
+@media(max-width:900px){.dois.form{grid-template-columns:minmax(0,1fr)}.lado,#dir,#res{overflow:visible}#dir>#nota svg{height:190px}.cam.cab{display:none}.cam{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px 0}.cam .nota{grid-column:2;grid-row:1;text-align:right}.cam>b{grid-row:1}.cel2{display:flex;justify-content:space-between;grid-column:1/-1;color:var(--m);font-size:12px}}
+</style></head><body>
+<div class="cx" id="outro" hidden></div>
+<div class="dois form"><div class="lado">
+<div class="cx"><label class="campo"><span>Frase ou pergunta</span><textarea id="tx" rows="3" maxlength="1600" placeholder="A capital da França é"></textarea></label>
+<label class="c"><input type="checkbox" id="pe"><span>É uma pergunta para o modelo responder</span></label>
+<div class="l"><button id="ir">Traduzir</button><button id="pa" hidden>Parar</button></div>
+<div id="bar" hidden><i></i></div><div id="st" role="status"></div><p id="av"></p>
+<label class="campo" id="gl" hidden><span>Já traduzidas</span><select id="gu"></select></label></div>
+<div class="cx" id="prep"><h2>Preparar</h2><div id="passos"></div>
+<div class="passo" id="nota"><div class="cb"><b>Nota por camada</b></div><p id="gn"></p><div class="leg"><span><i style="background:var(--tra)"></i><span>tradutor</span></span><span><i style="background:var(--dir)"></i><span>sem tradutor</span></span><span><i style="background:var(--fal)"></i><span>tradução falsa</span></span></div>
+<div id="graf"><svg id="svg" role="img" aria-label="Nota por camada"></svg></div><p id="gm"></p></div></div>
+</div><div class="lado" id="dir"><div class="quadro" id="res"></div></div></div>
+<script>
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},num=(x,c=1)=>(+x).toLocaleString('pt-BR',{maximumFractionDigits:c});
+async function api(r,c){const x=await fetch('/api/'+r,c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{}),j=await x.json();if(!x.ok)throw new Error(j.erro||'erro');return j}
+function tela(cv){const r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight,g=cv.getContext('2d');if(cv.width!=Math.round(W*r)||cv.height!=Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);return[g,W,H]}
+const fonte=(n,mono)=>n+'px '+(mono?'"Cascadia Mono",Consolas,monospace':'Bahnschrift,"Segoe UI",sans-serif');
+// the model's word in readable form: space and line break become a sign
+const ver=s=>s==null?'':/^<\|?(im_end|endoftext|eot_id|end|end_of_turn|\/s)\|?>$/.test(s)?'(fim)':s.trim()||(s.includes('\n')?'↵':'␣');
+const dica=(e,...ls)=>{let d=$('dica');if(!d){d=el('div');d.id='dica';d.setAttribute('data-nt','');document.body.append(d)}if(!e){d.hidden=true;return}d.replaceChildren(...ls.filter(x=>x).map((x,i)=>el(i?'div':'b','',window.Idioma?Idioma.tr(x):x)));d.hidden=false;
+ d.style.left=Math.max(4,Math.min(e.clientX+14,innerWidth-d.offsetWidth-8))+'px';d.style.top=Math.max(4,e.clientY+16+d.offsetHeight>innerHeight?e.clientY-d.offsetHeight-10:e.clientY+16)+'px'};
+// a single color, from dark to light; and two colors with gray in the middle for differences
+const mis=(a,b,t)=>a.map((x,i)=>Math.round(x+(b[i]-x)*t)),rgb=c=>'rgb('+c+')',P0=[24,26,29],P1=[52,120,184],P2=[190,224,255];
+const seq=t=>{t=Math.max(0,Math.min(1,t));return t<.5?mis(P0,P1,t*2):mis(P1,P2,t*2-1)},dif=t=>{t=Math.max(-1,Math.min(1,t));return mis([42,42,42],t<0?[77,163,255]:[255,123,123],Math.abs(t))};
+const foco=(p,ir)=>window.Foco&&(ir?Foco.ir(ir,p):Foco.mudar(p));
+let P=null,J={},R=null,vi=null,quero=null,nao='',pinto='',passosVi='';
+const dec=(x,c=1)=>(+x).toLocaleString(window.Idioma&&Idioma.atual=='en'?'en-US':'pt-BR',{maximumFractionDigits:c}),Q=x=>dec(x,0),cem=x=>dec(x*100,0),pct=x=>x<.005?'<1%':dec(x*100,0)+'%',tam=mb=>mb>=1000?dec(mb/1000)+' GB':dec(mb,0)+' MB';
+const tempo=s=>s<90?dec(s,0)+' s':s<5400?dec(s/60,0)+' min':dec(s/3600)+' h',nota=l=>P&&P.report&&P.report.layers.find(x=>x.layer==l);
+const sv=(t,a,x)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);if(x!=null)e.textContent=x;return e};
+// a layer that passes alone, with the next ones failing, counts as chance (rule of the plan)
+const vale=n=>!!n&&n.readable&&(P.report.first_readable==null||n.layer>=P.report.first_readable);
+function motivo(n){const z=nota(0);return n.readable?'passa do controle, mas as seguintes não: pode ser acaso':n.layer==0?'é o controle: quase só conhece a palavra atual':n.above_start[0]<=0?`a diferença para a camada 0 (${cem(z.translator)}) cabe no acaso`:`a diferença para a tradução falsa (${cem(n.false)}) cabe no acaso`}
+function pals(v,c){const d=el('div','pals '+c);d.setAttribute('data-nt','');for(const[w,p]of v.top){const s=el('span',w==R.said?'sim':'');s.append(el('bdi','',(w!=R.said&&w[0]==' '&&w.trim()==R.said.trim()?'␣':'')+ver(w)));s.title=w;s.append(el('small','',pct(p)));d.append(s)}return d}
+const rot=t=>{const d=el('div','cel2');d.append(el('span','',t),el('span','','lugar'));return d};
+const lugar=v=>{const d=el('div','lug'+(v.place==1?' sim':''),Q(v.place));return d};
+function linhaCam(x){const n=nota(x.layer),t=x.translator,ok=t&&vale(n)&&!R.known,d=el('div','cam'+(ok?'':' fora')),c=el('div','nota');d.id='cam'+x.layer;
+ if(n&&R.known)c.append(el('span','',cem(n.translator)+' em 100'),el('small','','frase decorada'));else if(n){c.append(el('span','',cem(n.translator)+' em 100'),el('small','',ok?`camada 0: ${cem(nota(0).translator)}`+(n.false!=null?` · falsa: ${cem(n.false)}`:''):motivo(n)))}
+ const lt=t?lugar(t):el('div','lug','–');lt.classList.add('tra');
+ d.append(el('b','','Camada '+x.layer),rot('Com o tradutor'),t?pals(t,'tra'):el('div','c','ainda sem tradutor'),lt,rot('Sem tradutor'),pals(x.direct,''),lugar(x.direct),c);return d}
+// from which layer on the spoken word is first, without failing until the end
+function desde(xs,le){let k=null;for(const x of[...xs].reverse()){if(!le(x)||le(x).place!=1)break;k=x.layer}return k}
+function veredito(){if(R.known)return['Sem o tradutor, '+(k=>k==R.layers.length-1?'ela só é a primeira na última camada.':`ela é a primeira da camada ${k} em diante.`)(desde(R.layers,x=>x.direct))];const xs=R.layers,t=desde(xs,x=>vale(nota(x.layer))&&x.translator),d=desde(xs,x=>x.direct),o=[];
+ if(t!=null)o.push(`Com o tradutor, ela já é a primeira da camada ${t} em diante.`);else{const b=xs.filter(x=>x.translator&&vale(nota(x.layer))).sort((a,b)=>a.translator.place-b.translator.place||a.layer-b.layer)[0];o.push(b?`O tradutor não a mantém em primeiro até o fim: o melhor lugar é ${Q(b.translator.place)}, na camada ${b.layer}.`:'Nenhuma camada com tradutor passou do controle.')}
+ if(d!=null)o.push(d==xs.length-1?'Sem o tradutor, só na última camada.':`Sem o tradutor, da camada ${d} em diante.`);return o}
+function pinta(){$('res').classList.toggle('so',!R);(R?$('prep'):$('dir')).append($('nota'));if(!R){$('res').replaceChildren(el('div','vazio',P&&!P.layers?'Ainda não há tradutores. Treine-os no cartão Preparar e depois escreva uma frase.':'Escreva uma frase e clique em Traduzir.'));return}
+ const f=el('div','frase'),s=el('b','',ver(R.said));f.setAttribute('data-nt','');f.append(document.createTextNode((R.text.length>400?'…'+R.text.slice(-400):R.text)+' '),s);
+ const cab=el('div','cam cab');for(const[t,q]of[['Camada'],['Com o tradutor: 3 palavras e a chance'],['Lugar da palavra dita','1 = a primeira'],['Sem tradutor: 3 palavras e a chance'],['Lugar da palavra dita','1 = a primeira'],['Acertos do tradutor em textos novos']]){const c=el('span','',t);if(q)c.title=q;cab.append(c)}
+ const tb=el('div','tb');tb.append(cab,...[...R.layers].reverse().map(linhaCam));
+ const ls=(c,...x)=>{const d=el('div','sub '+c);d.append(...x.map(t=>el('span','',t)));return d},o=[f,ls('vd',R.chat?'Em destaque, a primeira palavra da resposta do modelo.':'Em destaque, a palavra que o modelo disse depois da frase.',...veredito()),
+  ls('',`Lugar 1 = a primeira entre ${Q(R.words)} palavras. Apagadas: camadas em que o tradutor não passou do controle.`,'Mostra o que dá para ler em cada camada. Não prova que o modelo usa isso para responder.')],pe=el('div','sub',`Leitura ${tempo(Math.max(1,R.seconds))}, tradução ${tempo(Math.max(1,R.translating))}`+(R.engine>2?`, ligar o motor ${tempo(R.engine)}.`:'.'));
+ if(R.known)o.splice(1,0,el('div','sub er','Esta frase está entre os textos em que o tradutor aprendeu. Ele decorou a resposta: a coluna "Com o tradutor" não vale aqui. Mude a frase.'));
+ if(P&&R.stamp!=marca)o.push(el('div','sub er','Traduzida com tradutores antigos. Clique em Traduzir para refazer: leva segundos e não liga o motor.'));
+ $('res').replaceChildren(...o,tb,pe)}
+function passo(t,ok,ls,b){const d=el('div','passo'),c=el('div','cb');c.append(el('b','',t),el('span',ok[0]?'sim':'c',ok[1]));d.append(c,...ls.map(x=>el('p','',x)));if(b){const k=el('button','',b[0]);k.disabled=J.rodando;k.onclick=()=>pede(b[1],{});d.append(k)}return d}
+function preparar(){const o=[],falta=P.blocks_all-P.blocks,cam=P.report?P.report.all||P.report.layers.length:0,novos=P.states-P.trained,vezes=Math.ceil((falta||117)*P.block_seconds/60/P.minutes),inteiro=P.own_report&&P.report.complete,seg=(P.layer_seconds?P.layer_seconds/P.layer_texts:28/2700)*P.states*cam;
+ o.push(passo('1. Textos',P.texts?[1,'pronto']:[0,'falta'],[P.texts?`${Q(P.texts)} textos, ${tam(P.texts_mb)}.`:'São montados no começo da coleta, com arquivos que já estão nesta máquina.']));
+ o.push(passo('2. Estados das camadas',falta||!P.texts?[0,P.texts?`${P.blocks} de ${P.blocks_all} blocos`:'falta']:[1,'pronto'],[...(P.states?[`${Q(P.states)} textos lidos, ${tam(P.states_mb)}.`]:[]),...(falta||!P.texts?[`Faltam ${falta||117} blocos de 50 textos: cerca de ${tempo((falta||117)*P.block_seconds+120)}${vezes>1?` (em ${vezes} vezes)`:''} e mais ${tam((falta||117)*33.6)}.`,'Liga o motor à parte e reserva o painel. Para sozinha se a placa esquentar ou se alguém usar o modelo. Dá para parar e continuar.']:[])],
+  falta||!P.texts?[P.states?'Continuar a coleta':'Começar a coleta','coletar']:null));
+ const t=[];if(P.layers)t.push(`${P.layers} de ${cam} camadas, com ${Q(P.trained)} textos, ${tam(P.layers_mb)}.`);const refaz=inteiro&&novos>0,resta=P.going&&P.going<cam?P.going:0;
+ if(!inteiro||refaz)t.push(...(refaz?[`Há ${Q(novos)} textos novos: treinar de novo melhora a leitura das últimas camadas.`]:[]),`Cerca de ${tempo(seg*(cam-resta)/cam)}${P.layer_seconds?'':' (estimativa)'} e ${tam(33.6*(cam-resta))}. Só processador, com prioridade baixa. Dá para parar e continuar.`);
+ else t.push(`O treino levou ${tempo(P.layer_seconds*cam)}.`);
+ o.push(passo('3. Tradutores',inteiro&&!refaz?[1,'pronto']:[0,P.layers?`${P.layers} de ${cam} camadas`:'falta'],t,!inteiro||refaz?[resta?`Continuar o treino (${resta} de ${cam})`:refaz?'Treinar de novo':'Treinar os tradutores','treinar']:null));$('passos').replaceChildren(...o)}
+function grafico(){const r=P.report,s=$('svg');if(!r||!r.layers.length||!s.clientWidth)return;const ls=[...r.layers].sort((a,b)=>a.layer-b.layer),n=(r.all||ls.length)-1,W=s.clientWidth,H=s.clientHeight,e=30,d=8,c=10,b=22,x=l=>e+(W-e-d)*l/n,y=v=>c+(H-c-b)*(1-v);s.setAttribute('viewBox',`0 0 ${W} ${H}`);s.replaceChildren();
+ for(const v of[0,.5,1])s.append(sv('line',{x1:e,x2:W-d,y1:y(v),y2:y(v),stroke:'var(--bl)'}),sv('text',{x:e-6,y:y(v)+4,'text-anchor':'end'},v*100));for(let l=0;l<=n;l+=10)s.append(sv('text',{x:x(l),y:H-6,'text-anchor':'middle'},l));if(n%10>3)s.append(sv('text',{x:x(n),y:H-6,'text-anchor':'end'},n));
+ if(r.first_readable!=null)s.append(sv('line',{x1:x(r.first_readable),x2:x(r.first_readable),y1:c,y2:H-b,stroke:'var(--m2)','stroke-dasharray':'3 4'}));
+ for(const[k,cor]of[['false','--fal'],['direct','--dir'],['translator','--tra']]){const p=ls.filter(q=>q[k]!=null),tr=[];let a=null;for(const q of p){if(a==null||((k!='false'||P.own_report)&&q.layer-a>1))tr.push([]);tr.at(-1).push(q);a=q.layer}for(const g of tr)s.append(g.length>1?sv('polyline',{points:g.map(q=>x(q.layer)+','+y(q[k])).join(' '),fill:'none',stroke:`var(${cor})`,'stroke-width':2,'stroke-linejoin':'round'}):sv('circle',{cx:x(g[0].layer),cy:y(g[0][k]),r:2.5,fill:`var(${cor})`}))}
+ const acha=ev=>{const q=s.getBoundingClientRect(),l=(ev.clientX-q.left-e)/(W-e-d)*n;return ls.reduce((a,b)=>Math.abs(b.layer-l)<Math.abs(a.layer-l)?b:a)};
+ s.onpointermove=ev=>{const q=acha(ev);dica(ev,'Camada '+q.layer,'tradutor '+cem(q.translator),'sem tradutor '+cem(q.direct),q.false!=null&&'tradução falsa '+cem(q.false),vale(q)?'':motivo(q))};s.onpointerleave=()=>dica();s.onclick=ev=>{const k=$('cam'+acha(ev).layer);if(k){document.querySelectorAll('.marca').forEach(z=>z.classList.remove('marca'));k.classList.add('marca');k.scrollIntoView({block:'center'})}};
+ $('gn').textContent=`Acertos em 100 textos que o tradutor não viu. Medida em ${Q(r.test)} textos de ${Q(r.test_documents)} documentos.`;
+ $('gm').textContent=(P.own_report?'':'Medida de 27/12 com 2.700 textos; o treino daqui a refaz. ')+(r.first_readable!=null?`Da camada ${r.first_readable} em diante (tracejada), todas passam do controle.`:r.complete===false?'O treino ainda não terminou.':'Não há camada a partir da qual todas passem do controle.');
+ let k=null;for(const q of[...ls].reverse()){if(q.translator-ls[0].translator<.05)break;k=q.layer}const f=r.first_readable;if(f!=null&&k>f)$('gm').textContent+=` Da ${k} em diante, o ganho sobre a camada 0 é de pelo menos 5 em 100.`;if(f!=null&&r.half_way>f)$('gm').textContent+=` Na ${r.half_way}, a nota chega à metade da nota da última.`}
+let marca='',lingua='';
+function status(j){const s=$('st');J=j.job;$('ir').disabled=J.rodando;$('pa').hidden=!J.rodando;$('bar').hidden=!J.rodando;$('bar').firstChild.style.width=J.pct+'%';s.className=J.erro||nao?'er':'';s.textContent=J.rodando?J.passo+(J.pct?' · '+J.pct+'%':''):nao||J.erro||'';
+ $('av').textContent=J.rodando?'':j.ligado?'O motor à parte está ligado: a leitura sai em segundos. Ele desliga sozinho depois de 5 minutos parado.':'Liga um motor à parte (cerca de 2 min, 42 GB da placa) e lê a frase uma vez. Usa o arquivo original do Qwen4, sem as edições ao vivo, e não muda nada nele.';
+ $('outro').hidden=!j.outro;if(j.outro)$('outro').textContent=`O modelo carregado é ${j.outro}. Esta aba só existe para o ${j.modelo||'Qwen4-35B-A3B'}: ela lê o arquivo original dele num motor à parte, não o modelo carregado.`}
+async function abre(i){R=await api('layer_translator_abrir',{id:i});$('gu').value=i;pinta()}
+async function puxa(){if(!document.documentElement.clientWidth)return;try{const j=await api('layer_translator_estado');P=j.prep;const lg=window.Idioma?Idioma.atual:'',mudou=marca!=j.marca||lg!=lingua;lingua=lg;marca=j.marca;status(j);
+ const k=JSON.stringify([P,J.rodando,lingua]);if(k!=passosVi){passosVi=k;preparar();grafico()}
+ const g=JSON.stringify(j.guardados);if(g!=vi){vi=g;$('gu').replaceChildren(...j.guardados.map(x=>new Option((x.pergunta?'? ':'')+x.texto.slice(-60),x.id)));$('gu').setAttribute('data-nt','');$('gl').hidden=!j.guardados.length}
+ const q=quero&&!J.rodando&&j.guardados.find(x=>x.texto==quero.texto&&x.pergunta==quero.pergunta&&x.marca==marca);if(q){quero=null;await abre(q.id);if(innerWidth<=900)$('res').scrollIntoView()}else if(!R&&j.guardados.length)await abre(j.guardados[0].id);else if(mudou||!R)pinta()}
+ catch(e){$('st').className='er';$('st').textContent=e.message}}
+async function pede(r,c){nao='';try{const a=await api('layer_translator_'+r,c);if(a.ja){quero=null;await abre(a.ja)}}catch(e){nao=e.message}await puxa()}
+$('ir').onclick=()=>{quero={texto:$('tx').value.trim(),pergunta:$('pe').checked};pede('ler',quero)};$('pa').onclick=()=>pede('parar',{});$('gu').onchange=()=>abre($('gu').value).catch(e=>{nao=e.message;puxa()});
+addEventListener('load',()=>{puxa();setInterval(puxa,2000)});new ResizeObserver(()=>P&&grafico()).observe($('graf'));
+</script><script src="bindings.js"></script></body></html>
+

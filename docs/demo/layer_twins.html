@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="pt-br"><head><meta name="robots" content="noindex"><script src="demo.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Camadas irmãs - Pesos ao vivo</title>
+<link rel="stylesheet" href="panel.css"><style>
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%;margin:0}body{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.l{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.c{color:var(--m)}.cresce{flex:1;min-width:0}#st{color:var(--m)}#st:empty{display:none}label.c{display:flex;align-items:center;gap:6px;white-space:nowrap}#st.er{color:var(--er)}
+.dois{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px}.quadro{background:var(--campo);border:1px solid var(--bl);min-width:0;min-height:0;position:relative}
+aside{overflow:auto;background:var(--caixa);border:1px solid var(--bl);padding:2px 14px 14px;min-width:0}aside #lado>.c:first-child{margin-top:12px}aside h2{font-size:13px;margin:14px 0 6px;color:#fff}aside h2:first-child{margin-top:10px}
+.li{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:4px 0;border-bottom:1px solid var(--bl)}.li b{text-align:right;overflow-wrap:anywhere}.li button{padding:1px 8px;font-size:12px;flex:none}.li>span{flex:1;min-width:0;overflow-wrap:anywhere}
+#dica{position:fixed;z-index:9;pointer-events:none;background:var(--caixa);border:1px solid var(--b2);padding:5px 9px;max-width:340px;font-size:12.5px;line-height:1.35}#dica div{color:var(--m)}#dica b{color:#fff}
+.vazio{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--m);padding:30px;pointer-events:none}canvas{display:block}.pal{font-family:var(--mono)}
+button.on{background:var(--t);border-color:var(--t);color:var(--fundo)}select{max-width:260px}
+@media(max-width:900px){.dois{grid-template-columns:1fr;flex:none}body{height:auto}.quadro{min-height:420px}}
+.dois.form{grid-template-columns:340px minmax(0,1fr)}.campo{margin-top:12px;display:block}.campo>span{display:block;color:var(--m);margin-bottom:4px}.campo textarea,.campo select,.campo input{width:100%;max-width:none}.campo textarea{resize:vertical;min-height:64px;line-height:1.4}
+#res{overflow:auto;padding:14px 16px}#res h2{font-size:13px;margin:18px 0 8px;color:#fff}#res h2:first-child{margin-top:0}.frase{font-size:17px;line-height:1.35;color:#fff;max-width:70ch}.sub{color:var(--m);margin-top:4px;max-width:80ch}
+#bar{height:3px;background:var(--bl)}#bar i{display:block;height:100%;background:var(--realce);width:0}#bar[hidden]{display:none}
+.gd{display:grid;gap:2px;align-items:center}.gd .rot{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px}.gd .cab{color:var(--m);font:12px var(--mono);text-align:center}
+.cel{height:26px;border:0;padding:0;background:#2a2a2a;font-size:12px;color:var(--t);min-width:0}.cel:hover{outline:1px solid var(--t)}.cel.k1{background:#2b4a68}.cel.k2{background:var(--realce);color:var(--sobre)}.cel.nf{background:repeating-linear-gradient(135deg,#1d1d1d 0 4px,#2a2a2a 4px 8px)}.cel.on{outline:2px solid #fff}
+.leg{display:flex;gap:16px;color:var(--m);margin:8px 0;flex-wrap:wrap}.leg i{display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px}
+.par{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}.par>div{border:1px solid var(--bl);background:var(--caixa);padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}.par b{display:block;color:var(--m);font-weight:400;margin-bottom:6px}
+@media(max-width:900px){.dois.form{grid-template-columns:1fr}.par{grid-template-columns:1fr}}
+#lado .er{color:var(--er)}#cv{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}#av{color:var(--m)}.esc{width:120px;height:10px;display:inline-block;margin:0 6px;vertical-align:-1px}
+.pr{display:grid;grid-template-columns:1fr 1fr 60px;gap:6px;align-items:center;padding:2px 0;border-bottom:1px solid var(--bl)}.pr b{font:12px var(--mono);text-align:right}.pr .h{color:var(--m);font-size:12px}.pr button{padding:1px 8px;font:12px var(--mono);text-align:left}.pr span{font:12px var(--mono)}.li[data-ir]{cursor:pointer}.li[data-ir]:hover{background:rgba(255,255,255,.04)}
+@media(max-width:900px){#resumo{flex-basis:100%}.quadro{height:min(92vw,560px);min-height:0}}
+</style></head><body>
+<div class="l"><select id="mo" aria-label="Modelo"></select><button id="ir" hidden>Medir</button><button id="pa" hidden>Parar</button><span id="resumo" class="cresce c"></span></div>
+<div id="bar" hidden><i></i></div><div id="st" role="status"></div>
+<div id="av" hidden>Par = dois especialistas chamados pelo mesmo tipo de entrada, um em cada camada. Ser parecido na escolha não prova que os dois fazem a mesma coisa.</div>
+<div class="leg" id="leg" hidden></div>
+<div class="dois"><div class="quadro" id="area"><canvas id="cv" hidden></canvas><div class="vazio" id="vz">Lendo a lista de modelos…</div></div><aside><div id="lado"></div></aside></div>
+<script>
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},num=(x,c=1)=>(+x).toLocaleString('pt-BR',{maximumFractionDigits:c});
+async function api(r,c){const x=await fetch('/api/'+r,c?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)}:{}),j=await x.json();if(!x.ok)throw new Error(j.erro||'erro');return j}
+function tela(cv){const r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight,g=cv.getContext('2d');if(cv.width!=Math.round(W*r)||cv.height!=Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);return[g,W,H]}
+const fonte=(n,mono)=>n+'px '+(mono?'"Cascadia Mono",Consolas,monospace':'Bahnschrift,"Segoe UI",sans-serif');
+// the model's word in readable form: space and line break become a sign
+const ver=s=>s==null?'':/^<\|?(im_end|endoftext|eot_id|end|end_of_turn|\/s)\|?>$/.test(s)?'(fim)':s.trim()||(s.includes('\n')?'↵':'␣');
+const dica=(e,...ls)=>{let d=$('dica');if(!d){d=el('div');d.id='dica';d.setAttribute('data-nt','');document.body.append(d)}if(!e){d.hidden=true;return}d.replaceChildren(...ls.filter(x=>x).map((x,i)=>el(i?'div':'b','',window.Idioma?Idioma.tr(x):x)));d.hidden=false;
+ d.style.left=Math.max(4,Math.min(e.clientX+14,innerWidth-d.offsetWidth-8))+'px';d.style.top=Math.max(4,e.clientY+16+d.offsetHeight>innerHeight?e.clientY-d.offsetHeight-10:e.clientY+16)+'px'};
+// a single color, from dark to light; and two colors with gray in the middle for differences
+const mis=(a,b,t)=>a.map((x,i)=>Math.round(x+(b[i]-x)*t)),rgb=c=>'rgb('+c+')',P0=[24,26,29],P1=[52,120,184],P2=[190,224,255];
+const seq=t=>{t=Math.max(0,Math.min(1,t));return t<.5?mis(P0,P1,t*2):mis(P1,P2,t*2-1)},dif=t=>{t=Math.max(-1,Math.min(1,t));return mis([42,42,42],t<0?[77,163,255]:[255,123,123],Math.abs(t))};
+const foco=(p,ir)=>window.Foco&&(ir?Foco.ir(ir,p):Foco.mudar(p));
+const linha=(a,b)=>{const d=el('div','li');d.append(el('span','',a),el('b','',b));return d},dataId=i=>i.slice(6,8)+'/'+i.slice(4,6)+' '+i.slice(9,11)+':'+i.slice(11,13);
+const lembra=(id,k)=>{const e=$(id),v=localStorage.getItem(k);if(v!=null)e.value=v;e.addEventListener('change',()=>localStorage.setItem(k,e.value))};
+// one job per tab: Measure/Stop button, progress, stored results
+function trabalho(f,desenha,pedido){let marca='',job={},gd='',nao='';
+ const mostra=j=>{job=j.job;$('ir').hidden=job.rodando;$('pa').hidden=!job.rodando;$('bar').hidden=!job.rodando;$('bar').firstChild.style.width=job.pct+'%';const s=$('st');s.className=job.erro||nao?'er':'';s.textContent=job.rodando?job.passo+(job.pct?' · '+job.pct+'%':''):nao||job.erro||'';
+  const g=$('gu'),m=j.guardados?j.guardados.join()+(j.res&&j.res.id):'';if(g&&m!=gd){gd=m;g.replaceChildren(...j.guardados.map(i=>new Option(dataId(i),i)));g.parentElement.hidden=j.guardados.length<2;if(j.res&&j.res.id)g.value=j.res.id}};
+ const puxa=async()=>{if(!document.documentElement.clientWidth)return;try{const j=await api(f+'_estado');mostra(j);const m=JSON.stringify(j.res);if(m!=marca){marca=m;desenha(j.res||{},j)}}catch(e){$('st').className='er';$('st').textContent=e.message}};
+ $('ir').onclick=async()=>{nao='';$('st').textContent='';try{await api(f+'_'+(pedido.rota||'iniciar'),pedido());await puxa()}catch(e){nao=e.message;$('st').className='er';$('st').textContent=nao}};
+ $('pa').onclick=()=>api(f+'_parar',{}).catch(()=>{});if($('gu'))$('gu').onchange=async()=>{try{await api(f+'_abrir',{id:$('gu').value});puxa()}catch(e){$('st').textContent=e.message}};
+ addEventListener('load',()=>{puxa();setInterval(puxa,2000)});return puxa}
+// answer grid: rows = states, columns = questions. mudou: 0 same, 1 only the chance, 2 the text
+const MUDOU=['resposta igual','só a chance da primeira palavra mudou','o texto mudou'],mudou=(a,b)=>a.texto!=b.texto?2:JSON.stringify(a.topo)!=JSON.stringify(b.topo)?1:0;
+let sel=null;
+function grade(ps,es,firmes){const o=es.find(e=>e.tipo=='original'||e.id=='original'||e.papel=='original'),d=el('div'),g=el('div','gd'),cx=el('div');if(!o)return d;g.style.gridTemplateColumns='minmax(130px,230px) repeat('+ps.length+',minmax(26px,1fr))';
+ g.append(el('span'),...ps.map((p,i)=>{const c=el('span','cab',i+1);c.title=p.p;return c}));
+ const abre=(e,i,c)=>{sel=[e.nome,i];d.querySelectorAll('.on').forEach(x=>x.classList.remove('on'));if(c)c.classList.add('on');const k=mudou(o.r[i],e.r[i]),p=el('div','par');
+  for(const[t,r]of[['original',o.r[i]],[e.nome,e.r[i]]]){const q=el('div');q.setAttribute('data-nt','');q.append(el('b','',t),document.createTextNode(r.texto||'(sem texto)'));p.append(q)}cx.replaceChildren(el('h2','','Pergunta '+(i+1)+': '+ps[i].p),el('div','c',MUDOU[k]),p)};
+ for(const e of es){if(e==o)continue;const n=el('span','rot',e.nome);n.title=e.nome;g.append(n,...ps.map((p,i)=>{if(!e.r[i])return el('span');const k=mudou(o.r[i],e.r[i]),nf=firmes&&!firmes.includes(i),c=el('button','cel k'+k+(nf?' nf':''),e.r[i].certo==null?'':e.r[i].certo?'✓':'✗');
+   c.title='Pergunta '+(i+1)+': '+(nf?'instável, fora da conta':MUDOU[k]);c.onclick=()=>abre(e,i,c);if(sel&&sel[0]==e.nome&&sel[1]==i)setTimeout(()=>abre(e,i,c));return c}))}
+ const l=el('div','leg');for(const[c,t]of[['#2a2a2a','igual ao original'],['#2b4a68','só a chance mudou'],['var(--realce)','texto mudou']]){const s=el('span'),q=el('i');q.style.background=c;s.append(q,document.createTextNode(t));l.append(s)}
+ if(ps.some(p=>p.certa&&p.certa.length))l.append(el('span','','✓ tem a palavra certa   ✗ não tem'));d.append(g,l,cx);return d}
+const voltou=R=>R.bytes_fora===0?'Pesos devolvidos e conferidos byte a byte.':R.bytes_fora?num(R.bytes_fora)+' bytes não voltaram ao original.':'';
+// the stored edits that fit the loaded model
+async function edicoes(...ids){try{const j=await api('edicoes_guardadas');for(const i of ids){const s=$(i),v=s.value;s.replaceChildren(new Option(j.edicoes.length?'escolha':'nenhuma guardada para este modelo',''),...['Editor','Pulso'].map(o=>{const g=el('optgroup');g.label=o=='Editor'?'Salvas no Editor de pesos':'Ajustes do Pulso';g.append(...j.edicoes.filter(e=>e.de.startsWith(o)).map(e=>new Option(e.nome+(o=='Pulso'?' ('+e.de.slice(6)+')':'')+' · '+e.pecas.length+(e.pecas.length==1?' peça':' peças'),e.id)));return g}).filter(g=>g.children.length));s.value=v||'';if(s.selectedIndex<0)s.value=''}return j.edicoes}catch(e){return[]}}
+let R=null,J={},T={},marca='',ms='',nao='',S=null,P=null,sob=null,geo=null,topo=1,vez=0,N=60;
+const cos=x=>(+x).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}),pct=x=>num(x,x<1&&x>0?2:0)+'%',de=(a,b)=>T[a<b?a+'-'+b:b+'-'+a],fr=x=>100*x[2]/R.especialistas;
+function legenda(){const s=el('span'),c=el('canvas','esc');s.append(document.createTextNode('especialistas com par: 0%'),c,document.createTextNode(pct(topo)));$('leg').replaceChildren(s,el('span','','por acaso: '+pct(100*R.acaso)));c.width=120;c.height=10;const g=c.getContext('2d');for(let i=0;i<120;i++){g.fillStyle=rgb(seq(i/119));g.fillRect(i,0,1,10)}}
+function monta(){$('vz').hidden=!!R;$('cv').hidden=$('av').hidden=$('leg').hidden=!R;if(!R){$('resumo').textContent='';return}T={};for(const x of R.tabela)T[x[0]+'-'+x[1]]=x;topo=Math.max(...R.tabela.map(fr))||1;$('resumo').textContent=R.camadas.length+' camadas, '+R.especialistas+' especialistas em cada · medido em '+R.quando;legenda();pinta()}
+function pinta(){if(!R)return;const[g,W,H]=tela($('cv')),L=R.camadas,n=L.length;if(!W)return;const m=30,s=Math.max(3,Math.floor(Math.min(W-m-10,H-m-10)/n)),x0=m+Math.max(0,(W-m-10-s*n)>>1),y0=m;geo={x0,y0,s,n};const v=s>4?1:0;
+ for(let i=0;i<n;i++)for(let j=0;j<n;j++){g.fillStyle=i==j?'#2a2a2a':rgb(seq(fr(de(L[i],L[j]))/topo));g.fillRect(x0+j*s,y0+i*s,s-v,s-v)}
+ g.font=fonte(11,1);g.textBaseline='middle';const p=n>24?5:n>12?2:1;for(let i=0;i<n;i++){const on=sob&&(sob[0]==i||sob[1]==i);if(i%p&&i!=n-1&&!on||i==n-1&&n>1&&(n-1)%p&&(n-1)%p<2&&!on)continue;g.fillStyle=on?'#fff':'#8f8b81';g.textAlign='right';if(!sob||!on||sob[0]==i)g.fillText(L[i],x0-6,y0+i*s+s/2);g.textAlign='center';if(!sob||!on||sob[1]==i)g.fillText(L[i],x0+i*s+s/2,y0-9)}
+ const cx=(a,b,c)=>{g.strokeStyle=c;g.lineWidth=2;g.strokeRect(x0+b*s-1,y0+a*s-1,s-v+2,s-v+2)};if(sob&&sob[0]!=sob[1])cx(...sob,'#e6e3dc');if(S){const a=L.indexOf(S[0]),b=L.indexOf(S[1]);cx(a,b,'#f2a43a');cx(b,a,'#f2a43a')}}
+const casa=e=>{if(!geo)return null;const b=$('cv').getBoundingClientRect(),j=Math.floor((e.clientX-b.left-geo.x0)/geo.s),i=Math.floor((e.clientY-b.top-geo.y0)/geo.s);return i>=0&&j>=0&&i<geo.n&&j<geo.n?[i,j]:null};
+$('cv').onmousemove=e=>{const c=casa(e);if(String(c)!=String(sob)){sob=c;pinta()}if(!c||c[0]==c[1])return dica();const a=R.camadas[c[0]],b=R.camadas[c[1]],x=de(a,b);dica(e,'camadas '+Math.min(a,b)+' e '+Math.max(a,b),x[2]+' de '+R.especialistas+' especialistas com par ('+pct(fr(x))+')',x[3]!=null?'cosseno mediano '+cos(x[3]):'')};
+$('cv').onmouseleave=()=>{sob=null;pinta();dica()};$('cv').onclick=e=>{const c=casa(e);if(c&&c[0]!=c[1])escolhe(R.camadas[c[0]],R.camadas[c[1]])};
+async function escolhe(a,b){S=a<b?[a,b]:[b,a];P=null;N=60;const v=++vez;pinta();lado();try{const r=await api('layer_twins_par?modelo='+encodeURIComponent(J.modelo)+'&a='+S[0]+'&b='+S[1]);if(v!=vez)return;P=r.pares}catch(e){if(v!=vez)return;P=e.message}lado();if(innerWidth<=900)$('lado').scrollIntoView({block:'start'})}
+const aqui=()=>J.carregado&&J.carregado==J.modelo,med=v=>{v=[...v].sort((a,b)=>a-b);const k=v.length;return k%2?v[k>>1]:(v[k/2-1]+v[k/2])/2};
+const esp=(c,e)=>{if(!aqui())return el('span','',e);const b=el('button','',e);b.title='Abre o especialista '+e+' da camada '+c+' no Editor de pesos';b.onclick=()=>foco({tensor:'blk.'+c+'.ffn_down_exps.weight',camada:c,esp:e},'weight_editor');return b};
+function lado(){const o=[];if(!R){$('lado').replaceChildren();return}const E=R.especialistas;
+ if(S){const x=de(...S),h=el('div','pr');o.push(el('h2','','Camadas '+S[0]+' e '+S[1]),linha('Especialistas com par',x[2]+' de '+E+' ('+pct(fr(x))+')'),linha('Com par por acaso',pct(100*R.acaso)));if(x[2])o.push(linha('Cosseno mediano dos pares',cos(x[3])),linha('Menor cosseno aceito (acaso)',cos(R.corte)),linha('No mesmo índice',x[4]+' de '+x[2]+' (por acaso: '+num(x[2]/E)+')'));
+  o.push(el('h2','','Especialistas correspondentes'));if(typeof P=='string')o.push(el('div','er',P));else if(!P)o.push(el('div','c','Lendo…'));else if(!P.length)o.push(el('div','c','Nenhum especialista destas duas camadas passa do acaso.'));else{h.append(el('span','h','camada '+S[0]),el('span','h','camada '+S[1]),el('b','h','cosseno'));o.push(el('div','c',aqui()?'Clique num número para abrir esse especialista no Editor de pesos.':'Para abrir no Editor de pesos, este modelo tem de estar carregado.'),h);
+   for(const p of P.slice(0,N)){const d=el('div','pr');d.append(esp(S[0],p[0]),esp(S[1],p[1]),el('b','',cos(p[2])));o.push(d)}if(P.length>N){const b=el('button','','Mostrar os outros '+(P.length-N));b.style.marginTop='8px';b.onclick=()=>{N=1e9;lado()};o.push(b)}}}
+ else o.push(el('div','c','Clique num quadrado para ver quais especialistas correspondem.'));
+ const F=[[1,1],[2,4],[5,7],[8,11],[12,15],[16,23],[24,1e9]].map(([a,b])=>[a,b,R.tabela.filter(x=>x[1]-x[0]>=a&&x[1]-x[0]<=b)]).filter(x=>x[2].length);o.push(el('h2','','Pela distância entre as camadas'),...F.map(([a,b,v])=>linha(a==1?'vizinhas':b>1e3?a+' camadas ou mais':a+' a '+b+' camadas',pct(med(v.map(fr)))+' (maior '+pct(Math.max(...v.map(fr)))+')')),el('div','c','Quantos especialistas têm par: o valor do meio de cada distância.'));
+ o.push(el('h2','','As mais parecidas'),...[...R.tabela].sort((a,b)=>b[2]-a[2]).slice(0,6).filter(x=>x[2]).map(x=>{const d=linha('camadas '+x[0]+' e '+x[1],pct(fr(x))+' · cosseno '+cos(x[3]));d.dataset.ir=1;d.onclick=()=>escolhe(x[0],x[1]);return d}));$('lado').replaceChildren(...o)}
+async function puxa(){if(!document.documentElement.clientWidth)return;try{const v=$('mo').value||localStorage.getItem('irmas_mo')||'',j=await api('layer_twins_estado?tem='+encodeURIComponent(marca)+(v?'&modelo='+encodeURIComponent(v):'')),w=j.job,m=JSON.stringify(j.modelos);if($('mo').value&&$('mo').value!=v)return;
+ const mudou=J.carregado!=j.carregado;J=j;if(m!=ms){ms=m;$('mo').replaceChildren(...j.modelos.map(([n,x])=>{const o=new Option(x?n+(x.startsWith('Este modelo não tem')?' · não tem especialistas':' · formato que não conheço'):n,n);o.disabled=!!x;o.title=x;if(!x)o.setAttribute('data-nt','');return o}))}if(j.modelo)$('mo').value=j.modelo;else $('mo').selectedIndex=-1;
+ $('pa').hidden=$('bar').hidden=!w.rodando;$('ir').hidden=w.rodando||!j.modelo;$('ir').textContent=j.marca?'Medir de novo':'Medir';$('bar').firstChild.style.width=w.pct+'%';$('st').className=w.erro&&w.erro!='Parado.'||nao?'er':'';$('st').textContent=w.rodando?w.passo+(w.pct?' · '+w.pct+'%':''):nao||w.erro||'';
+ $('vz').textContent=j.modelo?'Este modelo ainda não foi medido. Medir lê só o arquivo no disco, em menos de um minuto, e não usa o modelo. O resultado fica guardado.':'Nenhum modelo da lista tem especialistas: não há o que parear.';
+ if(j.res){R=j.res;marca=j.marca;S=P=null;vez++;monta();lado()}else if(!j.marca&&(R||!$('cv').hidden)){R=null;marca='';S=null;monta();lado()}else if(mudou)lado()}catch(e){$('st').className='er';$('st').textContent=e.message}}
+$('mo').onchange=()=>{localStorage.setItem('irmas_mo',$('mo').value);nao='';R=S=null;marca='';monta();lado();puxa()};
+$('ir').onclick=async()=>{nao='';try{await api('layer_twins_medir',{modelo:$('mo').value})}catch(e){nao=e.message}puxa()};$('pa').onclick=()=>api('layer_twins_parar',{}).catch(()=>{});
+new ResizeObserver(pinta).observe($('area'));addEventListener('load',()=>{puxa();setInterval(puxa,2000)});
+</script><script src="bindings.js"></script></body></html>
+

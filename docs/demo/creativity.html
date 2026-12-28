@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-br"><head><meta name="robots" content="noindex"><script src="demo.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Criatividade - Pesos ao vivo</title>
+<link rel="stylesheet" href="panel.css"><style>
+* { box-sizing:border-box; } [hidden] { display:none !important; }
+body { margin:0; padding:0 14px 24px; --cur:#d08a24; --sac:#3987e5; }
+#barra { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:12px 0 8px; }
+#barra input[type=number] { width:64px; font-family:var(--mono); } #barra label { display:inline-flex; gap:6px; align-items:center; }
+#ir { margin-left:8px; } #st { color:var(--m); min-height:19px; } #st.er { color:var(--er); }
+.notas { color:var(--m); margin:4px 0 0; padding:0; list-style:none; } .notas li { margin:2px 0; }
+h2 { font-size:13px; color:#fff; margin:16px 0 6px; } #qual { font-size:16px; }
+.cx { background:var(--caixa); border:1px solid var(--bl); padding:10px 12px; margin:0 0 8px; }
+.cx > b { display:block; margin-bottom:4px; color:#fff; } .cx.sim { border-left:3px solid var(--ok); } .cx.nao { border-left:3px solid var(--er); }
+.cb { display:flex; gap:4px 14px; flex-wrap:wrap; align-items:baseline; margin-bottom:6px; } .cb b { color:#fff; } .cb span { color:var(--m); } .cb .res { background:none; border:0; padding:0; color:var(--t); } .cb .res.sim { color:var(--ok); }
+.mov { display:flex; flex-wrap:wrap; gap:4px; margin:0; padding:0; list-style:none; }
+.mov li { background:var(--campo); border:1px solid var(--bl); padding:2px 7px; } .mov small { font-family:var(--mono); font-size:11.5px; color:var(--m); margin-left:6px; } .mov li.meta { border-color:var(--ok); } .mov li.meta small { color:var(--ok); }
+details { margin-top:6px; } summary { color:var(--m); cursor:pointer; } .diz { white-space:pre-wrap; overflow-wrap:anywhere; margin:6px 0 0; }
+#graf { position:relative; } #graf svg { display:block; width:100%; height:170px; } #graf text { fill:var(--m); font:11px var(--fonte); }
+.leg { display:flex; flex-wrap:wrap; gap:2px 16px; color:var(--t); margin-bottom:4px; } .leg i { display:inline-block; width:14px; height:3px; margin-right:6px; vertical-align:middle; } .leg .lim { height:0; border-top:2px dashed var(--m2); }
+#dica { position:absolute; pointer-events:none; background:var(--caixa); border:1px solid var(--b2); padding:4px 8px; white-space:nowrap; }
+</style></head><body>
+<form id="barra"><label><span>Jarro A</span><input id="a" type="number" min="1" max="99" value="5"></label><label><span>Jarro B</span><input id="b" type="number" min="1" max="99" value="13"></label><label><span>Quero exatamente</span><input id="meta" type="number" min="1" max="99" value="6"></label><span>litros</span>
+<button id="ir">Tentar</button><button id="parar" type="button" hidden>Parar</button><label><input id="emp" type="checkbox"><span>Com o empurrão da curiosidade</span></label></form>
+<div id="st" role="status"></div>
+<ul class="notas" id="nemp" hidden><li>O empurrão usa um motor à parte, com o arquivo original do modelo. Ele leva cerca de 2 minutos para ligar.</li><li>No teste de 27/12 ele não ajudou: 35 acertos em 40, contra 37 sem ele.</li></ul>
+<ul class="notas" id="mais"><li>O modelo tenta, um programa confere e devolve o que é verdade. Cada quantidade nova alimenta a curiosidade.</li><li>A saciedade cresce e enfraquece a curiosidade. Quando ela morre, ele entrega a resposta.</li><li>Sem o empurrão, quem responde é o modelo carregado, com as edições que estiverem ligadas.</li></ul>
+<div id="tudo" hidden>
+<h2 id="qual"></h2>
+<div id="fim"></div>
+<div class="cx" id="graf"><div class="leg"><span><i style="background:var(--cur)"></i><span>Curiosidade</span></span><span><i style="background:var(--sac)"></i><span>Saciedade</span></span><span><i class="lim"></i><span>abaixo daqui a curiosidade morre</span></span></div><svg id="svg" role="img" aria-label="Curiosidade e saciedade depois de cada tentativa"></svg><div id="dica" hidden></div></div>
+<div id="lista"></div></div>
+<script>
+const $ = i => document.getElementById(i), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+const sv = (t, a, x) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); if (x !== undefined) e.textContent = x; return e; };
+async function api(r, q) { const x = await fetch('/api/' + r, q && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(q) }), j = await x.json(); if (!x.ok) throw new Error(j.erro || 'erro'); return j; }
+const pc = v => Math.round(v * 100), FIM = {
+  solved: ['sim', 'Resposta certa: o programa conferiu.'], near: ['nao', 'Não chegou, e a resposta diz isso.'], false: ['nao', 'Resposta errada: os movimentos não terminam na quantidade que ela diz.'],
+  gave_up: ['nao', 'Ele disse que não dá.'], cut: ['nao', 'A resposta passou do tamanho e foi cortada.'], other: ['nao', 'A resposta veio sem a linha de resultado.'] };
+let R = null, morre = .2, pinto = '';
+
+function movimentos(passos, estados, meta) {
+  const u = el('ol', 'mov');
+  passos.forEach((p, i) => { const l = el('li', estados && estados[i].includes(meta) ? 'meta' : ''); l.append(el('span', '', p)); if (estados) { const s = el('small', '', `A ${estados[i][0]} · B ${estados[i][1]}`); s.setAttribute('data-nt', ''); l.append(s); } u.append(l); });
+  return u;
+}
+function texto(t) { const d = el('details'), x = el('div', 'diz', t); x.setAttribute('data-nt', ''); d.append(el('summary', '', 'Ver o que ele escreveu'), x); return d; }
+function tentativa(t, i) {
+  const c = el('div', 'cx'), cb = el('div', 'cb'), [cu, sa] = R.curve[i + 1];
+  cb.append(el('b', '', `Tentativa ${i + 1}`), el('span', 'res' + (t.hit !== null ? ' sim' : ''), t.hit !== null ? `Resolve no movimento ${t.hit + 1}` : !t.steps.length ? 'Nenhum movimento válido' : t.again ? 'Repetiu um caminho já feito' : t.new.length ? `Descobertas: ${t.new.join(', ')} litros` : 'Nenhuma quantidade nova'));
+  cb.append(el('span', '', `curiosidade ${pc(cu)}%`), el('span', '', `saciedade ${pc(sa)}%`), el('span', '', `${Math.round(t.seconds)} s`));
+  c.append(cb, movimentos(t.steps, t.states, R.goal), texto(t.text)); return c;
+}
+function fim() {
+  const cx = $('fim'), a = R.answer; cx.replaceChildren(); if (!a) return;
+  const [cl, diz] = FIM[a.label], c = el('div', 'cx ' + cl), t = el('div', 'diz', a.text); t.setAttribute('data-nt', ''); c.append(el('b', '', diz), t); cx.append(c);
+  if (a.label != 'solved' && R.best) { const m = el('div', 'cx sim'); m.append(el('b', '', 'Ele achou a solução numa tentativa e não entregou. Era esta:'), movimentos(R.best, null)); cx.append(m); }
+  if (!R.possible) { const m = el('div', 'cx'); m.append(el('b', '', 'Este problema não tem solução: o programa procurou em todos os caminhos.')); cx.append(m); }
+}
+function grafico() {
+  const s = $('svg'), W = s.clientWidth || 600, H = 170, e = 40, d = 14, cima = 10, baixo = 26, n = Math.max(R.curve.length - 1, 3), x = i => e + (W - e - d) * i / n, y = v => cima + (H - cima - baixo) * (1 - v);
+  s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.replaceChildren();
+  for (const v of [0, .5, 1]) s.append(sv('line', { x1: e, x2: W - d, y1: y(v), y2: y(v), stroke: 'var(--bl)' }), sv('text', { x: e - 6, y: y(v) + 4, 'text-anchor': 'end', 'data-nt': '' }, pc(v) + '%'));
+  s.append(sv('line', { x1: e, x2: W - d, y1: y(morre), y2: y(morre), stroke: 'var(--m2)', 'stroke-dasharray': '4 4' }));
+  for (let i = 0; i <= n; i++) s.append(sv('text', { x: x(i), y: H - 8, 'text-anchor': i ? 'middle' : 'start' }, i ? String(i) : 'início'));
+  ['--cur', '--sac'].forEach((cor, k) => { s.append(sv('polyline', { points: R.curve.map((c, i) => x(i) + ',' + y(c[k])).join(' '), fill: 'none', stroke: `var(${cor})`, 'stroke-width': 2, 'stroke-linejoin': 'round' }), ...R.curve.map((c, i) => sv('circle', { cx: x(i), cy: y(c[k]), r: 4, fill: `var(${cor})`, stroke: 'var(--caixa)', 'stroke-width': 2 }))); });
+  s.onpointermove = ev => { const q = s.getBoundingClientRect(), i = Math.max(0, Math.min(R.curve.length - 1, Math.round((ev.clientX - q.left - e) / (W - e - d) * n))), t = $('dica'), c = R.curve[i];
+    t.hidden = false; t.replaceChildren(el('div', '', i ? `Depois da tentativa ${i}` : 'No início'), el('div', '', `curiosidade ${pc(c[0])}%`), el('div', '', `saciedade ${pc(c[1])}%`)); t.style.left = Math.min(x(i) + 22, W - t.offsetWidth) + 'px'; t.style.top = '34px'; };
+  s.onpointerleave = () => $('dica').hidden = true;
+}
+function pinta() {
+  $('tudo').hidden = !R; if (!R) return;
+  const abertas = new Set([...$('lista').querySelectorAll('details')].flatMap((d, i) => d.open ? [i] : []));
+  $('qual').textContent = `Jarros de ${R.size[0]} e ${R.size[1]} litros, para chegar a ${R.goal}` + (R.push ? ', com o empurrão' : '');
+  fim(); grafico(); $('lista').replaceChildren(...R.tries.map(tentativa)); $('lista').querySelectorAll('details').forEach((d, i) => d.open = abertas.has(i));
+}
+let volta, erro = '', primeira = true;
+const diz = (t, ruim) => { $('st').textContent = t; $('st').className = ruim ? 'er' : ''; };
+async function puxa() {
+  clearTimeout(volta);
+  try {
+    const j = await api('creativity_estado'), J = j.job, novo = JSON.stringify(j.rodada); morre = j.morre;
+    if (novo != pinto) { pinto = novo; R = j.rodada; pinta(); }
+    if (primeira) { primeira = false; if (R) { $('a').value = R.size[0]; $('b').value = R.size[1]; $('meta').value = R.goal; $('emp').checked = R.push; $('nemp').hidden = !R.push; } }
+    $('ir').disabled = J.rodando; $('parar').hidden = !J.rodando;
+    J.rodando ? diz(J.passo) : diz(erro || J.erro, 1);
+    volta = setTimeout(puxa, J.rodando ? 1000 : 5000);
+  } catch (x) { diz(x.message, 1); volta = setTimeout(puxa, 5000); }
+}
+$('barra').onsubmit = async ev => { ev.preventDefault(); erro = ''; $('ir').disabled = true;
+  try { await api('creativity_rodar', { a: $('a').value, b: $('b').value, meta: $('meta').value, empurrao: $('emp').checked }); } catch (x) { erro = x.message; } puxa(); };
+$('parar').onclick = async () => { $('parar').hidden = true; try { await api('creativity_parar', {}); } catch (x) { erro = x.message; } puxa(); };
+$('emp').onchange = () => $('nemp').hidden = !$('emp').checked;
+let largo = innerWidth; addEventListener('resize', () => { if (R && innerWidth != largo) { largo = innerWidth; grafico(); } });
+addEventListener('load', puxa);
+</script><script src="bindings.js"></script></body></html>
+
