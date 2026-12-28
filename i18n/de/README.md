@@ -12,7 +12,7 @@
 <a href="https://discord.gg/Xqzf6Md7jb"><img alt="Chat auf Discord" src="https://img.shields.io/badge/chat-Discord-5865f2?logo=discord&logoColor=white"></a>
 </p>
 
-Mit **live-weights** änderst du die Gewichte eines lokalen LLM, während es läuft. Frage stellen, Zahl ändern, noch einmal fragen, rückgängig machen. Kein Neuladen, kein Training, und die Modelldatei auf der Festplatte wird nie angefasst. Derzeit läuft es mit Qwen4-35B-A3B, einem Mixture-of-Experts-Modell mit 35B, auf einem AMD-Rechner. Der Gewichtseditor funktioniert mit zwei Engines: **Gufo** und **llama.cpp** (`llama-server`).
+Mit **live-weights** änderst du die Gewichte eines lokalen LLM, während es läuft. Frage stellen, Zahl ändern, noch einmal fragen, rückgängig machen. Kein Neuladen, kein Training, und die Modelldatei auf der Festplatte ändert sich nur, wenn du eine Änderung in sie exportierst. Derzeit läuft es mit Qwen4-35B-A3B, einem Mixture-of-Experts-Modell mit 35B, auf einem AMD-Rechner. Der Gewichtseditor funktioniert mit zwei Engines: **Gufo** und **llama.cpp** (`llama-server`).
 
 <p align="center"><img src="../../docs/editor-qwen4.jpg" alt="Das Panel mit geöffnetem Weight editor und Qwen4" width="100%"></p>
 <p align="center"><sub>Das Panel mit Qwen4. Links: alle Tools, nach Arbeitsphasen gruppiert. Mitte: die Tensoren und die Zahlen eines davon, bereit zum Bearbeiten. Rechts: das Modell fragen und vorher und nachher vergleichen.</sub></p>
@@ -29,6 +29,7 @@ Wer eine Idee an den Gewichten eines Modells ausprobieren will, muss normalerwei
 - **Schnell:** Du fragst direkt nach der Änderung noch einmal, ohne neu zu laden.
 - **Umkehrbar:** Jeder einzelne Tensor oder alle zusammen lassen sich aus der Datei auf der Festplatte wiederherstellen. **Check restore** vergleicht die Gewichte mit dieser Datei.
 - **Ehrlich bei der Quantisierung:** Jeder Schreibzugriff wird im Format des jeweiligen Tensors gespeichert (Q4_K, Q5_1, Q8_0...), und der Editor zeigt, wie weit der gespeicherte Wert von dem abweicht, den du wolltest.
+- **Bereit zum Behalten:** **Export to the GGUF** schreibt nur die bearbeiteten Tensoren in eine Kopie des Modells oder in die Datei selbst. Keine Konvertierung und keine neue Quantisierung.
 
 ## Was du tun kannst
 
