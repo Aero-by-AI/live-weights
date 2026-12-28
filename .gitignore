@@ -60,3 +60,4 @@ subject_map/mapas/
 subject_map/old/
 trace/pastas.json
 !examples/self-edit/runs/*/diary.jsonl
+/exports/

@@ -1063,6 +1063,10 @@ textarea { width:100%; resize:vertical; flex:none; }
 #dlg { background:var(--f); border:1px solid var(--b); box-shadow:4px 4px 0 rgba(0,0,0,.3); width:min(1360px,96vw); max-height:94vh; display:flex; flex-direction:column; }
 #dlg h3 { margin:0; padding:5px 8px; background:var(--sel); color:#fff; font:bold 12px var(--fonte); display:flex; justify-content:space-between; }
 #dlg h3 a { color:#fff; cursor:pointer; padding:0 6px; }
+#exFundo { position:fixed; inset:0; background:rgba(0,0,0,.35); display:none; z-index:10; align-items:center; justify-content:center; }
+#exDlg { background:var(--f); border:1px solid var(--b); box-shadow:4px 4px 0 rgba(0,0,0,.3); width:min(620px,96vw); max-height:94vh; display:flex; flex-direction:column; }
+#exDlg h3 { margin:0; padding:5px 8px; background:var(--sel); color:#fff; font:bold 12px var(--fonte); display:flex; justify-content:space-between; } #exDlg h3 a { color:#fff; cursor:pointer; padding:0 6px; }
+#exCorpo { padding:8px; overflow:auto; } #exCorpo label.op { display:block; margin:8px 0 2px; font-weight:bold; } #exCorpo .sob { margin-left:22px; } #exM { overflow-wrap:anywhere; }
 #vrFundo { position:fixed; inset:0; background:rgba(0,0,0,.35); display:none; z-index:10; align-items:center; justify-content:center; }
 #vrDlg { background:var(--f); border:1px solid var(--b); box-shadow:4px 4px 0 rgba(0,0,0,.3); width:min(760px,96vw); max-height:94vh; display:flex; flex-direction:column; }
 #vrDlg h3 { margin:0; padding:5px 8px; background:var(--sel); color:#fff; font:bold 12px var(--fonte); display:flex; justify-content:space-between; } #vrDlg h3 a { color:#fff; cursor:pointer; padding:0 6px; }
@@ -1142,8 +1146,8 @@ textarea { width:100%; resize:vertical; flex:none; }
   <fieldset id="tabela">
     <legend>Controls <span>– concepts, direction and saved edits</span></legend>
     <div class="barra"><button id="bNovoC" onclick="abreConceito()"><b>+ New concept…</b></button>
-      <input id="sNome" placeholder="edit name" style="width:150px"><button onclick="salvar()">Save current edit</button>
-      <span style="flex:1"></span><span class="fraco">The edit lives only on the GPU; the GGUF on disk never changes.</span></div>
+      <input id="sNome" placeholder="edit name" style="width:150px"><button onclick="salvar()">Save current edit</button><button onclick="abreExportar()">Export to the GGUF…</button>
+      <span style="flex:1"></span><span class="fraco">The edit lives only on the GPU; the GGUF on disk only changes if you export to it.</span></div>
     <div style="display:grid;grid-template-columns:minmax(0,1fr) 330px;flex:1;min-height:0">
       <div class="corpo"><table><thead><tr><th style="width:44px">Active</th><th>Description</th><th>Where</th><th>Type</th><th>Value</th><th></th></tr></thead><tbody id="tCorpo"></tbody></table></div>
       <div class="corpo" style="border-left:1px solid var(--b)"><table><thead><tr><th>Time</th><th>History (newest on top)</th></tr></thead><tbody id="hCorpo"></tbody></table></div>
@@ -1167,6 +1171,19 @@ textarea { width:100%; resize:vertical; flex:none; }
  const d=document.createElement('details');d.id='avanc';d.innerHTML='<summary>Search by value (advanced)</summary>';d.appendChild(document.getElementById('dir'));l.appendChild(d);})();
 </script>
 
+<div id="exFundo"><div id="exDlg">
+  <h3><span>Export to the GGUF</span><a onclick="$('exFundo').style.display='none'">✕</a></h3>
+  <div id="exCorpo">
+    <div id="exQue"></div>
+    <label class="op"><input type="radio" name="exOp" value="nova" checked onchange="exMuda()"> Create a new copy</label>
+    <div class="sob"><input id="exNome" placeholder="name of the copy" style="width:260px" oninput="exMuda()"> <div class="fraco" id="exNovaT"></div></div>
+    <label class="op"><input type="radio" name="exOp" value="copia" onchange="exMuda()"> Update a copy that already exists</label>
+    <div class="sob"><select id="exCopia" style="max-width:100%" onchange="exMuda()"></select> <div class="fraco">Writes only the edited tensors. The copy becomes equal to the model in memory.</div></div>
+    <label class="op"><input type="radio" name="exOp" value="modelo" onchange="exMuda()"> Write into the file of the loaded model itself</label>
+    <div class="sob fraco" id="exModT"></div>
+  </div>
+  <div class="barra"><button id="exB" onclick="exportar()"><b>Export</b></button><span id="exM"></span></div>
+</div></div>
 <div id="vrFundo"><div id="vrDlg">
   <h3><span>Check restore</span><a onclick="$('vrFundo').style.display='none'">✕</a></h3>
   <div id="vrCorpo"></div>
@@ -1488,6 +1505,54 @@ function ir(l, b, c) { $('vLin').value = l; $('vBlo').value = b; $('vCol').value
 
 // ---------- saved edits, direction ----------
 async function salvar() { const n = $('sNome').value.trim(); if (!n) return rod('give the edit a name', 'er'); rod('saving…'); const r = await api('salvar', {nome:n}); edicoesL = (await api('edicoes')).edicoes; desenhaTabela(); rod(`edit "${r.nome}" saved: ${r.tensores} tensor(s), ${r.mb} MB`, 'ok'); }
+// export: the edit in memory goes to the GGUF
+let exS = null, exRodando = false;
+const exOp = () => document.querySelector('[name=exOp]:checked').value;
+function exMuda() {
+  const op = exOp(), s = exS;
+  if (!s) { $('exB').disabled = true; return; }
+  $('exNome').disabled = op !== 'nova'; $('exCopia').disabled = op !== 'copia' || !s.copias.length;
+  $('exB').disabled = exRodando || !s.editados || !!s.impede || !!s.ocupado || (op === 'nova' ? !$('exNome').value.trim() : op === 'copia' ? !$('exCopia').value : !s.gravavel);
+}
+async function exLe() {
+  exS = await api('exportar_estado', {}); const s = exS;
+  $('exQue').innerHTML = `<b>${esc(s.modelo)}</b><br>` + (s.impede ? esc(s.impede) : s.ocupado ? esc(s.ocupado) : s.editados ? `${s.editados} ${s.editados === 1 ? 'tensor edited' : 'tensors edited'}` : 'Nothing edited to export.');
+  $('exNovaT').textContent = s.impede ? '' : `Takes ${s.gb} GB in ${s.pasta}. Free: ${s.livre_gb} GB.`;
+  const era = $('exCopia').value;
+  $('exCopia').innerHTML = s.copias.map(c => `<option value="${esc(c.nome)}">${esc(c.nome)} · ${c.quando}${c.incompleta ? ' · incomplete, export again' : ''}</option>`).join('') || '<option value="">no copy of this model</option>';
+  if (s.copias.some(c => c.nome === era)) $('exCopia').value = era;
+  const r = v => document.querySelector(`[name=exOp][value=${v}]`);
+  r('copia').disabled = !s.copias.length; r('modelo').disabled = !s.gravavel;
+  if (document.querySelector('[name=exOp]:checked').disabled) r('nova').checked = true;
+  $('exModT').textContent = s.gravavel ? 'Writes only the edited tensors. What the file had is kept as a saved edit, so you can go back.' : 'Not available: the file of this model is read-only here.';
+  exMuda();
+}
+async function abreExportar() {
+  $('exFundo').style.display = 'flex'; $('exM').textContent = 'reading…'; exS = null; exMuda();
+  try { await exLe(); $('exM').textContent = ''; } catch (e) { $('exM').textContent = 'The panel did not answer: ' + e.message; return; }
+  if (exS.job.rodando && !exRodando) exAcompanha();
+}
+async function exAcompanha() {
+  exRodando = true; exMuda();
+  let j, falhas = 0;
+  for (;;) {
+    try { j = (await api('exportar_estado', {so_job:1})).job; falhas = 0; } catch (e) { if (++falhas > 20) { exRodando = false; $('exM').textContent = 'The panel stopped answering. Open this window again to see if it finished.'; return; } }
+    if (j && !j.rodando) break;
+    if (j) $('exM').textContent = `${j.passo}… ${Math.floor(j.pct)}%`;
+    await new Promise(r => setTimeout(r, 700));
+  }
+  exRodando = false;
+  const f = j.feito;
+  $('exM').textContent = j.erro ? 'Not exported: ' + j.erro : f ? `Done: ${f.tensores} ${f.tensores === 1 ? 'tensor' : 'tensors'} in ${f.arquivo}` + (f.volta ? `. What was there before is in the saved edit “${f.volta}”` : '')
+    + (f.injecao ? '. Careful: Persistent edits is on. Turn it off before loading this file, or the edit goes in twice.' : '') : '';
+  await exLe(); edicoesL = (await api('edicoes')).edicoes; await estado();
+}
+async function exportar() {
+  const modo = exOp(), nome = modo === 'nova' ? $('exNome').value.trim() : modo === 'copia' ? $('exCopia').value : '';
+  if (modo === 'modelo' && !confirm(`Write into ${exS.modelo}?\n\nIt stops being the original.`)) return;
+  try { await api('exportar', {modo, nome}); } catch (e) { $('exM').textContent = e.message; return; }
+  exAcompanha();
+}
 async function carregar(n) { rod('loading…'); const r = await api('carregar', {nome:n}); await depois(`edit "${n}" applied on the GPU: ${r.tensores} tensor(s)` + (r.puladas ? `; ${r.puladas} skipped because they are empty in this skeleton (pull them in the Partial load tab)` : '')); }
 async function apagarEd(n) { if (!confirm(`Delete the saved edit "${n}"?`)) return; await api('apagar_edicao', {nome:n}); edicoesL = (await api('edicoes')).edicoes; desenhaTabela(); }
 async function direcao(arq) {

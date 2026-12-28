@@ -8381,6 +8381,178 @@ GRUPOS['family_effect'] = ({'EfeitoPorModelo': EfeitoPorModelo}, dict(warnings='
 GRUPOS['edit_tools'] = ({'FerramentasDeEdicao': FerramentasDeEdicao}, dict(warnings='ignore'))
 
 
+def _faz_gguf(caminho, tensores, alin=32):
+    """A real GGUF v3, small: {name: (dims, type, bytes)}."""
+    tx = lambda s: struct.pack('<Q', len(s)) + s.encode()
+    cab, dados = b'GGUF' + struct.pack('<IQQ', 3, len(tensores), 1) + tx('general.name') + struct.pack('<I', 8) + tx('fake'), b''
+    for n, (dims, tipo, b) in tensores.items():
+        cab += tx(n) + struct.pack('<I', len(dims)) + b''.join(struct.pack('<Q', d) for d in dims) + struct.pack('<IQ', pv.NUM_TIPO[tipo], len(dados))
+        dados += b + bytes(-len(b) % alin)
+    with open(caminho, 'wb') as f:
+        f.write(cab + bytes(-len(cab) % alin) + dados)
+
+
+class Exportar(teste_unificacao_Base):
+    """The edit goes to the right place in the file and no other byte changes. A model in three parts, with real GGUF files."""
+    A, B, C = 'blk.0.attn_output.weight', 'blk.1.ssm_out.weight', 'blk.2.attn_output.weight'
+
+    def setUp(self):
+        super().setUp()
+        rng, s = np.random.default_rng(8), self.s
+        self.orig = os.path.join(self.pasta, 'orig')
+        os.makedirs(self.orig)
+        q8 = np.zeros(48, pv.Q8)
+        q8['d'], q8['q'] = .01, rng.integers(-127, 128, (48, 32))
+        f32 = lambda n: rng.standard_normal(n).astype('<f4').tobytes()
+        partes = [{self.A: ([128, 12], 'Q8_0', q8.tobytes()), 'blk.0.x.weight': ([7], 'F32', f32(7))},
+                  {'blk.1.y.weight': ([33], 'F32', f32(33)), self.B: ([32, 12], 'F32', f32(384)), 'blk.1.z.weight': ([5], 'F32', f32(5))}, {self.C: ([32, 12], 'F32', f32(384))}]
+        self.arqs = [os.path.join(self.orig, f'mod-0000{i}-of-00003.gguf') for i in (1, 2, 3)]
+        s.tensores, s.ende, mem = {}, {}, b''
+        for a, p in zip(self.arqs, partes):
+            _faz_gguf(a, p)
+            for n, t in pv.ler_gguf(a).items():
+                s.tensores[n], s.ende[n] = t, len(mem)
+                mem += pv.amostra_disco(t, 0, t['bytes'])
+        s.modelo, s.mem.b[:] = self.arqs[0], mem
+        s.est.update(ende=s.ende, editados={}, posse={}, modelo=s.modelo)
+        self.antes = [Path(a).read_bytes() for a in self.arqs]
+        self.copias = os.path.join(self.pasta, 'copias')
+        for p in (patch.object(srv, 'COPIAS', self.copias), patch.object(srv, 'EXP_FOLGA', 0), patch.object(srv, 'EDICOES', self.pasta + '/edicoes'),
+                  patch.object(pv, 'arquivos_do_modelo', lambda pid, m: list(self.arqs)), patch.object(model_tabs, 'method_tools_SRV', srv)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def edita(self, t, v=2):
+        srv.executa('op', {'t': t, 'op': 'escala', 'v': v, 'alcance': 'tensor'})
+
+    def vai(self, modo, nome=''):
+        srv.executa('exportar', {'modo': modo, 'nome': nome})
+        for _ in range(2000):
+            if not srv.EXP_JOB['rodando']:
+                return srv.EXP_JOB
+            time.sleep(.005)
+        self.fail('the export did not finish')
+
+    def certo(self, arqs):
+        """Each tensor in the file == memory, and every byte outside the tensors == original."""
+        for a, velho in zip(arqs, self.antes):
+            b = bytearray(Path(a).read_bytes())
+            self.assertEqual(len(b), len(velho))
+            for n, t in pv.ler_gguf(a).items():
+                self.assertEqual(bytes(b[t['pos']:t['pos'] + t['bytes']]), self.s.mem.ler(self.s.ende[n], t['bytes']), n)
+                b[t['pos']:t['pos'] + t['bytes']] = velho[t['pos']:t['pos'] + t['bytes']]
+            self.assertEqual(bytes(b), velho)
+
+    def da_copia(self, nome):
+        return [os.path.join(self.copias, nome, f'{nome}-0000{i}-of-00003.gguf') for i in (1, 2, 3)]
+
+    def intacto(self):
+        self.assertEqual([Path(a).read_bytes() for a in self.arqs], self.antes)
+
+    def test_new_copy(self):
+        self.edita(self.A)
+        self.edita(self.B)
+        j = self.vai('nova', 'my copy')
+        self.assertEqual((j['erro'], j['feito']['tensores'], j['feito']['arquivo']), ('', 2, self.da_copia('my-copy')[0]))
+        self.certo(self.da_copia('my-copy'))
+        self.intacto()
+        self.assertEqual(set(self.s.est['editados']), {self.A, self.B})
+        self.assertEqual(os.listdir(self.copias), ['my-copy'])
+        self.assertIn('already a copy', self.vai('nova', 'my copy')['erro'])
+
+    def test_update_writes_only_what_changed(self):
+        self.edita(self.A)
+        self.vai('nova', 'c')
+        inodes = [os.stat(a).st_ino for a in self.da_copia('c')]
+        srv.executa('restaurar', {'t': self.A})
+        self.edita(self.C, 3)
+        self.assertEqual(self.vai('copia', 'c')['erro'], '')
+        self.certo(self.da_copia('c'))
+        self.intacto()
+        self.assertEqual(inodes, [os.stat(a).st_ino for a in self.da_copia('c')])
+        f = self.le(os.path.join(self.copias, 'c', srv.EXP_FICHA))
+        self.assertEqual((f['tensores'], 'incompleta' in f), ([self.C], False))
+
+    def test_update_refuses_another_layout(self):
+        self.edita(self.A)
+        self.vai('nova', 'c')
+        ruim = self.da_copia('c')[1]
+        with open(ruim, 'ab') as f:
+            f.write(b'x')
+        antes = [Path(a).read_bytes() for a in self.da_copia('c')]
+        self.edita(self.B)
+        self.assertIn('same layout', self.vai('copia', 'c')['erro'])
+        self.assertEqual(antes, [Path(a).read_bytes() for a in self.da_copia('c')])
+
+    def test_into_the_model_and_back(self):
+        srv.executa('por', {'t': self.B, 'coluna': 1, 'linha': 1, 'bloco': 0, 'valor': 9})
+        srv.executa('salvar', {'nome': 'old'})
+        srv.executa('restaurar', {'t': 'tudo'})
+        self.edita(self.B)
+        self.edita(self.C)
+        j = self.vai('modelo')
+        self.assertEqual(j['erro'], '')
+        self.certo(self.arqs)
+        self.assertEqual((self.s.est['editados'], srv.HIST), ({}, []))
+        self.recusa(lambda: srv.executa('carregar', {'nome': 'old'}), 'no longer fits')
+        srv.executa('carregar', {'nome': j['feito']['volta']})                        # the memory goes back to the original
+        self.assertEqual(self.vai('modelo')['erro'], '')                              # and so does the file
+        self.intacto()
+        srv.executa('carregar', {'nome': 'old'})                                    # with the file back, the old edit fits again
+
+    def test_failure_midway_puts_the_file_back(self):
+        self.edita(self.A)
+        self.edita(self.C)
+        de_verdade, vez = pv.exportar_tensor, []
+
+        def quebra(s, n, f):
+            vez.append(n)
+            if len(vez) == 2:
+                f.seek(s.tensores[n]['pos'])
+                f.write(b'junk')
+                raise OSError('disk')
+            return de_verdade(s, n, f)
+        with patch.object(pv, 'exportar_tensor', quebra):
+            self.assertIn('disk', self.vai('modelo')['erro'])
+        self.intacto()
+        self.assertEqual((set(self.s.est['editados']), srv._exp_le(self.pasta + '/edicoes/written.json', []), glob.glob(self.pasta + '/edicoes/*.pvz')), ({self.A, self.C}, [], []))
+
+    def test_read_only_refuses_and_leaves_no_trace(self):
+        self.edita(self.A)
+        with patch.object(srv, '_exp_gravavel', lambda a: None):
+            self.assertIn('read-only', self.vai('modelo')['erro'])
+        self.intacto()
+        self.assertFalse(os.path.exists(self.pasta + '/edicoes'))
+
+    def test_new_copy_failure_removes_the_partial(self):
+        self.edita(self.A)
+        with patch.object(pv, 'copiar_em_volta', side_effect=OSError('full')):
+            self.assertIn('full', self.vai('nova', 'c')['erro'])
+        self.assertEqual(os.listdir(self.copias), [])
+
+    def test_corrupted_write_is_caught(self):
+        self.edita(self.A)
+        de_verdade = pv.exportar_tensor
+        with patch.object(pv, 'exportar_tensor', lambda s, n, f: de_verdade(s, n, f) ^ 1):
+            self.assertIn('does not match', self.vai('nova', 'c')['erro'])
+        self.assertEqual(os.listdir(self.copias), [])
+
+    def test_nothing_edited_no_space_and_busy(self):
+        self.assertIn('Nothing edited', self.vai('nova', 'c')['erro'])
+        self.edita(self.A)
+        with patch.object(srv, 'EXP_FOLGA', 1 << 60):
+            self.assertIn('Not enough disk space', self.vai('nova', 'c')['erro'])
+        with pv.reserva('Pulse', 'measuring'):
+            self.assertIn('Pulse', self.vai('nova', 'c')['erro'])
+        self.recusa(lambda: srv.executa('exportar', {'modo': 'nova', 'nome': '../'}), 'name')
+        self.assertIn('exportar', srv.SO_DONO)
+        e = srv.executa('exportar_estado', {})
+        self.assertEqual((e['editados'], e['gravavel'], e['copias']), (1, True, []))
+
+
+GRUPOS['export_gguf'] = ({'Base': teste_unificacao_Base, 'Exportar': Exportar}, dict(warnings='ignore'))
+
+
 def _roda(nome, resto):
     g = GRUPOS[nome]
     if callable(g):

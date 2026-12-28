@@ -12,7 +12,7 @@
 <a href="https://discord.gg/Xqzf6Md7jb"><img alt="chat on Discord" src="https://img.shields.io/badge/chat-Discord-5865f2?logo=discord&logoColor=white"></a>
 </p>
 
-**live-weights** lets you change the weights of a local LLM while it is running. Ask a question, change a number, ask again, undo. No reload, no training, and the model file on disk is never touched. It runs today on Qwen4-35B-A3B, a 35B mixture-of-experts model, on one AMD machine. The weight editor works with two engines: **Gufo** and **llama.cpp** (`llama-server`).
+**live-weights** lets you change the weights of a local LLM while it is running. Ask a question, change a number, ask again, undo. No reload, no training, and the model file on disk only changes if you export an edit to it. It runs today on Qwen4-35B-A3B, a 35B mixture-of-experts model, on one AMD machine. The weight editor works with two engines: **Gufo** and **llama.cpp** (`llama-server`).
 
 <p align="center"><img src="docs/editor-qwen4.jpg" alt="The panel with the weight editor open on Qwen4" width="100%"></p>
 <p align="center"><sub>The panel on Qwen4. Left: every tool, grouped by the stage of the work. Centre: the tensors and the numbers of one of them, ready to edit. Right: ask the model and compare before and after.</sub></p>
@@ -29,6 +29,7 @@ Trying one idea on a model's weights usually means editing the checkpoint, conve
 - **Fast:** you ask again right after the edit, with no reload.
 - **Reversible:** any tensor, or all of them, can be restored from the file on disk. **Check restore** compares the weights with that file.
 - **Honest about quantization:** each write is stored in the tensor's own format (Q4_K, Q5_1, Q8_0...), and the editor shows how far the stored value is from what you asked for.
+- **Ready to keep:** **Export to the GGUF** writes only the edited tensors into a copy of the model, or into the file itself. No conversion and no new quantization.
 
 ## What you can do
 

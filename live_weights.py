@@ -4,7 +4,7 @@
 The runtime (gufo) keeps each tensor in a GPU block mapped into its own process
 (/dev/dri/renderD128, rw-s). The bytes are the same as in the GGUF. This program matches
 each GGUF tensor to its address and reads/writes through /proc/<pid>/mem.
-The GGUF on disk is never touched: it is the copy used to undo (restore).
+The GGUF on disk is the copy used to undo (restore). It only changes if you export an edit into it.
 
 Run with sudo on the model's machine:
   sudo python3 live_weights.py mapa [filtro]
@@ -29,6 +29,7 @@ import sys
 import threading
 import time
 import unicodedata
+import zlib
 from functools import lru_cache
 
 import numpy as np
@@ -909,6 +910,75 @@ def restaurar(s, nome):
         fim(f'{nome}: the restore did not take, {resto} bytes still differ from the disk; the edited mark and the ownership stay.')
     s.est['editados'].pop(nome, None)
     s.salvar()
+
+
+# ---------- export: the edit in memory goes to the GGUF, at the position of each tensor ----------
+
+def crc_arquivo(arq, pos, n):
+    """Checksum of a stretch of the file, read from the disk and not from the cache."""
+    c = 0
+    with open(arq, 'rb') as f:
+        if hasattr(os, 'posix_fadvise'):
+            os.posix_fadvise(f.fileno(), pos, n, os.POSIX_FADV_DONTNEED)
+        f.seek(pos)
+        while n:
+            b = f.read(min(32 << 20, n))
+            if not b:
+                fim(f'{os.path.basename(arq)}: the file ends before the tensor does.')
+            c, n = zlib.crc32(b, c), n - len(b)
+    return c
+
+
+def exportar_tensor(s, nome, f):
+    """Memory -> open file f, at the position of the tensor. Only these bytes are written. Returns the checksum of what was written."""
+    t, end = s.tensor(nome)
+    c = 0
+    f.seek(t['pos'])
+    for p in range(0, t['bytes'], 32 << 20):
+        b = s.mem.ler(end + p, min(32 << 20, t['bytes'] - p))
+        f.write(b)
+        c = zlib.crc32(b, c)
+    return c
+
+
+def mesmo_formato(s, origem, destino):
+    """Does the target have the same tensors, at the same positions, as the source file? Otherwise the write would land in the wrong place."""
+    if os.path.getsize(origem) != os.path.getsize(destino):
+        return False
+    so = lambda a: {n: (t['pos'], t['bytes'], t['tipo'], t['dims']) for n, t in ler_gguf(a).items()}
+    d = so(destino)
+    return d == so(origem) and all(d.get(n) == (t['pos'], t['bytes'], t['tipo'], t['dims']) for n, t in s.tensores.items() if t['arq'] == origem)
+
+
+def copiar_em_volta(ent, sai, tam, pulos, andou, mb_s=300):
+    """Copies ent -> sai except the stretches [(start, end)] already written. Limited speed, and it lets go of the cache: a saturated disk stalls the machine."""
+    p, desde, t0, feito = 0, 0, time.time(), 0
+    solta = lambda a, n: hasattr(os, 'posix_fadvise') and (os.posix_fadvise(ent.fileno(), a, n, os.POSIX_FADV_DONTNEED), os.posix_fadvise(sai.fileno(), a, n, os.POSIX_FADV_DONTNEED))
+    for a, b in [*sorted(pulos), (tam, tam)]:
+        while p < a:
+            x = ent_ler(ent, p, min(8 << 20, a - p))
+            sai.seek(p)
+            sai.write(x)
+            p, feito = p + len(x), feito + len(x)
+            andou(len(x))
+            if p - desde >= 256 << 20:
+                sai.flush()
+                os.fsync(sai.fileno())
+                solta(desde, p - desde)
+                desde = p
+            time.sleep(max(0, feito / (mb_s << 20) - (time.time() - t0)))
+        p = max(p, b)
+    sai.flush()
+    os.fsync(sai.fileno())
+    solta(0, tam)
+
+
+def ent_ler(f, pos, n):
+    f.seek(pos)
+    b = f.read(n)
+    if not b:
+        fim('the model file ended sooner than expected')
+    return b
 
 
 # ---------- commands ----------

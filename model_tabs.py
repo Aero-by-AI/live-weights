@@ -2194,7 +2194,9 @@ def _mt_abre(s, i):
     if tipo == 'salva' and any(e['id'] == i for e in _mt_edicoes(s)):
         arq = method_tools_SRV._arq_edicao(nome)
         with zipfile.ZipFile(arq) as z:
-            es = json.loads(z.read('manifesto.json'))['tensores']
+            man = json.loads(z.read('manifesto.json'))
+        es = man['tensores']
+        method_tools_SRV._base_da_edicao(s, arq, man)
 
         def faz(base, e, t):
             with zipfile.ZipFile(arq) as z:

@@ -14,6 +14,7 @@ import zlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -399,6 +400,7 @@ def a_carregar(s, q):
         man = json.loads(z.read('manifesto.json'))
         if man['modelo'] != os.path.basename(s.modelo):
             pv.fim(f'This edit belongs to model {man["modelo"]}, not to the loaded one.')
+        _base_da_edicao(s, arq, man)
         vazias = tabs.vazias(s)         # skeleton engine: the edit is the difference from the weights, and these parts have no weights
         puladas = sum(e['nome'] in vazias for e in man['tensores'])
         man['tensores'] = [e for e in man['tensores'] if e['nome'] not in vazias]
@@ -420,6 +422,282 @@ def a_carregar(s, q):
             s.marcar(e['nome'], f'edit loaded: {q["nome"]}')
             pv.aparar(s, 'Editor', e['nome'])
     return dict({'tensores': len(man['tensores'])}, **({'puladas': puladas} if puladas else {}))
+
+
+# ---------- export to the GGUF ----------
+COPIAS = os.path.abspath(os.environ.get('PESOS_EXPORTS') or os.path.join(AQUI, 'exports'))      # one folder per exported copy
+EXP_FICHA = 'export.json'
+EXP_FOLGA = 10 << 30                                 # space that must be left on the disk after the copy
+EXP_JOB = {'rodando': False, 'passo': '', 'pct': 0, 'erro': '', 'fim': '', 'feito': None}
+EXP_VEZ = threading.Lock()
+
+
+def _exp_passo(passo, pct=0):
+    EXP_JOB.update(passo=passo, pct=round(pct, 1))
+
+
+def _exp_json(arq, dado):
+    with open(arq + '.tmp', 'w', encoding='utf-8') as f:
+        json.dump(dado, f, ensure_ascii=False, indent=1)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(arq + '.tmp', arq)
+
+
+def _exp_le(arq, padrao):
+    try:
+        return json.load(open(arq, encoding='utf-8'))
+    except (OSError, ValueError):
+        return padrao
+
+
+def _exp_dono(*caminhos):
+    """The panel runs as root; the copy belongs to the owner of the folder above."""
+    st = os.stat(os.path.dirname(COPIAS))
+    for c in caminhos:
+        if hasattr(os, 'chown'):
+            os.chown(c, st.st_uid, st.st_gid)
+
+
+def _exp_arquivos(s):
+    """The files of the loaded model, as the engine sees them."""
+    arqs = pv.arquivos_do_modelo(s.pid, s.modelo)
+    if tabs._esq(s) or {t['arq'] for t in s.tensores.values()} - set(arqs):
+        pv.fim('The loaded model is a skeleton: not all of its weights are in its own files. Load the whole model to export.')
+    return arqs
+
+
+def _exp_gravavel(arq):
+    """The path through which this file can be written, or None. The container may see as read-only what is writable from outside."""
+    fora = re.sub(r'^/proc/\d+/root(?=/)', '', arq)
+    for c in dict.fromkeys((arq, fora)):
+        try:
+            if os.path.samefile(c, arq) and os.access(c, os.W_OK):
+                return c
+        except OSError:
+            pass
+    return None
+
+
+def _exp_copias(s):
+    """The copies already exported from this model."""
+    sai = []
+    for c in sorted(glob.glob(glob.escape(COPIAS) + '/*/' + EXP_FICHA)):
+        f = _exp_le(c, {})
+        if f.get('modelo') == os.path.basename(s.modelo):
+            sai.append({'nome': os.path.basename(os.path.dirname(c)), 'quando': f['quando'], 'tensores': len(f['tensores']), 'incompleta': bool(f.get('incompleta'))})
+    return sai
+
+
+def a_exportar_estado(_, q):
+    r = {'job': dict(EXP_JOB), 'pasta': COPIAS}
+    if q.get('so_job'):
+        return r
+    with TRAVA:
+        s = sessao()
+        r.update(modelo=os.path.basename(s.modelo), editados=len(s.est['editados']), copias=_exp_copias(s), ocupado=pv.ocupado())
+        try:
+            arqs = _exp_arquivos(s)
+            r['gb'] = round(sum(os.path.getsize(a) for a in arqs) / 2**30, 1)
+            r['gravavel'] = all(_exp_gravavel(a) for a in arqs)
+        except SystemExit as e:
+            r['impede'] = getattr(e, 'msg', 'error')
+    p = COPIAS
+    while not os.path.isdir(p):                      # not created yet: the disk it will be created on
+        p = os.path.dirname(p)
+    r['livre_gb'] = round(shutil.disk_usage(p).free / 2**30, 1)
+    return r
+
+
+def _exp_mudados(s):
+    """The tensors that really differ from the disk (marked as edited but equal to the disk does not count)."""
+    pv.exigir_livre()                                # in the middle of another tab's test the memory holds its edit, not the user's
+    ns = [n for n in s.est['editados'] if pv.difere(s, n)]
+    return ns or pv.fim('Nothing edited to export: the model in memory is the same as the file.')
+
+
+def _exp_confere(somas):
+    """{(file, pos, bytes, tensor): checksum}: reads back from the disk and compares."""
+    for (arq, pos, n, nome), c in somas.items():
+        if pv.crc_arquivo(arq, pos, n) != c:
+            pv.fim(f'{nome}: what is on the disk does not match what was written.')
+
+
+def _exp_escreve(s, nomes, destino):
+    """Writes each tensor to its target file ({source file: target}), only at its own position. Returns the checksums."""
+    somas, total, feito = {}, sum(s.tensores[n]['bytes'] for n in nomes) or 1, 0
+    for arq in sorted({s.tensores[n]['arq'] for n in nomes}):
+        with open(destino[arq], 'r+b') as f:
+            for n in [n for n in nomes if s.tensores[n]['arq'] == arq]:
+                t = s.tensores[n]
+                somas[(destino[arq], t['pos'], t['bytes'], n)] = pv.exportar_tensor(s, n, f)
+                feito += t['bytes']
+                _exp_passo('writing the edited tensors', 100 * feito / total)
+            f.flush()
+            os.fsync(f.fileno())
+    return somas
+
+
+def _exp_nova(nome):
+    final = os.path.join(COPIAS, nome)
+    parcial = final + '.parcial'
+    abertos = []
+    if os.path.exists(final):
+        pv.fim(f'There is already a copy called {nome}. Choose another name, or choose that copy to update it.')
+    novo = not os.path.isdir(COPIAS)
+    os.makedirs(COPIAS, exist_ok=True)
+    if novo:
+        _exp_dono(COPIAS)
+    shutil.rmtree(parcial, True)                     # left over from an interrupted copy
+    try:
+        with TRAVA:                                  # the edit leaves the memory at a single moment; the rest of the file is copied later, without holding the panel
+            s = sessao()
+            arqs, nomes = _exp_arquivos(s), _exp_mudados(s)
+            tams = {a: os.path.getsize(a) for a in arqs}
+            falta = sum(tams.values()) + EXP_FOLGA - shutil.disk_usage(COPIAS).free
+            if falta > 0:
+                pv.fim(f'Not enough disk space: the copy takes {sum(tams.values()) / 2**30:.1f} GB and needs another {falta / 2**30:.1f} GB free.')
+            if not all(pv.mesmo_formato(s, a, a) for a in arqs):
+                pv.fim('The model file changed after it was loaded. Reload the model before exporting.')
+            os.makedirs(parcial)
+            destino = {a: os.path.join(parcial, re.sub(r'^.*?((-\d{5}-of-\d{5})?\.gguf)$', lambda m: nome + m[1], os.path.basename(a))) for a in arqs}
+            for a in arqs:
+                abertos.append((a, open(a, 'rb')))   # opened now: if the engine exits midway, the copy goes on
+                with open(destino[a], 'wb') as f:
+                    f.truncate(tams[a])
+            somas = _exp_escreve(s, nomes, destino)
+            pulos = {a: [(s.tensores[n]['pos'], s.tensores[n]['pos'] + s.tensores[n]['bytes']) for n in nomes if s.tensores[n]['arq'] == a] for a in arqs}
+            ficha = {'modelo': os.path.basename(s.modelo), 'quando': time.strftime('%d/%m/%Y %H:%M'), 'tensores': sorted(nomes)}
+        total, feito = sum(tams.values()), sum(f - i for ps in pulos.values() for i, f in ps)
+
+        def andou(n):
+            nonlocal feito
+            feito += n
+            _exp_passo('copying the rest of the model', 100 * feito / total)
+        for a, ent in abertos:
+            with open(destino[a], 'r+b') as sai:
+                pv.copiar_em_volta(ent, sai, tams[a], pulos[a], andou)
+        _exp_passo('checking the disk', 100)
+        _exp_confere(somas)
+        _exp_json(os.path.join(parcial, EXP_FICHA), ficha)
+        _exp_dono(parcial, *glob.glob(glob.escape(parcial) + '/*'))
+        os.rename(parcial, final)
+    except BaseException:
+        shutil.rmtree(parcial, True)
+        raise
+    finally:
+        for _, f in abertos:
+            f.close()
+    return {'arquivo': os.path.join(final, os.path.basename(destino[arqs[0]])), 'tensores': len(nomes)}
+
+
+def _exp_atualiza(nome):
+    """The copy becomes equal to the model in memory: the current edits go in, and anything else it had goes back to the original."""
+    pasta = os.path.join(COPIAS, nome)
+    with TRAVA:
+        s = sessao()
+        if nome not in [c['nome'] for c in _exp_copias(s)]:
+            pv.fim('This copy is not from the loaded model, or no longer exists.')
+        arqs, nomes, ficha = _exp_arquivos(s), _exp_mudados(s), _exp_le(os.path.join(pasta, EXP_FICHA), {})
+        destino = {a: os.path.join(pasta, re.sub(r'^.*?((-\d{5}-of-\d{5})?\.gguf)$', lambda m: nome + m[1], os.path.basename(a))) for a in arqs}
+        for a, d in destino.items():
+            if not os.path.exists(d) or not pv.mesmo_formato(s, a, d):
+                pv.fim(f'{os.path.basename(d)} does not have the same layout as the loaded model. Nothing was written.')
+        todos = sorted(set(nomes) | set(ficha['tensores']))
+        _exp_json(os.path.join(pasta, EXP_FICHA), dict(ficha, tensores=todos, incompleta=True))      # if it stops midway, the next time writes them all again
+        somas = _exp_escreve(s, todos, destino)      # a tensor that is not edited is equal to the original in memory
+    _exp_passo('checking the disk', 100)
+    _exp_confere(somas)
+    _exp_json(os.path.join(pasta, EXP_FICHA), {'modelo': ficha['modelo'], 'quando': time.strftime('%d/%m/%Y %H:%M'), 'tensores': sorted(nomes)})
+    _exp_dono(os.path.join(pasta, EXP_FICHA))
+    return {'arquivo': destino[arqs[0]], 'tensores': len(nomes)}
+
+
+def _exp_no_modelo():
+    """Writes into the file of the loaded model itself. What it had is kept as a saved edit, to go back."""
+    with TRAVA:
+        s = sessao()
+        arqs, nomes = _exp_arquivos(s), _exp_mudados(s)
+        destino = {a: _exp_gravavel(a) for a in arqs}
+        if not all(destino.values()):
+            pv.fim('The file of the loaded model is read-only here. Export to a new copy.')
+        if not all(pv.mesmo_formato(s, a, a) for a in arqs):
+            pv.fim('The model file changed after it was loaded. Reload the model before exporting.')
+        _exp_passo('keeping what the file had')
+        volta = a_salvar(s, {'nome': 'before-export-' + time.strftime('%Y%m%d-%H%M%S')})['nome']  # memory XOR disk: works both ways
+        arq_volta = _arq_edicao(volta)
+        with open(arq_volta, 'rb+') as f:
+            os.fsync(f.fileno())
+        livro = os.path.join(EDICOES, 'written.json')
+        antes = {n: pv.crc_arquivo(s.tensores[n]['arq'], s.tensores[n]['pos'], s.tensores[n]['bytes']) for n in nomes}
+        anteriores = _exp_le(livro, [])
+        _exp_json(livro, [*anteriores, {'modelo': os.path.basename(s.modelo), 'quando': time.time(), 'antes': antes}])
+        try:
+            _exp_confere(_exp_escreve(s, nomes, destino))
+        except BaseException:
+            _exp_passo('failed: putting back what the file had')
+            with zipfile.ZipFile(arq_volta) as z:
+                for e in json.loads(z.read('manifesto.json'))['tensores']:
+                    t, end = s.tensor(e['nome'])
+                    with open(destino[t['arq']], 'r+b') as f:
+                        for p0, x in _xor_guardado(z, e):
+                            f.seek(t['pos'] + p0)
+                            f.write((x ^ np.frombuffer(s.mem.ler(end + p0, len(x)), 'u1')).tobytes())
+                        f.flush()
+                        os.fsync(f.fileno())
+            _exp_confere({(destino[s.tensores[n]['arq']], s.tensores[n]['pos'], s.tensores[n]['bytes'], n): c for n, c in antes.items()})
+            _exp_json(livro, anteriores)
+            os.remove(arq_volta)
+            raise
+        agora = time.time() + 1
+        os.utime(arq_volta, (agora, agora))          # this edit starts from the file as written (see _base_da_edicao)
+        ficha = os.path.join(os.path.dirname(destino[arqs[0]]), EXP_FICHA)
+        if os.path.exists(ficha):                    # the loaded model is an exported copy: it now has these tensors too
+            d = _exp_le(ficha, {})
+            _exp_json(ficha, dict(d, quando=time.strftime('%d/%m/%Y %H:%M'), tensores=sorted(set(d.get('tensores', [])) | set(nomes))))
+        a_restaurar(s, {'t': 'tudo'})                # memory and disk are already equal: only the edited marks go away
+        HIST.clear()
+    return {'arquivo': destino[arqs[0]], 'tensores': len(nomes), 'volta': volta}
+
+
+def _base_da_edicao(s, arq, man):
+    """A saved edit is the difference from the model file. If the file received an export after it, the sum would give wrong weights: refuse."""
+    ed = os.path.getmtime(arq)
+    gs = [g for g in _exp_le(os.path.join(EDICOES, 'written.json'), []) if g['modelo'] == os.path.basename(s.modelo) and g['quando'] >= ed]
+    for e in man['tensores']:
+        g = next((g for g in gs if e['nome'] in g['antes']), None)
+        if g and e['nome'] in s.tensores:
+            t = s.tensores[e['nome']]
+            if pv.crc_arquivo(t['arq'], t['pos'], t['bytes']) != g['antes'][e['nome']]:
+                pv.fim('This edit was saved before another edit was written into the model file, and no longer fits it. Nothing was changed.')
+
+
+def a_exportar(_, q):
+    """modo: nova (a whole copy, with a name), copia (only the changed tensors, in a copy that already exists) or modelo (the loaded file itself)."""
+    modo, nome = q.get('modo'), re.sub(r'[^\w\-]+', '-', str(q.get('nome') or '').strip()).strip('-')[:60]
+    if modo not in ('nova', 'copia', 'modelo'):
+        pv.fim('Choose where to export to.')
+    if modo != 'modelo' and not nome:
+        pv.fim('Give the copy a name.')
+    faz = {'nova': lambda: _exp_nova(nome), 'copia': lambda: _exp_atualiza(nome), 'modelo': _exp_no_modelo}[modo]
+    if not EXP_VEZ.acquire(blocking=False):
+        pv.fim('An export is already running.')
+    EXP_JOB.update(rodando=True, passo='starting', pct=0, erro='', fim='', feito=None)
+
+    def roda():
+        try:
+            r = faz()
+            p = _exp_le(tabs.persistent_edits_ARQ, {})
+            r['injecao'] = bool(p.get('ligada') and any((p.get('itens') or {}).values()))
+            EXP_JOB.update(feito=dict(r, modo=modo), fim=time.strftime('%H:%M:%S'))
+            _diario(evento='exportar', modo=modo, **r)
+        except (Exception, SystemExit) as e:
+            EXP_JOB['erro'] = pv._erro(e)
+        finally:
+            EXP_JOB['rodando'] = False
+            EXP_VEZ.release()
+    threading.Thread(target=roda, daemon=True).start()
+    return {'ok': True}
 
 
 def a_apagar_edicao(s, q):
@@ -1468,15 +1746,16 @@ ROTAS = {'reserva': a_reserva, 'linha_vetor': a_linha_vetor, 'estado': a_estado,
          'conceito_achar': a_conceito_achar, 'conceito_apagar': a_conceito_apagar, 'conceito_forca': a_conceito_forca,
          'conceito_bancada': a_conceito_bancada, 'processos': a_processos, 'processo': a_processo,
          'tornar_editavel': a_tornar_editavel, 'estat': a_estat, 'diario': a_diario,
-         'conceito_ensaio': a_conceito_ensaio, 'restauro_referencia': a_restauro_referencia, 'restauro_verificar': a_restauro_verificar}
+         'conceito_ensaio': a_conceito_ensaio, 'restauro_referencia': a_restauro_referencia, 'restauro_verificar': a_restauro_verificar,
+         'exportar': a_exportar, 'exportar_estado': a_exportar_estado}
 COM_HIST = {'linha_vetor', 'por', 'op', 'direcao', 'restaurar', 'copiar', 'carregar'}
 # Routes that leave an edit on or touch what the owner did: UI (browser) only. A guard against mistakes, not against attacks.
 SO_DONO = {'linha_vetor', 'por', 'op', 'direcao', 'conceito_forca', 'carregar', 'copiar', 'salvar', 'apagar_edicao', 'conceito_apagar', 'tornar_editavel',
-           'processo', 'desfazer', 'restaurar', 'reserva', 'restauro_referencia', 'restauro_verificar'}
+           'processo', 'desfazer', 'restaurar', 'reserva', 'restauro_referencia', 'restauro_verificar', 'exportar'}
 ESCREVE = COM_HIST | {'desfazer', 'tornar_editavel'}      # do not get in the middle of a job (conceito_forca checks in _forca)
 MANUAL = (COM_HIST - {'linha_vetor'}) | {'conceito_forca', 'salvar', 'apagar_edicao', 'desfazer', 'conceito_apagar', 'tornar_editavel'}   # what the owner does by hand goes to the log
 ULTIMA_BUSCA = {}
-SEM_TRAVA = {'perguntar', 'conceito_achar', 'conceito_forca', 'conceito_bancada', 'conceito_ensaio', 'reserva', 'restauro_referencia', 'restauro_verificar'}
+SEM_TRAVA = {'perguntar', 'conceito_achar', 'conceito_forca', 'conceito_bancada', 'conceito_ensaio', 'reserva', 'restauro_referencia', 'restauro_verificar', 'exportar', 'exportar_estado'}
 
 
 import measurements
