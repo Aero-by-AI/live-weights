@@ -60,6 +60,7 @@ Agent session `systemd-run` से एक temporary user के तौर पर
 | `/var/tmp/pesos_vivo/` | मॉडल के हर लोड के address और edit की सूची |
 | `diario.jsonl` | Edit और माप का log |
 | `edicoes/` | Weight editor में save किए गए edit |
+| `exports/` | **Export to the GGUF** से बनी मॉडल की कॉपियाँ, हर एक अलग फ़ोल्डर में |
 | `trace/nuvens/`, `trace/cache/` | Tensor के चित्र और दूसरी फ़ाइलें जिन्हें Trace टैब दोबारा बना सकते हैं |
 | हर टैब का एक folder, जैसे `answer_edit/` या `pulse/` | उस टैब ने जो save किया |
 | `/var/lib/pesos-gaiola/` | Agent sessions के log |

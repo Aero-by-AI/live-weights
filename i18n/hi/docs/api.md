@@ -42,6 +42,7 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `perguntar` | `texto`, `max_tokens` | मॉडल का जवाब (`resposta`) और इस्तेमाल हुए expert (`ativ`) |
 | `diario` | `n` | Log की आख़िरी lines |
 | `edicoes` | | Save किए गए edit |
+| `exportar_estado` | `so_job` | Export की प्रगति (`job`), पहले से बनी कॉपियाँ और डिस्क की खाली जगह |
 
 ## Edit करना
 
@@ -58,6 +59,7 @@ curl -s 'http://127.0.0.1:8198/api/ler?t=blk.20.ffn_down_shexp.weight&linha=0&n=
 | `conferir_escrita` | | पिछले write ने मेमोरी में जो बदला, उसकी तुलना माँगे गए बदलाव से करता है |
 | `direcao_alvos` | `arquivo` | दिशा वाली कोई फ़ाइल किन tensor में लिखेगी, उसे लगाने से पहले |
 | `salvar`, `carregar`, `apagar_edicao` | `nome` | Edit को save, लोड या delete करता है |
+| `exportar` | `modo`, `nome` | Edit को GGUF में लिखता है। `modo`: `nova` नई कॉपी, `copia` export की गई कॉपी को अपडेट करना, `modelo` लोड की हुई फ़ाइल खुद। `nome` कॉपी का नाम है |
 | `reserva` | `quem`, `oque`, `pid`, `soltar` | ऐसी स्क्रिप्ट के लिए weights रोककर रखता है जो कई requests में edit करती है। Process `pid` ख़त्म होने पर यह छूट जाता है |
 
 एक स्क्रिप्ट जो किसी edit को मापती है और weights हमेशा लौटा देती है:
