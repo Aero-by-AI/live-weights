@@ -250,6 +250,9 @@ Short write-ups of things we measured while building this tool. Each one says wh
 - [model-inspection](https://github.com/Aero-by-AI/model-inspection): read everything a GGUF file says about a model, and compare two files.
 - [model-debugger](https://github.com/Aero-by-AI/model-debugger): the Debugger as a separate project, with a fake engine to try it without a GPU.
 - [partial-load](https://github.com/Aero-by-AI/partial-load): the Partial load tab as a separate project, with a fake engine to try it without a GPU.
+- [eval-mutation](https://github.com/Aero-by-AI/eval-mutation): test your tests by damaging the model on purpose.
+- [gguf-diff](https://github.com/Aero-by-AI/gguf-diff): what changed between two GGUF files, tensor by tensor.
+- [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI): learn how a model works inside, with interactive 3D pages.
 
 ## Community
 
