@@ -12,7 +12,7 @@
 <a href="https://discord.gg/Xqzf6Md7jb"><img alt="Discord पर बातचीत" src="https://img.shields.io/badge/chat-Discord-5865f2?logo=discord&logoColor=white"></a>
 </p>
 
-**live-weights** से आप किसी local LLM के weights उसके चलते-चलते बदल सकते हैं। सवाल पूछिए, एक नंबर बदलिए, फिर पूछिए, undo कीजिए। न reload, न training, और डिस्क पर रखी मॉडल फ़ाइल को कभी छुआ नहीं जाता। आज यह एक AMD मशीन पर Qwen4-35B-A3B के साथ चलता है, जो 35B का mixture-of-experts मॉडल है।
+**live-weights** से आप किसी local LLM के weights उसके चलते-चलते बदल सकते हैं। सवाल पूछिए, एक नंबर बदलिए, फिर पूछिए, undo कीजिए। न reload, न training, और डिस्क पर रखी मॉडल फ़ाइल को कभी छुआ नहीं जाता। आज यह एक AMD मशीन पर Qwen4-35B-A3B के साथ चलता है, जो 35B का mixture-of-experts मॉडल है। Weight editor दो इंजनों के साथ चलता है: **Gufo** और **llama.cpp** (`llama-server`)।
 
 <p align="center"><img src="../../docs/editor-qwen4.jpg" alt="पैनल, जिसमें Qwen4 पर weight editor खुला है" width="100%"></p>
 <p align="center"><sub>Qwen4 पर पैनल। बाएँ: सारे tools, काम के चरण के हिसाब से समूहों में। बीच में: tensor और उनमें से एक के नंबर, edit के लिए तैयार। दाएँ: मॉडल से पूछिए और पहले और बाद के जवाब की तुलना कीजिए।</sub></p>
@@ -100,7 +100,7 @@ Live जवाब का एक शब्द, **Trace comparison** टैब म
 
 ## जल्दी शुरू करें
 
-आपको Linux, root, Python 3 और **Gufo** पर पहले से चल रहा एक GGUF मॉडल चाहिए। यह प्रोजेक्ट इसी इंजन पर बना है। बुनियादी editor `llama-server` के साथ भी चलता है, लेकिन उसकी testing बहुत कम हुई है। अभी तक किसी ने ये steps एकदम नए clone से नहीं चलाए हैं, इसलिए मानकर चलें कि कुछ बदलना पड़ेगा।
+आपको Linux, root, Python 3 और **Gufo** या **llama.cpp** (`llama-server`) पर पहले से चल रहा एक GGUF मॉडल चाहिए। पैनल चलते हुए इंजन को खुद ढूँढ लेता है। अब तक का ज़्यादातर काम Gufo पर हुआ है; किन tools को वही चाहिए, यह [सीमाएँ](#सीमाएँ) में लिखा है। अभी तक किसी ने ये steps एकदम नए clone से नहीं चलाए हैं, इसलिए मानकर चलें कि कुछ बदलना पड़ेगा।
 
 1. Install करें:
    ```
@@ -117,7 +117,7 @@ Live जवाब का एक शब्द, **Trace comparison** टैब म
 
 **Pulse** और **Trace** टैब के लिए `gdb` और एक C compiler (`gcc` या `clang`) भी install होना चाहिए। इनमें से कोई टैब जब ताज़ा लोड हुए मॉडल को पहली बार पढ़ता है, तो इंजन करीब एक सेकंड के लिए रुकता है।
 
-मॉडल का HTTP API `127.0.0.1:8091` पर माना जाता है। आपका अलग हो तो `live_weights_server.py` में `MODELO_API` और `sandbox.py` में `PORTA_MODELO` बदलें।
+`llama-server` के साथ, पैनल पोर्ट को इंजन की command line से पढ़ता है (न दिया हो तो 8080)। Gufo के साथ, मॉडल का API `127.0.0.1:8091` पर माना जाता है; आपका अलग हो तो `live_weights_server.py` में `MODELO_API` और `sandbox.py` में `PORTA_MODELO` बदलें।
 
 <details>
 <summary><b>Command line से, बिना पैनल के</b></summary>
@@ -147,6 +147,9 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | `PESOS_SKILL` | `skill/SKILL.md` | Skill फ़ाइल जो sandbox में copy होती है |
 | `PESOS_AGENTE` | PATH में मौजूद `claude` | Sandbox के अंदर चलने वाला agent प्रोग्राम |
 | `PESOS_MODELS` | `~/models` | आपकी GGUF फ़ाइलों वाले folders, `:` से अलग |
+| `LIVE_WEIGHTS_URL` | (कोई नहीं) | इंजन का पता, जब पैनल उस तक उसके अपने पोर्ट से न पहुँच सके (container, दूसरी मशीन)। अगर इंजन का process इस मशीन पर नहीं है, तो सवाल पूछे जा सकते हैं, पर edit नहीं हो सकता |
+| `LIVE_WEIGHTS_MODEL` | (कोई नहीं) | इंजन को भेजा जाने वाला मॉडल का नाम, उसके अपने बताए नाम की जगह |
+| `LIVE_WEIGHTS_API_KEY` | (कोई नहीं) | इंजन की API key, अगर वह माँगता हो |
 | `PESOS_ENGINE_SOURCES` | (कुछ नहीं) | इंजनों के source folders, `:` से अलग। Part cards वहाँ वह line ढूँढता है जो किसी tensor को इस्तेमाल करती है |
 | `PESOS_FEELINGS` | `circuit_maker/states` | Capture की गई states का folder, जिनसे Make a circuit अपनी दिशाएँ बनाता है। वे repository में नहीं हैं |
 | `PESOS_CAPTURE_ENGINE`, `PESOS_CAPTURE_MODEL` और दूसरे | (कुछ नहीं) | Capture इंजन: [उसका README](../../engine/gufo-capture/README.md#tell-the-panel-where-it-is) देखें |
@@ -175,13 +178,14 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | **पूरा Qwen4** | Weight editor, Pulse, Activation trace, Trace comparison, Outlier scan, Tensor names, Attention heads, Damage map, और Layer translator के पीछे के माप |
 | **Qwen4 की फ़ाइल, चलते हुए मॉडल के बिना** | Model inspection, Coordinates and words, Twin layers, Trail map, MoE scanner, Weight shapes, Layer tracks |
 | **4 लेयर तक काटा गया Qwen4** | Debugger |
-| **कोई दूसरा मॉडल** | Compare and repair, CPU पर एक 4B मॉडल के साथ। Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load और Agent sandbox, पिछले मॉडल Qwen3.8-Flash-Next पर |
+| **llama.cpp (`llama-server`)** | Weight editor, GPU (Vulkan) पर Qwen3-4B और CPU पर एक बहुत छोटे test मॉडल के साथ। Compare and repair, CPU पर Qwen3-4B के साथ |
+| **कोई दूसरा मॉडल** | Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load और Agent sandbox, पिछले मॉडल Qwen3.8-Flash-Next पर |
 | **सिर्फ़ simulated मॉडल** | Fix an answer, Effect test, Edit strength, Two edits together, Tensors behind the effect, Restore by layer, Creativity, Make a circuit; Activation trace में "Compare with the original", expert breakpoint और "See what decided" |
 
 ## सीमाएँ
 
 - **हर tensor edit नहीं हो सकता।** इंजन को weights ऐसी GPU मेमोरी में रखने चाहिए जो उसी के process में mapped हो। अगर `llama-server` फ़ाइल को mmap से पढ़ रहा है, तो पहले **Make editable** पर क्लिक करें।
-- **ज़्यादातर tools यह मानकर चलते हैं कि मॉडल mixture-of-experts है और Gufo से serve हो रहा है।** Pulse और Trace टैब सिर्फ़ Gufo 0.42.0 पर Qwen4-35B-A3B को पढ़ते हैं, और वह भी ऐसे build से जिसमें symbols मौजूद हों।
+- **कुछ tools सिर्फ़ Gufo पर चलते हैं:** Pulse, Trace टैब, Answer grid, Expert board, Word circuit, Subjects, वे tools जिन्हें patch किया हुआ इंजन चाहिए (नीचे), और Weight editor में पिछले सवाल के experts और concepts। Pulse और Trace टैब सिर्फ़ Gufo 0.42.0 पर Qwen4-35B-A3B को पढ़ते हैं, और वह भी ऐसे build से जिसमें symbols मौजूद हों। चलते हुए मॉडल का इस्तेमाल करने वाले बाकी tools `llama-server` पर रोके नहीं गए हैं, पर वहाँ अब तक सिर्फ़ Weight editor और Compare and repair चलाए गए हैं, और Persistent edits और Agent sandbox मॉडल को पोर्ट 8091 पर ढूँढते हैं। कई tools यह भी मानकर चलते हैं कि मॉडल mixture-of-experts है।
 - **कोई असर उन्हीं सवालों का है जिन्हें आपने मापा।** वह "किसी skill के लिए ज़िम्मेदार expert" का नाम नहीं बताता, और न ही किसी दूसरे GGUF फ़ॉर्मैट की quality का अंदाज़ा देता है।
 - **कुछ tools को patch किया हुआ इंजन चाहिए:**
 
