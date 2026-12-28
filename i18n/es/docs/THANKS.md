@@ -12,7 +12,7 @@ live-weights es obra de [Aero-by-AI](https://github.com/Aero-by-AI). Se apoya en
 ## Proyectos
 
 - **[Gufo](https://github.com/gufo-org/gufo),** el motor que ejecuta el modelo mientras lo editamos.
-- **[llama.cpp y ggml](https://github.com/ggml-org/llama.cpp),** por el formato GGUF y el cuantizador.
+- **[llama.cpp y ggml](https://github.com/ggml-org/llama.cpp),** por el formato GGUF, el cuantizador y `llama-server`, el otro motor con el que funciona el editor.
 - **[Calmer](https://huggingface.co/Xananthium/Calmer-Qwen3.8-Flash-Next), de Xananthium,** por la edición que hace que un modelo piense menos. Es el primer preset.
 - **[weights-lab](https://github.com/oumi-ai/weights-lab), de Oumi,** por el ciclo de proponente, juez y preguntas reservadas que se usa en Validation.
 - **[Heretic](https://github.com/p-e-w/heretic), de Philipp Emanuel Weidmann,** por la herramienta que ejecutamos sobre un modelo cargado para buscar regiones como las emociones. Ese experimento aún no está en este repositorio.

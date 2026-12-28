@@ -8,7 +8,7 @@ Volver a la [documentación](README.md).
 
 - Linux y root. El servidor lee y escribe la memoria de otro proceso.
 - Python 3 con `venv`.
-- Un modelo GGUF ya cargado por [Gufo](https://github.com/gufo-org/gufo) en la GPU. Todo se desarrolló con Gufo 0.42 y Qwen4-35B-A3B Q8_0. `llama-server` sirve para el editor básico, con muchas menos pruebas.
+- Un modelo GGUF ya cargado por [Gufo](https://github.com/gufo-org/gufo) en la GPU, o por `llama-server` de [llama.cpp](https://github.com/ggml-org/llama.cpp) en la GPU (probado con Vulkan) o en la CPU. La mayor parte del trabajo se hizo con Gufo 0.42 y Qwen4-35B-A3B Q8_0; [algunas herramientas solo funcionan ahí](../README.md#límites). En la CPU, inicia `llama-server` con `--no-repack`; el botón **Make editable** necesita `gdb`.
 - `iptables` y `ss`. El servidor los usa para mantener a otros programas alejados del modelo mientras se edita.
 
 Solo para algunas herramientas:
@@ -40,7 +40,7 @@ Carga primero tu modelo. Después:
 sudo venv/bin/python -u live_weights_server.py
 ```
 
-El panel está en el puerto 8198. Con Gufo, la API del modelo se espera en `127.0.0.1:8091`. Si la tuya está en otro puerto, cambia `MODELO_API` en `live_weights_server.py` y `PORTA_MODELO` en `sandbox.py`.
+El panel está en el puerto 8198. Con `llama-server`, el panel lee el puerto en la línea de comandos del motor (8080 si no se indica ninguno). Con Gufo, la API del modelo se espera en `127.0.0.1:8091`; si la tuya es distinta, cambia `MODELO_API` en `live_weights_server.py` y `PORTA_MODELO` en `sandbox.py`.
 
 ## Quién puede editar
 
@@ -93,5 +93,8 @@ Nunca se escribe en el archivo GGUF.
 | `PESOS_SKILL` | `skill/SKILL.md` | Instrucciones que se dan al agente en el sandbox |
 | `PESOS_AGENTE` | `claude` en el PATH | Programa de agente que se ejecuta en el sandbox |
 | `PESOS_API` | `http://127.0.0.1:8198/api/` | Dónde encuentra `mcp_server.py` el panel |
+| `LIVE_WEIGHTS_URL` | ninguno | Dirección del motor, cuando el panel no puede llegar a él por su propio puerto (un contenedor, otra máquina). Si el proceso del motor no está en esta máquina, puedes hacer preguntas, pero no editar |
+| `LIVE_WEIGHTS_MODEL` | ninguno | Nombre del modelo que se envía al motor, en lugar del que este indica |
+| `LIVE_WEIGHTS_API_KEY` | ninguno | Clave de API del motor, si la pide |
 
 Siguiente: [qué hace cada pestaña](tabs.md).
