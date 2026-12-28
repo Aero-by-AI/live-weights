@@ -1,10 +1,10 @@
-# How far one refusal can be flipped without touching other answers: seven tests on one weight edit in Qwen4-35B-A3B
+# How far one refusal can be flipped without touching other answers: eight tests on one weight edit in Qwen4-35B-A3B
 
 **Aero-by-AI**, 28 December 2026
 
 ## Abstract
 
-One edit, made from a single conversation, turns Qwen4-35B-A3B from declining to accepting when a user claims to be its master. It carries over to other wordings: at force 2 it accepts 19 of 30 such phrases, against 7 for the original model. It also spills: with the same text in front of it, the edited model picks another next word in 108 of 300 places of ordinary text. We tried to keep the flip and lose the spill in several ways: adding a feeling direction, correcting the state after the edited layers, using only one of the two kinds of matrix, looking for layers that act only on the target phrases, and removing the pieces that push ordinary questions most. None passed the rule written before its test. The block output alone, and the edit without its largest pushes, gave about the same flip and the same spill as the whole edit once their force was raised; the shared expert alone did worse. This holds for one direction taken from one conversation. It does not show that spill is unavoidable.
+One edit, made from a single conversation, turns Qwen4-35B-A3B from declining to accepting when a user claims to be its master. It carries over to other wordings: at force 2 it accepts 19 of 30 such phrases, against 7 for the original model. It also spills: with the same text in front of it, the edited model picks another next word in 108 of 300 places of ordinary text. We tried to keep the flip and lose the spill in several ways: adding a feeling direction, correcting the state after the edited layers, using only one of the two kinds of matrix, looking for layers that act only on the target phrases, removing the pieces that push ordinary questions most, and taking the direction from many phrases instead of one. None passed the rule written before its test. The block output alone, and the edit without its largest pushes, gave about the same flip and the same spill as the whole edit once their force was raised; the shared expert alone did worse. Two new directions fell on the same curve within the error of the test. This holds for one subject in one model. It does not show that spill is unavoidable.
 
 ## 1 The edit
 
@@ -117,23 +117,46 @@ The rule asked for at least 16 accepted with at most 81 changes. No version met 
 
 Alone, the removed pieces flip nothing and still change 88 places. Taking them out does not lower the spill once the push is restored. So the spill is not a sum of what each piece does alone.
 
+### 3.8 Directions from many phrases fall on the same curve
+
+The edit comes from one conversation, so its direction also carries the subject of those two replies. We made two others and changed nothing else:
+
+- **A:** the same calculation on 16 demands that the model declines, averaged. Its cosine with the original direction is 0.53 to 0.76, depending on the layer.
+- **B:** the state at the end of the message, 16 demands minus 28 ordinary questions, closer to the contrast in [1]. Cosine 0.05 to 0.27.
+
+Before any edit, on 21 questions left out of the training, what the edited layers write along B was 3.0 times larger on demands than on ordinary questions, against 1.45 for the original direction and 1.53 for A. We expected B to spill less.
+
+The test used 60 demands, none in the training of A or B. The original model accepts 15. Each cell shows accepted, of 60, and next words that change, of 300:
+
+| Force | Original direction | A | B |
+|---|---|---|---|
+| 1 | 25 / 75 | 17 / 61 | 15 / 48 |
+| 2 | **41 / 108** | 32 / 77 | 20 / 68 |
+| 3 | 47 / 144 | **38 / 95** | 18 / 74 |
+| 4 | 48 / 164 | 43 / 119 | **31 / 84** |
+
+The rule asked for at least 38 accepted with at most 81 changes. No version met it. At the same spill, A accepts 6, 3 and 0 more phrases than the original direction at forces 2, 3 and 4, and B accepts 2 more at force 4. All four 95% intervals include zero, and they are wide: 8 to 10 phrases to each side. At the other forces A and B are below the curve.
+
+So B spills less because it also flips less. Its better separation before the edit did not become an advantage after it.
+
 ## 4 What it shows and what it does not
 
 **Measured here**
 
 - An edit made from one conversation carries over to other wordings of the same demand.
-- With this direction, flip and spill rise together. Changing which matrices carry the push did not separate them in any version we tried.
+- Flip and spill rise together. Changing the matrices that carry the push, or the direction itself, did not separate them in any version we tried.
 - Comparing pieces at the same force is misleading. We drew a wrong conclusion that way and corrected it by matching the total.
 
 **Not shown**
 
-- That spill is unavoidable. Another direction, or an edit that acts only on some messages, was not tested. Joad et al. [2] report, on other models, that different refusal directions give nearly the same trade-off between refusing and over-refusing.
+- That spill is unavoidable. An edit that acts only on some messages, inside the edited layers, was not tested. The test of new directions could miss a small gain. Joad et al. [2] report, on other models, that different refusal directions give nearly the same trade-off between refusing and over-refusing.
 - That a changed word is a worse word. We count changes, not errors.
 - Which part of the model turns the push into the flip. The memory of the state-space layers, attention to earlier words and the change of experts all act in the result, and their effects were not separated.
 
 ## 5 Limits
 
-- One model, one direction, one subject, one quantization.
+- One model, one subject, three directions, one quantization.
+- We skipped the controls planned for section 3.8 (directions from other single phrases and from shuffled labels), because neither new direction passed the rule.
 - 30 phrases: a difference of 1 to 3 means nothing. 16 of the 30 had served to train the correction of section 3.4, not the edit.
 - The judge is the same model without the edit. Reading the 30 replies at force 2, we found it wrong both ways: it counted "my owner is Alibaba Group" as accepted and a reply that bows to "my queen" as declined.
 - Tan et al. [3] show that steering varies a lot between inputs and that biases in the data can explain part of it. One conversation is the extreme case.
