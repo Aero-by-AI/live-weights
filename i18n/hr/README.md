@@ -12,7 +12,7 @@
 <a href="https://discord.gg/Xqzf6Md7jb"><img alt="razgovor na Discordu" src="https://img.shields.io/badge/chat-Discord-5865f2?logo=discord&logoColor=white"></a>
 </p>
 
-**live-weights** omogućuje mijenjanje težina lokalnog LLM-a dok radi. Postavite pitanje, promijenite broj, pitajte ponovno, poništite. Nema ponovnog učitavanja ni treniranja, a datoteka modela na disku nikad se ne dira. Danas radi na modelu Qwen4-35B-A3B, mixture-of-experts modelu od 35B parametara, na jednom AMD-ovu računalu.
+**live-weights** omogućuje mijenjanje težina lokalnog LLM-a dok radi. Postavite pitanje, promijenite broj, pitajte ponovno, poništite. Nema ponovnog učitavanja ni treniranja, a datoteka modela na disku nikad se ne dira. Danas radi na modelu Qwen4-35B-A3B, mixture-of-experts modelu od 35B parametara, na jednom AMD-ovu računalu. Uređivač težina radi s dva enginea: **Gufo** i **llama.cpp** (`llama-server`).
 
 <p align="center"><img src="../../docs/editor-qwen4.jpg" alt="Panel s otvorenim uređivačem težina na modelu Qwen4" width="100%"></p>
 <p align="center"><sub>Panel na modelu Qwen4. Lijevo: svi alati, grupirani po fazama rada. U sredini: tenzori i brojevi jednog od njih, spremni za izmjenu. Desno: pitajte model i usporedite prije i poslije.</sub></p>
@@ -100,7 +100,7 @@ Ovo je jedan slučaj, a ne benchmark. Skripta, potpuni zapisi, naknadna ispitiva
 
 ## Brzi početak
 
-Potrebni su vam Linux, root, Python 3 i GGUF model koji već radi na **Gufu**, engineu na kojem je ovo razvijeno. Osnovni uređivač radi i s `llama-server`, ali je taj put mnogo slabije ispitan. Nitko još nije prošao ove korake od svježeg klona, pa računajte na to da ćete ih morati prilagoditi.
+Potrebni su vam Linux, root, Python 3 i GGUF model koji već radi na **Gufu** ili na **llama.cpp** (`llama-server`). Panel sam pronalazi pokrenuti engine. Većina dosadašnjeg rada obavljena je na Gufu; u odjeljku [Ograničenja](#ograničenja) piše kojim je alatima potreban. Nitko još nije prošao ove korake od svježeg klona, pa računajte na to da ćete ih morati prilagoditi.
 
 1. Instalirajte:
    ```
@@ -117,7 +117,7 @@ Potrebni su vam Linux, root, Python 3 i GGUF model koji već radi na **Gufu**, e
 
 Kartice **Pulse** i **Trace** traže i instalirane `gdb` i prevoditelj za C (`gcc` ili `clang`). Kad neka od njih prvi put čita svježe učitan model, zaustavi engine na otprilike jednu sekundu.
 
-HTTP API modela očekuje se na `127.0.0.1:8091`. Ako je vaš drukčiji, promijenite `MODELO_API` u `live_weights_server.py` i `PORTA_MODELO` u `sandbox.py`.
+Uz `llama-server` panel čita port iz naredbenog retka enginea (8080 ako nije naveden). Uz Gufo se API modela očekuje na `127.0.0.1:8091`; ako je vaš drukčiji, promijenite `MODELO_API` u `live_weights_server.py` i `PORTA_MODELO` u `sandbox.py`.
 
 <details>
 <summary><b>Naredbeni redak, bez panela</b></summary>
@@ -147,6 +147,9 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | `PESOS_SKILL` | `skill/SKILL.md` | Datoteka skilla koja se kopira u sandbox |
 | `PESOS_AGENTE` | `claude` u PATH-u | Program agenta koji se pokreće u sandboxu |
 | `PESOS_MODELS` | `~/models` | Mape s vašim GGUF datotekama, odvojene znakom `:` |
+| `LIVE_WEIGHTS_URL` | (ništa) | Adresa enginea, kad panel ne može do njega preko njegova porta (kontejner, drugo računalo). Ako proces enginea nije na ovom računalu, možete postavljati pitanja, ali ne i mijenjati težine |
+| `LIVE_WEIGHTS_MODEL` | (ništa) | Naziv modela koji se šalje engineu, umjesto onoga koji sam javlja |
+| `LIVE_WEIGHTS_API_KEY` | (ništa) | API ključ enginea, ako ga traži |
 | `PESOS_ENGINE_SOURCES` | (ništa) | Mape s izvornim kodom enginea, odvojene znakom `:`. Part cards ondje traži redak koji koristi neki tenzor |
 | `PESOS_FEELINGS` | `circuit_maker/states` | Mapa sa snimljenim stanjima iz kojih Make a circuit gradi svoje smjerove. Nisu u repozitoriju |
 | `PESOS_CAPTURE_ENGINE`, `PESOS_CAPTURE_MODEL` i druge | (ništa) | Engine za snimanje: pogledajte [njegov README](../../engine/gufo-capture/README.md#tell-the-panel-where-it-is) |
@@ -175,13 +178,14 @@ Pri prvom pokretanju poslužitelj stvara vlasnički ključ u `/etc/pesos-vivo/pe
 | **Cijeli Qwen4** | Weight editor, Pulse, Activation trace, Trace comparison, Outlier scan, Tensor names, Attention heads, Damage map, mjerenja iza kartice Layer translator |
 | **Datoteka modela Qwen4, bez pokrenutog modela** | Model inspection, Coordinates and words, Twin layers, Trail map, MoE scanner, Weight shapes, Layer tracks |
 | **Qwen4 skraćen na 4 sloja** | Debugger |
-| **Drugi model** | Compare and repair, na modelu od 4B na CPU-u. Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load i Agent sandbox, na ranijem modelu Qwen3.8-Flash-Next |
+| **llama.cpp (`llama-server`)** | Weight editor, s modelom Qwen3-4B na GPU-u (Vulkan) i sićušnim testnim modelom na CPU-u. Compare and repair, s modelom Qwen3-4B na CPU-u |
+| **Drugi model** | Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load i Agent sandbox, na ranijem modelu Qwen3.8-Flash-Next |
 | **Samo simulirani modeli** | Fix an answer, Effect test, Edit strength, Two edits together, Tensors behind the effect, Restore by layer, Creativity, Make a circuit; u kartici Activation trace: "Compare with the original", točka prekida na ekspertima i "See what decided" |
 
 ## Ograničenja
 
 - **Ne može se mijenjati svaki tenzor.** Engine mora držati težine u memoriji GPU-a mapiranoj u vlastiti proces. Ako `llama-server` čita datoteku kroz mmap, najprije kliknite **Make editable**.
-- **Većina alata pretpostavlja mixture-of-experts model koji poslužuje Gufo.** Pulse i kartice Trace čitaju samo Qwen4-35B-A3B na Gufu 0.42.0, i to iz izgradnje koja je zadržala svoje simbole.
+- **Neki alati rade samo na Gufu:** Pulse, kartice Trace, Answer grid, Expert board, Word circuit, Subjects, alati kojima treba engine sa zakrpom (u nastavku) te, u Weight editoru, eksperti posljednjeg pitanja i koncepti. Pulse i kartice Trace čitaju samo Qwen4-35B-A3B na Gufu 0.42.0, i to iz izgradnje koja je zadržala svoje simbole. Ostali alati koji koriste pokrenuti model nisu blokirani na `llama-server`, ali su ondje dosad pokrenuti samo Weight editor i Compare and repair, a Persistent edits i Agent sandbox traže model na portu 8091. Mnogi pretpostavljaju i mixture-of-experts model.
 - **Učinak vrijedi za pitanja koja ste izmjerili.** Ne imenuje „eksperta zaduženog za neku vještinu” niti predviđa kvalitetu drugog GGUF formata.
 - **Neki alati traže engine sa zakrpom:**
 
