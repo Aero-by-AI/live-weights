@@ -8,7 +8,7 @@ Zurück zur [Dokumentation](README.md).
 
 - Linux und root. Der Server liest und schreibt den Speicher eines anderen Prozesses.
 - Python 3 mit `venv`.
-- Ein GGUF-Modell, das [Gufo](https://github.com/gufo-org/gufo) bereits auf die GPU geladen hat. Entwickelt wurde alles mit Gufo 0.42 und Qwen4-35B-A3B Q8_0. `llama-server` funktioniert für den einfachen Editor, ist aber viel weniger getestet.
+- Ein GGUF-Modell, das bereits geladen ist: von [Gufo](https://github.com/gufo-org/gufo) auf der GPU oder von `llama-server` aus [llama.cpp](https://github.com/ggml-org/llama.cpp) auf der GPU (mit Vulkan getestet) oder der CPU. Der größte Teil der Arbeit fand mit Gufo 0.42 und Qwen4-35B-A3B Q8_0 statt; [einige Tools funktionieren nur dort](../README.md#grenzen). Auf der CPU starte `llama-server` mit `--no-repack`; der Button **Make editable** braucht `gdb`.
 - `iptables` und `ss`. Damit hält der Server andere Programme vom Modell fern, während es bearbeitet wird.
 
 Nur für einzelne Tools:
@@ -40,7 +40,7 @@ Lade zuerst dein Modell. Dann:
 sudo venv/bin/python -u live_weights_server.py
 ```
 
-Das Panel läuft auf Port 8198. Bei Gufo wird die API des Modells auf `127.0.0.1:8091` erwartet. Wenn deine auf einem anderen Port liegt, ändere `MODELO_API` in `live_weights_server.py` und `PORTA_MODELO` in `sandbox.py`.
+Das Panel läuft auf Port 8198. Bei `llama-server` liest das Panel den Port aus der Kommandozeile der Engine (8080, wenn keiner angegeben ist). Bei Gufo wird die API des Modells auf `127.0.0.1:8091` erwartet; wenn deine woanders liegt, ändere `MODELO_API` in `live_weights_server.py` und `PORTA_MODELO` in `sandbox.py`.
 
 ## Wer bearbeiten darf
 
@@ -93,5 +93,8 @@ In die GGUF-Datei wird nie geschrieben.
 | `PESOS_SKILL` | `skill/SKILL.md` | Anweisungen, die der Agent in der Sandbox bekommt |
 | `PESOS_AGENTE` | `claude` im PATH | Agentenprogramm, das in der Sandbox läuft |
 | `PESOS_API` | `http://127.0.0.1:8198/api/` | Wo `mcp_server.py` das Panel findet |
+| `LIVE_WEIGHTS_URL` | nicht gesetzt | Adresse der Engine, wenn das Panel sie nicht über ihren eigenen Port erreicht (ein Container, ein anderer Rechner). Läuft der Prozess der Engine nicht auf diesem Rechner, kannst du Fragen stellen, aber nichts bearbeiten |
+| `LIVE_WEIGHTS_MODEL` | nicht gesetzt | Modellname, der an die Engine geschickt wird, statt des von ihr gemeldeten |
+| `LIVE_WEIGHTS_API_KEY` | nicht gesetzt | API-Schlüssel der Engine, falls sie einen verlangt |
 
 Weiter geht es mit: [Was jeder Tab tut](tabs.md).
