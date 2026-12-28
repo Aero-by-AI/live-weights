@@ -6,12 +6,12 @@ Back to the [documentation](README.md).
 
 ## Finding the weights
 
-1. The server looks for a running `gufo serve` or `llama-server` that has GPU memory mapped, and reads the model's path from its command line.
+1. The server looks for a running `gufo serve` or `llama-server` that has GPU memory mapped or, on the CPU, the GGUF file itself, and reads the model's path from its command line.
 2. It reads the header of the GGUF file: the name, type, shape and position of each tensor.
 3. It compares the start of each block of GPU memory in `/proc/PID/maps` with the start of each tensor in the file. A match is accepted only if the beginning, middle and end are the same.
 4. The addresses are kept in `/var/tmp/pesos_vivo/PID.json` until the model reloads.
 
-A tensor without a match cannot be read or edited. That happens when the engine converts it while loading, keeps it on the CPU or stores it together with others. On Qwen4-35B-A3B Q8_0 with Gufo, 412 of 882 are found: 34.4 GB, among them the expert, attention and state-space matrices.
+A tensor without a match cannot be read or edited. That happens when the engine converts it while loading, keeps it on the CPU or stores it together with others. On Qwen4-35B-A3B Q8_0 with Gufo, 648 of 882 are found: 34.4 GB, among them the expert, attention and state-space matrices.
 
 With `llama-server` the search also covers tensors packed inside a larger block, and models running from the file on the CPU. In that last case the memory is the file itself, so editing is refused until you click **Make editable**, which swaps it for a private copy inside the process.
 
@@ -29,7 +29,7 @@ The original is always the GGUF file. **Restore** copies its bytes over the memo
 
 - **One job at a time.** A job that writes, or measures with, the weights takes a reservation for its whole duration. Nobody waits in line: a second job is refused.
 - **Each row has an owner.** The panel records which tab edited which rows. A tab cannot write over another tab's rows, and turning it off gives back only its own.
-- **The model's port closes during edits.** The first write adds an `iptables` rule that blocks other local programs from port 8091. The server first waits up to 90 seconds for requests in progress; if they do not finish, nothing is written. The port opens again when every weight matches the file. Only root's own processes get through, and the rule covers local connections only.
+- **The model's port closes during edits.** The first write adds an `iptables` rule that blocks other local programs from port 8091. The server first waits up to 90 seconds for requests in progress; if they do not finish, nothing is written. The port opens again when every weight matches the file. Only root's own processes get through, and the rule covers local connections only. It is only for port 8091: with an engine on another port, other programs can still reach the model during an edit.
 
 ## Reading the model while it thinks
 

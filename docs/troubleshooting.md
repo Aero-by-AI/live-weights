@@ -9,7 +9,7 @@ Back to the [documentation](README.md).
 | You see | Why | Do this |
 |---|---|---|
 | `Run with sudo.` | Reading another process needs root | Start it with `sudo` |
-| `No runtime with a model on the GPU was found` | No running `gufo serve` or `llama-server` with GPU memory | Load the model first. On the command line, `--pid N` points at a process |
+| `No engine with a model on the GPU, or with the GGUF mapped on the CPU, was found` | No running `gufo serve` or `llama-server` was found with its weights in reach | Load the model first. On the command line, `--pid N` points at a process |
 | `Process N has no --model on its command line` | The model's path is read from there | Start the engine with `--model PATH` |
 | `local network only` | Your address is not in `PESOS_REDES` | Add your network and restart the server |
 | `This operation is owner-only` | You are on the model's own machine, or in an SSH tunnel to it | Open the panel [from another computer](getting-started.md#who-can-edit), or send the [owner key](api.md#who-may-call-what) |
