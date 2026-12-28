@@ -10,7 +10,7 @@
 
 - نظام Linux وصلاحيات root. يقرأ الخادم ذاكرة عملية أخرى ويكتب فيها.
 - لغة Python 3 مع `venv`.
-- نموذج GGUF حمّله [Gufo](https://github.com/gufo-org/gufo) بالفعل على GPU. طُوِّر كل شيء باستخدام Gufo 0.42 وQwen4-35B-A3B Q8_0. ويصلح `llama-server` للمحرّر الأساسي، لكن باختبار أقل بكثير.
+- نموذج GGUF محمَّل بالفعل: بواسطة [Gufo](https://github.com/gufo-org/gufo) على GPU، أو بواسطة `llama-server` من [llama.cpp](https://github.com/ggml-org/llama.cpp) على GPU (اختُبر مع Vulkan) أو على CPU. أُنجز معظم العمل باستخدام Gufo 0.42 وQwen4-35B-A3B Q8_0؛ و[بعض الأدوات لا يعمل إلا هناك](../README.md#الحدود). على CPU، شغّل `llama-server` مع <code dir="ltr">--no-repack</code>؛ ويحتاج زر **Make editable** إلى `gdb`.
 - الأداتان `iptables` و`ss`. يستخدمهما الخادم لإبعاد البرامج الأخرى عن النموذج أثناء تعديله.
 
 ولبعض الأدوات فقط:
@@ -52,7 +52,7 @@ sudo venv/bin/python -u live_weights_server.py
 </div>
 
 
-تجد اللوحة على المنفذ 8198. مع Gufo، تتوقع الأداة وجود واجهة API الخاصة بالنموذج على `127.0.0.1:8091`. إذا كانت لديك على منفذ آخر، فغيّر `MODELO_API` في `live_weights_server.py` و`PORTA_MODELO` في `sandbox.py`.
+تجد اللوحة على المنفذ 8198. مع `llama-server` تقرأ اللوحة المنفذ من سطر أوامر المحرّك (8080 إن لم يُحدَّد منفذ). ومع Gufo تتوقع وجود واجهة API الخاصة بالنموذج على `127.0.0.1:8091`؛ فإذا كانت لديك على عنوان مختلف، فغيّر `MODELO_API` في `live_weights_server.py` و`PORTA_MODELO` في `sandbox.py`.
 
 ## من يستطيع التعديل
 
@@ -110,6 +110,9 @@ sudo venv/bin/python -u live_weights_server.py
 | `PESOS_SKILL` | `skill/SKILL.md` | التعليمات التي تُعطى للوكيل في البيئة المعزولة |
 | `PESOS_AGENTE` | `claude` الموجود في PATH | برنامج الوكيل الذي يعمل في البيئة المعزولة |
 | `PESOS_API` | <code dir="ltr">http://127.0.0.1:8198/api/</code> | العنوان الذي يجد فيه `mcp_server.py` اللوحة |
+| `LIVE_WEIGHTS_URL` | لا شيء | عنوان المحرّك، عندما لا تستطيع اللوحة الوصول إليه عبر منفذه (حاوية أو جهاز آخر). إذا لم تكن عملية المحرّك على هذا الجهاز، فيمكنك طرح الأسئلة لكن لا يمكنك التعديل |
+| `LIVE_WEIGHTS_MODEL` | لا شيء | اسم النموذج الذي يُرسل إلى المحرّك، بدلًا من الاسم الذي يعلنه |
+| `LIVE_WEIGHTS_API_KEY` | لا شيء | مفتاح API الخاص بالمحرّك، إن كان يطلبه |
 
 التالي: [وظيفة كل تبويب](tabs.md).
 

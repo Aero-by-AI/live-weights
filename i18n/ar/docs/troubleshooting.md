@@ -11,7 +11,7 @@
 | ما تراه | السبب | ما عليك فعله |
 |---|---|---|
 | <code dir="ltr">Run with sudo.</code> | قراءة عملية أخرى تحتاج إلى root | شغّل الخادم باستخدام `sudo` |
-| `No runtime with a model on the GPU was found` | لا توجد عملية `gufo serve` أو `llama-server` قيد التشغيل لها ذاكرة GPU | حمّل النموذج أولًا. وفي سطر الأوامر، يشير <code dir="ltr">--pid N</code> إلى عملية بعينها |
+| `No engine with a model on the GPU, or with the GGUF mapped on the CPU, was found` | لم يُعثر على عملية `gufo serve` أو `llama-server` قيد التشغيل يمكن الوصول إلى أوزانها | حمّل النموذج أولًا. وفي سطر الأوامر، يشير <code dir="ltr">--pid N</code> إلى عملية بعينها |
 | `Process N has no --model on its command line` | يُقرأ مسار النموذج من هناك | شغّل المحرّك مع <code dir="ltr">--model PATH</code> |
 | `local network only` | عنوانك ليس ضمن `PESOS_REDES` | أضف شبكتك وأعد تشغيل الخادم |
 | `This operation is owner-only` | أنت على جهاز النموذج نفسه، أو داخل نفق SSH إليه | افتح اللوحة [من حاسوب آخر](getting-started.md#من-يستطيع-التعديل)، أو أرسل [مفتاح المالك](api.md#من-يحق-له-استدعاء-ماذا) |

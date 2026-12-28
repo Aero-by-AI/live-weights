@@ -14,7 +14,7 @@
 ## المشاريع
 
 - **مشروع [Gufo](https://github.com/gufo-org/gufo)،** المحرّك الذي يشغّل النموذج بينما نعدّله.
-- **مشروعا [llama.cpp وggml](https://github.com/ggml-org/llama.cpp)،** على صيغة GGUF وأداة التكميم.
+- **مشروعا [llama.cpp وggml](https://github.com/ggml-org/llama.cpp)،** على صيغة GGUF وأداة التكميم و`llama-server`، المحرّك الآخر الذي يعمل معه المحرّر.
 - **نموذج [Calmer](https://huggingface.co/Xananthium/Calmer-Qwen3.8-Flash-Next)، من Xananthium،** على التعديل الذي يجعل النموذج يفكر أقل. وهو أول تعديل جاهز في الأداة.
 - **مشروع [weights-lab](https://github.com/oumi-ai/weights-lab)، من Oumi،** على حلقة المقترِح والحَكَم والأسئلة المحجوبة المستخدمة في Validation.
 - **أداة [Heretic](https://github.com/p-e-w/heretic)، من Philipp Emanuel Weidmann،** على الأداة التي نشغّلها على نموذج محمَّل للبحث عن مناطق مثل المشاعر. هذه التجربة ليست في هذا المستودع بعد.
