@@ -8,7 +8,7 @@
 
 - Linux और root। सर्वर दूसरे process की मेमोरी पढ़ता और लिखता है।
 - `venv` के साथ Python 3।
-- एक GGUF मॉडल जिसे [Gufo](https://github.com/gufo-org/gufo) पहले से GPU पर लोड कर चुका हो। सब कुछ Gufo 0.42 और Qwen4-35B-A3B Q8_0 के साथ बनाया गया है। `llama-server` बुनियादी editor के लिए चलता है, पर उसकी testing बहुत कम हुई है।
+- एक GGUF मॉडल जो पहले से लोड हो: [Gufo](https://github.com/gufo-org/gufo) से GPU पर, या [llama.cpp](https://github.com/ggml-org/llama.cpp) के `llama-server` से GPU (Vulkan के साथ जाँचा गया) या CPU पर। ज़्यादातर काम Gufo 0.42 और Qwen4-35B-A3B Q8_0 के साथ हुआ है; [कुछ tools सिर्फ़ वहीं चलते हैं](../README.md#सीमाएँ)। CPU पर `llama-server` को `--no-repack` के साथ चालू करें; **Make editable** बटन को `gdb` चाहिए।
 - `iptables` और `ss`। जब तक मॉडल edit हो रहा हो, सर्वर इनसे दूसरे प्रोग्रामों को उससे दूर रखता है।
 
 सिर्फ़ कुछ tools के लिए:
@@ -40,7 +40,7 @@ venv/bin/pip install -r requirements.txt
 sudo venv/bin/python -u live_weights_server.py
 ```
 
-पैनल पोर्ट 8198 पर है। Gufo के साथ, मॉडल का API `127.0.0.1:8091` पर माना जाता है। अगर आपका किसी और पोर्ट पर है, तो `live_weights_server.py` में `MODELO_API` और `sandbox.py` में `PORTA_MODELO` बदलें।
+पैनल पोर्ट 8198 पर है। `llama-server` के साथ, पैनल पोर्ट को इंजन की command line से पढ़ता है (न दिया हो तो 8080)। Gufo के साथ, मॉडल का API `127.0.0.1:8091` पर माना जाता है; आपका अलग हो तो `live_weights_server.py` में `MODELO_API` और `sandbox.py` में `PORTA_MODELO` बदलें।
 
 ## कौन edit कर सकता है
 
@@ -93,5 +93,8 @@ GGUF फ़ाइल में कभी कुछ नहीं लिखा ज
 | `PESOS_SKILL` | `skill/SKILL.md` | Sandbox में agent को दिए जाने वाले निर्देश |
 | `PESOS_AGENTE` | PATH में मौजूद `claude` | Sandbox में चलने वाला agent प्रोग्राम |
 | `PESOS_API` | `http://127.0.0.1:8198/api/` | `mcp_server.py` को पैनल यहाँ मिलता है |
+| `LIVE_WEIGHTS_URL` | कुछ नहीं | इंजन का पता, जब पैनल उस तक उसके अपने पोर्ट से न पहुँच सके (container, दूसरी मशीन)। अगर इंजन का process इस मशीन पर नहीं है, तो सवाल पूछे जा सकते हैं, पर edit नहीं हो सकता |
+| `LIVE_WEIGHTS_MODEL` | कुछ नहीं | इंजन को भेजा जाने वाला मॉडल का नाम, उसके अपने बताए नाम की जगह |
+| `LIVE_WEIGHTS_API_KEY` | कुछ नहीं | इंजन की API key, अगर वह माँगता हो |
 
 आगे: [हर टैब क्या करता है](tabs.md)।

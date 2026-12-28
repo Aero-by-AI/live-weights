@@ -9,7 +9,7 @@
 | आपको क्या दिखता है | क्यों | क्या करें |
 |---|---|---|
 | `Run with sudo.` | दूसरे process को पढ़ने के लिए root चाहिए | `sudo` के साथ चालू करें |
-| `No runtime with a model on the GPU was found` | GPU मेमोरी वाला कोई `gufo serve` या `llama-server` नहीं चल रहा | पहले मॉडल लोड करें। Command line पर `--pid N` से किसी process को चुना जा सकता है |
+| `No engine with a model on the GPU, or with the GGUF mapped on the CPU, was found` | ऐसा कोई चलता हुआ `gufo serve` या `llama-server` नहीं मिला जिसके weights तक पहुँचा जा सके | पहले मॉडल लोड करें। Command line पर `--pid N` से किसी process को चुना जा सकता है |
 | `Process N has no --model on its command line` | मॉडल का path वहीं से पढ़ा जाता है | इंजन को `--model PATH` के साथ चालू करें |
 | `local network only` | आपका address `PESOS_REDES` में नहीं है | अपना नेटवर्क जोड़ें और सर्वर restart करें |
 | `This operation is owner-only` | आप मॉडल वाली मशीन पर ही हैं, या उस तक जाने वाले SSH tunnel में | पैनल को [दूसरे कंप्यूटर से](getting-started.md#कौन-edit-कर-सकता-है) खोलें, या [owner key](api.md#कौन-क्या-call-कर-सकता-है) भेजें |
