@@ -250,6 +250,9 @@ Kratki zapisi o onome što smo izmjerili dok smo izrađivali ovaj alat. Svaki na
 - [model-inspection](https://github.com/Aero-by-AI/model-inspection): pročitajte sve što GGUF datoteka govori o modelu i usporedite dvije datoteke.
 - [model-debugger](https://github.com/Aero-by-AI/model-debugger): Debugger kao zaseban projekt, s lažnim pogonom za isprobavanje bez GPU-a.
 - [partial-load](https://github.com/Aero-by-AI/partial-load): kartica Partial load kao zaseban projekt, s lažnim pogonom za isprobavanje bez GPU-a.
+- [eval-mutation](https://github.com/Aero-by-AI/eval-mutation): provjerite svoje testove namjernim oštećivanjem modela.
+- [gguf-diff](https://github.com/Aero-by-AI/gguf-diff): što se promijenilo između dvije GGUF datoteke, tenzor po tenzor.
+- [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI): naučite kako model radi iznutra, uz interaktivne 3D stranice.
 
 ## Zajednica
 
