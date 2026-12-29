@@ -295,7 +295,7 @@ TPh1GhLk9bC9vWNHUDiBszjtZwGUcE8ZvG
 
 ## الترخيص
 
-[AGPL-3.0](../../LICENSE). Copyright (C) 2026 Aero-by-AI. رقع Gufo مرخّصة برخصة MIT: انظر [NOTICE](../../NOTICE).
+[AGPL-3.0](../../LICENSE). Copyright (C) 2026 Josué Iñaki Pico (Aero-by-AI). رقع Gufo مرخّصة برخصة MIT: انظر [NOTICE](../../NOTICE).
 
 ## لماذا وُجد هذا المشروع
 
