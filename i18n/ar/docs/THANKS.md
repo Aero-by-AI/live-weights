@@ -4,7 +4,7 @@
 
 # شكر وتقدير
 
-يطوّر [Aero-by-AI](https://github.com/Aero-by-AI) أداة live-weights. وهي تقوم على أعمال أشخاص آخرين، وهذه الصفحة لهم.
+يطوّر [Josué Iñaki Pico (Aero-by-AI)](https://github.com/Aero-by-AI) أداة live-weights. وهي تقوم على أعمال أشخاص آخرين، وهذه الصفحة لهم.
 
 ## الأبحاث
 
