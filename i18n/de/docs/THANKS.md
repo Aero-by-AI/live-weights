@@ -2,7 +2,7 @@
 
 # Danke an
 
-live-weights wird von [Aero-by-AI](https://github.com/Aero-by-AI) entwickelt. Es baut auf der Arbeit anderer auf, und diese Seite ist für sie.
+live-weights wird von [Josué Iñaki Pico (Aero-by-AI)](https://github.com/Aero-by-AI) entwickelt. Es baut auf der Arbeit anderer auf, und diese Seite ist für sie.
 
 ## Forschung
 
