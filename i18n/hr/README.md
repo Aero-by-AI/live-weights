@@ -263,7 +263,7 @@ Pošaljite više od 0.01 USDT: manji iznosi možda neće biti pripisani.
 
 ## Licenca
 
-[AGPL-3.0](../../LICENSE). Copyright (C) 2026 Aero-by-AI. Zakrpe za Gufo su pod licencom MIT: vidi [NOTICE](../../NOTICE).
+[AGPL-3.0](../../LICENSE). Copyright (C) 2026 Josué Iñaki Pico (Aero-by-AI). Zakrpe za Gufo su pod licencom MIT: vidi [NOTICE](../../NOTICE).
 
 ## Zašto ovo postoji
 
