@@ -263,7 +263,7 @@ TPh1GhLk9bC9vWNHUDiBszjtZwGUcE8ZvG
 
 ## 许可证
 
-[AGPL-3.0](../../LICENSE). Copyright (C) 2026 Aero-by-AI. Gufo 的补丁采用 MIT 许可证：见 [NOTICE](../../NOTICE)。
+[AGPL-3.0](../../LICENSE). Copyright (C) 2026 Josué Iñaki Pico (Aero-by-AI). Gufo 的补丁采用 MIT 许可证：见 [NOTICE](../../NOTICE)。
 
 ## 为什么有这个项目
 
