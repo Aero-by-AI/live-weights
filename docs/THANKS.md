@@ -2,7 +2,7 @@
 
 # Thanks to
 
-live-weights is made by [Aero-by-AI](https://github.com/Aero-by-AI). It stands on work by other people, and this page is for them.
+live-weights is made by [Josué Iñaki Pico (Aero-by-AI)](https://github.com/Aero-by-AI). It stands on work by other people, and this page is for them.
 
 ## Research
 
