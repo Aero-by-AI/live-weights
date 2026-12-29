@@ -263,7 +263,7 @@ TPh1GhLk9bC9vWNHUDiBszjtZwGUcE8ZvG
 
 ## License
 
-[AGPL-3.0](../../LICENSE). Copyright (C) 2026 Aero-by-AI. Gufo के पैच MIT के तहत हैं: देखें [NOTICE](../../NOTICE)।
+[AGPL-3.0](../../LICENSE). Copyright (C) 2026 Josué Iñaki Pico (Aero-by-AI). Gufo के पैच MIT के तहत हैं: देखें [NOTICE](../../NOTICE)।
 
 ## यह क्यों बना
 
