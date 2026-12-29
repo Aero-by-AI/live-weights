@@ -2,7 +2,7 @@
 
 # Agradecimientos
 
-live-weights es obra de [Aero-by-AI](https://github.com/Aero-by-AI). Se apoya en el trabajo de otras personas, y esta página es para ellas.
+live-weights es obra de [Josué Iñaki Pico (Aero-by-AI)](https://github.com/Aero-by-AI). Se apoya en el trabajo de otras personas, y esta página es para ellas.
 
 ## Investigación
 
