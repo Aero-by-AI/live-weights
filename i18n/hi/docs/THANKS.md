@@ -2,7 +2,7 @@
 
 # आभार
 
-live-weights को [Aero-by-AI](https://github.com/Aero-by-AI) ने बनाया है। यह दूसरे लोगों के काम पर खड़ा है, और यह पेज उन्हीं के लिए है।
+live-weights को [Josué Iñaki Pico (Aero-by-AI)](https://github.com/Aero-by-AI) ने बनाया है। यह दूसरे लोगों के काम पर खड़ा है, और यह पेज उन्हीं के लिए है।
 
 ## Research
 
