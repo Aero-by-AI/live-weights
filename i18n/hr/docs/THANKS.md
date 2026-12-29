@@ -2,7 +2,7 @@
 
 # Zahvale
 
-live-weights izrađuje [Aero-by-AI](https://github.com/Aero-by-AI). Oslanja se na rad drugih ljudi, i ova je stranica posvećena njima.
+live-weights izrađuje [Josué Iñaki Pico (Aero-by-AI)](https://github.com/Aero-by-AI). Oslanja se na rad drugih ljudi, i ova je stranica posvećena njima.
 
 ## Istraživanja
 
