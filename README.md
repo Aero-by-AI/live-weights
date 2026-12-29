@@ -263,7 +263,7 @@ Send more than 0.01 USDT: smaller amounts may not be credited.
 
 ## License
 
-[AGPL-3.0](LICENSE). Copyright (C) 2026 Aero-by-AI. The patches for Gufo are MIT: see [NOTICE](NOTICE).
+[AGPL-3.0](LICENSE). Copyright (C) 2026 Josué Iñaki Pico (Aero-by-AI). The patches for Gufo are MIT: see [NOTICE](NOTICE).
 
 ## Why this exists
 
