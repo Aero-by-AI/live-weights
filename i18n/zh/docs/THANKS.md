@@ -2,7 +2,7 @@
 
 # 致谢
 
-live-weights 由 [Aero-by-AI](https://github.com/Aero-by-AI) 开发。它建立在其他人的工作之上，这一页献给他们。
+live-weights 由 [Josué Iñaki Pico (Aero-by-AI)](https://github.com/Aero-by-AI) 开发。它建立在其他人的工作之上，这一页献给他们。
 
 ## 研究
 
