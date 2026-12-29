@@ -2,7 +2,7 @@
 
 # Благодарности
 
-live-weights се прави от [Aero-by-AI](https://github.com/Aero-by-AI). Проектът стъпва върху труда на други хора и тази страница е за тях.
+live-weights се прави от [Josué Iñaki Pico (Aero-by-AI)](https://github.com/Aero-by-AI). Проектът стъпва върху труда на други хора и тази страница е за тях.
 
 ## Изследвания
 
