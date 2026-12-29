@@ -1,4 +1,4 @@
-/* live-weights demo · Aero-by-AI · AGPL-3.0
+/* live-weights demo · Josué Iñaki Pico (Aero-by-AI) · AGPL-3.0
    Runs the panel with no server: /api/* is answered from data recorded on Qwen4-35B-A3B, and the weight editor really edits,
    in the memory of this browser, a few whole tensors of the model file. No model runs here and nothing is sent anywhere. */
 (()=>{
