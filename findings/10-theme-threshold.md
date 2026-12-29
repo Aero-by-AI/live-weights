@@ -1,6 +1,6 @@
 # Which words belong to a theme: centre versus thread in the word tables of Qwen4-35B-A3B
 
-**Aero-by-AI**, 27 December 2026
+**Josué Iñaki Pico (Aero-by-AI)**, 27 December 2026
 
 ![Where does a theme end. Walk from word to word and you leave the theme. Look at its centre and you do not.](figures/10-cover.png)
 

@@ -1,6 +1,6 @@
 # Checking one self-chosen weight edit on Qwen4-35B-A3B: real-direction controls, KL, paraphrases, reasoning and failure cases
 
-**Aero-by-AI**, 26 December 2026
+**Josué Iñaki Pico (Aero-by-AI)**, 26 December 2026
 
 ![Checking an edit the model chose. The model edited four of its own layers. These are the checks readers asked for.](figures/04-cover.png)
 

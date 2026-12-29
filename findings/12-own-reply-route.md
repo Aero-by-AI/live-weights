@@ -1,6 +1,6 @@
 # Emotion directions during the reply of Qwen4-35B-A3B: handing over the answer, whose fault it is, and where a push goes in
 
-**Aero-by-AI**, 27 December 2026
+**Josué Iñaki Pico (Aero-by-AI)**, 27 December 2026
 
 ![Crossing two feelings. We read 16 feelings word by word in the reply, and pushed pairs of them together.](figures/12-cover.png)
 

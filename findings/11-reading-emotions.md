@@ -1,6 +1,6 @@
 # Reading emotions before the reply in Qwen4-35B-A3B: what the person lived, what the listener has for them, and a caution signal
 
-**Aero-by-AI**, 27 December 2026
+**Josué Iñaki Pico (Aero-by-AI)**, 27 December 2026
 
 ![What is read before the reply. The feeling of the person who writes shows in the state before the first word comes out.](figures/11-cover.png)
 

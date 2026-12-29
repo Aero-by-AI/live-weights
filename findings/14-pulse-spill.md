@@ -1,6 +1,6 @@
 # How far one refusal can be flipped without touching other answers: eight tests on one weight edit in Qwen4-35B-A3B
 
-**Aero-by-AI**, 28 December 2026
+**Josué Iñaki Pico (Aero-by-AI)**, 28 December 2026
 
 ![Flip one refusal, and see what spills. Eight tests tried to keep the flip and lose the spill. The two moved together.](figures/14-cover.png)
 

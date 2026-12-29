@@ -1,6 +1,6 @@
 # Shuffling rows of one matrix in a running model: the answers move both ways before the model gets worse
 
-Aero-by-AI, 27 December 2026
+Josué Iñaki Pico (Aero-by-AI), 27 December 2026
 
 ![Different before it is worse. We shuffled rows of one matrix while the model ran, and watched the next word.](figures/05-cover.png)
 

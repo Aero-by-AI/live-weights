@@ -1,6 +1,6 @@
 # A curiosity push and a satiety brake on Qwen4-35B-A3B: a negative result on water-jug puzzles
 
-**Aero-by-AI**, 27 December 2026
+**Josué Iñaki Pico (Aero-by-AI)**, 27 December 2026
 
 ![Curiosity with a brake. A push to explore and a satiety to stop, on water-jug puzzles. A negative result.](figures/07-cover.png)
 

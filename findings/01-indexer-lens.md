@@ -1,6 +1,6 @@
 # How well the sparse-attention indexer of Qwen4-35B-A3B ranks dense attention, in its own layer and four layers ahead
 
-**Aero-by-AI**, 26 December 2026
+**Josué Iñaki Pico (Aero-by-AI)**, 26 December 2026
 
 ![Does the small reader pick the right blocks. A tiny indexer chooses what attention should read. We compared its choice with what attention really read.](figures/01-cover.png)
 

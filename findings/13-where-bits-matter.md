@@ -1,6 +1,6 @@
 # Where extra bits matter in a 3-bit model, and why single-matrix costs fail as a map for 2 bits
 
-**Aero-by-AI** · December 2026
+**Josué Iñaki Pico (Aero-by-AI)** · December 2026
 
 ![Three matrices that are worth more. Where a few extra bits help a 3-bit model, and where the map fails.](figures/13-cover.png)
 

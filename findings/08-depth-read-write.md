@@ -1,6 +1,6 @@
 # Reading and writing a yes/no answer at different depths of Qwen4-35B-A3B: five small studies
 
-**Aero-by-AI**, 27 December 2026
+**Josué Iñaki Pico (Aero-by-AI)**, 27 December 2026
 
 ![Reading and writing a yes at each depth. One direction for each of three layers. Each flips the answer, at its own force.](figures/08-cover.png)
 

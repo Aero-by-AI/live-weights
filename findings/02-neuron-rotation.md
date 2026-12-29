@@ -1,6 +1,6 @@
 # Rotating chosen neurons versus editing one direction, at close next-token KL, on Qwen4-35B-A3B
 
-**Aero-by-AI** · 26 December 2026
+**Josué Iñaki Pico (Aero-by-AI)** · 26 December 2026
 
 ![Turning neurons by 90 degrees. Find the neurons that write when the model deflects, and rotate only those.](figures/02-cover.png)
 

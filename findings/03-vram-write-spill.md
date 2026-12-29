@@ -1,6 +1,6 @@
 # Reading and writing a running model's GPU memory through /proc/PID/mem on amdgpu: a 4 KB spill across block boundaries, and a read-size pitfall
 
-Aero-by-AI, 26 December 2026
+Josué Iñaki Pico (Aero-by-AI), 26 December 2026
 
 ![The write that landed next door. A 4 KB request that crosses the end of a memory block damages another tensor, in silence.](figures/03-cover.png)
 
