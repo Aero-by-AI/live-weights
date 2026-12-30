@@ -228,6 +228,11 @@ Notizen über Dinge, die wir beim Bau dieses Tools gemessen haben, zu einem Mode
 - [gguf-diff](https://github.com/Aero-by-AI/gguf-diff): was sich zwischen zwei GGUF-Dateien geändert hat, Tensor für Tensor.
 - [weights-mcp](https://github.com/Aero-by-AI/weights-mcp): lässt die KI, die du bereits nutzt, GGUF-Dateien lesen, vergleichen und prüfen und das in diesem Panel laufende Modell lesen.
 - [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI): lernen, wie ein Modell innen funktioniert, mit interaktiven 3D-Seiten.
+- [layer-twins](https://github.com/Aero-by-AI/layer-twins): welche Experten einer Schicht zu den Experten einer anderen passen, allein aus der Modelldatei.
+- [trail-map](https://github.com/Aero-by-AI/trail-map): wie lange sich jeder SSM-Kopf eines Modells tendenziell erinnert, allein aus der Modelldatei.
+- [part-cards](https://github.com/Aero-by-AI/part-cards): was jeder Tensortyp liest, schreibt und berechnet, mit der Codezeile der Engine, die es zeigt.
+- [weight-editor](https://github.com/Aero-by-AI/weight-editor): die Gewichte eines Sprachmodells lesen und bearbeiten, während es läuft.
+- [agent-sandbox](https://github.com/Aero-by-AI/agent-sandbox): lässt das Modell in einer geschlossenen Box an seinen eigenen Gewichten arbeiten und macht am Ende alles rückgängig.
 
 ## Community
 
