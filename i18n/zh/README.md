@@ -17,6 +17,8 @@
 <p align="center"><img src="../../docs/editor-qwen4.jpg" alt="在 Qwen4 上打开权重编辑器的面板" width="100%"></p>
 <p align="center"><sub>Qwen4 上的面板。左：全部工具，按工作阶段分组。中：张量列表和其中一个张量的数值，可直接编辑。右：向模型提问，比较编辑前后的回答。</sub></p>
 
+<p align="center"><img src="../../docs/architecture.svg" alt="架构图：浏览器、通过 MCP 接入的 AI 和沙箱中的智能体连接到服务器；服务器向运行中的模型提问，并在其内存中写入权重；每次恢复都来自 GGUF 文件" width="100%"></p>
+
 [能做什么](#能做什么) · [Debugger](#debugger) · [Pulse](#pulse) · [跟踪一个词](#跟踪一个词穿过模型) · [模型编辑了自己](#模型编辑了自己) · [快速开始](#快速开始) · [现状](#现状) · [技术发现](#技术发现)
 
 > [!WARNING]
@@ -159,8 +161,6 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 </details>
 
 ## 工作原理
-
-<p align="center"><img src="../../docs/architecture.svg" alt="架构图：浏览器、通过 MCP 接入的 AI 和沙箱中的智能体连接到服务器；服务器向运行中的模型提问，并在其内存中写入权重；每次恢复都来自 GGUF 文件" width="100%"></p>
 
 <p align="center"><img src="../../docs/how-it-works.svg" alt="示意图：运行中的模型、live-weights 服务器、面板、GGUF 文件、沙箱和评分器" width="100%"></p>
 

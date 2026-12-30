@@ -17,6 +17,8 @@
 <p align="center"><img src="../../docs/editor-qwen4.jpg" alt="पैनल, जिसमें Qwen4 पर weight editor खुला है" width="100%"></p>
 <p align="center"><sub>Qwen4 पर पैनल। बाएँ: सारे tools, काम के चरण के हिसाब से समूहों में। बीच में: tensor और उनमें से एक के नंबर, edit के लिए तैयार। दाएँ: मॉडल से पूछिए और पहले और बाद के जवाब की तुलना कीजिए।</sub></p>
 
+<p align="center"><img src="../../docs/architecture.svg" alt="आर्किटेक्चर: ब्राउज़र, MCP से जुड़ा AI और sandbox में चलता agent सर्वर तक पहुँचते हैं; सर्वर चलते हुए मॉडल से सवाल पूछता है और उसकी मेमोरी में weights लिखता है; हर restore GGUF फ़ाइल से होता है" width="100%"></p>
+
 [आप क्या कर सकते हैं](#आप-क्या-कर-सकते-हैं) · [Debugger](#debugger) · [Pulse](#pulse) · [एक शब्द का रास्ता देखें](#एक-शब्द-को-मॉडल-से-गुज़रते-देखें) · [मॉडल ने खुद को edit किया](#मॉडल-ने-खुद-को-edit-किया) · [जल्दी शुरू करें](#जल्दी-शुरू-करें) · [अभी की स्थिति](#अभी-की-स्थिति) · [निष्कर्ष](#तकनीकी-निष्कर्ष)
 
 > [!WARNING]
@@ -159,8 +161,6 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 </details>
 
 ## यह कैसे काम करता है
-
-<p align="center"><img src="../../docs/architecture.svg" alt="आर्किटेक्चर: ब्राउज़र, MCP से जुड़ा AI और sandbox में चलता agent सर्वर तक पहुँचते हैं; सर्वर चलते हुए मॉडल से सवाल पूछता है और उसकी मेमोरी में weights लिखता है; हर restore GGUF फ़ाइल से होता है" width="100%"></p>
 
 <p align="center"><img src="../../docs/how-it-works.svg" alt="Diagram: चलता हुआ मॉडल, live-weights सर्वर, पैनल, GGUF फ़ाइल, sandbox और grader" width="100%"></p>
 

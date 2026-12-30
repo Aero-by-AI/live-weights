@@ -17,6 +17,8 @@
 <p align="center"><img src="../../docs/editor-qwen4.jpg" alt="Il pannello con l'editor dei pesi aperto su Qwen4" width="100%"></p>
 <p align="center"><sub>Il pannello su Qwen4. A sinistra: tutti gli strumenti, raggruppati per fase del lavoro. Al centro: i tensori e i numeri di uno di essi, pronti da modificare. A destra: interroga il modello e confronta il prima e il dopo.</sub></p>
 
+<p align="center"><img src="../../docs/architecture.svg" alt="Architettura: il browser, una IA via MCP e l’agente nella sandbox arrivano al server, che interroga il modello in esecuzione e scrive i pesi nella sua memoria; ogni ripristino viene dal file GGUF" width="100%"></p>
+
 [Che cosa puoi fare](#che-cosa-puoi-fare) · [Debugger](#debugger) · [Pulse](#pulse) · [Segui una parola](#segui-una-parola-che-attraversa-il-modello) · [Il modello ha modificato se stesso](#il-modello-ha-modificato-se-stesso) · [Avvio rapido](#avvio-rapido) · [A che punto siamo](#a-che-punto-siamo) · [Risultati](#risultati-tecnici)
 
 > [!WARNING]
@@ -159,8 +161,6 @@ Al primo avvio il server crea una chiave del proprietario in `/etc/pesos-vivo/pe
 </details>
 
 ## Come funziona
-
-<p align="center"><img src="../../docs/architecture.svg" alt="Architettura: il browser, una IA via MCP e l’agente nella sandbox arrivano al server, che interroga il modello in esecuzione e scrive i pesi nella sua memoria; ogni ripristino viene dal file GGUF" width="100%"></p>
 
 <p align="center"><img src="../../docs/how-it-works.svg" alt="Schema: il modello in esecuzione, il server live-weights, il pannello, il file GGUF, la sandbox e il valutatore" width="100%"></p>
 

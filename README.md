@@ -30,6 +30,8 @@
 <p align="center"><img src="docs/editor-qwen4.jpg" alt="The panel with the weight editor open on Qwen4" width="100%"></p>
 <p align="center"><sub>The panel on Qwen4. Left: every tool, grouped by the stage of the work. Centre: the tensors and the numbers of one of them, ready to edit. Right: ask the model and compare before and after.</sub></p>
 
+<p align="center"><img src="docs/architecture.svg" alt="Architecture: the browser, an AI over MCP and the sandboxed agent reach the server, which asks the running model and writes weights in its memory; the GGUF file is the source of every restore" width="100%"></p>
+
 [What you can do](#what-you-can-do) · [Debugger](#debugger) · [Pulse](#pulse) · [Watch a word](#watch-a-word-cross-the-model) · [The model edited itself](#the-model-edited-itself) · [Quick start](#quick-start) · [Where it stands](#where-it-stands) · [Findings](#technical-findings)
 
 > [!WARNING]
@@ -172,8 +174,6 @@ On first start the server creates an owner key in `/etc/pesos-vivo/pesos-dono.ch
 </details>
 
 ## How it works
-
-<p align="center"><img src="docs/architecture.svg" alt="Architecture: the browser, an AI over MCP and the sandboxed agent reach the server, which asks the running model and writes weights in its memory; the GGUF file is the source of every restore" width="100%"></p>
 
 <p align="center"><img src="docs/how-it-works.svg" alt="Diagram: the running model, the live-weights server, the panel, the GGUF file, the sandbox and the grader" width="100%"></p>
 

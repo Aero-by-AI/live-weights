@@ -17,6 +17,8 @@ Mit **live-weights** änderst du die Gewichte eines lokalen LLM, während es lä
 <p align="center"><img src="../../docs/editor-qwen4.jpg" alt="Das Panel mit geöffnetem Weight editor und Qwen4" width="100%"></p>
 <p align="center"><sub>Das Panel mit Qwen4. Links: alle Tools, nach Arbeitsphasen gruppiert. Mitte: die Tensoren und die Zahlen eines davon, bereit zum Bearbeiten. Rechts: das Modell fragen und vorher und nachher vergleichen.</sub></p>
 
+<p align="center"><img src="../../docs/architecture.svg" alt="Architektur: Der Browser, eine KI über MCP und der Agent in der Sandbox erreichen den Server, der das laufende Modell befragt und Gewichte in dessen Speicher schreibt; jede Wiederherstellung kommt aus der GGUF-Datei" width="100%"></p>
+
 [Was du tun kannst](#was-du-tun-kannst) · [Debugger](#debugger) · [Pulse](#pulse) · [Einem Wort folgen](#einem-wort-durch-das-modell-folgen) · [Das Modell hat sich selbst bearbeitet](#das-modell-hat-sich-selbst-bearbeitet) · [Schnellstart](#schnellstart) · [Aktueller Stand](#aktueller-stand) · [Befunde](#technische-befunde)
 
 > [!WARNING]
@@ -159,8 +161,6 @@ Beim ersten Start legt der Server einen Eigentümerschlüssel in `/etc/pesos-viv
 </details>
 
 ## So funktioniert es
-
-<p align="center"><img src="../../docs/architecture.svg" alt="Architektur: Der Browser, eine KI über MCP und der Agent in der Sandbox erreichen den Server, der das laufende Modell befragt und Gewichte in dessen Speicher schreibt; jede Wiederherstellung kommt aus der GGUF-Datei" width="100%"></p>
 
 <p align="center"><img src="../../docs/how-it-works.svg" alt="Diagramm: das laufende Modell, der live-weights-Server, das Panel, die GGUF-Datei, die Sandbox und der Prüfer" width="100%"></p>
 
