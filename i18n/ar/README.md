@@ -245,6 +245,11 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 - مشروع [gguf-diff](https://github.com/Aero-by-AI/gguf-diff): ما الذي تغيّر بين ملفي GGUF، موتّرًا بموتّر.
 - مشروع [weights-mcp](https://github.com/Aero-by-AI/weights-mcp): يتيح للذكاء الاصطناعي الذي تستخدمه أصلًا قراءة ملفات GGUF ومقارنتها وفحصها، وقراءة النموذج العامل في هذه اللوحة.
 - مشروع [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI): تعلّم كيف يعمل النموذج من الداخل، بصفحات 3D تفاعلية.
+- مشروع [layer-twins](https://github.com/Aero-by-AI/layer-twins): أي خبراء طبقة يقابلون خبراء طبقة أخرى، من ملف النموذج وحده.
+- مشروع [trail-map](https://github.com/Aero-by-AI/trail-map): كم من الوقت يميل كل رأس SSM في النموذج إلى التذكّر، من ملف النموذج وحده.
+- مشروع [part-cards](https://github.com/Aero-by-AI/part-cards): ما الذي يقرؤه كل نوع من الموتّرات ويكتبه ويحسبه، مع سطر شيفرة المحرّك الذي يبيّن ذلك.
+- مشروع [weight-editor](https://github.com/Aero-by-AI/weight-editor): اقرأ أوزان نموذج لغوي وعدّلها أثناء عمله.
+- مشروع [agent-sandbox](https://github.com/Aero-by-AI/agent-sandbox): يتيح للنموذج العمل على أوزانه داخل صندوق مغلق، ثم يتراجع عن كل شيء في النهاية.
 
 ## المجتمع
 
