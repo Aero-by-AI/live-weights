@@ -228,6 +228,11 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 - [gguf-diff](https://github.com/Aero-by-AI/gguf-diff)：逐个张量比较两个 GGUF 文件，看改了什么。
 - [weights-mcp](https://github.com/Aero-by-AI/weights-mcp)：让你正在用的 AI 读取、比较和检查 GGUF 文件，并读取本面板中正在运行的模型。
 - [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI)：通过交互式 3D 页面学习模型内部如何运作。
+- [layer-twins](https://github.com/Aero-by-AI/layer-twins)：只凭模型文件，找出一层的专家与另一层的哪些专家相对应。
+- [trail-map](https://github.com/Aero-by-AI/trail-map)：只凭模型文件，查看模型的每个 SSM 头大致能记住多久。
+- [part-cards](https://github.com/Aero-by-AI/part-cards)：每类张量读取、写入和计算什么，并附上能说明这一点的引擎代码行。
+- [weight-editor](https://github.com/Aero-by-AI/weight-editor)：在语言模型运行时读取和编辑它的权重。
+- [agent-sandbox](https://github.com/Aero-by-AI/agent-sandbox)：让模型在封闭的盒子里处理自己的权重，最后全部撤销。
 
 ## 社区
 
