@@ -160,6 +160,8 @@ Beim ersten Start legt der Server einen Eigentümerschlüssel in `/etc/pesos-viv
 
 ## So funktioniert es
 
+<p align="center"><img src="../../docs/architecture.svg" alt="Architektur: Der Browser, eine KI über MCP und der Agent in der Sandbox erreichen den Server, der das laufende Modell befragt und Gewichte in dessen Speicher schreibt; jede Wiederherstellung kommt aus der GGUF-Datei" width="100%"></p>
+
 <p align="center"><img src="../../docs/how-it-works.svg" alt="Diagramm: das laufende Modell, der live-weights-Server, das Panel, die GGUF-Datei, die Sandbox und der Prüfer" width="100%"></p>
 
 1. Der Server findet den Prozess des Modells und ordnet die Tensoren der GGUF-Datei ihren Adressen im GPU-Speicher zu.

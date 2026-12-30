@@ -160,6 +160,8 @@ Al primo avvio il server crea una chiave del proprietario in `/etc/pesos-vivo/pe
 
 ## Come funziona
 
+<p align="center"><img src="../../docs/architecture.svg" alt="Architettura: il browser, una IA via MCP e l’agente nella sandbox arrivano al server, che interroga il modello in esecuzione e scrive i pesi nella sua memoria; ogni ripristino viene dal file GGUF" width="100%"></p>
+
 <p align="center"><img src="../../docs/how-it-works.svg" alt="Schema: il modello in esecuzione, il server live-weights, il pannello, il file GGUF, la sandbox e il valutatore" width="100%"></p>
 
 1. Il server trova il processo del modello e abbina i tensori del file GGUF ai loro indirizzi nella memoria della GPU.

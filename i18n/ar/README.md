@@ -177,6 +177,8 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 
 ## كيف تعمل
 
+<p align="center"><img src="../../docs/architecture.svg" alt="البنية: يصل المتصفح والذكاء الاصطناعي عبر MCP والوكيل في البيئة المعزولة إلى الخادم، الذي يسأل النموذج أثناء تشغيله ويكتب الأوزان في ذاكرته؛ وكل استعادة تأتي من ملف GGUF" width="100%"></p>
+
 <p align="center"><img src="../../docs/how-it-works.svg" alt="مخطط: النموذج أثناء تشغيله، وخادم live-weights، واللوحة، وملف GGUF، والبيئة المعزولة، والمُقيِّم" width="100%"></p>
 
 1. يعثر الخادم على عملية النموذج ويطابق موتّرات ملف GGUF مع عناوينها في ذاكرة GPU.

@@ -160,6 +160,8 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 
 ## यह कैसे काम करता है
 
+<p align="center"><img src="../../docs/architecture.svg" alt="आर्किटेक्चर: ब्राउज़र, MCP से जुड़ा AI और sandbox में चलता agent सर्वर तक पहुँचते हैं; सर्वर चलते हुए मॉडल से सवाल पूछता है और उसकी मेमोरी में weights लिखता है; हर restore GGUF फ़ाइल से होता है" width="100%"></p>
+
 <p align="center"><img src="../../docs/how-it-works.svg" alt="Diagram: चलता हुआ मॉडल, live-weights सर्वर, पैनल, GGUF फ़ाइल, sandbox और grader" width="100%"></p>
 
 1. सर्वर मॉडल का process ढूँढता है और GGUF फ़ाइल के tensor को GPU मेमोरी में उनके address से मिलाता है।

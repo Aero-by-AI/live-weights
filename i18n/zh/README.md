@@ -160,6 +160,8 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 
 ## 工作原理
 
+<p align="center"><img src="../../docs/architecture.svg" alt="架构图：浏览器、通过 MCP 接入的 AI 和沙箱中的智能体连接到服务器；服务器向运行中的模型提问，并在其内存中写入权重；每次恢复都来自 GGUF 文件" width="100%"></p>
+
 <p align="center"><img src="../../docs/how-it-works.svg" alt="示意图：运行中的模型、live-weights 服务器、面板、GGUF 文件、沙箱和评分器" width="100%"></p>
 
 1. 服务器找到模型的进程，把 GGUF 文件中的张量与它们在 GPU 内存中的地址对应起来。

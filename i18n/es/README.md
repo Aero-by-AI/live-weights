@@ -160,6 +160,8 @@ En el primer arranque, el servidor crea una clave de propietario en `/etc/pesos-
 
 ## Cómo funciona
 
+<p align="center"><img src="../../docs/architecture.svg" alt="Arquitectura: el navegador, una IA por MCP y el agente en el sandbox llegan al servidor, que pregunta al modelo en ejecución y escribe pesos en su memoria; toda restauración sale del archivo GGUF" width="100%"></p>
+
 <p align="center"><img src="../../docs/how-it-works.svg" alt="Diagrama: el modelo en ejecución, el servidor de live-weights, el panel, el archivo GGUF, el sandbox y el evaluador" width="100%"></p>
 
 1. El servidor encuentra el proceso del modelo y asocia los tensores del archivo GGUF con sus direcciones en la memoria de la GPU.

@@ -160,6 +160,8 @@ Pri prvom pokretanju poslužitelj stvara vlasnički ključ u `/etc/pesos-vivo/pe
 
 ## Kako radi
 
+<p align="center"><img src="../../docs/architecture.svg" alt="Arhitektura: preglednik, AI preko MCP-a i agent u sandboxu dolaze do poslužitelja, koji postavlja pitanja modelu koji radi i upisuje težine u njegovu memoriju; svako vraćanje dolazi iz GGUF datoteke" width="100%"></p>
+
 <p align="center"><img src="../../docs/how-it-works.svg" alt="Dijagram: model koji radi, poslužitelj live-weights, panel, GGUF datoteka, sandbox i ocjenjivač" width="100%"></p>
 
 1. Poslužitelj pronalazi proces modela i povezuje tenzore iz GGUF datoteke s njihovim adresama u memoriji GPU-a.
