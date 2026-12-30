@@ -173,7 +173,7 @@ On first start the server creates an owner key in `/etc/pesos-vivo/pesos-dono.ch
 
 ## How it works
 
-<p align="center"><img src="docs/how-it-works.svg" alt="Diagram: the running model, the live-weights server, the panel, the GGUF file, the sandbox and the grader" width="100%"></p>
+<p align="center"><img src="docs/architecture.svg" alt="Architecture: the browser, an AI over MCP and the sandboxed agent reach the server, which asks the running model and writes weights in its memory; the GGUF file is the source of every restore" width="100%"></p>
 
 1. The server finds the model's process and matches the tensors of the GGUF file to their addresses in GPU memory.
 2. It reads and writes those addresses through `/proc/<pid>/mem`, while the model keeps answering.
