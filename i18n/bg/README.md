@@ -228,6 +228,11 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 - [gguf-diff](https://github.com/Aero-by-AI/gguf-diff): какво се е променило между два GGUF файла, тензор по тензор.
 - [weights-mcp](https://github.com/Aero-by-AI/weights-mcp): позволява на изкуствения интелект, който вече използвате, да чете, сравнява и проверява GGUF файлове и да чете модела, работещ в този панел.
 - [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI): научете как работи моделът отвътре, с интерактивни 3D страници.
+- [layer-twins](https://github.com/Aero-by-AI/layer-twins): кои експерти от един слой съответстват на експертите от друг, само от файла на модела.
+- [trail-map](https://github.com/Aero-by-AI/trail-map): колко дълго обикновено помни всяка SSM глава на модела, само от файла на модела.
+- [part-cards](https://github.com/Aero-by-AI/part-cards): какво чете, записва и изчислява всеки вид тензор, с реда от кода на двигателя, който го показва.
+- [weight-editor](https://github.com/Aero-by-AI/weight-editor): четете и редактирайте теглата на езиков модел, докато работи.
+- [agent-sandbox](https://github.com/Aero-by-AI/agent-sandbox): оставя модела да работи върху собствените си тегла в затворена кутия и накрая отменя всичко.
 
 ## Общност
 
