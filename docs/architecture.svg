@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="10 72 1200 762" width="1200" height="762" role="img" aria-labelledby="t d"><style>text{fill:#14252f;font:16px "Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif}
+text.h{font-weight:600;font-size:18px}text.s{fill:#4c626e;font-size:14.5px}
+.card{fill:#fbfdfe;stroke:#b4c4cd;stroke-width:1.5}.ic{fill:none;stroke:#14252f;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.flow{fill:none;stroke-width:3;stroke-linecap:round}.dot{fill:none;stroke-width:9;stroke-linecap:round;stroke-dasharray:.1 60}
+.ask{stroke:#1769c2}.edit{stroke:#d9480f}.undo{stroke:#17794a}.load{stroke:#5d717c}
+text.tag{font-weight:600;font-size:15.5px;stroke:none}text.ask{fill:#1769c2}text.edit{fill:#c23f0c}text.undo{fill:#17794a}text.load{fill:#5d717c}
+.glow{opacity:0}#cell{fill:#ff7a3c;stroke:#fff;stroke-width:1.5}
+@keyframes go{to{stroke-dashoffset:-60.1}}@keyframes pass{0%,45%,100%{opacity:0}15%{opacity:.75}}@keyframes beat{50%{fill:#ffc29f}}
+@media (prefers-reduced-motion:no-preference){.dot{animation:go 1.5s linear infinite}.glow{animation:pass 2.8s ease-in-out infinite}#cell{animation:beat 1.5s ease-in-out infinite}}</style><rect x="10" y="72" width="1200" height="762" fill="#e6edf1"/>
+<title id="t">live-weights architecture</title>
+<desc id="d">The browser, an AI over MCP and the sandboxed agent reach the server. The server asks the engine and writes weights in its memory. The GGUF file loads the model and is the source of every restore.</desc>
+
+<g fill="none" stroke="#8fa5b0" stroke-width="2.5" stroke-linecap="round">
+<path d="M250 195H338"/><path d="M250 325H338"/><path d="M250 455H278M302 455H338"/></g>
+
+<g><rect class="card" x="30" y="145" width="220" height="100" rx="12"/>
+<g class="ic"><rect x="50" y="174" width="46" height="38" rx="5"/><path d="M50 185H96"/></g>
+<text class="h" x="112" y="191">Browser</text><text class="s" x="112" y="213">The panel</text></g>
+<g><rect class="card" x="30" y="275" width="220" height="100" rx="12"/>
+<g class="ic"><circle cx="73" cy="325" r="9"/><circle cx="54" cy="307" r="4"/><circle cx="92" cy="307" r="4"/><circle cx="54" cy="343" r="4"/><circle cx="92" cy="343" r="4"/><path d="M57 310l9 8M89 310l-9 8M57 340l9-8M89 340l-9-8"/></g>
+<text class="h" x="112" y="321">AI over MCP</text><text class="s" x="112" y="343">mcp_server.py</text></g>
+<g><rect class="card" x="30" y="405" width="220" height="100" rx="12"/>
+<g class="ic"><path d="M52 478V446a21 17 0 0 1 42 0v32zM62 478V434M73 478V429M84 478V434"/></g>
+<text class="h" x="112" y="451">Agent</text><text class="s" x="112" y="473">In the sandbox</text></g>
+<g stroke="#14252f" stroke-width="3" stroke-linecap="round"><path d="M280 435V475M290 435V475M300 435V475M275 442H305M275 468H305"/></g>
+<text class="s" x="290" y="498" text-anchor="middle">Gate</text>
+
+<rect x="340" y="130" width="300" height="400" rx="16" fill="#14252f"/>
+<circle cx="364" cy="156" r="5" fill="#ff7a3c"/><circle cx="382" cy="156" r="5" fill="#f3c04b"/><circle cx="400" cy="156" r="5" fill="#35b877"/>
+<text x="620" y="162" text-anchor="end" style="fill:#dbe8ee;font-weight:650">Server · port 8198</text>
+<rect x="358" y="182" width="264" height="72" rx="9" fill="#24404e"/><text class="h" x="376" y="213" style="fill:#fff">Access check</text><text class="s" x="376" y="236" style="fill:#dbe8ee">sandbox.py</text><rect x="358" y="266" width="264" height="72" rx="9" fill="#24404e"/><text class="h" x="376" y="297" style="fill:#fff">Tools</text><text class="s" x="376" y="320" style="fill:#dbe8ee">tabs.py and model_tabs.py</text><rect x="358" y="350" width="264" height="72" rx="9" fill="#24404e"/><text class="h" x="376" y="381" style="fill:#fff">Measurements</text><text class="s" x="376" y="404" style="fill:#dbe8ee">measurements.py</text><rect x="358" y="434" width="264" height="72" rx="9" fill="#b83c0b"/><text class="h" x="376" y="465" style="fill:#fff">Core</text><text class="s" x="376" y="488" style="fill:#dbe8ee">live_weights.py</text>
+
+<path d="M790.0 486.0L960.0 548.0L960.0 562.0L790.0 500.0Z" fill="#1f7f7a"/><path d="M960.0 548.0L1130.0 486.0L1130.0 500.0L960.0 562.0Z" fill="#155f5c"/><path d="M960.0 424.0L1130.0 486.0L960.0 548.0L790.0 486.0Z" fill="#7cc7bf"/><path d="M981.2 431.8L811.2 493.8M938.8 431.8L1108.8 493.8M1002.5 439.5L832.5 501.5M917.5 439.5L1087.5 501.5M1023.8 447.2L853.8 509.2M896.2 447.2L1066.2 509.2M1045.0 455.0L875.0 517.0M875.0 455.0L1045.0 517.0M1066.2 462.8L896.2 524.8M853.8 462.8L1023.8 524.8M1087.5 470.5L917.5 532.5M832.5 470.5L1002.5 532.5M1108.8 478.2L938.8 540.2M811.2 478.2L981.2 540.2" stroke="#4ea69e" fill="none"/><path class="glow" style="animation-delay:1.2s" d="M960.0 424.0L1130.0 486.0L960.0 548.0L790.0 486.0Z" fill="#6fb2ff"/><path d="M790.0 440.0L960.0 502.0L960.0 516.0L790.0 454.0Z" fill="#1f7f7a"/><path d="M960.0 502.0L1130.0 440.0L1130.0 454.0L960.0 516.0Z" fill="#155f5c"/><path d="M960.0 378.0L1130.0 440.0L960.0 502.0L790.0 440.0Z" fill="#7cc7bf"/><path d="M981.2 385.8L811.2 447.8M938.8 385.8L1108.8 447.8M1002.5 393.5L832.5 455.5M917.5 393.5L1087.5 455.5M1023.8 401.2L853.8 463.2M896.2 401.2L1066.2 463.2M1045.0 409.0L875.0 471.0M875.0 409.0L1045.0 471.0M1066.2 416.8L896.2 478.8M853.8 416.8L1023.8 478.8M1087.5 424.5L917.5 486.5M832.5 424.5L1002.5 486.5M1108.8 432.2L938.8 494.2M811.2 432.2L981.2 494.2" stroke="#4ea69e" fill="none"/><path class="glow" style="animation-delay:1.0s" d="M960.0 378.0L1130.0 440.0L960.0 502.0L790.0 440.0Z" fill="#6fb2ff"/><path d="M790.0 394.0L960.0 456.0L960.0 470.0L790.0 408.0Z" fill="#1f7f7a"/><path d="M960.0 456.0L1130.0 394.0L1130.0 408.0L960.0 470.0Z" fill="#155f5c"/><path d="M960.0 332.0L1130.0 394.0L960.0 456.0L790.0 394.0Z" fill="#7cc7bf"/><path d="M981.2 339.8L811.2 401.8M938.8 339.8L1108.8 401.8M1002.5 347.5L832.5 409.5M917.5 347.5L1087.5 409.5M1023.8 355.2L853.8 417.2M896.2 355.2L1066.2 417.2M1045.0 363.0L875.0 425.0M875.0 363.0L1045.0 425.0M1066.2 370.8L896.2 432.8M853.8 370.8L1023.8 432.8M1087.5 378.5L917.5 440.5M832.5 378.5L1002.5 440.5M1108.8 386.2L938.8 448.2M811.2 386.2L981.2 448.2" stroke="#4ea69e" fill="none"/><path class="glow" style="animation-delay:0.8s" d="M960.0 332.0L1130.0 394.0L960.0 456.0L790.0 394.0Z" fill="#6fb2ff"/><path id="cell" d="M853.8 401.8L875.0 409.5L853.8 417.2L832.5 409.5Z"/><path d="M790.0 348.0L960.0 410.0L960.0 424.0L790.0 362.0Z" fill="#1f7f7a"/><path d="M960.0 410.0L1130.0 348.0L1130.0 362.0L960.0 424.0Z" fill="#155f5c"/><path d="M960.0 286.0L1130.0 348.0L960.0 410.0L790.0 348.0Z" fill="#7cc7bf"/><path d="M981.2 293.8L811.2 355.8M938.8 293.8L1108.8 355.8M1002.5 301.5L832.5 363.5M917.5 301.5L1087.5 363.5M1023.8 309.2L853.8 371.2M896.2 309.2L1066.2 371.2M1045.0 317.0L875.0 379.0M875.0 317.0L1045.0 379.0M1066.2 324.8L896.2 386.8M853.8 324.8L1023.8 386.8M1087.5 332.5L917.5 394.5M832.5 332.5L1002.5 394.5M1108.8 340.2L938.8 402.2M811.2 340.2L981.2 402.2" stroke="#4ea69e" fill="none"/><path class="glow" style="animation-delay:0.6s" d="M960.0 286.0L1130.0 348.0L960.0 410.0L790.0 348.0Z" fill="#6fb2ff"/><path d="M790.0 302.0L960.0 364.0L960.0 378.0L790.0 316.0Z" fill="#1f7f7a"/><path d="M960.0 364.0L1130.0 302.0L1130.0 316.0L960.0 378.0Z" fill="#155f5c"/><path d="M960.0 240.0L1130.0 302.0L960.0 364.0L790.0 302.0Z" fill="#7cc7bf"/><path d="M981.2 247.8L811.2 309.8M938.8 247.8L1108.8 309.8M1002.5 255.5L832.5 317.5M917.5 255.5L1087.5 317.5M1023.8 263.2L853.8 325.2M896.2 263.2L1066.2 325.2M1045.0 271.0L875.0 333.0M875.0 271.0L1045.0 333.0M1066.2 278.8L896.2 340.8M853.8 278.8L1023.8 340.8M1087.5 286.5L917.5 348.5M832.5 286.5L1002.5 348.5M1108.8 294.2L938.8 356.2M811.2 294.2L981.2 356.2" stroke="#4ea69e" fill="none"/><path class="glow" style="animation-delay:0.4s" d="M960.0 240.0L1130.0 302.0L960.0 364.0L790.0 302.0Z" fill="#6fb2ff"/><path d="M790.0 256.0L960.0 318.0L960.0 332.0L790.0 270.0Z" fill="#1f7f7a"/><path d="M960.0 318.0L1130.0 256.0L1130.0 270.0L960.0 332.0Z" fill="#155f5c"/><path d="M960.0 194.0L1130.0 256.0L960.0 318.0L790.0 256.0Z" fill="#7cc7bf"/><path d="M981.2 201.8L811.2 263.8M938.8 201.8L1108.8 263.8M1002.5 209.5L832.5 271.5M917.5 209.5L1087.5 271.5M1023.8 217.2L853.8 279.2M896.2 217.2L1066.2 279.2M1045.0 225.0L875.0 287.0M875.0 225.0L1045.0 287.0M1066.2 232.8L896.2 294.8M853.8 232.8L1023.8 294.8M1087.5 240.5L917.5 302.5M832.5 240.5L1002.5 302.5M1108.8 248.2L938.8 310.2M811.2 248.2L981.2 310.2" stroke="#4ea69e" fill="none"/><path class="glow" style="animation-delay:0.2s" d="M960.0 194.0L1130.0 256.0L960.0 318.0L790.0 256.0Z" fill="#6fb2ff"/><path d="M790.0 210.0L960.0 272.0L960.0 286.0L790.0 224.0Z" fill="#1f7f7a"/><path d="M960.0 272.0L1130.0 210.0L1130.0 224.0L960.0 286.0Z" fill="#155f5c"/><path d="M960.0 148.0L1130.0 210.0L960.0 272.0L790.0 210.0Z" fill="#7cc7bf"/><path d="M981.2 155.8L811.2 217.8M938.8 155.8L1108.8 217.8M1002.5 163.5L832.5 225.5M917.5 163.5L1087.5 225.5M1023.8 171.2L853.8 233.2M896.2 171.2L1066.2 233.2M1045.0 179.0L875.0 241.0M875.0 179.0L1045.0 241.0M1066.2 186.8L896.2 248.8M853.8 186.8L1023.8 248.8M1087.5 194.5L917.5 256.5M832.5 194.5L1002.5 256.5M1108.8 202.2L938.8 264.2M811.2 202.2L981.2 264.2" stroke="#4ea69e" fill="none"/><path class="glow" style="animation-delay:0.0s" d="M960.0 148.0L1130.0 210.0L960.0 272.0L790.0 210.0Z" fill="#6fb2ff"/>
+
+<path class="flow ask" d="M640 225C720 215 790 140 915 192"/><path class="dot ask" d="M640 225C720 215 790 140 915 192"/>
+<path class="flow ask" d="M806 232C745 238 715 300 640 300"/><path class="dot ask" d="M806 232C745 238 715 300 640 300"/>
+<text class="tag ask" x="672" y="172">Question</text><text class="tag ask" x="662" y="325">Answer</text>
+<path class="flow edit" d="M640 470C725 470 775 409 862 409"/><path class="dot edit" d="M640 470C725 470 775 409 862 409"/>
+<text class="tag edit" x="656" y="503">Writes weight</text>
+<path class="flow undo" d="M868 745C700 745 590 700 590 532"/><path class="dot undo" d="M868 745C700 745 590 700 590 532"/>
+
+<text class="tag undo" x="640" y="655">Original value</text>
+<path class="flow load" d="M960 676V580"/><path class="dot load" d="M960 676V580"/>
+<text class="tag load" x="978" y="664">Loads the model</text>
+<path class="flow edit" d="M420 530V684" style="stroke-dasharray:2 9"/>
+<text class="tag edit" x="404" y="612" text-anchor="end">Saves the edit</text>
+
+<text class="h" x="960" y="100" text-anchor="middle">Model running in the engine</text>
+<text class="h" x="978" y="610">Gufo or llama.cpp</text><text class="s" x="978" y="632">Already running</text>
+
+<g><path d="M350 700h46l12 14h92a8 8 0 0 1 8 8v66a8 8 0 0 1-8 8H350a8 8 0 0 1-8-8v-80a8 8 0 0 1 8-8z" fill="#ffd9c4" stroke="#d9480f" stroke-width="1.5"/>
+<text class="h" x="425" y="752" text-anchor="middle">Saved edits</text><text class="s" x="425" y="774" text-anchor="middle">edicoes/</text></g>
+
+<g stroke="#5b707c" stroke-width="1.5"><path d="M870 705v84a90 24 0 0 0 180 0v-84" fill="#c3d1d9"/><ellipse cx="960" cy="705" rx="90" ry="24" fill="#dfe8ed"/></g>
+<text class="h" x="960" y="765" text-anchor="middle">GGUF file</text><text class="s" x="960" y="787" text-anchor="middle">Edited only on export</text>
+</svg>
