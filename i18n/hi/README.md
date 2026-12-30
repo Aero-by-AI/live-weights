@@ -228,6 +228,11 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 - [gguf-diff](https://github.com/Aero-by-AI/gguf-diff): दो GGUF फ़ाइलों के बीच क्या बदला, tensor दर tensor।
 - [weights-mcp](https://github.com/Aero-by-AI/weights-mcp): आप जो AI पहले से इस्तेमाल करते हैं, उससे GGUF फ़ाइलें पढ़वाएँ, उनकी तुलना और जाँच करवाएँ, और इस पैनल में चल रहे मॉडल को पढ़वाएँ।
 - [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI): interactive 3D पेजों से सीखें कि मॉडल अंदर से कैसे काम करता है।
+- [layer-twins](https://github.com/Aero-by-AI/layer-twins): एक layer के कौन से expert दूसरी layer के experts से मेल खाते हैं, सिर्फ़ मॉडल की फ़ाइल से।
+- [trail-map](https://github.com/Aero-by-AI/trail-map): मॉडल का हर SSM head आम तौर पर कितनी देर याद रखता है, सिर्फ़ मॉडल की फ़ाइल से।
+- [part-cards](https://github.com/Aero-by-AI/part-cards): हर तरह का tensor क्या पढ़ता, लिखता और गिनता है, engine के code की उस लाइन के साथ जो यह दिखाती है।
+- [weight-editor](https://github.com/Aero-by-AI/weight-editor): चलते हुए language model के weights पढ़ें और edit करें।
+- [agent-sandbox](https://github.com/Aero-by-AI/agent-sandbox): मॉडल को एक बंद box के अंदर अपने ही weights पर काम करने देता है, और अंत में सब कुछ वापस कर देता है।
 
 ## Community
 
