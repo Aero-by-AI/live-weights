@@ -228,6 +228,11 @@ Bilješke o onome što smo izmjerili dok smo izrađivali ovaj alat, s jednog mod
 - [gguf-diff](https://github.com/Aero-by-AI/gguf-diff): što se promijenilo između dvije GGUF datoteke, tenzor po tenzor.
 - [weights-mcp](https://github.com/Aero-by-AI/weights-mcp): omogućuje AI-ju koji već koristite da čita, uspoređuje i provjerava GGUF datoteke te čita model koji radi u ovom panelu.
 - [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI): naučite kako model radi iznutra, uz interaktivne 3D stranice.
+- [layer-twins](https://github.com/Aero-by-AI/layer-twins): koji stručnjaci jednog sloja odgovaraju stručnjacima drugog, samo iz datoteke modela.
+- [trail-map](https://github.com/Aero-by-AI/trail-map): koliko dugo svaka SSM glava modela obično pamti, samo iz datoteke modela.
+- [part-cards](https://github.com/Aero-by-AI/part-cards): što svaka vrsta tenzora čita, zapisuje i računa, uz redak koda pogona koji to pokazuje.
+- [weight-editor](https://github.com/Aero-by-AI/weight-editor): čitajte i uređujte težine jezičnog modela dok radi.
+- [agent-sandbox](https://github.com/Aero-by-AI/agent-sandbox): pušta model da radi na vlastitim težinama u zatvorenoj kutiji i na kraju sve poništava.
 
 ## Zajednica
 
