@@ -2,6 +2,19 @@
 
 <p align="center"><img src="docs/first-true-ai-debugger.svg" alt="The first true AI debugger. live-weights: edit the weights of an LLM while it is running" width="100%"></p>
 
+| What a true debugger does | Holds the pass in the middle of a word | Edits the state while stopped | Works on a separate engine that is already running |
+|---|:-:|:-:|:-:|
+| **live-weights** | ✅ | ✅ | ✅ |
+| [mdb](https://github.com/JHollenb/saturn) | ✅ | ✅ | ❌ |
+| [TensorFlow Debugger](https://github.com/tensorflow/tensorflow/blob/v1.4.0/tensorflow/python/debug/lib/stepper.py) | ✅ | ✅ | ❌ |
+| [TensorTrace](https://github.com/ericalbers/TensorTrace) | ✅ | ✅ | ❌ |
+| [Scope](https://github.com/zavayu/Scope) | ✅ | ❌ | ❌ |
+| [RexDBG](https://github.com/inevitablebot/rexdbg) | ✅ | ❌ | ❌ |
+| [RewindLLM](https://github.com/balintayisaac/RewindLLM) | ❌ | ❌ | ❌ |
+| [llmdbg](https://github.com/liusida/llmdbg) | ❌ | ❌ | ❌ |
+| [Transformer Debugger](https://github.com/openai/transformer-debugger) (OpenAI) | ❌ | ❌ | ❌ |
+| [LM-Debugger](https://github.com/mega002/lm-debugger) | ❌ | ❌ | ❌ |
+
 <p align="center">
 <img alt="status: experimental" src="https://img.shields.io/badge/status-experimental-ffa64d">
 <img alt="platform: Linux" src="https://img.shields.io/badge/platform-Linux-3a7bd5">
