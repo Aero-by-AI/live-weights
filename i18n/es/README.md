@@ -65,7 +65,7 @@ Puntos de interrupción para un modelo de lenguaje. El Debugger se conecta desde
 
 Hasta donde sabemos, es el primero que detiene un forward pass, te deja cambiar el estado, avanza una capa y reanuda, todo desde fuera: revisamos 16 depuradores y herramientas similares y no encontramos ninguno que haga las cuatro cosas.
 
-Gufo debe compilarse con el parche de [`engine/gufo-debugger`](../../engine/gufo-debugger). En Qwen4-35B-A3B recortado a 4 capas, detenerse y continuar dio una respuesta idéntica bit a bit. El modelo completo aún no se ha probado. El [README del parche](../../engine/gufo-debugger/README.md#what-we-tested) recoge todos los resultados.
+Gufo debe compilarse con el parche de [`engine/gufo-debugger`](../../engine/gufo-debugger). En Qwen4-35B-A3B recortado a 4 capas, detenerse y continuar dio una respuesta idéntica bit a bit. El modelo completo, detenido en la capa 20, hizo lo mismo en 300 de 300 textos. Las demás pruebas se hicieron solo con el modelo recortado. El [README del parche](../../engine/gufo-debugger/README.md#what-we-tested) recoge todos los resultados.
 
 ## Pulse
 
