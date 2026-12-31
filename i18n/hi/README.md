@@ -35,13 +35,13 @@
 
 ## आप क्या कर सकते हैं
 
-पैनल में 46 tools हैं, काम के क्रम में। ऊपर लिखा गया सवाल इन सबमें साझा रहता है। [टैब की guide](docs/tabs.md) हर एक को समझाती है।
+पैनल में 47 tools हैं, काम के क्रम में। ऊपर लिखा गया सवाल इन सबमें साझा रहता है। [टैब की guide](docs/tabs.md) हर एक को समझाती है।
 
 | चरण | किस काम का है | Tools |
 |---|---|---|
 | **पूछें (Ask)** | जवाब का लेयर-दर-लेयर पीछा करें: हर शब्द की संभावना, कौन-से expert इस्तेमाल हुए, हर attention head किस पर ध्यान देता है, किन लेयर ने फ़ैसला किया | Activation trace, Answer grid, Expert board, Word circuit, Attention heads, Layer translator, Creativity, Make a circuit, Trace comparison |
 | **इलाक़ा (Region)** | ढूँढें कि कोई विषय या माप मॉडल में कहाँ अलग से उभरता है | Subjects, State map, Layer tracks, Twin layers |
-| **हिस्सा (Part)** | किसी tensor के नंबर पढ़ें और edit करें, weights को आकृतियों के रूप में देखें, हर expert को scan करें, पढ़ें कि फ़ाइल क्या बताती है | Weight editor, Outlier scan, Weight shapes, MoE scanner, Trail map, Tensor names, Part cards, Model manual, Model inspection, Tensor map, Word set, Extra input (PLE), Coordinates and words, Words and experts |
+| **हिस्सा (Part)** | किसी tensor के नंबर पढ़ें और edit करें, weights को आकृतियों के रूप में देखें, हर expert को scan करें, पढ़ें कि फ़ाइल क्या बताती है | Weight editor, Outlier scan, Weight shapes, MoE scanner, Trail map, Tensor names, Part cards, Model manual, Model inspection, Fine-tune changes, Tensor map, Word set, Extra input (PLE), Coordinates and words, Words and experts |
 | **Edit करें (Edit)** | ग़लत जवाब से एक छोटे, test किए हुए edit तक पहुँचें, एक जवाब की जगह दूसरा लाएँ, steer करें, prune करें, अच्छी फ़ाइल से tensor copy करें | Fix an answer, Compare and repair, Targeted answer edit, Steering directions, Expert pruning, Edit presets, Pulse |
 | **मंज़ूर करें (Approve)** | किसी edit को मापें: उसका असर है या नहीं, उसकी strength कितनी होनी चाहिए, असर किससे आता है, वह held-out सवालों में पास होता है या नहीं | Validation, Effect test, Edit strength, Two edits together, Tensors behind the effect, Restore by layer |
 | **बनाए रखें (Keep)** | मॉडल के reload होने पर चुने हुए edit फिर से लगाएँ, और हर write को क्रम से देखें | Persistent edits, Timeline |
@@ -226,6 +226,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 - [partial-load](https://github.com/Aero-by-AI/partial-load): Partial load टैब एक अलग प्रोजेक्ट के रूप में, साथ में एक simulated इंजन, ताकि इसे बिना GPU के आज़माया जा सके।
 - [eval-mutation](https://github.com/Aero-by-AI/eval-mutation): मॉडल को जान-बूझकर नुकसान पहुँचाकर अपने tests को परखें।
 - [gguf-diff](https://github.com/Aero-by-AI/gguf-diff): दो GGUF फ़ाइलों के बीच क्या बदला, tensor दर tensor।
+- [finetune-diff](https://github.com/Aero-by-AI/finetune-diff): किसी fine-tune ने क्या बदला, उसे download किए बिना। यही Fine-tune changes tab भी है।
 - [weights-mcp](https://github.com/Aero-by-AI/weights-mcp): आप जो AI पहले से इस्तेमाल करते हैं, उससे GGUF फ़ाइलें पढ़वाएँ, उनकी तुलना और जाँच करवाएँ, और इस पैनल में चल रहे मॉडल को पढ़वाएँ।
 - [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI): interactive 3D पेजों से सीखें कि मॉडल अंदर से कैसे काम करता है।
 - [layer-twins](https://github.com/Aero-by-AI/layer-twins): एक layer के कौन से expert दूसरी layer के experts से मेल खाते हैं, सिर्फ़ मॉडल की फ़ाइल से।
