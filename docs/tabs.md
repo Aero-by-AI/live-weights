@@ -206,6 +206,7 @@ The last four use a second copy of the model on the [capture engine](../engine/g
 - **MoE scanner:** scans every expert in the file and points out the odd ones.
 - **Tensor map:** what can be edited, what is edited and why the rest cannot be. **Check against the file** compares the bytes.
 - **Model inspection:** vocabulary, metadata and tensors of any GGUF, and the difference between two of them.
+- **Fine-tune changes:** what a fine-tune on Hugging Face changed in its base, part by part and layer by layer, without downloading either. It reads from the internet and does not touch the loaded model. The same program is on its own at [finetune-diff](https://github.com/Aero-by-AI/finetune-diff).
 - **Model manual:** the path of a token through the model, in the order the engine computes it.
 - **Part cards:** what each type of tensor does. A card written by the model stays a draft until you approve it.
 - **Trail map:** how long each state head tends to remember, from the weights alone. It is a tendency, not a measured duration.
@@ -214,7 +215,7 @@ The last four use a second copy of the model on the [capture engine](../engine/g
 - **Extra input (PLE):** what the extra input table gives to a word, on models that have one.
 - **Words and experts:** from a word to its experts and back. Run the MoE scanner first.
 
-Apart from Subjects and Tensor map, these read the file on disk and leave the running model alone.
+Apart from Subjects, Tensor map and Fine-tune changes, these read the file on disk and leave the running model alone.
 
 ## Make an edit
 
