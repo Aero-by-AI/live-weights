@@ -35,13 +35,13 @@ Provare un'idea sui pesi di un modello di solito vuol dire modificare il checkpo
 
 ## Che cosa puoi fare
 
-Il pannello ha 46 strumenti, nell'ordine del lavoro. La domanda che scrivi in alto è condivisa tra tutti. [Le schede](docs/tabs.md) li spiega uno per uno.
+Il pannello ha 47 strumenti, nell'ordine del lavoro. La domanda che scrivi in alto è condivisa tra tutti. [Le schede](docs/tabs.md) li spiega uno per uno.
 
 | Fase | A che cosa serve | Strumenti |
 |---|---|---|
 | **Domanda (Ask)** | Seguire una risposta attraverso i layer: la probabilità di ogni parola, gli esperti che ha usato, che cosa guarda ogni testa di attenzione, quali layer hanno deciso | Activation trace, Answer grid, Expert board, Word circuit, Attention heads, Layer translator, Creativity, Make a circuit, Trace comparison |
 | **Regione (Region)** | Trovare in quale punto del modello spicca un argomento o una misura | Subjects, State map, Layer tracks, Twin layers |
-| **Parte (Part)** | Leggere e modificare i numeri di un tensore, vedere i pesi come forme, scandire tutti gli esperti, leggere che cosa dice il file | Weight editor, Outlier scan, Weight shapes, MoE scanner, Trail map, Tensor names, Part cards, Model manual, Model inspection, Tensor map, Word set, Extra input (PLE), Coordinates and words, Words and experts |
+| **Parte (Part)** | Leggere e modificare i numeri di un tensore, vedere i pesi come forme, scandire tutti gli esperti, leggere che cosa dice il file | Weight editor, Outlier scan, Weight shapes, MoE scanner, Trail map, Tensor names, Part cards, Model manual, Model inspection, Fine-tune changes, Tensor map, Word set, Extra input (PLE), Coordinates and words, Words and experts |
 | **Modifica (Edit)** | Passare da una risposta sbagliata a una modifica piccola e provata, sostituire una risposta, fare steering, potare, copiare tensori da un file buono | Fix an answer, Compare and repair, Targeted answer edit, Steering directions, Expert pruning, Edit presets, Pulse |
 | **Approvazione (Approve)** | Misurare una modifica: se ha un effetto, che intensità dovrebbe avere, che cosa la sostiene, se supera le domande tenute da parte | Validation, Effect test, Edit strength, Two edits together, Tensors behind the effect, Restore by layer |
 | **Conservazione (Keep)** | Rimettere le modifiche scelte quando il modello si ricarica, e vedere ogni scrittura in ordine | Persistent edits, Timeline |
@@ -226,6 +226,7 @@ Appunti su cose che abbiamo misurato mentre costruivamo questo strumento, da un 
 - [partial-load](https://github.com/Aero-by-AI/partial-load): la scheda Partial load come progetto separato, con un motore simulato per provarla senza GPU.
 - [eval-mutation](https://github.com/Aero-by-AI/eval-mutation): metti alla prova i tuoi test danneggiando il modello di proposito.
 - [gguf-diff](https://github.com/Aero-by-AI/gguf-diff): che cosa è cambiato tra due file GGUF, tensore per tensore.
+- [finetune-diff](https://github.com/Aero-by-AI/finetune-diff): che cosa ha cambiato un fine-tuning, senza scaricarlo. È anche la scheda Fine-tune changes.
 - [weights-mcp](https://github.com/Aero-by-AI/weights-mcp): permette all'IA che già usi di leggere, confrontare e controllare file GGUF, e di leggere il modello in esecuzione in questo pannello.
 - [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI): impara come funziona un modello al suo interno, con pagine 3D interattive.
 - [layer-twins](https://github.com/Aero-by-AI/layer-twins): quali esperti di uno strato corrispondono agli esperti di un altro, dal solo file del modello.
