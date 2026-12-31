@@ -65,7 +65,7 @@ Agent sandbox 使这里成为**递归式自我改进**的试验场。模型对�
 
 据我们所知，它是第一个能从外部让前向传播停下、修改状态、单步执行一层再恢复运行的工具：我们查看了 16 个调试器和类似工具，没有发现哪一个能同时做到这四点。
 
-Gufo 必须用 [`engine/gufo-debugger`](../../engine/gufo-debugger) 中的补丁编译。在裁剪到 4 层的 Qwen4-35B-A3B 上，停下再继续，得到的回答逐比特一致。完整模型尚未测试。所有结果见[补丁的 README](../../engine/gufo-debugger/README.md#what-we-tested)。
+Gufo 必须用 [`engine/gufo-debugger`](../../engine/gufo-debugger) 中的补丁编译。在裁剪到 4 层的 Qwen4-35B-A3B 上，停下再继续，得到的回答逐比特一致。完整模型在第 20 层停下再继续，300 段文本中有 300 段结果相同。其他测试只在裁剪后的模型上做过。所有结果见[补丁的 README](../../engine/gufo-debugger/README.md#what-we-tested)。
 
 ## Pulse
 
