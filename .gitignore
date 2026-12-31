@@ -42,6 +42,7 @@ method_tools/*
 !method_tools/temas.json
 damage_map/runs/
 diff_repair/runs/
+finetune_diff/runs/
 attention_heads/data/
 attention_heads/readings/
 attention_heads/measures/

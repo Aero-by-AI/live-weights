@@ -8644,6 +8644,87 @@ class Formas(unittest.TestCase):
 GRUPOS['weight_shapes'] = ({'Formas': Formas}, dict(warnings='ignore'))
 
 
+class OQueOAjusteMudou(unittest.TestCase):
+    """The finetune_diff tab with a planted report: nothing goes out to the internet."""
+
+    def setUp(self):
+        self.pasta = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.pasta, True)
+        model_tabs._fd_programa()                                 # from the right place, before the folder is swapped
+        p = patch.object(model_tabs, 'FD_PASTA', self.pasta)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def roda(self, i, relatorio=None, log='', inicio=0, modelo='a/b'):
+        d = os.path.join(self.pasta, 'runs', i)
+        os.makedirs(d)
+        json.dump({'modelo': modelo, 'base': '', 'inicio': inicio}, open(os.path.join(d, 'pedido.json'), 'w'))
+        open(os.path.join(d, 'worker.log'), 'w').write(log)
+        if relatorio:
+            json.dump(relatorio, open(os.path.join(d, 'report.json'), 'w'))
+        return d
+
+    RELATORIO = {'model': 'a/b', 'model_commit': '1' * 40, 'base': 'c/d', 'base_commit': '2' * 40, 'seconds': 2, 'bytes_read': 3, 'other_files': {'config.json': 'same'}, 'without_block_map': 0,
+                 'only_in_base': [], 'only_in_tuned': ['x.weight'], 'tensors': {
+                     'layers.0.mlp.experts.0.down_proj.weight': {'result': 'identical'}, 'layers.0.mlp.experts.1.down_proj.weight': {'result': 'changed', 'change': .05, 'lowest': .01, 'highest': .09},
+                     'layers.2.mlp.experts.0.down_proj.weight': {'result': 'not proven'}, 'layers.0.mlp.gate.weight': {'result': 'identical'},
+                     'mtp.norm.weight': {'result': 'older base', 'version': '3' * 40, 'date': '2026-12-03', 'proven': True}, 'lm_head.weight': {'result': 'identical'}}}
+
+    def test_resumo_nao_esconde_a_mudanca(self):
+        r = model_tabs._fd_resumo(self.RELATORIO)
+        self.assertEqual((r['total'], r['camadas'], r['conta']['changed'], r['conta']['identical']), (6, 3, 1, 3))
+        p = r['pecas'][0]                                         # the one that changed comes first
+        self.assertEqual(p['cel'][0][:5], ['changed', .05, .01, .09, 2])   # one identical and one changed in the same square: it shows as changed
+        self.assertEqual(p['cel'][2][0], 'not proven')            # not proven never turns into identical
+        self.assertEqual(r['versao'], {'commit': '3' * 40, 'data': '2026-12-03'})
+        self.assertEqual(r['only_in_tuned'], {'n': 1, 'nomes': ['x.weight']})
+        a = model_tabs._fd_resumo(dict({k: v for k, v in self.RELATORIO.items() if k != 'tensors'}, adapter={'rank': 8, 'alpha': 16, 'touches': ['layers.1.self_attn.q_proj']}))
+        self.assertEqual((a['adapter'], a['conta']), ({'rank': 8, 'alpha': 16}, {'added': 1}))
+
+    def test_estado_abre_a_ultima_e_diz_o_erro(self):
+        self.assertEqual(model_tabs.finetune_diff_r_estado(None, {})['guardadas'], [])
+        self.roda('2026-01-01-000000', self.RELATORIO, inicio=1)
+        self.roda('2026-01-02-000000', self.RELATORIO, inicio=2)
+        r = model_tabs.finetune_diff_r_estado(None, {})
+        self.assertEqual((r['id'], r['res']['model'], r['erro']), ('2026-01-02-000000', 'a/b', ''))
+        self.assertIsNone(model_tabs.finetune_diff_r_estado(None, {'tem': r['id']})['res'])
+        self.assertEqual(model_tabs.finetune_diff_r_estado(None, {'id': '2026-01-01-000000'})['id'], '2026-01-01-000000')
+        self.assertEqual(model_tabs.finetune_diff_r_estado(None, {'id': '../../x'})['id'], '2026-01-02-000000')
+        self.roda('2026-01-03-000000', log='\nerror: a/b has only GGUF files. Those can be compared\n', inicio=3)
+        self.assertIn('GGUF', model_tabs.finetune_diff_r_estado(None, {})['erro'])
+
+    def test_andamento(self):
+        d = self.roda('x', log='5 of 9 tensors sit in files with the same hash; reading the block maps of 4 files\n')
+        self.assertEqual(model_tabs._fd_andamento(d)[1], 0)
+        open(os.path.join(d, 'worker.log'), 'a').write('compared 1 of 4\ncompared 2 of 4\n')
+        self.assertEqual(model_tabs._fd_andamento(d)[1], 45)
+
+    def test_pedido_so_com_nome_de_modelo(self):
+        feitos = []
+        velha = self.roda('2026-01-01-000000', log='error: x\n', inicio=1)
+        with patch.object(model_tabs, '_fd_lanca', lambda pasta, p: feitos.append(p)):
+            for ruim in ('', 'so-nome', '-x/y', 'a/b; ls', 'a/b --full', '../x', 'http://outro.com/a/b', 'https://outro.com/a/b', 'a/b\nc'):
+                with self.assertRaises(BaseException):
+                    model_tabs.finetune_diff_r_comparar(None, {'modelo': ruim})
+            self.assertEqual(feitos, [])
+            model_tabs.finetune_diff_r_comparar(None, {'modelo': ' https://huggingface.co/a/b-1.5_x ', 'base': 'c/d@main'})
+            self.assertEqual(feitos, [{'modelo': 'https://huggingface.co/a/b-1.5_x', 'base': 'c/d@main'}])
+            self.assertFalse(os.path.exists(velha))               # the old error does not come back
+            with self.assertRaises(BaseException):                # one at a time
+                model_tabs.finetune_diff_r_comparar(None, {'modelo': 'a/b'})
+        with self.assertRaises(BaseException):
+            model_tabs.finetune_diff_r_parar(None, {})
+
+    def test_so_o_dono_manda(self):
+        srv = SimpleNamespace(SEM_TRAVA=set(), SO_DONO=set())
+        model_tabs.finetune_diff_ligar(srv)
+        self.assertEqual(srv.SO_DONO, {'finetune_diff_comparar', 'finetune_diff_parar'})
+        self.assertEqual(srv.SEM_TRAVA, set(model_tabs.finetune_diff_rotas()))
+
+
+GRUPOS['finetune_diff'] = ({'OQueOAjusteMudou': OQueOAjusteMudou}, dict(warnings='ignore'))
+
+
 def _roda(nome, resto):
     g = GRUPOS[nome]
     if callable(g):

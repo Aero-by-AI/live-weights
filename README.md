@@ -48,13 +48,13 @@ Trying one idea on a model's weights usually means editing the checkpoint, conve
 
 ## What you can do
 
-The panel has 46 tools, in the order of the work. The question you write at the top is shared between them. [The tabs](docs/tabs.md) explains each one.
+The panel has 47 tools, in the order of the work. The question you write at the top is shared between them. [The tabs](docs/tabs.md) explains each one.
 
 | Stage | What it is for | Tools |
 |---|---|---|
 | **Ask** | Follow an answer through the layers: the chance of each word, the experts it used, what each attention head looks at, which layers decided | Activation trace, Answer grid, Expert board, Word circuit, Attention heads, Layer translator, Creativity, Make a circuit, Trace comparison |
 | **Region** | Find where in the model a subject or a measure stands out | Subjects, State map, Layer tracks, Twin layers |
-| **Part** | Read and edit the numbers of a tensor, see the weights as shapes, scan every expert, read what the file says | Weight editor, Outlier scan, Weight shapes, MoE scanner, Trail map, Tensor names, Part cards, Model manual, Model inspection, Tensor map, Word set, Extra input (PLE), Coordinates and words, Words and experts |
+| **Part** | Read and edit the numbers of a tensor, see the weights as shapes, scan every expert, read what the file says | Weight editor, Outlier scan, Weight shapes, MoE scanner, Trail map, Tensor names, Part cards, Model manual, Model inspection, Fine-tune changes, Tensor map, Word set, Extra input (PLE), Coordinates and words, Words and experts |
 | **Edit** | Go from a wrong answer to a small tested edit, swap an answer, steer, prune, copy tensors from a good file | Fix an answer, Compare and repair, Targeted answer edit, Steering directions, Expert pruning, Edit presets, Pulse |
 | **Approve** | Measure an edit: whether it has an effect, how strong it should be, what carries it, whether it passes held-out questions | Validation, Effect test, Edit strength, Two edits together, Tensors behind the effect, Restore by layer |
 | **Keep** | Put chosen edits back when the model reloads, and see every write in order | Persistent edits, Timeline |
@@ -239,6 +239,7 @@ Notes on things we measured while building this tool, from one model on one mach
 - [partial-load](https://github.com/Aero-by-AI/partial-load): the Partial load tab as a separate project, with a fake engine to try it without a GPU.
 - [eval-mutation](https://github.com/Aero-by-AI/eval-mutation): test your tests by damaging the model on purpose.
 - [gguf-diff](https://github.com/Aero-by-AI/gguf-diff): what changed between two GGUF files, tensor by tensor.
+- [finetune-diff](https://github.com/Aero-by-AI/finetune-diff): what a fine-tune changed, without downloading it. It is also the Fine-tune changes tab.
 - [weights-mcp](https://github.com/Aero-by-AI/weights-mcp): lets the AI you already use read, compare and check GGUF files, and read the model running in this panel.
 - [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI): learn how a model works inside, with interactive 3D pages.
 - [layer-twins](https://github.com/Aero-by-AI/layer-twins): which experts of one layer match the experts of another, from the model file alone.

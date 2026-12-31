@@ -6690,3 +6690,186 @@ def edit_tools_rotas():
 def edit_tools_ligar(srv):
     srv.SEM_TRAVA.update(edit_tools_rotas())
     srv.SO_DONO.update({'edit_dose_iniciar', 'layer_restore_iniciar'})
+
+# ===== finetune_diff (31 Dec) =====
+"""What a fine-tune changed: compares a model on Hugging Face with its base, without downloading either. It does not touch the loaded model.
+The comparing is done by finetune_diff/finetune_diff.py (the same program as github.com/Aero-by-AI/finetune-diff), in its own process, which can write only in its folder.
+Each comparison lives in finetune_diff/runs/ID: pedido.json (the request), worker.log and report.json (tensor by tensor)."""
+FD_PASTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'finetune_diff')
+FD_UNIDADE = 'live-weights-finetune-diff'
+FD_TRAVA = threading.Lock()                                                      # one start at a time
+FD_NOME = re.compile(r'(?:https://(?:huggingface\.co|hf\.co)/)?\w[\w.-]*/\w[\w.-]*(?:@[\w./-]+|/tree/[\w./-]+)?/?')
+FD_ORDEM = ('changed', 'not compared', 'not proven', 'older base', 'identical')  # what shows when several tensors share a square
+FD_ERROS = (  # as the program says it: as the screen says it
+    (r'does not say which model it came from', 'The page of this model does not say which one it came from. Fill in the base.'),
+    (r'not found, private, or gated', 'This model was not found, or it is not open.'),
+    (r'HTTP 40[13]', 'This model asks for access on the site before it can be read.'),
+    (r'has only GGUF files', 'This repository has only GGUF files. Download them and use the Compare and repair tab.'),
+    (r'no model\.safetensors', 'This repository does not have the weights in safetensors.'),
+    (r'no tensor to compare', 'No part of the two models has the same name. Is the base right?'),
+    (r'did not answer', 'The site did not answer. Try again in a while.'),
+    (r'does not look like a model address', 'Write the model as owner/name.'))
+
+
+def _fd_runs(*p):
+    return os.path.join(FD_PASTA, 'runs', *p)
+
+
+def _fd_programa():
+    """The names of the parts come from the program itself."""
+    import importlib
+    if FD_PASTA not in sys.path:
+        sys.path.append(FD_PASTA)
+    return importlib.import_module('finetune_diff')
+
+
+def _fd_log(pasta):
+    try:
+        with open(os.path.join(pasta, 'worker.log'), encoding='utf-8', errors='replace') as f:
+            return f.read()[-6000:]
+    except OSError:
+        return ''
+
+
+def _fd_erro(pasta):
+    dito = re.findall(r'^error: (.+)', _fd_log(pasta), re.M)
+    if not dito:
+        return 'The comparison stopped before the end.'
+    return next((t for r, t in FD_ERROS if re.search(r, dito[-1])), dito[-1][:200])
+
+
+def _fd_andamento(pasta):
+    """(what it is doing, from 0 to 100)"""
+    log = _fd_log(pasta)
+    k = re.findall(r'compared (\d+) of (\d+)', log)
+    if 'the base was updated later' in log:
+        return 'Checking earlier versions of the base', 95
+    if k:
+        return 'Comparing the parts', round(90 * int(k[-1][0]) / max(1, int(k[-1][1])))
+    return ('Reading the block maps' if 'block maps' in log else 'Reading the list of files'), 0
+
+
+def _fd_comparacoes():
+    """From the newest to the oldest."""
+    sai = []
+    for arq in glob.glob(os.path.join(glob.escape(_fd_runs()), '*', 'pedido.json')):
+        p, pasta = _dm_json(arq), os.path.dirname(arq)
+        if p:
+            sit = 'rodando' if _dm_vivo(pasta) else 'pronta' if os.path.exists(os.path.join(pasta, 'report.json')) else 'comecando' if time.time() - p['inicio'] < 8 else 'falhou'
+            sai.append({'id': os.path.basename(pasta), 'inicio': p['inicio'], 'modelo': p['modelo'], 'base': p['base'], 'situacao': sit})
+    return sorted(sai, key=lambda r: -r['inicio'])
+
+
+def _fd_resumo(d):
+    """The report in rows: one part per row, one layer per square. Square: [result, change, lowest, highest, how many tensors, name]."""
+    fd = _fd_programa()
+    r = {k: d.get(k) for k in ('model', 'model_commit', 'base', 'base_commit', 'seconds', 'bytes_read', 'other_files', 'history_not_checked', 'without_block_map')}
+    ts = d.get('tensors') or {}
+    if 'adapter' in d:
+        r['adapter'] = {k: d['adapter'].get(k) for k in ('rank', 'alpha')}
+        ts = {n: {'result': 'added'} for n in d['adapter']['touches']}
+    r['total'], r['conta'], pecas = len(ts), {}, {}
+    for n, t in ts.items():
+        r['conta'][t['result']] = r['conta'].get(t['result'], 0) + 1
+        peca, camada = fd.family(n)
+        pecas.setdefault(peca, {}).setdefault('' if camada is None else camada, []).append((n, t))
+    r['camadas'] = 1 + max([c for q in pecas.values() for c in q if c != ''], default=-1)
+    r['pecas'] = []
+    for peca, onde in pecas.items():
+        cel = {}
+        for c, v in onde.items():
+            res = min((t['result'] for _, t in v), key=lambda x: FD_ORDEM.index(x) if x in FD_ORDEM else 0)
+            m = [t for _, t in v if t['result'] == res and 'change' in t]
+            cel[c] = [res, sorted(t['change'] for t in m)[len(m) // 2] if m else None, min((t.get('lowest', t['change']) for t in m), default=None),
+                      max((t.get('highest', t['change']) for t in m), default=None), len(v), v[0][0]]
+        r['pecas'].append({'nome': peca, 'que': fd.meaning(peca), 'cel': cel, 'mudou': sum(c[0] not in ('identical', 'not proven') for c in cel.values())})
+    r['pecas'].sort(key=lambda p: -sum(c[0] in ('changed', 'added') for c in p['cel'].values()))
+    r['versao'] = next(({'commit': t['version'], 'data': t['date']} for t in ts.values() if t.get('version')), None)
+    for k in ('only_in_base', 'only_in_tuned'):
+        r[k] = {'n': len(d.get(k) or []), 'nomes': (d.get(k) or [])[:12]}
+    return r
+
+
+def finetune_diff_r_estado(_, q):
+    todas = _fd_comparacoes()
+    viva = next((c for c in todas if c['situacao'] in ('rodando', 'comecando')), None)
+    r = {'job': {'rodando': bool(viva)}, 'guardadas': [c for c in todas if c['situacao'] == 'pronta'][:60], 'erro': '', 'res': None, 'id': ''}
+    if viva:
+        passo, pct = _fd_andamento(_fd_runs(viva['id']))
+        r['job'].update(id=viva['id'], modelo=viva['modelo'], passo=passo, pct=pct, segundos=round(time.time() - viva['inicio']))
+    elif todas and todas[0]['situacao'] == 'falhou':
+        r['erro'], r['erro_modelo'] = _fd_erro(_fd_runs(todas[0]['id'])), todas[0]['modelo']
+    aberta = next((c for c in r['guardadas'] if c['id'] == q.get('id')), r['guardadas'][0] if r['guardadas'] else None)
+    if aberta:
+        r['id'] = aberta['id']
+        if q.get('tem') != aberta['id']:
+            d = _dm_json(_fd_runs(aberta['id'], 'report.json'))
+            r['res'] = _fd_resumo(d) if d else None
+    return r
+
+
+def _fd_lanca(pasta, p):
+    """Its own systemd service, at the lowest priority and unable to write outside the folder of this comparison: it reads data from outside."""
+    j, x = shlex.join, lambda n: os.path.join(pasta, n)
+    prog = [sys.executable, '-B', '-u', os.path.join(FD_PASTA, 'finetune_diff.py'), '--progress', '--json', x('report.json'), *([f'--base={p["base"]}'] if p['base'] else []), '--', p['modelo']]
+    with open(x('worker.sh'), 'w', encoding='utf-8', newline='\n') as f:
+        f.write('\n'.join([f'echo $$ > {j([x("worker.pid")])}', f'exec >> {j([x("worker.log")])} 2>&1', 'exec ' + j(prog), '']))
+    r = subprocess.run(['systemd-run', f'--unit={FD_UNIDADE}', '--collect', '-q', '-p', f'WorkingDirectory={pasta}', '-p', 'Nice=15', '-p', 'MemoryHigh=3G', '-p', 'NoNewPrivileges=yes',
+                        '-p', 'PrivateTmp=yes', '-p', 'ProtectSystem=strict', '-p', 'ProtectHome=read-only', '-p', f'ReadWritePaths={pasta}', '--setenv=PYTHONUTF8=1', '--setenv=OPENBLAS_NUM_THREADS=4',
+                        '--setenv=OMP_NUM_THREADS=4', '--setenv=GIT_TERMINAL_PROMPT=0', '/bin/sh', x('worker.sh')], capture_output=True, text=True, timeout=60)
+    if r.returncode:
+        pv.fim('The previous comparison is still ending. Try again in a moment.' if 'already' in r.stderr else 'The program did not start: ' + r.stderr.strip()[-200:])
+
+
+def finetune_diff_r_comparar(_, q):
+    p = {k: str(q.get(k) or '').strip() for k in ('modelo', 'base')}
+    if not p['modelo']:
+        pv.fim('Write the model as owner/name.')
+    if any(v and not FD_NOME.fullmatch(v) for v in p.values()):
+        pv.fim('Write it as owner/name, or paste the address of the page on Hugging Face.')
+    with FD_TRAVA:
+        if any(c['situacao'] in ('rodando', 'comecando') for c in _fd_comparacoes()):
+            pv.fim('There is already a comparison under way.')
+        for c in _fd_comparacoes():                                              # the one that failed was already shown: it goes, so that its error does not come back later
+            if c['situacao'] == 'falhou':
+                shutil.rmtree(_fd_runs(c['id']), ignore_errors=True)
+        i = time.strftime('%Y-%m-%d-%H%M%S')
+        while os.path.exists(_fd_runs(i)):                                       # two in the same second
+            time.sleep(.1)
+            i = time.strftime('%Y-%m-%d-%H%M%S')
+        pasta = _fd_runs(i)
+        os.makedirs(pasta)
+        _dm_grava(os.path.join(pasta, 'pedido.json'), dict(p, inicio=time.time()))
+        try:
+            _fd_lanca(pasta, p)
+        except BaseException:
+            shutil.rmtree(pasta, ignore_errors=True)
+            raise
+    return {'ok': True, 'id': i}
+
+
+def finetune_diff_r_parar(_, q):
+    r = next((c for c in _fd_comparacoes() if c['situacao'] == 'rodando'), None)
+    if not r:
+        pv.fim('Nothing under way.')
+    pasta, t0 = _fd_runs(r['id']), time.time()
+    pid = _dm_vivo(pasta)
+    if pid:
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(pid, signal.SIGTERM)
+    while _dm_vivo(pasta):
+        if time.time() - t0 > 15:
+            pv.fim('The comparison has not stopped yet. Try again.')
+        time.sleep(.1)
+    if not os.path.exists(os.path.join(pasta, 'report.json')):                   # it ended just then: the result stays
+        shutil.rmtree(pasta, ignore_errors=True)
+    return {'ok': True}
+
+
+def finetune_diff_rotas():
+    return {'finetune_diff_estado': finetune_diff_r_estado, 'finetune_diff_comparar': finetune_diff_r_comparar, 'finetune_diff_parar': finetune_diff_r_parar}
+
+
+def finetune_diff_ligar(srv):
+    srv.SEM_TRAVA.update(finetune_diff_rotas())
+    srv.SO_DONO.update({'finetune_diff_comparar', 'finetune_diff_parar'})

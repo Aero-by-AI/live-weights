@@ -1794,6 +1794,7 @@ ROTAS.update(model_tabs.edit_tools_rotas())
 ROTAS.update(model_tabs.fix_answer_rotas())
 ROTAS.update(model_tabs.damage_map_rotas())
 ROTAS.update(model_tabs.diff_repair_rotas())
+ROTAS.update(model_tabs.finetune_diff_rotas())
 ROTAS.update(model_tabs.part_cards_rotas())
 ROTAS.update(model_tabs.attention_heads_rotas())
 ROTAS.update(model_tabs.creativity_rotas())
@@ -1840,7 +1841,7 @@ def _pagina(nome):
 
 NOVAS = {'moe_scanner', 'weight_shapes', 'model_inspection', 'answer_grid', 'expert_board', 'word_circuit', 'layer_tracks', 'edit_timeline',
          'tensor_map', 'word_set', 'coord_tokens', 'effect_test', 'edit_pair', 'edit_bisect', 'fix_answer', 'damage_map',
-         'diff_repair', 'part_cards', 'attention_heads', 'creativity', 'model_manual', 'retention_map', 'layer_twins', 'token_experts',
+         'diff_repair', 'finetune_diff', 'part_cards', 'attention_heads', 'creativity', 'model_manual', 'retention_map', 'layer_twins', 'token_experts',
          'ple_reader', 'layer_translator', 'circuit_maker', 'edit_dose', 'layer_restore', 'subjects'}      # tabs served from panel.html by their own name
 
 
@@ -1955,6 +1956,7 @@ if __name__ == '__main__':
     model_tabs.fix_answer_ligar(sys.modules[__name__])
     model_tabs.damage_map_ligar(sys.modules[__name__])
     model_tabs.diff_repair_ligar(sys.modules[__name__])
+    model_tabs.finetune_diff_ligar(sys.modules[__name__])
     model_tabs.part_cards_ligar(sys.modules[__name__])
     model_tabs.attention_heads_ligar(sys.modules[__name__])
     model_tabs.creativity_ligar(sys.modules[__name__])
