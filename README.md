@@ -78,7 +78,7 @@ Breakpoints for a language model. The Debugger attaches from outside to an engin
 
 As far as we know, it is the first to stop a pass, let you change the state, step one layer and resume, all from the outside: we looked at 16 debuggers and similar tools and found none that does all four.
 
-Gufo must be built with the patch in [`engine/gufo-debugger`](engine/gufo-debugger). On Qwen4-35B-A3B cut down to 4 layers, stopping and going on gave a bit-identical answer. The full model has not been tested yet. The [patch's README](engine/gufo-debugger/README.md#what-we-tested) has every result.
+Gufo must be built with the patch in [`engine/gufo-debugger`](engine/gufo-debugger). On Qwen4-35B-A3B cut down to 4 layers, stopping and going on gave a bit-identical answer. The full model, stopped at layer 20, did the same in 300 of 300 texts. The other tests ran only on the cut-down model. The [patch's README](engine/gufo-debugger/README.md#what-we-tested) has every result.
 
 ## Pulse
 
