@@ -65,7 +65,7 @@ Sono breakpoint per un modello linguistico. Il Debugger si aggancia dall'esterno
 
 Per quanto ne sappiamo, è il primo che ferma un forward pass, ti lascia cambiare lo stato, avanza di un layer e riprende, tutto dall'esterno: abbiamo esaminato 16 tra debugger e strumenti simili e non ne abbiamo trovato nessuno che faccia tutte e quattro le cose.
 
-Gufo va compilato con la patch in [`engine/gufo-debugger`](../../engine/gufo-debugger). Su Qwen4-35B-A3B ridotto a 4 layer, fermarsi e ripartire ha dato una risposta identica bit per bit. Il modello completo non è ancora stato provato. Il [README della patch](../../engine/gufo-debugger/README.md#what-we-tested) riporta tutti i risultati.
+Gufo va compilato con la patch in [`engine/gufo-debugger`](../../engine/gufo-debugger). Su Qwen4-35B-A3B ridotto a 4 layer, fermarsi e ripartire ha dato una risposta identica bit per bit. Il modello completo, fermato al layer 20, ha fatto lo stesso in 300 testi su 300. Gli altri test sono stati fatti solo sul modello ridotto. Il [README della patch](../../engine/gufo-debugger/README.md#what-we-tested) riporta tutti i risultati.
 
 ## Pulse
 
