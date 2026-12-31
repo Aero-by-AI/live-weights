@@ -206,6 +206,7 @@ Las cuatro últimas usan una segunda copia del modelo en el [motor de captura](.
 - **MoE scanner:** explora todos los expertos del archivo y señala los que se salen de lo común.
 - **Tensor map:** qué se puede editar, qué está editado y por qué el resto no se puede. **Check against the file** compara los bytes.
 - **Model inspection:** vocabulario, metadatos y tensores de cualquier GGUF, y la diferencia entre dos de ellos.
+- **Fine-tune changes:** qué cambió un ajuste fino de Hugging Face en su modelo base, pieza por pieza y capa por capa, sin descargar ninguno de los dos. Lee de internet y no toca el modelo cargado. El mismo programa está aparte en [finetune-diff](https://github.com/Aero-by-AI/finetune-diff).
 - **Model manual:** el camino de un token a través del modelo, en el orden en que lo calcula el motor.
 - **Part cards:** qué hace cada tipo de tensor. Una ficha escrita por el modelo sigue siendo un borrador hasta que la apruebas.
 - **Trail map:** cuánto tiempo tiende a recordar cada cabeza de estado, solo a partir de los pesos. Es una tendencia, no una duración medida.
@@ -214,7 +215,7 @@ Las cuatro últimas usan una segunda copia del modelo en el [motor de captura](.
 - **Extra input (PLE):** qué aporta a una palabra la tabla de entrada adicional, en los modelos que la tienen.
 - **Words and experts:** de una palabra a sus expertos y al revés. Ejecuta antes el MoE scanner.
 
-Salvo Subjects y Tensor map, estas leen el archivo en disco y no tocan el modelo en ejecución.
+Salvo Subjects, Tensor map y Fine-tune changes, estas leen el archivo en disco y no tocan el modelo en ejecución.
 
 ## Hacer una edición
 
