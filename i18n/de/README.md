@@ -35,13 +35,13 @@ Wer eine Idee an den Gewichten eines Modells ausprobieren will, muss normalerwei
 
 ## Was du tun kannst
 
-Das Panel hat 46 Tools, angeordnet in der Reihenfolge der Arbeit. Die Frage, die du oben eingibst, gilt für alle gemeinsam. Die Seite [Die Tabs](docs/tabs.md) erklärt jedes einzelne.
+Das Panel hat 47 Tools, angeordnet in der Reihenfolge der Arbeit. Die Frage, die du oben eingibst, gilt für alle gemeinsam. Die Seite [Die Tabs](docs/tabs.md) erklärt jedes einzelne.
 
 | Phase | Wofür sie da ist | Tools |
 |---|---|---|
 | **Fragen (Ask)** | Einer Antwort durch die Schichten folgen: die Wahrscheinlichkeit jedes Wortes, die benutzten Experten, worauf jeder Attention-Kopf schaut, welche Schichten den Ausschlag gaben | Activation trace, Answer grid, Expert board, Word circuit, Attention heads, Layer translator, Creativity, Make a circuit, Trace comparison |
 | **Bereich (Region)** | Finden, wo im Modell ein Thema oder ein Messwert heraussticht | Subjects, State map, Layer tracks, Twin layers |
-| **Teil (Part)** | Die Zahlen eines Tensors lesen und bearbeiten, die Gewichte als Formen sehen, alle Experten scannen, lesen, was die Datei aussagt | Weight editor, Outlier scan, Weight shapes, MoE scanner, Trail map, Tensor names, Part cards, Model manual, Model inspection, Tensor map, Word set, Extra input (PLE), Coordinates and words, Words and experts |
+| **Teil (Part)** | Die Zahlen eines Tensors lesen und bearbeiten, die Gewichte als Formen sehen, alle Experten scannen, lesen, was die Datei aussagt | Weight editor, Outlier scan, Weight shapes, MoE scanner, Trail map, Tensor names, Part cards, Model manual, Model inspection, Fine-tune changes, Tensor map, Word set, Extra input (PLE), Coordinates and words, Words and experts |
 | **Bearbeiten (Edit)** | Von einer falschen Antwort zu einer kleinen, getesteten Änderung kommen, eine Antwort austauschen, steuern, prunen, Tensoren aus einer guten Datei kopieren | Fix an answer, Compare and repair, Targeted answer edit, Steering directions, Expert pruning, Edit presets, Pulse |
 | **Prüfen (Approve)** | Eine Änderung messen: ob sie eine Wirkung hat, wie stark sie sein sollte, was sie trägt, ob sie zurückgehaltene Fragen besteht | Validation, Effect test, Edit strength, Two edits together, Tensors behind the effect, Restore by layer |
 | **Behalten (Keep)** | Ausgewählte Änderungen erneut anwenden, wenn das Modell neu geladen wird, und jeden Schreibzugriff der Reihe nach sehen | Persistent edits, Timeline |
@@ -226,6 +226,7 @@ Notizen über Dinge, die wir beim Bau dieses Tools gemessen haben, zu einem Mode
 - [partial-load](https://github.com/Aero-by-AI/partial-load): der Tab Partial load als eigenes Projekt, mit einer simulierten Engine zum Ausprobieren ohne GPU.
 - [eval-mutation](https://github.com/Aero-by-AI/eval-mutation): die eigenen Tests prüfen, indem man das Modell absichtlich beschädigt.
 - [gguf-diff](https://github.com/Aero-by-AI/gguf-diff): was sich zwischen zwei GGUF-Dateien geändert hat, Tensor für Tensor.
+- [finetune-diff](https://github.com/Aero-by-AI/finetune-diff): was ein Finetuning geändert hat, ohne es herunterzuladen. Das ist auch der Tab Fine-tune changes.
 - [weights-mcp](https://github.com/Aero-by-AI/weights-mcp): lässt die KI, die du bereits nutzt, GGUF-Dateien lesen, vergleichen und prüfen und das in diesem Panel laufende Modell lesen.
 - [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI): lernen, wie ein Modell innen funktioniert, mit interaktiven 3D-Seiten.
 - [layer-twins](https://github.com/Aero-by-AI/layer-twins): welche Experten einer Schicht zu den Experten einer anderen passen, allein aus der Modelldatei.
