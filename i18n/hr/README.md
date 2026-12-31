@@ -65,7 +65,7 @@ Točke prekida za jezični model. Debugger se izvana priključuje na engine koji
 
 Koliko znamo, prvi je koji izvana zaustavlja prolaz unaprijed, omogućuje mijenjanje stanja, pomiče se za jedan sloj i nastavlja: pregledali smo 16 debuggera i sličnih alata i nismo našli nijedan koji radi sve četiri stvari.
 
-Gufo treba izgraditi sa zakrpom iz [`engine/gufo-debugger`](../../engine/gufo-debugger). Na modelu Qwen4-35B-A3B skraćenom na 4 sloja zaustavljanje i nastavak dali su odgovor identičan do zadnjeg bita. Cijeli model još nije ispitan. Svi su rezultati u [README-u zakrpe](../../engine/gufo-debugger/README.md#what-we-tested).
+Gufo treba izgraditi sa zakrpom iz [`engine/gufo-debugger`](../../engine/gufo-debugger). Na modelu Qwen4-35B-A3B skraćenom na 4 sloja zaustavljanje i nastavak dali su odgovor identičan do zadnjeg bita. Cijeli model, zaustavljen na sloju 20, dao je isto u 300 od 300 tekstova. Ostali testovi rađeni su samo na skraćenom modelu. Svi su rezultati u [README-u zakrpe](../../engine/gufo-debugger/README.md#what-we-tested).
 
 ## Pulse
 
