@@ -206,6 +206,7 @@ Agent के लिए बंद जगह: मॉडल को खुद मे
 - **MoE scanner:** फ़ाइल के हर expert को scan करता है और अलग दिखने वालों को सामने लाता है।
 - **Tensor map:** क्या edit हो सकता है, क्या edit किया हुआ है और बाकी क्यों edit नहीं हो सकता। **Check against the file** bytes की तुलना करता है।
 - **Model inspection:** किसी भी GGUF की vocabulary, metadata और tensor, और दो GGUF के बीच का अंतर।
+- **Fine-tune changes:** Hugging Face के किसी fine-tune ने अपने base मॉडल में क्या बदला, हिस्सा दर हिस्सा और लेयर दर लेयर, दोनों में से किसी को download किए बिना। यह इंटरनेट से पढ़ता है और लोड किए गए मॉडल को नहीं छेड़ता। यही program अलग से भी है: [finetune-diff](https://github.com/Aero-by-AI/finetune-diff)।
 - **Model manual:** मॉडल से होकर token का रास्ता, उसी क्रम में जिसमें इंजन उसे compute करता है।
 - **Part cards:** हर तरह का tensor क्या करता है। मॉडल का लिखा card तब तक draft रहता है जब तक आप उसे मंज़ूर न करें।
 - **Trail map:** हर state head का रुझान कितनी देर तक याद रखने का है, सिर्फ़ weights से। यह एक रुझान है, मापी हुई अवधि नहीं।
@@ -214,7 +215,7 @@ Agent के लिए बंद जगह: मॉडल को खुद मे
 - **Extra input (PLE):** अतिरिक्त input table किसी शब्द को क्या देती है, उन मॉडलों में जिनमें यह होती है।
 - **Words and experts:** शब्द से उसके expert तक और वापस। पहले MoE scanner चलाएँ।
 
-Subjects और Tensor map को छोड़कर, ये डिस्क पर रखी फ़ाइल पढ़ते हैं और चलते हुए मॉडल को नहीं छेड़ते।
+Subjects, Tensor map और Fine-tune changes को छोड़कर, ये डिस्क पर रखी फ़ाइल पढ़ते हैं और चलते हुए मॉडल को नहीं छेड़ते।
 
 ## Edit करें
 
