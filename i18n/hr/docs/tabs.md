@@ -206,6 +206,7 @@ Zadnje četiri koriste drugu kopiju modela na [engineu za snimanje](../../../eng
 - **MoE scanner:** pregledava svakog eksperta u datoteci i ističe neobične.
 - **Tensor map:** što se može mijenjati, što je izmijenjeno i zašto se ostalo ne može. **Check against the file** uspoređuje bajtove.
 - **Model inspection:** vokabular, metapodaci i tenzori bilo kojeg GGUF-a te razlika između dvaju njih.
+- **Fine-tune changes:** što je fino podešavanje s Hugging Facea promijenilo u svojem osnovnom modelu, dio po dio i sloj po sloj, bez preuzimanja ijednoga. Čita s interneta i ne dira učitani model. Isti program postoji i zasebno: [finetune-diff](https://github.com/Aero-by-AI/finetune-diff).
 - **Model manual:** put tokena kroz model, redoslijedom kojim ga engine računa.
 - **Part cards:** što radi svaka vrsta tenzora. Opis koji je napisao model ostaje skica dok ga ne odobrite.
 - **Trail map:** koliko je dugo svaka glava stanja sklona pamtiti, samo na temelju težina. To je sklonost, a ne izmjereno trajanje.
@@ -214,7 +215,7 @@ Zadnje četiri koriste drugu kopiju modela na [engineu za snimanje](../../../eng
 - **Extra input (PLE):** što dodatna ulazna tablica daje riječi, na modelima koji je imaju.
 - **Words and experts:** od riječi do njezinih eksperata i natrag. Najprije pokrenite MoE scanner.
 
-Osim kartica Subjects i Tensor map, ove čitaju datoteku na disku i ne diraju model koji radi.
+Osim kartica Subjects, Tensor map i Fine-tune changes, ove čitaju datoteku na disku i ne diraju model koji radi.
 
 ## Izrada izmjene
 
