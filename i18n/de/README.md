@@ -65,7 +65,7 @@ Breakpoints für ein Sprachmodell. Der Debugger hängt sich von außen an eine b
 
 Soweit wir wissen, ist er der erste, der von außen einen Forward-Pass anhält, dich den Zustand ändern lässt, eine Schicht weitergeht und fortsetzt: Wir haben uns 16 Debugger und ähnliche Tools angesehen und keines gefunden, das alle vier Dinge kann.
 
-Gufo muss mit dem Patch in [`engine/gufo-debugger`](../../engine/gufo-debugger) gebaut sein. Mit einem auf 4 Schichten gekürzten Qwen4-35B-A3B ergab Anhalten und Fortsetzen eine bitidentische Antwort. Das vollständige Modell wurde noch nicht getestet. Alle Ergebnisse stehen in der [README des Patches](../../engine/gufo-debugger/README.md#what-we-tested).
+Gufo muss mit dem Patch in [`engine/gufo-debugger`](../../engine/gufo-debugger) gebaut sein. Mit einem auf 4 Schichten gekürzten Qwen4-35B-A3B ergab Anhalten und Fortsetzen eine bitidentische Antwort. Das vollständige Modell, bei Schicht 20 angehalten, tat dasselbe in 300 von 300 Texten. Die übrigen Tests liefen nur auf dem gekürzten Modell. Alle Ergebnisse stehen in der [README des Patches](../../engine/gufo-debugger/README.md#what-we-tested).
 
 ## Pulse
 
