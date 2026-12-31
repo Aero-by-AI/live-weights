@@ -206,6 +206,7 @@
 - **MoE scanner：** MoE 扫描器。扫描文件中的每个专家，并指出异常的专家。
 - **Tensor map：** 张量地图。哪些可以编辑，哪些已被编辑，以及其余的为什么不能编辑。**Check against the file** 会比较字节。
 - **Model inspection：** 模型检查。任意 GGUF 的词表、元数据和张量，以及两个 GGUF 之间的差异。
+- **Fine-tune changes：** 微调改动。Hugging Face 上的一个微调模型相对其基础模型改了什么，按部件、按层显示，两个模型都无需下载。它从互联网读取，不触碰已加载的模型。同一个程序也单独发布：[finetune-diff](https://github.com/Aero-by-AI/finetune-diff)。
 - **Model manual：** 模型手册。一个 token 穿过模型的路径，按引擎计算的顺序排列。
 - **Part cards：** 部件卡片。每类张量的作用。由模型撰写的卡片在你批准之前一直是草稿。
 - **Trail map：** 痕迹地图。每个状态头倾向于记住多久，仅根据权重得出。这是一种倾向，不是测量出的时长。
@@ -214,7 +215,7 @@
 - **Extra input (PLE)：** 额外输入。在带有额外输入表的模型上，这张表给一个词带来什么。
 - **Words and experts：** 词与专家。从一个词找到它的专家，也可以反过来查。请先运行 MoE scanner。
 
-除 Subjects 和 Tensor map 之外，这些标签页都读取磁盘上的文件，不触碰运行中的模型。
+除 Subjects、Tensor map 和 Fine-tune changes 之外，这些标签页都读取磁盘上的文件，不触碰运行中的模型。
 
 ## 进行编辑
 
