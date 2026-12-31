@@ -37,13 +37,13 @@
 
 ## ما الذي يمكنك فعله
 
-تضم اللوحة 46 أداة، مرتّبة بحسب تسلسل العمل. والسؤال الذي تكتبه في الأعلى مشترك بينها. تشرح صفحة [التبويبات](docs/tabs.md) كل أداة منها.
+تضم اللوحة 47 أداة، مرتّبة بحسب تسلسل العمل. والسؤال الذي تكتبه في الأعلى مشترك بينها. تشرح صفحة [التبويبات](docs/tabs.md) كل أداة منها.
 
 | المرحلة | الغرض منها | الأدوات |
 |---|---|---|
 | **السؤال** (Ask) | تتبّع إجابة عبر الطبقات: احتمال كل كلمة، والخبراء الذين استخدمتهم، وما ينظر إليه كل رأس انتباه، والطبقات التي حسمت | Activation trace، Answer grid، Expert board، Word circuit، Attention heads، Layer translator، Creativity، Make a circuit، Trace comparison |
 | **المنطقة** (Region) | العثور على الموضع الذي يبرز فيه موضوع أو قياس داخل النموذج | Subjects، State map، Layer tracks، Twin layers |
-| **الجزء** (Part) | قراءة أرقام موتّر وتعديلها، ورؤية الأوزان على هيئة أشكال، ومسح كل الخبراء، وقراءة ما يقوله الملف | Weight editor، Outlier scan، Weight shapes، MoE scanner، Trail map، Tensor names، Part cards، Model manual، Model inspection، Tensor map، Word set، Extra input (PLE)، Coordinates and words، Words and experts |
+| **الجزء** (Part) | قراءة أرقام موتّر وتعديلها، ورؤية الأوزان على هيئة أشكال، ومسح كل الخبراء، وقراءة ما يقوله الملف | Weight editor، Outlier scan، Weight shapes، MoE scanner، Trail map، Tensor names، Part cards، Model manual، Model inspection، Fine-tune changes، Tensor map، Word set، Extra input (PLE)، Coordinates and words، Words and experts |
 | **التعديل** (Edit) | الانتقال من إجابة خاطئة إلى تعديل صغير مختبَر، واستبدال إجابة بأخرى، والتوجيه، والتقليم، ونسخ موتّرات من ملف سليم | Fix an answer، Compare and repair، Targeted answer edit، Steering directions، Expert pruning، Edit presets، Pulse |
 | **الاعتماد** (Approve) | قياس تعديل: هل له أثر، وكم ينبغي أن تكون شدته، وما الذي يحمل أثره، وهل يجتاز الأسئلة المحجوبة | Validation، Effect test، Edit strength، Two edits together، Tensors behind the effect، Restore by layer |
 | **الحفظ** (Keep) | إعادة تطبيق التعديلات المختارة عند إعادة تحميل النموذج، ورؤية كل كتابة بالترتيب | Persistent edits، Timeline |
@@ -243,6 +243,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 - مشروع [partial-load](https://github.com/Aero-by-AI/partial-load): تبويب Partial load في مشروع مستقل، مع محرّك محاكى لتجربته من دون GPU.
 - مشروع [eval-mutation](https://github.com/Aero-by-AI/eval-mutation): اختبر اختباراتك بإتلاف النموذج عمدًا.
 - مشروع [gguf-diff](https://github.com/Aero-by-AI/gguf-diff): ما الذي تغيّر بين ملفي GGUF، موتّرًا بموتّر.
+- مشروع [finetune-diff](https://github.com/Aero-by-AI/finetune-diff): ما الذي غيّره الضبط الدقيق، من دون تنزيل النموذج. وهو أيضًا تبويب Fine-tune changes.
 - مشروع [weights-mcp](https://github.com/Aero-by-AI/weights-mcp): يتيح للذكاء الاصطناعي الذي تستخدمه أصلًا قراءة ملفات GGUF ومقارنتها وفحصها، وقراءة النموذج العامل في هذه اللوحة.
 - مشروع [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI): تعلّم كيف يعمل النموذج من الداخل، بصفحات 3D تفاعلية.
 - مشروع [layer-twins](https://github.com/Aero-by-AI/layer-twins): أي خبراء طبقة يقابلون خبراء طبقة أخرى، من ملف النموذج وحده.
