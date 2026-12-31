@@ -35,13 +35,13 @@
 
 ## Какво можете да правите
 
-Панелът има 46 инструмента, подредени по хода на работата. Въпросът, който пишете най-горе, е общ за всички. Страницата [Разделите](docs/tabs.md) обяснява всеки от тях.
+Панелът има 47 инструмента, подредени по хода на работата. Въпросът, който пишете най-горе, е общ за всички. Страницата [Разделите](docs/tabs.md) обяснява всеки от тях.
 
 | Етап | За какво служи | Инструменти |
 |---|---|---|
 | **Въпрос** (Ask) | Проследявате отговор през слоевете: вероятността на всяка дума, експертите, които е използвал, какво гледа всяка глава на вниманието, кои слоеве са решили | Activation trace, Answer grid, Expert board, Word circuit, Attention heads, Layer translator, Creativity, Make a circuit, Trace comparison |
 | **Област** (Region) | Намирате къде в модела изпъква дадена тема или измерване | Subjects, State map, Layer tracks, Twin layers |
-| **Част** (Part) | Четете и редактирате числата на тензор, виждате теглата като форми, обхождате всички експерти, четете какво казва файлът | Weight editor, Outlier scan, Weight shapes, MoE scanner, Trail map, Tensor names, Part cards, Model manual, Model inspection, Tensor map, Word set, Extra input (PLE), Coordinates and words, Words and experts |
+| **Част** (Part) | Четете и редактирате числата на тензор, виждате теглата като форми, обхождате всички експерти, четете какво казва файлът | Weight editor, Outlier scan, Weight shapes, MoE scanner, Trail map, Tensor names, Part cards, Model manual, Model inspection, Fine-tune changes, Tensor map, Word set, Extra input (PLE), Coordinates and words, Words and experts |
 | **Редактиране** (Edit) | Стигате от грешен отговор до малка тествана редакция, подменяте отговор, насочвате модела, отрязвате части, копирате тензори от здрав файл | Fix an answer, Compare and repair, Targeted answer edit, Steering directions, Expert pruning, Edit presets, Pulse |
 | **Одобрение** (Approve) | Измервате редакция: дали има ефект, колко силна трябва да е, какво носи ефекта, дали издържа заделените въпроси | Validation, Effect test, Edit strength, Two edits together, Tensors behind the effect, Restore by layer |
 | **Запазване** (Keep) | Връщате избраните редакции, когато моделът се презареди, и виждате всеки запис подред | Persistent edits, Timeline |
@@ -226,6 +226,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 - [partial-load](https://github.com/Aero-by-AI/partial-load): разделът Partial load като отделен проект, със симулиран енджин, за да го пробвате без GPU.
 - [eval-mutation](https://github.com/Aero-by-AI/eval-mutation): проверете тестовете си, като нарочно повреждате модела.
 - [gguf-diff](https://github.com/Aero-by-AI/gguf-diff): какво се е променило между два GGUF файла, тензор по тензор.
+- [finetune-diff](https://github.com/Aero-by-AI/finetune-diff): какво е променило едно фино настройване, без да се изтегля. Това е и разделът Fine-tune changes.
 - [weights-mcp](https://github.com/Aero-by-AI/weights-mcp): позволява на изкуствения интелект, който вече използвате, да чете, сравнява и проверява GGUF файлове и да чете модела, работещ в този панел.
 - [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI): научете как работи моделът отвътре, с интерактивни 3D страници.
 - [layer-twins](https://github.com/Aero-by-AI/layer-twins): кои експерти от един слой съответстват на експертите от друг, само от файла на модела.
