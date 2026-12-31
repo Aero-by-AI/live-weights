@@ -35,13 +35,13 @@
 
 ## 能做什么
 
-面板有 46 个工具，按工作的先后顺序排列。你在顶部写下的问题由它们共用。[标签页说明](docs/tabs.md)逐一介绍了每个工具。
+面板有 47 个工具，按工作的先后顺序排列。你在顶部写下的问题由它们共用。[标签页说明](docs/tabs.md)逐一介绍了每个工具。
 
 | 阶段 | 用途 | 工具 |
 |---|---|---|
 | **提问（Ask）** | 跟踪一个回答穿过各层：每个词的概率、用到的专家、每个注意力头在看什么、由哪些层决定 | Activation trace、Answer grid、Expert board、Word circuit、Attention heads、Layer translator、Creativity、Make a circuit、Trace comparison |
 | **区域（Region）** | 找出某个主题或某项测量值在模型的哪个位置最突出 | Subjects、State map、Layer tracks、Twin layers |
-| **部件（Part）** | 读取和编辑张量的数值，把权重看成形状，扫描每个专家，查看文件里写了什么 | Weight editor、Outlier scan、Weight shapes、MoE scanner、Trail map、Tensor names、Part cards、Model manual、Model inspection、Tensor map、Word set、Extra input (PLE)、Coordinates and words、Words and experts |
+| **部件（Part）** | 读取和编辑张量的数值，把权重看成形状，扫描每个专家，查看文件里写了什么 | Weight editor、Outlier scan、Weight shapes、MoE scanner、Trail map、Tensor names、Part cards、Model manual、Model inspection、Fine-tune changes、Tensor map、Word set、Extra input (PLE)、Coordinates and words、Words and experts |
 | **编辑（Edit）** | 从一个错误回答得到一个经过测试的小编辑，替换回答，引导，剪枝，从好文件中复制张量 | Fix an answer、Compare and repair、Targeted answer edit、Steering directions、Expert pruning、Edit presets、Pulse |
 | **审核（Approve）** | 测量一个编辑：有没有效果，强度应该多大，效果由什么承载，能否通过留出题 | Validation、Effect test、Edit strength、Two edits together、Tensors behind the effect、Restore by layer |
 | **保留（Keep）** | 模型重新加载时重新应用选定的编辑，并按顺序查看每一次写入 | Persistent edits、Timeline |
@@ -226,6 +226,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 - [partial-load](https://github.com/Aero-by-AI/partial-load)：独立出来的 Partial load 标签页，附带一个模拟引擎，没有 GPU 也能试用。
 - [eval-mutation](https://github.com/Aero-by-AI/eval-mutation)：故意损坏模型，检验你的测试能不能发现。
 - [gguf-diff](https://github.com/Aero-by-AI/gguf-diff)：逐个张量比较两个 GGUF 文件，看改了什么。
+- [finetune-diff](https://github.com/Aero-by-AI/finetune-diff)：不下载模型，就能看出一次微调改了什么。它也是 Fine-tune changes 标签页。
 - [weights-mcp](https://github.com/Aero-by-AI/weights-mcp)：让你正在用的 AI 读取、比较和检查 GGUF 文件，并读取本面板中正在运行的模型。
 - [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI)：通过交互式 3D 页面学习模型内部如何运作。
 - [layer-twins](https://github.com/Aero-by-AI/layer-twins)：只凭模型文件，找出一层的专家与另一层的哪些专家相对应。
