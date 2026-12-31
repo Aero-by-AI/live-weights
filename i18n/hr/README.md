@@ -35,13 +35,13 @@ Isprobati jednu ideju na težinama modela obično znači izmijeniti checkpoint, 
 
 ## Što možete raditi
 
-Panel ima 46 alata, poredanih redoslijedom rada. Pitanje koje upišete na vrhu zajedničko im je. Svaki je objašnjen u dokumentu [Kartice](docs/tabs.md).
+Panel ima 47 alata, poredanih redoslijedom rada. Pitanje koje upišete na vrhu zajedničko im je. Svaki je objašnjen u dokumentu [Kartice](docs/tabs.md).
 
 | Faza | Čemu služi | Alati |
 |---|---|---|
 | **Pitanje (Ask)** | Pratite odgovor kroz slojeve: vjerojatnost svake riječi, eksperte koje je koristio, što gleda svaka glava pažnje, koji su slojevi odlučili | Activation trace, Answer grid, Expert board, Word circuit, Attention heads, Layer translator, Creativity, Make a circuit, Trace comparison |
 | **Područje (Region)** | Pronađite gdje se u modelu ističe neka tema ili mjera | Subjects, State map, Layer tracks, Twin layers |
-| **Dio (Part)** | Čitajte i mijenjajte brojeve tenzora, gledajte težine kao oblike, pregledajte sve eksperte, pročitajte što kaže datoteka | Weight editor, Outlier scan, Weight shapes, MoE scanner, Trail map, Tensor names, Part cards, Model manual, Model inspection, Tensor map, Word set, Extra input (PLE), Coordinates and words, Words and experts |
+| **Dio (Part)** | Čitajte i mijenjajte brojeve tenzora, gledajte težine kao oblike, pregledajte sve eksperte, pročitajte što kaže datoteka | Weight editor, Outlier scan, Weight shapes, MoE scanner, Trail map, Tensor names, Part cards, Model manual, Model inspection, Fine-tune changes, Tensor map, Word set, Extra input (PLE), Coordinates and words, Words and experts |
 | **Izmjena (Edit)** | Dođite od pogrešnog odgovora do male ispitane izmjene, zamijenite odgovor, upravljajte modelom, obrezujte, kopirajte tenzore iz ispravne datoteke | Fix an answer, Compare and repair, Targeted answer edit, Steering directions, Expert pruning, Edit presets, Pulse |
 | **Odobravanje (Approve)** | Izmjerite izmjenu: ima li učinak, koliko jaka treba biti, što je nosi, prolazi li na izdvojenim pitanjima | Validation, Effect test, Edit strength, Two edits together, Tensors behind the effect, Restore by layer |
 | **Čuvanje (Keep)** | Vratite odabrane izmjene kad se model ponovno učita i pogledajte svaki upis, redom | Persistent edits, Timeline |
@@ -226,6 +226,7 @@ Bilješke o onome što smo izmjerili dok smo izrađivali ovaj alat, s jednog mod
 - [partial-load](https://github.com/Aero-by-AI/partial-load): kartica Partial load kao zaseban projekt, s lažnim engineom za isprobavanje bez GPU-a.
 - [eval-mutation](https://github.com/Aero-by-AI/eval-mutation): provjerite svoje testove namjernim oštećivanjem modela.
 - [gguf-diff](https://github.com/Aero-by-AI/gguf-diff): što se promijenilo između dvije GGUF datoteke, tenzor po tenzor.
+- [finetune-diff](https://github.com/Aero-by-AI/finetune-diff): što je fino podešavanje promijenilo, bez preuzimanja modela. To je i kartica Fine-tune changes.
 - [weights-mcp](https://github.com/Aero-by-AI/weights-mcp): omogućuje AI-ju koji već koristite da čita, uspoređuje i provjerava GGUF datoteke te čita model koji radi u ovom panelu.
 - [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI): naučite kako model radi iznutra, uz interaktivne 3D stranice.
 - [layer-twins](https://github.com/Aero-by-AI/layer-twins): koji stručnjaci jednog sloja odgovaraju stručnjacima drugog, samo iz datoteke modela.
