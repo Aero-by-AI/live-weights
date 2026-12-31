@@ -65,7 +65,7 @@ Language model के लिए breakpoints। Debugger, gdb की तरह, �
 
 जहाँ तक हमें पता है, यह पहला debugger है जो बाहर से ही forward pass को रोकता है, state बदलने देता है, एक लेयर आगे बढ़ता है और pass को फिर चला देता है: हमने 16 debugger और उनसे मिलते-जुलते tools देखे और ऐसा कोई नहीं मिला जो ये चारों काम करता हो।
 
-Gufo को [`engine/gufo-debugger`](../../engine/gufo-debugger) के patch के साथ build करना ज़रूरी है। 4 लेयर तक काटे गए Qwen4-35B-A3B पर, रुककर आगे बढ़ने पर जवाब bit-identical आया। पूरे मॉडल पर अभी test नहीं हुआ है। सारे नतीजे [patch के README](../../engine/gufo-debugger/README.md#what-we-tested) में हैं।
+Gufo को [`engine/gufo-debugger`](../../engine/gufo-debugger) के patch के साथ build करना ज़रूरी है। 4 लेयर तक काटे गए Qwen4-35B-A3B पर, रुककर आगे बढ़ने पर जवाब bit-identical आया। पूरे मॉडल को लेयर 20 पर रोकने पर भी 300 में से 300 texts में यही हुआ। बाकी test सिर्फ़ काटे गए मॉडल पर हुए हैं। सारे नतीजे [patch के README](../../engine/gufo-debugger/README.md#what-we-tested) में हैं।
 
 ## Pulse
 
