@@ -108,13 +108,14 @@ made our GPU reset.
 
 ## What we tested
 
-One machine, an AMD APU (`gfx1151`), with the real engine and **Qwen4-35B-A3B cut down to 4 layers and 32 experts**. "Same answer" means
-bit-identical: the same tokens and the same log-probabilities.
+One machine, an AMD APU (`gfx1151`), with the real engine and **Qwen4-35B-A3B cut down to 4 layers and 32 experts**, except for the row on
+the full model. "Same answer" means bit-identical: the same tokens and the same log-probabilities.
 
 | Test | Result |
 | --- | --- |
 | Built with the patch, variable unset, against the original 0.42.0 | same answer in 27 of 27 prompts |
 | Stop after layer 2 in every pass, continue | 13 stops; the state is the reference one, layer 3 had not run; same answer |
+| **Full 40-layer model:** stop once at layer 20, continue | same answer in 300 of 300 texts, two tokens each |
 | Step layer by layer into the next word | every layer in order; same answer |
 | Edit while stopped, against the same edit made by the engine without stopping | 12 of 12 bit-identical |
 | Edit, look, undo, continue | state back byte by byte; same answer |
@@ -127,7 +128,7 @@ bit-identical: the same tokens and the same log-probabilities.
 
 Not tested yet:
 
-- **The full 40-layer model.** The patch reads the number of layers from the model, but nobody has run it there.
+- **The other checks on the full 40-layer model.** Only stopping once and going on, in the table above, was compared there.
 - **`events.log` and `alive` on Qwen4.** They were added after the runs above. That build compiles; tests B9 to B11, which cover the event
   history, the renewed wait and a client that dies while the engine is held, have only passed against `fake_engine.py`.
 - **The scripts in this folder against the real engine.** The results above come from the scripts they were made from.
