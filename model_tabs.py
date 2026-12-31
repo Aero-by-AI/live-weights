@@ -91,6 +91,7 @@ _TS = {'t': {}}
 INDICE = os.path.join(weight_shapes_PASTA, 'indice.json')
 _PF = {}            # perfil -> (arquivos, indice lido deles)
 _FILHOS = {}        # profile -> process that computes its tensors        # which GGUF files the model uses, to draw with it unloaded
+_LANCA = threading.Lock()       # checking and starting the computation is a single step: two requests at once do not open two processes
 
 
 def _real(a):
@@ -290,8 +291,8 @@ def _feitio(W):
 
 def _curva(e):
     """How much of the variation is already in the first directions, at 16 fixed fractions of the total number of directions."""
-    c = np.cumsum(e, dtype=np.float64)
-    return c[np.minimum(len(e) - 1, (FRACOES * len(e)).astype(int))]
+    c = np.concatenate([[0.0], np.cumsum(e, dtype=np.float64)])       # c[k] = share of the first k directions
+    return np.interp(FRACOES * len(e), np.arange(len(c)), c)
 
 
 def _weight_shapes_arq(t):
@@ -604,13 +605,13 @@ def _marca(perfil):
 
 def _calculo(perfil):
     """(running, error) of the computation of all tensors of this profile, which runs in another process (weight_shapes_calcular.py)."""
+    f = _FILHOS.get(perfil)
+    if f and f.poll() is None:      # opened a moment ago: it has not left its mark yet (poll also reaps the one that has finished)
+        return True, ''
     try:
         m = json.load(open(_marca(perfil), encoding='utf-8'))
     except (OSError, ValueError):
         return False, ''
-    f = _FILHOS.get(perfil)
-    if f:
-        f.poll()                    # reaps the process that has already finished
     try:
         pid = int(m.get('pid') or 0)
         vivo = pid > 0 and open(f'/proc/{pid}/stat').read().rsplit(')', 1)[1].split()[0] != 'Z'
@@ -622,11 +623,12 @@ def _calculo(perfil):
 def weight_shapes_r_mapa(_, q):
     perfil = _qual(q.get('perfil') or '')
     dados, feitos, total = _mapa(perfil)
-    rodando, erro = _calculo(perfil)
-    if dados is None and q.get('calcular') and not rodando:
-        _FILHOS[perfil] = subprocess.Popen([sys.executable, os.path.join(AQUI, 'cli.py'), 'weight_shapes_calcular', perfil], cwd=AQUI, start_new_session=True,
-                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        rodando, erro = True, ''
+    with _LANCA:
+        rodando, erro = _calculo(perfil)
+        if dados is None and q.get('calcular') and not rodando:
+            _FILHOS[perfil] = subprocess.Popen([sys.executable, os.path.join(AQUI, 'cli.py'), 'weight_shapes_calcular', perfil], cwd=AQUI, start_new_session=True,
+                                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            rodando, erro = True, ''
     return dict(dados or {}, pronto=dados is not None, feitos=feitos, total=total, rodando=rodando, erro='' if dados is not None else erro)
 
 

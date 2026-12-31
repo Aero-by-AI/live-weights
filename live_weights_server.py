@@ -824,7 +824,10 @@ def a_por(s, q):
     nome = q['t']
     t, _ = s.tensor(nome)
     ini, cnt = pv.faixa(t, int(q['linha']), int(q.get('bloco', 0)))
-    i = ini + int(q['coluna'])
+    coluna = int(q['coluna'])
+    if not 0 <= coluna < cnt:
+        pv.fim(f'column ranges from 0 to {cnt - 1}')
+    i = ini + coluna
     antes = float(pv.ler_faixa(s, nome, i, 1)[0])
     v = float(q['valor'])
     pv.tomar(s, 'Editor', nome, pv.trechos([i // cnt]))
@@ -1122,6 +1125,8 @@ def a_restauro_referencia(_, q):
             if s.est['editados']:
                 pv.fim(f'{len(s.est["editados"])} tensor(s) edited. The reference only counts on the original model: use Restore all first.')
         p = _restauro_pesos(carga)
+        if p['nao_lidos']:
+            pv.fim(f'{len(p["nao_lidos"])} edited tensor(s) could not be checked ({p["nao_lidos"][0]["tensor"]}). The reference was not saved.')
         if p['diferentes']:
             pv.fim(f'{len(p["diferentes"])} tensor(s) do not match the disk ({p["diferentes"][0]["tensor"]}). The reference was not saved.')
         r1, r2 = _restauro_mede(), _restauro_mede()

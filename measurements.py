@@ -734,30 +734,46 @@ def _norm(x, tipo):
 
 
 def nota(toks, gabarito, tipo):
-    """Log probability of the expected answer up to the first divergence (0 = certain of it; PISO = never even answered)."""
-    alvo = _norm(gabarito.split('|')[0], tipo)
+    """Log probability of the expected answer up to the first divergence (0 = certain of it; PISO = never even answered).
+    Expected answer with synonyms (a|b|c): the one the model found most likely counts, in whatever order they were written."""
     texto = ''.join(t for t, _, _ in toks)
     marcas = [m.end() for m in re.finditer(r'RESPOSTA\s*:', texto, re.I)]
-    if not marcas or not alvo:
+    alvos = dict.fromkeys(a for a in (_norm(g, tipo) for g in gabarito.split('|')) if a)
+    if not marcas or not alvos:
         return PISO
-    pos, feito, s = 0, '', 0.0
+    return max(_nota_de(toks, alvo, tipo, marcas[-1]) for alvo in alvos)
+
+
+_MARCADOR = re.compile(r'\s*(<\|.*\|>|</?s>)\s*', re.S)
+
+
+def _valor(tok, tipo):
+    """The piece of the value this token brings. A model marker (<|im_end|>, </s>) is not text: it brings none."""
+    return '' if _MARCADOR.fullmatch(tok) else _norm(tok, tipo)
+
+
+def _nota_de(toks, alvo, tipo, marca):
+    """The score for one of the right answers, already normalized. `marca`: where the last "RESPOSTA:" ends."""
+    pos, feito, s, leu = 0, '', 0.0, False
     for tok, lp, alts in toks:
         pos += len(tok)
-        if pos <= marcas[-1]:
+        if pos <= marca:
             continue
-        nt = _norm(tok, tipo)
+        nt = _valor(tok, tipo)
         if feito == alvo:
             break
         if nt and alvo.startswith(feito + nt):
             s += lp
             feito += nt
+            leu = True
             continue
-        if not nt and not (feito and ('\n' in tok or tok.startswith('<|'))):
+        if not nt and not (feito and ('\n' in tok or _MARCADOR.fullmatch(tok))):
             continue                                   # space, quotes, thousands separator: not part of the value
-        certas = [alp for a, alp in alts if _norm(a, tipo) and alvo.startswith(feito + _norm(a, tipo))]
+        certas = [alp for a, alp in alts if _valor(a, tipo) and alvo.startswith(feito + _valor(a, tipo))]
         s += max(certas) if certas else min([alp for _, alp in alts] or [PISO])
+        leu = True
         break
-    return max(PISO, s)
+    return max(PISO, s) if leu else PISO               # stopped after "RESPOSTA:" with no value at all: it did not answer
 
 
 def responder(lista):
@@ -1108,14 +1124,20 @@ def _pedir_lp(texto, max_tokens=None):
     return c['message'].get('content') or '', toks
 
 
+_FIM = re.compile(r'<\|[^|>]*\|>|</s>|<eos>|<end_of_turn>')         # end token, for an engine that trims the text and puts the count below out of step
+
+
 def _escore(texto, toks):
-    """Lowest probability among the tokens of the final value (after the last 'RESPOSTA:'). None if it cannot be located."""
+    """Lowest probability among the tokens of the final value (after the last 'RESPOSTA:'). None if it cannot be located.
+    The end token is not part of the value: its doubt is about stopping, not about what was written (some engines send it in the logprobs)."""
     pos = texto.upper().rfind('RESPOSTA')
     if pos < 0 or not toks:
         return None
+    junto = ''.join(t for t, _, _ in toks)
+    fim = len(texto) if junto.startswith(texto) else len(junto)      # what comes after the text of the answer was not written
     acum, ps = 0, []
     for tok, p, _ in toks:
-        if acum >= pos + len('RESPOSTA:') and tok.strip():
+        if pos + len('RESPOSTA:') <= acum < fim and tok.strip() and not _FIM.fullmatch(tok.strip()):
             ps.append(p)
         acum += len(tok)
     return min(ps) if ps else None

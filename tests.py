@@ -975,6 +975,36 @@ class Passo3(teste_unificacao_Base):
                 for it in measurements._itens_lacrados(f, nv, 'lacrado', 1, 12):
                     self.assertEqual(measurements.confere('RESPOSTA: ' + it['g'], it['g'], it['t']), 1, (f, it))
 
+    def test_nota_nao_depende_da_ordem_dos_sinonimos(self):
+        """Expected answer with synonyms: the right answer scores the same wherever it is in the list; in a wrong one the most likely synonym counts."""
+        lp, ini = math.log, [('RESPOSTA', -.01, []), (':', -.01, []), (' ', -.01, [])]
+        certa = ini + [('perene', lp(.95), [('perene', lp(.95)), ('eterno', lp(.02))]), ('<|im_end|>', lp(.9), [])]
+        errada = ini + [('breve', lp(.95), [('breve', lp(.95)), ('eterno', lp(.02)), ('perene', lp(.01))]), ('<|im_end|>', lp(.9), [])]
+        for g in ('duradouro|eterno|permanente|perene', 'perene|duradouro|eterno|permanente'):
+            self.assertAlmostEqual(measurements.nota(certa, g, 'texto'), lp(.95))
+            self.assertAlmostEqual(measurements.nota(errada, g, 'texto'), lp(.02))
+        self.assertEqual(measurements.nota(certa, '|', 'texto'), measurements.PISO)
+
+    def test_nota_de_resposta_vazia_e_o_piso(self):
+        """"RESPOSTA:" and then the end token: it did not answer. The marker is not read as text, and the score does not depend on the chance of stopping."""
+        ini = [('RESPOSTA', -.01, []), (':', -.01, [])]
+        for fim in ('<|im_end|>', '</s>', '<|endoftext|>'):
+            for lp in (-.1, -6.):
+                for meio in ([], [('\n', -.5, [])]):
+                    toks = ini + meio + [(fim, lp, [(fim, lp), ('perene', -6.), ('imend', -3.)])]
+                    for g, t in (('perene', 'texto'), ('imend|s', 'texto'), ('42', 'int')):
+                        self.assertEqual(measurements.nota(toks, g, t), measurements.PISO, (fim, lp, meio, g))
+        parou = ini + [(' per', -.2, []), ('<|im_end|>', -.3, [('<|im_end|>', -.3), ('ene', -2.)])]     # began right and stopped: the chance of going on counts
+        self.assertAlmostEqual(measurements.nota(parou, 'perene', 'texto'), -2.2)
+
+    def test_confianca_nao_conta_o_token_de_fim(self):
+        """The confidence is the lowest probability among the tokens of the value: the doubt about stopping (end token) is left out, the one about the value is not."""
+        v = [('RESPOSTA', .99, []), (':', .99, []), (' ', .99, []), ('42', .96, [])]
+        for fim in ([], [('<|im_end|>', .05, [])], [('</s>', .05, [])], [('\n', .9, []), ('<|im_end|>', .05, [])]):
+            self.assertEqual(measurements._escore('RESPOSTA: 42', v + fim), .96, fim)
+        self.assertEqual(measurements._escore(' RESPOSTA: 42', v + [('<|im_end|>', .05, [])]), .96)       # text not aligned with the tokens
+        self.assertEqual(measurements._escore('RESPOSTA: 4 2', v[:3] + [('4', .96, []), (' ', .9, []), ('2', .3, []), ('<|im_end|>', .05, [])]), .3)
+
 
 class Passo4(Passo2):
     """Review fixes. Inherits only the helpers: the Passo2 tests do not run again (load_tests, at the end)."""
@@ -3542,6 +3572,23 @@ class VerificarRestauracao(teste_unificacao_Base):
 
     def edita(self, t=T, v=3):
         srv.executa('op', {'t': t, 'op': 'escala', 'v': v, 'alcance': 'tensor'})
+
+    def test_referencia_recusa_tensor_tocado_ilegivel(self):
+        self.edita()
+        srv.executa('restaurar', {'t': 'tudo'})
+        with patch.object(pv, 'difere', side_effect=OSError('unreadable')), patch.object(srv, '_restauro_mede', return_value=[]) as medir:
+            self.recusa(lambda: srv.executa('restauro_referencia', {}), 'could not be checked', 'was not saved')
+            medir.assert_not_called()
+        self.assertFalse(os.path.exists(srv.RESTAURO))
+
+    def test_coluna_fora_da_linha_nao_grava(self):
+        """A column past the end of the row is another row's number: it is refused, and nothing is written or claimed."""
+        largura, antes = self.s.tensores[T]['dims'][0], bytes(self.s.mem.b)
+        for coluna in (-1, largura):
+            self.recusa(lambda: srv.executa('por', {'t': T, 'linha': 1, 'coluna': coluna, 'valor': 3}), f'column ranges from 0 to {largura - 1}')
+            self.assertEqual((bytes(self.s.mem.b), self.s.est['editados']), (antes, {}))
+        srv.executa('por', {'t': T, 'linha': 1, 'coluna': largura - 1, 'valor': 3})
+        self.assertNotEqual(bytes(self.s.mem.b), antes)
 
     def test_sem_edicao_e_sem_referencia_nao_aprova(self):
         r = self.ve()
@@ -8551,6 +8598,50 @@ class Exportar(teste_unificacao_Base):
 
 
 GRUPOS['export_gguf'] = ({'Base': teste_unificacao_Base, 'Exportar': Exportar}, dict(warnings='ignore'))
+
+
+class Formas(unittest.TestCase):
+    """Weight shapes: the curve that places each tensor on the map, and the process that computes them."""
+    def test_curva_comeca_no_zero_e_acumula_ate_a_fracao(self):
+        with patch.object(model_tabs, 'FRACOES', np.array([0, .125, .25, .5, 1])):
+            np.testing.assert_allclose(model_tabs._curva(np.array([.5, .3, .1, .1])), [0, .25, .5, .8, 1])
+
+    def test_curva_nao_depende_do_tamanho(self):
+        """Every direction equally strong: the curve is the fraction itself, with 8 directions or with 4096."""
+        for n in (8, 256, 4096):
+            np.testing.assert_allclose(model_tabs._curva(np.full(n, 1 / n)), model_tabs.FRACOES, atol=1e-9)
+
+    def test_dois_pedidos_um_processo(self):
+        class Filho:
+            fim = None
+            def poll(self): return self.fim
+        abertos, junto = [], threading.Barrier(2)
+
+        def popen(*a, **k):
+            time.sleep(.05)
+            abertos.append(Filho())
+            return abertos[-1]
+
+        def mapa(perfil):
+            try: junto.wait(2)
+            except threading.BrokenBarrierError: pass
+            return None, 0, 1
+        pede = lambda: model_tabs.weight_shapes_r_mapa(None, {'calcular': 1})
+        with tempfile.TemporaryDirectory() as pasta, patch.object(model_tabs, '_FILHOS', {}), patch.object(model_tabs, '_qual', lambda p: ''), patch.object(model_tabs, '_mapa', mapa), \
+                patch.object(model_tabs, '_marca', lambda p: pasta + '/missing.json'), patch.object(model_tabs.subprocess, 'Popen', popen):
+            ts = [threading.Thread(target=pede) for _ in 'ab']
+            [t.start() for t in ts]
+            [t.join(10) for t in ts]
+            self.assertEqual(len(abertos), 1)
+            junto.abort()
+            self.assertTrue(pede()['rodando'])
+            self.assertEqual(len(abertos), 1)
+            abertos[0].fim = 1                                                      # it ended without leaving a mark: it may be tried again
+            pede()
+            self.assertEqual(len(abertos), 2)
+
+
+GRUPOS['weight_shapes'] = ({'Formas': Formas}, dict(warnings='ignore'))
 
 
 def _roda(nome, resto):
