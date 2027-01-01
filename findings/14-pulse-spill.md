@@ -2,6 +2,8 @@
 
 **Josué Iñaki Pico (Aero-by-AI)**, 28 December 2026
 
+*Made by exploratory experimentation: expect analogies and invented names next to the technical terms. [About the method](../README.md#about-the-method)*
+
 ![Flip one refusal, and see what spills. Eight tests tried to keep the flip and lose the spill. The two moved together.](figures/14-cover.png)
 
 ## Abstract

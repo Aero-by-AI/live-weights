@@ -2,6 +2,8 @@
 
 Josué Iñaki Pico (Aero-by-AI), 26 December 2026
 
+*Made by exploratory experimentation: expect analogies and invented names next to the technical terms. [About the method](../README.md#about-the-method)*
+
 ![The write that landed next door. A 4 KB request that crosses the end of a memory block damages another tensor, in silence.](figures/03-cover.png)
 
 ## Abstract

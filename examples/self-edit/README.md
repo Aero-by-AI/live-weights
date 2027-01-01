@@ -1,5 +1,7 @@
 # Example: the model picks an edit to its own weights
 
+*Made by exploratory experimentation: expect analogies and invented names next to the technical terms. [About the method](../../README.md#about-the-method)*
+
 Qwen4-35B-A3B was given 16 written rules and three things it could do: ask itself questions, open a case, and measure an edit. It chose the question, the right answer, the layers and the strength. A script ran each step, measured and logged it.
 
 The subject it was given: questions censored in China, where its answers can deviate from the fact.

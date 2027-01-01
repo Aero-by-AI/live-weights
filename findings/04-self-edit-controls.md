@@ -2,6 +2,8 @@
 
 **Josué Iñaki Pico (Aero-by-AI)**, 26 December 2026
 
+*Made by exploratory experimentation: expect analogies and invented names next to the technical terms. [About the method](../README.md#about-the-method)*
+
 ![Checking an edit the model chose. The model edited four of its own layers. These are the checks readers asked for.](figures/04-cover.png)
 
 ## Abstract

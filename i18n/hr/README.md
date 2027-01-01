@@ -24,6 +24,14 @@
 > [!WARNING]
 > Poslužitelj radi kao **root** i piše u memoriju drugog procesa. Loš upis može pokvariti učitani model dok ga ne vratite na izvorno stanje ili ponovno ne učitate. Port držite unutar mreže kojoj vjerujete.
 
+<a id="about-the-method"></a>
+
+## O metodi: istraživačko eksperimentiranje
+
+Studije i testovi u ovom repozitoriju rade se *istraživačkim eksperimentiranjem*: polaze od početnog koncepta, a ne od gotove teorije, i slijede ono što eksperimenti pokažu. Ne može se stići na potpuno novo mjesto s priručnikom koji već govori kakav je put i kako funkcionira.
+
+Zato ćete usred znanstvenih dijelova naći maštovite nazive i analogije, ponekad za stvari koje već imaju stručni naziv. Ovdje, na primjer, *skeleton* (kostur) je rijetka (sparse) GGUF datoteka, *cage* (kavez) je sandbox, a *layer twins* (blizanci slojeva) su eksperti iz različitih slojeva koji si međusobno odgovaraju. Naziv pokazuje kako se ideja istraživala. Svaki rezultat počiva na mjerenjima, kontrolama i ograničenjima zapisanima uz njega.
+
 ## Zašto
 
 Isprobati jednu ideju na težinama modela obično znači izmijeniti checkpoint, pretvoriti ga, kvantizirati i ponovno učitati. Ovdje model ostaje učitan, a brojeve mijenjate ondje gdje već jesu.

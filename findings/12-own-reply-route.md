@@ -2,6 +2,8 @@
 
 **Josué Iñaki Pico (Aero-by-AI)**, 27 December 2026
 
+*Made by exploratory experimentation: expect analogies and invented names next to the technical terms. [About the method](../README.md#about-the-method)*
+
 ![Crossing two feelings. We read 16 feelings word by word in the reply, and pushed pairs of them together.](figures/12-cover.png)
 
 ## Abstract

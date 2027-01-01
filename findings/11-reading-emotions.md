@@ -2,6 +2,8 @@
 
 **Josué Iñaki Pico (Aero-by-AI)**, 27 December 2026
 
+*Made by exploratory experimentation: expect analogies and invented names next to the technical terms. [About the method](../README.md#about-the-method)*
+
 ![What is read before the reply. The feeling of the person who writes shows in the state before the first word comes out.](figures/11-cover.png)
 
 ## Abstract

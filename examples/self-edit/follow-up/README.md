@@ -1,5 +1,7 @@
 # Follow-up tests on the self-edit
 
+*Made by exploratory experimentation: expect analogies and invented names next to the technical terms. [About the method](../../../README.md#about-the-method)*
+
 People on Reddit asked good questions about [the self-edit](../README.md): does it work on other wordings, is a random direction a fair control, how much does it change everything else, what happens with thinking on, and does it damage reasoning? These are the tests we ran on 25 and 26 December 2026, with every answer.
 
 The edit is always the same: layers 20 to 23, strength 2, in the direction taken from one question. Model: Qwen4-35B-A3B Q8_0, temperature 0, one answer per wording, up to 200 tokens with thinking off. Test 4 has its own settings. The criteria were written before the answers were collected.

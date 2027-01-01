@@ -37,6 +37,14 @@
 > [!WARNING]
 > The server runs as **root** and writes into the memory of another process. A bad write can break the loaded model until you restore it or reload it. Keep the port inside a network you trust.
 
+<a id="about-the-method"></a>
+
+## About the method: exploratory experimentation
+
+The studies and tests in this repository are done by *exploratory experimentation*: they start from an initial concept, not from ready-made theory, and follow what the experiments show. You cannot reach a completely new place with a manual that already tells you what the road is like and how it works.
+
+So you will find fanciful names and analogies inside scientific parts, sometimes for things that already have a technical name. Here, for example, a *skeleton* is a sparse GGUF, the *cage* is a sandbox, and *layer twins* are experts of different layers that match each other. The name shows how the idea was explored. What supports each result is the measurements, controls and limits written next to it.
+
 ## Why
 
 Trying one idea on a model's weights usually means editing the checkpoint, converting it, quantizing it and loading it again. Here the model stays loaded and you change the numbers where they already are.

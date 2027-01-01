@@ -2,6 +2,8 @@
 
 **Josué Iñaki Pico (Aero-by-AI)**, 27 December 2026
 
+*Made by exploratory experimentation: expect analogies and invented names next to the technical terms. [About the method](../README.md#about-the-method)*
+
 ![Reading and writing a yes at each depth. One direction for each of three layers. Each flips the answer, at its own force.](figures/08-cover.png)
 
 ## Abstract

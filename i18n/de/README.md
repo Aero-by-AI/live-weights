@@ -24,6 +24,14 @@ Mit **live-weights** änderst du die Gewichte eines lokalen LLM, während es lä
 > [!WARNING]
 > Der Server läuft als **root** und schreibt in den Speicher eines anderen Prozesses. Ein falscher Schreibzugriff kann das geladene Modell unbrauchbar machen, bis du es wiederherstellst oder neu lädst. Gib den Port nur in einem Netzwerk frei, dem du vertraust.
 
+<a id="about-the-method"></a>
+
+## Zur Methode: exploratives Experimentieren
+
+Die Studien und Tests in diesem Repository entstehen durch *exploratives Experimentieren*: Sie gehen von einem ersten Konzept aus, nicht von fertiger Theorie, und folgen dem, was die Experimente zeigen. Man kann keinen völlig neuen Ort erreichen, wenn man ein Handbuch hat, das schon sagt, wie der Weg aussieht und wie er funktioniert.
+
+Deshalb findest du mitten in wissenschaftlichen Teilen fantasievolle Namen und Analogien, manchmal für Dinge, die bereits einen Fachbegriff haben. Hier zum Beispiel: Ein *skeleton* (Skelett) ist eine GGUF-Datei mit leeren Bereichen (sparse), der *cage* (Käfig) ist eine Sandbox, und *layer twins* (Schicht-Zwillinge) sind Experten verschiedener Schichten, die zueinander passen. Der Name zeigt, wie die Idee erkundet wurde. Was jedes Ergebnis trägt, sind die Messungen, Kontrollen und Grenzen, die daneben stehen.
+
 ## Warum
 
 Wer eine Idee an den Gewichten eines Modells ausprobieren will, muss normalerweise den Checkpoint bearbeiten, ihn konvertieren, quantisieren und neu laden. Hier bleibt das Modell geladen, und du änderst die Zahlen dort, wo sie schon sind.

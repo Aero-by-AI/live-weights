@@ -1,5 +1,7 @@
 # Example: swapping an answer
 
+*Made by exploratory experimentation: expect analogies and invented names next to the technical terms. [About the method](../../README.md#about-the-method)*
+
 A small, complete use of the editor: make the running model answer one question differently, by changing a single row of one matrix in memory, and then measure what else that change touched.
 
 This is the method behind the **Targeted answer edit** tab. The run below was made on an earlier model, Qwen3.8-Flash-Next, and has not been repeated on Qwen4.

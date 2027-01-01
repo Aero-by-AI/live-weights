@@ -2,6 +2,8 @@
 
 **Josué Iñaki Pico (Aero-by-AI)** · December 2026
 
+*Made by exploratory experimentation: expect analogies and invented names next to the technical terms. [About the method](../README.md#about-the-method)*
+
 ![Three matrices that are worth more. Where a few extra bits help a 3-bit model, and where the map fails.](figures/13-cover.png)
 
 ## Abstract

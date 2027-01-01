@@ -24,6 +24,14 @@
 > [!WARNING]
 > Il server gira come **root** e scrive nella memoria di un altro processo. Una scrittura sbagliata può compromettere il modello caricato finché non lo ripristini o lo ricarichi. Tieni la porta dentro una rete di cui ti fidi.
 
+<a id="about-the-method"></a>
+
+## Sul metodo: sperimentazione esplorativa
+
+Gli studi e le prove di questo repository sono fatti per *sperimentazione esplorativa*: partono da un concetto iniziale, non dalla teoria già pronta, e seguono ciò che gli esperimenti mostrano. Non si può arrivare in un posto completamente nuovo con un manuale che dice già com'è la strada e come funziona.
+
+Per questo troverai nomi fantasiosi e analogie in mezzo a parti scientifiche, a volte per cose che hanno già un nome tecnico. Qui, per esempio, uno *skeleton* (scheletro) è un GGUF sparso, la *cage* (gabbia) è una sandbox e i *layer twins* (gemelli di layer) sono expert di layer diversi che si corrispondono. Il nome mostra come è stata esplorata l'idea. A sostenere ogni risultato sono le misure, i controlli e i limiti scritti accanto.
+
 ## Perché
 
 Provare un'idea sui pesi di un modello di solito vuol dire modificare il checkpoint, convertirlo, quantizzarlo e ricaricarlo. Qui il modello resta caricato e cambi i numeri dove già si trovano.

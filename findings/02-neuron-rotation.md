@@ -2,6 +2,8 @@
 
 **Josué Iñaki Pico (Aero-by-AI)** · 26 December 2026
 
+*Made by exploratory experimentation: expect analogies and invented names next to the technical terms. [About the method](../README.md#about-the-method)*
+
 ![Turning neurons by 90 degrees. Find the neurons that write when the model deflects, and rotate only those.](figures/02-cover.png)
 
 ## Abstract

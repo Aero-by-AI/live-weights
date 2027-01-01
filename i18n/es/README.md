@@ -24,6 +24,14 @@
 > [!WARNING]
 > El servidor se ejecuta como **root** y escribe en la memoria de otro proceso. Una escritura incorrecta puede romper el modelo cargado hasta que lo restaures o lo recargues. Mantén el puerto dentro de una red de confianza.
 
+<a id="about-the-method"></a>
+
+## Sobre el método: experimentación exploratoria
+
+Los estudios y las pruebas de este repositorio se hacen por *experimentación exploratoria*: parten de un concepto inicial, no de la teoría ya hecha, y siguen lo que muestran los experimentos. No se puede llegar a un lugar completamente nuevo con un manual que ya dice cómo es el camino y cómo funciona.
+
+Por eso encontrarás nombres fantasiosos y analogías en medio de partes científicas, a veces para cosas que ya tienen un nombre técnico. Aquí, por ejemplo, un *skeleton* (esqueleto) es un GGUF disperso, la *cage* (jaula) es un sandbox y los *layer twins* (gemelos de capa) son expertos de capas distintas que se corresponden entre sí. El nombre muestra cómo se exploró la idea. Lo que sostiene cada resultado son las mediciones, los controles y los límites escritos junto a él.
+
 ## Por qué
 
 Probar una idea sobre los pesos de un modelo suele implicar editar el checkpoint, convertirlo, cuantizarlo y volver a cargarlo. Aquí el modelo sigue cargado y cambias los números donde ya están.

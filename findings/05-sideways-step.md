@@ -2,6 +2,8 @@
 
 Josué Iñaki Pico (Aero-by-AI), 27 December 2026
 
+*Made by exploratory experimentation: expect analogies and invented names next to the technical terms. [About the method](../README.md#about-the-method)*
+
 ![Different before it is worse. We shuffled rows of one matrix while the model ran, and watched the next word.](figures/05-cover.png)
 
 ## Abstract

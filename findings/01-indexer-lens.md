@@ -2,6 +2,8 @@
 
 **Josué Iñaki Pico (Aero-by-AI)**, 26 December 2026
 
+*Made by exploratory experimentation: expect analogies and invented names next to the technical terms. [About the method](../README.md#about-the-method)*
+
 ![Does the small reader pick the right blocks. A tiny indexer chooses what attention should read. We compared its choice with what attention really read.](figures/01-cover.png)
 
 ## Abstract

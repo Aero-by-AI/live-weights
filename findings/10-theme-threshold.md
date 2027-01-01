@@ -2,6 +2,8 @@
 
 **Josué Iñaki Pico (Aero-by-AI)**, 27 December 2026
 
+*Made by exploratory experimentation: expect analogies and invented names next to the technical terms. [About the method](../README.md#about-the-method)*
+
 ![Where does a theme end. Walk from word to word and you leave the theme. Look at its centre and you do not.](figures/10-cover.png)
 
 ## Abstract
