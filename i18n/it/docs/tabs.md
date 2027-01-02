@@ -6,6 +6,8 @@ Torna alla [documentazione](README.md). Per poter modificare, leggi prima [chi p
 
 In tutto il pannello, un solo lavoro alla volta può usare i pesi. Se ce n'è già uno in corso, il rifiuto dice quale e da quando.
 
+**Prepare for editing**, in cima al pannello, controlla cinque cose in ordine: i pesi sono liberi, il modello è acceso, i suoi tensori sono sulla GPU, i pesi sono tornati all'originale e la porta è aperta agli altri programmi. Si ferma alla prima che fallisce e dice perché. Annulla qualsiasi modifica attiva.
+
 | Scheda | Cambia i pesi? | Resta attiva alla fine? |
 |---|---|---|
 | [Weight editor](#weight-editor) | Sì | Sì, finché non annulli |
@@ -88,6 +90,8 @@ L'impulso: trova la modifica più piccola che porta il modello a una risposta da
 5. **Pulse** cerca, confronta il risultato con controlli casuali e rimette a posto i pesi.
 
 Il risultato viene salvato come caso. **Start from** comincia una nuova ricerca sopra un caso salvato. Come scegliere una buona domanda è spiegato nelle [16 regole](minimal-edit-rules.md).
+
+**Save edit**, sotto il risultato, conserva la modifica nell'elenco del Weight editor, con la forza della ricerca o con un'altra da 0,25 a 8. Non tocca il modello caricato.
 
 Solo Qwen4 su Gufo.
 
@@ -206,6 +210,7 @@ Le ultime quattro usano una seconda copia del modello sul [motore di cattura](..
 - **MoE scanner:** scandisce tutti gli esperti del file e segnala quelli anomali.
 - **Tensor map:** che cosa si può modificare, che cosa è modificato e perché il resto non si può. **Check against the file** confronta i byte.
 - **Model inspection:** vocabolario, metadati e tensori di qualsiasi GGUF, e la differenza tra due di essi.
+- **3D architecture:** ogni parte del modello disegnata nel suo layer: esperti, teste, router, memoria. Legge solo l'intestazione del file. Il colore dice che cosa hanno già misurato le altre schede su quello stesso file, e un clic mostra i numeri.
 - **Fine-tune changes:** che cosa ha cambiato un fine-tuning di Hugging Face nel suo modello di base, parte per parte e layer per layer, senza scaricare nessuno dei due. Legge da internet e non tocca il modello caricato. Lo stesso programma è anche a parte: [finetune-diff](https://github.com/Aero-by-AI/finetune-diff).
 - **Model manual:** il percorso di un token attraverso il modello, nell'ordine in cui il motore lo calcola.
 - **Part cards:** che cosa fa ogni tipo di tensore. Una scheda descrittiva scritta dal modello resta una bozza finché non la approvi.
