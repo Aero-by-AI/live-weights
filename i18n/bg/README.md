@@ -43,13 +43,13 @@
 
 ## Какво можете да правите
 
-Панелът има 47 инструмента, подредени по хода на работата. Въпросът, който пишете най-горе, е общ за всички. Страницата [Разделите](docs/tabs.md) обяснява всеки от тях.
+Панелът има 48 инструмента, подредени по хода на работата. Въпросът, който пишете най-горе, е общ за всички. Страницата [Разделите](docs/tabs.md) обяснява всеки от тях.
 
 | Етап | За какво служи | Инструменти |
 |---|---|---|
 | **Въпрос** (Ask) | Проследявате отговор през слоевете: вероятността на всяка дума, експертите, които е използвал, какво гледа всяка глава на вниманието, кои слоеве са решили | Activation trace, Answer grid, Expert board, Word circuit, Attention heads, Layer translator, Creativity, Make a circuit, Trace comparison |
 | **Област** (Region) | Намирате къде в модела изпъква дадена тема или измерване | Subjects, State map, Layer tracks, Twin layers |
-| **Част** (Part) | Четете и редактирате числата на тензор, виждате теглата като форми, обхождате всички експерти, четете какво казва файлът | Weight editor, Outlier scan, Weight shapes, MoE scanner, Trail map, Tensor names, Part cards, Model manual, Model inspection, Fine-tune changes, Tensor map, Word set, Extra input (PLE), Coordinates and words, Words and experts |
+| **Част** (Part) | Четете и редактирате числата на тензор, виждате теглата като форми, обхождате всички експерти, четете какво казва файлът | Weight editor, Outlier scan, Weight shapes, MoE scanner, Trail map, Tensor names, Part cards, Model manual, Model inspection, 3D architecture, Fine-tune changes, Tensor map, Word set, Extra input (PLE), Coordinates and words, Words and experts |
 | **Редактиране** (Edit) | Стигате от грешен отговор до малка тествана редакция, подменяте отговор, насочвате модела, отрязвате части, копирате тензори от здрав файл | Fix an answer, Compare and repair, Targeted answer edit, Steering directions, Expert pruning, Edit presets, Pulse |
 | **Одобрение** (Approve) | Измервате редакция: дали има ефект, колко силна трябва да е, какво носи ефекта, дали издържа заделените въпроси | Validation, Effect test, Edit strength, Two edits together, Tensors behind the effect, Restore by layer |
 | **Запазване** (Keep) | Връщате избраните редакции, когато моделът се презареди, и виждате всеки запис подред | Persistent edits, Timeline |
@@ -159,6 +159,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | `PESOS_AGENTE` | `claude` в PATH | Програма агент, която се изпълнява в пясъчника |
 | `PESOS_MODELS` | `~/models` | Папки с вашите GGUF файлове, разделени с `:` |
 | `LIVE_WEIGHTS_URL` | (няма) | Адрес на енджина, когато панелът не може да го достигне през собствения му порт (контейнер, друга машина). Ако процесът на енджина не е на тази машина, можете да задавате въпроси, но не и да редактирате |
+| `LIVE_WEIGHTS_START` | (няма) | Команда, която стартира модела, например `systemctl start my-model`. **Prepare for editing** я изпълнява, когато моделът не работи. Без нея стартирате модела сами |
 | `LIVE_WEIGHTS_MODEL` | (няма) | Име на модела, което се изпраща на енджина вместо това, което той съобщава |
 | `LIVE_WEIGHTS_API_KEY` | (няма) | API ключ на енджина, ако изисква такъв |
 | `PESOS_ENGINE_SOURCES` | (няма) | Папки с изходния код на енджините, разделени с `:`. Там Part cards търси реда, който използва даден тензор |
@@ -187,7 +188,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | Изпълнено с | Инструменти |
 |---|---|
 | **Пълния Qwen4** | Weight editor, Pulse, Activation trace, Trace comparison, Outlier scan, Tensor names, Attention heads, Damage map, измерванията зад Layer translator |
-| **Файла на Qwen4, без работещия модел** | Model inspection, Coordinates and words, Twin layers, Trail map, MoE scanner, Weight shapes, Layer tracks |
+| **Файла на Qwen4, без работещия модел** | Model inspection, 3D architecture, Coordinates and words, Twin layers, Trail map, MoE scanner, Weight shapes, Layer tracks |
 | **Qwen4, съкратен до 4 слоя** | Debugger |
 | **llama.cpp (`llama-server`)** | Weight editor, с Qwen3-4B на GPU (Vulkan) и с миниатюрен тестов модел на CPU. Compare and repair, с Qwen3-4B на CPU |
 | **Друг модел** | Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load и Agent sandbox, с по-ранния Qwen3.8-Flash-Next |
