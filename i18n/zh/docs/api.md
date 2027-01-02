@@ -140,6 +140,8 @@ sudo venv/bin/python live_weights.py restaurar tudo                             
 
 这样连接的智能体可以读取张量，查看一段文本用到哪些专家，测量模型，以及读取日志。会进行编辑的工具，哪怕只是暂时编辑，在[笼子](internals.md#笼子)之外都会被拒绝。
 
+要连接你正在用的 AI，[weights-mcp](https://github.com/Aero-by-AI/weights-mcp) 更容易安装。它可以读取 GGUF 文件和本面板，开启相应选项后还可以编辑正在运行的模型。它的编辑功能只在模拟面板上测试过。
+
 | 工具 | 用途 |
 |---|---|
 | `modelo_resumo`、`tensor_ler`、`tensor_estatisticas`、`mapa_de_camadas` | 读取权重 |

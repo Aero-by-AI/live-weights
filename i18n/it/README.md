@@ -189,7 +189,7 @@ Che cosa fa ogni file: [`docs/files.md`](docs/files.md).
 |---|---|
 | **Il Qwen4 completo** | Weight editor, Pulse, Activation trace, Trace comparison, Outlier scan, Tensor names, Attention heads, Damage map, le misure alla base di Layer translator |
 | **Il file di Qwen4, senza il modello in esecuzione** | Model inspection, 3D architecture, Coordinates and words, Twin layers, Trail map, MoE scanner, Weight shapes, Layer tracks |
-| **Qwen4 ridotto a 4 layer** | Debugger |
+| **Qwen4 ridotto a 4 layer** | Debugger. Sul modello completo è stata provata una sola fermata, al layer 20 |
 | **llama.cpp (`llama-server`)** | Weight editor, con Qwen3-4B sulla GPU (Vulkan) e un minuscolo modello di prova sulla CPU. Compare and repair, con Qwen3-4B sulla CPU |
 | **Un altro modello** | Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load e Agent sandbox, sul precedente Qwen3.8-Flash-Next |
 | **Solo modelli simulati** | Fix an answer, Effect test, Edit strength, Two edits together, Tensors behind the effect, Restore by layer, Creativity, Make a circuit; in Activation trace, "Compare with the original", il breakpoint sugli esperti e "See what decided" |
@@ -236,7 +236,11 @@ Appunti su cose che abbiamo misurato mentre costruivamo questo strumento, da un 
 - [eval-mutation](https://github.com/Aero-by-AI/eval-mutation): metti alla prova i tuoi test danneggiando il modello di proposito.
 - [gguf-diff](https://github.com/Aero-by-AI/gguf-diff): che cosa è cambiato tra due file GGUF, tensore per tensore.
 - [finetune-diff](https://github.com/Aero-by-AI/finetune-diff): che cosa ha cambiato un fine-tuning, senza scaricarlo. È anche la scheda Fine-tune changes.
-- [weights-mcp](https://github.com/Aero-by-AI/weights-mcp): permette all'IA che già usi di leggere, confrontare e controllare file GGUF, e di leggere il modello in esecuzione in questo pannello.
+- [weights-mcp](https://github.com/Aero-by-AI/weights-mcp): permette all'IA che già usi di leggere, confrontare e controllare file GGUF, e di leggere il modello in esecuzione in questo pannello. Può anche modificare quel modello, se lo attivi.
+- [demiurge](https://github.com/Aero-by-AI/demiurge): un motore che esegue Qwen4 dal disco, mostra quali parti hanno scelto una parola e le toglie per verificarlo.
+- [pulse-core](https://github.com/Aero-by-AI/pulse-core): un piccolo linguaggio per scrivere circuiti che entrano in un modello e ne escono. Girano in Demiurge.
+- [qwen4-reversed](https://github.com/Aero-by-AI/qwen4-reversed): Qwen4-35B-A3B smontato: ogni tensore, le sue equazioni e come è stata verificata ogni affermazione.
+- [road-to-rsi](https://github.com/Aero-by-AI/road-to-rsi): la ricerca dell'auto-miglioramento ricorsivo dietro questi strumenti, con i numeri e gli errori.
 - [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI): impara come funziona un modello al suo interno, con pagine 3D interattive.
 - [layer-twins](https://github.com/Aero-by-AI/layer-twins): quali esperti di uno strato corrispondono agli esperti di un altro, dal solo file del modello.
 - [trail-map](https://github.com/Aero-by-AI/trail-map): per quanto tempo ogni testa SSM di un modello tende a ricordare, dal solo file del modello.

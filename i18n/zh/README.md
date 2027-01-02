@@ -189,7 +189,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 |---|---|
 | **完整的 Qwen4** | Weight editor、Pulse、Activation trace、Trace comparison、Outlier scan、Tensor names、Attention heads、Damage map，以及 Layer translator 背后的测量 |
 | **Qwen4 的文件，不运行模型** | Model inspection、3D architecture、Coordinates and words、Twin layers、Trail map、MoE scanner、Weight shapes、Layer tracks |
-| **裁剪到 4 层的 Qwen4** | Debugger |
+| **裁剪到 4 层的 Qwen4** | Debugger。在完整模型上只测试过一次停止，位于第 20 层 |
 | **llama.cpp (`llama-server`)** | Weight editor：GPU（Vulkan）上的 Qwen3-4B，以及 CPU 上的一个微型测试模型。Compare and repair：CPU 上的 Qwen3-4B |
 | **其他模型** | Targeted answer edit、Steering directions、State map、Validation、Expert pruning、Edit presets、Persistent edits、Partial load 和 Agent sandbox：在早期模型 Qwen3.8-Flash-Next 上 |
 | **仅模拟模型** | Fix an answer、Effect test、Edit strength、Two edits together、Tensors behind the effect、Restore by layer、Creativity、Make a circuit；以及 Activation trace 中的 “Compare with the original”、专家断点和 “See what decided” |
@@ -236,7 +236,11 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 - [eval-mutation](https://github.com/Aero-by-AI/eval-mutation)：故意损坏模型，检验你的测试能不能发现。
 - [gguf-diff](https://github.com/Aero-by-AI/gguf-diff)：逐个张量比较两个 GGUF 文件，看改了什么。
 - [finetune-diff](https://github.com/Aero-by-AI/finetune-diff)：不下载模型，就能看出一次微调改了什么。它也是 Fine-tune changes 标签页。
-- [weights-mcp](https://github.com/Aero-by-AI/weights-mcp)：让你正在用的 AI 读取、比较和检查 GGUF 文件，并读取本面板中正在运行的模型。
+- [weights-mcp](https://github.com/Aero-by-AI/weights-mcp)：让你正在用的 AI 读取、比较和检查 GGUF 文件，并读取本面板中正在运行的模型。开启相应选项后，它还可以编辑该模型。
+- [demiurge](https://github.com/Aero-by-AI/demiurge)：从磁盘运行 Qwen4 的引擎，显示哪些部件选择了某个词，并把它们移除来验证。
+- [pulse-core](https://github.com/Aero-by-AI/pulse-core)：一种小型语言，用来编写可以放入模型、也可以再取出的回路。它们在 Demiurge 中运行。
+- [qwen4-reversed](https://github.com/Aero-by-AI/qwen4-reversed)：拆解 Qwen4-35B-A3B：每个张量、它的方程，以及每个结论是如何检验的。
+- [road-to-rsi](https://github.com/Aero-by-AI/road-to-rsi)：这些工具背后对递归自我改进的探索，包括数据和失误。
 - [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI)：通过交互式 3D 页面学习模型内部如何运作。
 - [layer-twins](https://github.com/Aero-by-AI/layer-twins)：只凭模型文件，找出一层的专家与另一层的哪些专家相对应。
 - [trail-map](https://github.com/Aero-by-AI/trail-map)：只凭模型文件，查看模型的每个 SSM 头大致能记住多久。

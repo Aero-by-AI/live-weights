@@ -35,5 +35,6 @@ Kod se sastoji od nekoliko velikih datoteka podijeljenih na odjeljke. Svaki odje
 | `engine/gufo-capture/` | Zakrpa za snimanje pažnje, isključivanje glava i guranje stanja, za Gufo 0.42.0 i Qwen4-35B-A3B, s vlastitim README-om |
 | `engine/layer-spy/` | Mali program u C-u koji kopira stanje svakog sloja iz enginea koji radi. Samo čita, bez zakrpe. Izgrađuje se pri prvoj upotrebi. Koriste ga kartice Pulse i Trace |
 | `docs/minimal-edit-rules.md` | 16 pravila koja je Qwen4 dobio prije mijenjanja vlastitih težina |
+| `findings/` | Tehničke bilješke: što smo izmjerili, što nismo i gdje svaki rezultat zakazuje |
 | `examples/self-edit/` | Pokretanje u kojem je model odabrao izmjenu vlastitih težina: skripta, pravila onako kako ih je model dobio, provjera i potpuni zapisi dvaju pokretanja |
 | `examples/answer-swap/` | Razrađeni primjer: čitanje konačnog skrivenog stanja pitanja i zamjena njegova odgovora. Pokrenuto na ranijem modelu |

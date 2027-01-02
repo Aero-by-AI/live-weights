@@ -140,6 +140,8 @@ Non scrivere dalla riga di comando mentre il pannello è in esecuzione. Il panne
 
 Un agente collegato in questo modo può leggere i tensori, vedere quali esperti usa un testo, misurare il modello e leggere il log. Gli strumenti che modificano, anche solo per un momento, vengono rifiutati fuori dalla [gabbia](internals.md#la-gabbia).
 
+Per collegare l'IA che già usi, [weights-mcp](https://github.com/Aero-by-AI/weights-mcp) è più facile da installare. Legge i file GGUF e questo pannello, e può modificare il modello in esecuzione se lo attivi. La modifica è stata provata solo con un pannello simulato.
+
 | Strumenti | Per |
 |---|---|
 | `modelo_resumo`, `tensor_ler`, `tensor_estatisticas`, `mapa_de_camadas` | Leggere i pesi |

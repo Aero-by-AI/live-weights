@@ -35,5 +35,6 @@
 | `engine/gufo-capture/` | 用于捕获注意力、关闭注意力头和推动状态的补丁，适用于 Gufo 0.42.0 和 Qwen4-35B-A3B，附带自己的 README |
 | `engine/layer-spy/` | 一个小型 C 程序，从运行中的引擎复制出每一层的状态。只读，不需要补丁。首次使用时编译。Pulse 和 Trace 标签页使用它 |
 | `docs/minimal-edit-rules.md` | Qwen4 在编辑自己的权重之前收到的 16 条规则 |
+| `findings/` | 技术笔记：我们测量了什么、没有测量什么，以及每个结果在哪里失效 |
 | `examples/self-edit/` | 模型为自己的权重选择编辑的那次运行：脚本、模型收到的规则原文、检查，以及两次运行的完整日志 |
 | `examples/answer-swap/` | 完整示例：读取一个问题的最终隐藏状态，并替换它的回答。在早期模型上运行 |

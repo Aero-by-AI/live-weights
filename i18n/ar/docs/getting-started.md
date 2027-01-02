@@ -115,6 +115,7 @@ sudo venv/bin/python -u live_weights_server.py
 | `LIVE_WEIGHTS_START` | لا شيء | الأمر الذي يشغّل النموذج، مثل `systemctl start my-model`. يشغّله **Prepare for editing** عندما يكون النموذج متوقفًا. ومن دونه تشغّل النموذج بنفسك |
 | `LIVE_WEIGHTS_MODEL` | لا شيء | اسم النموذج الذي يُرسل إلى المحرّك، بدلًا من الاسم الذي يعلنه |
 | `LIVE_WEIGHTS_API_KEY` | لا شيء | مفتاح API الخاص بالمحرّك، إن كان يطلبه |
+| `HF_TOKEN` | لا شيء | رمز Hugging Face للنماذج المقيّدة الوصول في **Fine-tune changes**. لا يُرسل إلا إلى huggingface.co |
 
 التالي: [وظيفة كل تبويب](tabs.md).
 

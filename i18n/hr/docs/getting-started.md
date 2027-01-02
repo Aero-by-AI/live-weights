@@ -98,5 +98,6 @@ U GGUF datoteku piše se samo ako upotrijebite **Export to the GGUF**.
 | `LIVE_WEIGHTS_START` | ništa | Naredba koja pokreće model, na primjer `systemctl start my-model`. **Prepare for editing** je izvršava kad model ne radi. Bez nje model pokrećete sami |
 | `LIVE_WEIGHTS_MODEL` | ništa | Naziv modela koji se šalje engineu, umjesto onoga koji sam javlja |
 | `LIVE_WEIGHTS_API_KEY` | ništa | API ključ enginea, ako ga traži |
+| `HF_TOKEN` | ništa | Hugging Face token za modele s ograničenim pristupom u kartici **Fine-tune changes**. Šalje se samo na huggingface.co |
 
 Dalje: [što radi svaka kartica](tabs.md).

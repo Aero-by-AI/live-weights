@@ -140,6 +140,8 @@ Schreib nicht über die Kommandozeile, während das Panel läuft. Das Panel füh
 
 Ein so angebundener Agent kann Tensoren lesen, sehen, welche Experten ein Text benutzt, das Modell messen und das Log lesen. Tools, die etwas ändern, und sei es nur für einen Moment, werden außerhalb des [Käfigs](internals.md#der-käfig) abgelehnt.
 
+Um die KI anzubinden, die du bereits nutzt, ist [weights-mcp](https://github.com/Aero-by-AI/weights-mcp) einfacher zu installieren. Es liest GGUF-Dateien und dieses Panel und kann das laufende Modell bearbeiten, wenn du das einschaltest. Das Bearbeiten wurde nur mit einem simulierten Panel getestet.
+
 | Tools | Wofür |
 |---|---|
 | `modelo_resumo`, `tensor_ler`, `tensor_estatisticas`, `mapa_de_camadas` | Die Gewichte lesen |

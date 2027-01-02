@@ -140,6 +140,8 @@ sudo venv/bin/python live_weights.py restaurar tudo                             
 
 इस तरह जुड़ा agent tensor पढ़ सकता है, देख सकता है कि कोई टेक्स्ट कौन-से expert इस्तेमाल करता है, मॉडल को माप सकता है और log पढ़ सकता है। जो tools edit करते हैं, चाहे पल भर के लिए ही, उन्हें [cage](internals.md#cage) के बाहर मना कर दिया जाता है।
 
+आप जो AI पहले से इस्तेमाल करते हैं, उसे जोड़ने के लिए [weights-mcp](https://github.com/Aero-by-AI/weights-mcp) install करना ज़्यादा आसान है। यह GGUF फ़ाइलें और यह पैनल पढ़ता है, और चालू करने पर चल रहे मॉडल को edit कर सकता है। इसकी editing सिर्फ़ एक नकली (simulated) पैनल पर जाँची गई है।
+
 | Tools | किस लिए |
 |---|---|
 | `modelo_resumo`, `tensor_ler`, `tensor_estatisticas`, `mapa_de_camadas` | Weights पढ़ना |

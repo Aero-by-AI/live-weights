@@ -98,5 +98,6 @@ The GGUF file is only written if you use **Export to the GGUF**.
 | `LIVE_WEIGHTS_START` | none | Command that starts the model, such as `systemctl start my-model`. **Prepare for editing** runs it when the model is down. Without it, you start the model yourself |
 | `LIVE_WEIGHTS_MODEL` | none | Model name to send to the engine, instead of the one it reports |
 | `LIVE_WEIGHTS_API_KEY` | none | API key of the engine, if it asks for one |
+| `HF_TOKEN` | none | Hugging Face token, for gated models in **Fine-tune changes**. It is sent only to huggingface.co |
 
 Next: [what each tab does](tabs.md).

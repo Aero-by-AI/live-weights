@@ -98,5 +98,6 @@ Solo se escribe en el archivo GGUF si usas **Export to the GGUF**.
 | `LIVE_WEIGHTS_START` | ninguno | Comando que arranca el modelo, como `systemctl start my-model`. **Prepare for editing** lo ejecuta cuando el modelo está parado. Sin él, arrancas tú el modelo |
 | `LIVE_WEIGHTS_MODEL` | ninguno | Nombre del modelo que se envía al motor, en lugar del que este indica |
 | `LIVE_WEIGHTS_API_KEY` | ninguno | Clave de API del motor, si la pide |
+| `HF_TOKEN` | ninguno | Token de Hugging Face, para modelos de acceso restringido en **Fine-tune changes**. Solo se envía a huggingface.co |
 
 Siguiente: [qué hace cada pestaña](tabs.md).

@@ -189,7 +189,7 @@ Pri prvom pokretanju poslužitelj stvara vlasnički ključ u `/etc/pesos-vivo/pe
 |---|---|
 | **Cijeli Qwen4** | Weight editor, Pulse, Activation trace, Trace comparison, Outlier scan, Tensor names, Attention heads, Damage map, mjerenja iza kartice Layer translator |
 | **Datoteka modela Qwen4, bez pokrenutog modela** | Model inspection, 3D architecture, Coordinates and words, Twin layers, Trail map, MoE scanner, Weight shapes, Layer tracks |
-| **Qwen4 skraćen na 4 sloja** | Debugger |
+| **Qwen4 skraćen na 4 sloja** | Debugger. Na cijelom modelu isprobano je samo jedno zaustavljanje, na sloju 20 |
 | **llama.cpp (`llama-server`)** | Weight editor, s modelom Qwen3-4B na GPU-u (Vulkan) i sićušnim testnim modelom na CPU-u. Compare and repair, s modelom Qwen3-4B na CPU-u |
 | **Drugi model** | Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load i Agent sandbox, na ranijem modelu Qwen3.8-Flash-Next |
 | **Samo simulirani modeli** | Fix an answer, Effect test, Edit strength, Two edits together, Tensors behind the effect, Restore by layer, Creativity, Make a circuit; u kartici Activation trace: "Compare with the original", točka prekida na ekspertima i "See what decided" |
@@ -236,7 +236,11 @@ Bilješke o onome što smo izmjerili dok smo izrađivali ovaj alat, s jednog mod
 - [eval-mutation](https://github.com/Aero-by-AI/eval-mutation): provjerite svoje testove namjernim oštećivanjem modela.
 - [gguf-diff](https://github.com/Aero-by-AI/gguf-diff): što se promijenilo između dvije GGUF datoteke, tenzor po tenzor.
 - [finetune-diff](https://github.com/Aero-by-AI/finetune-diff): što je fino podešavanje promijenilo, bez preuzimanja modela. To je i kartica Fine-tune changes.
-- [weights-mcp](https://github.com/Aero-by-AI/weights-mcp): omogućuje AI-ju koji već koristite da čita, uspoređuje i provjerava GGUF datoteke te čita model koji radi u ovom panelu.
+- [weights-mcp](https://github.com/Aero-by-AI/weights-mcp): omogućuje AI-ju koji već koristite da čita, uspoređuje i provjerava GGUF datoteke te čita model koji radi u ovom panelu. Može i mijenjati taj model, ako to uključite.
+- [demiurge](https://github.com/Aero-by-AI/demiurge): engine koji pokreće Qwen4 s diska, pokazuje koji su dijelovi odabrali riječ i uklanja ih radi provjere.
+- [pulse-core](https://github.com/Aero-by-AI/pulse-core): mali jezik za pisanje sklopova koji ulaze u model i ponovno izlaze iz njega. Rade u Demiurgeu.
+- [qwen4-reversed](https://github.com/Aero-by-AI/qwen4-reversed): Qwen4-35B-A3B rastavljen: svaki tenzor, njegove jednadžbe i kako je svaka tvrdnja provjerena.
+- [road-to-rsi](https://github.com/Aero-by-AI/road-to-rsi): potraga za rekurzivnim samopoboljšanjem iza ovih alata, s brojkama i pogreškama.
 - [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI): naučite kako model radi iznutra, uz interaktivne 3D stranice.
 - [layer-twins](https://github.com/Aero-by-AI/layer-twins): koji stručnjaci jednog sloja odgovaraju stručnjacima drugog, samo iz datoteke modela.
 - [trail-map](https://github.com/Aero-by-AI/trail-map): koliko dugo svaka SSM glava modela obično pamti, samo iz datoteke modela.

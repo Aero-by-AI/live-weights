@@ -35,5 +35,6 @@ Der Code besteht aus wenigen großen Dateien, die in Abschnitte unterteilt sind.
 | `engine/gufo-capture/` | Der Patch für Attention-Aufzeichnung, abgeschaltete Köpfe und Zustandsschub, für Gufo 0.42.0 und Qwen4-35B-A3B, mit eigener README |
 | `engine/layer-spy/` | Ein kleines C-Programm, das den Zustand jeder Schicht aus der laufenden Engine kopiert. Liest nur, kein Patch. Wird bei der ersten Benutzung gebaut. Die Tabs Pulse und Trace benutzen es |
 | `docs/minimal-edit-rules.md` | Die 16 Regeln, die Qwen4 bekam, bevor es seine eigenen Gewichte bearbeitete |
+| `findings/` | Die technischen Notizen: was wir gemessen haben, was nicht und wo jedes Ergebnis versagt |
 | `examples/self-edit/` | Der Lauf, in dem das Modell eine Änderung an seinen eigenen Gewichten auswählte: das Skript, die Regeln, wie das Modell sie bekam, die Prüfung und die vollständigen Logs von zwei Läufen |
 | `examples/answer-swap/` | Ausgearbeitetes Beispiel: den letzten verborgenen Zustand einer Frage lesen und ihre Antwort austauschen. Mit dem früheren Modell ausgeführt |

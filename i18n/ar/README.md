@@ -206,7 +206,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 |---|---|
 | **نموذج Qwen4 الكامل** | Weight editor، Pulse، Activation trace، Trace comparison، Outlier scan، Tensor names، Attention heads، Damage map، والقياسات التي يقوم عليها Layer translator |
 | **ملف Qwen4، من دون تشغيل النموذج** | Model inspection، 3D architecture، Coordinates and words، Twin layers، Trail map، MoE scanner، Weight shapes، Layer tracks |
-| **نسخة من Qwen4 مقتطعة إلى 4 طبقات** | Debugger |
+| **نسخة من Qwen4 مقتطعة إلى 4 طبقات** | Debugger. على النموذج الكامل لم يُختبر سوى توقّف واحد، عند الطبقة 20 |
 | **llama.cpp (`llama-server`)** | أداة Weight editor، على Qwen3-4B يعمل على GPU (Vulkan) وعلى نموذج اختبار صغير جدًا يعمل على CPU. وأداة Compare and repair، على Qwen3-4B يعمل على CPU |
 | **نموذج آخر** | أدوات Targeted answer edit وSteering directions وState map وValidation وExpert pruning وEdit presets وPersistent edits وPartial load وAgent sandbox، على النموذج السابق Qwen3.8-Flash-Next |
 | **نماذج محاكاة فقط** | Fix an answer، Effect test، Edit strength، Two edits together، Tensors behind the effect، Restore by layer، Creativity، Make a circuit؛ وفي Activation trace: ميزة "Compare with the original" ونقطة التوقف عند الخبراء وزر "See what decided" |
@@ -253,7 +253,11 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 - مشروع [eval-mutation](https://github.com/Aero-by-AI/eval-mutation): اختبر اختباراتك بإتلاف النموذج عمدًا.
 - مشروع [gguf-diff](https://github.com/Aero-by-AI/gguf-diff): ما الذي تغيّر بين ملفي GGUF، موتّرًا بموتّر.
 - مشروع [finetune-diff](https://github.com/Aero-by-AI/finetune-diff): ما الذي غيّره الضبط الدقيق، من دون تنزيل النموذج. وهو أيضًا تبويب Fine-tune changes.
-- مشروع [weights-mcp](https://github.com/Aero-by-AI/weights-mcp): يتيح للذكاء الاصطناعي الذي تستخدمه أصلًا قراءة ملفات GGUF ومقارنتها وفحصها، وقراءة النموذج العامل في هذه اللوحة.
+- مشروع [weights-mcp](https://github.com/Aero-by-AI/weights-mcp): يتيح للذكاء الاصطناعي الذي تستخدمه أصلًا قراءة ملفات GGUF ومقارنتها وفحصها، وقراءة النموذج العامل في هذه اللوحة. ويمكنه أيضًا تعديل ذلك النموذج إذا فعّلت هذا الخيار.
+- مشروع [demiurge](https://github.com/Aero-by-AI/demiurge): محرّك يشغّل Qwen4 من القرص، ويبيّن أي الأجزاء اختارت كلمة ما، ثم يزيلها للتحقق.
+- مشروع [pulse-core](https://github.com/Aero-by-AI/pulse-core): لغة صغيرة لكتابة دوائر تدخل إلى النموذج ثم تخرج منه. تعمل في Demiurge.
+- مشروع [qwen4-reversed](https://github.com/Aero-by-AI/qwen4-reversed): نموذج Qwen4-35B-A3B مفكّكًا: كل موتّر ومعادلاته وكيف جرى التحقق من كل ادعاء.
+- مشروع [road-to-rsi](https://github.com/Aero-by-AI/road-to-rsi): البحث عن التحسين الذاتي التكراري الذي يقف وراء هذه الأدوات، بالأرقام والأخطاء.
 - مشروع [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI): تعلّم كيف يعمل النموذج من الداخل، بصفحات 3D تفاعلية.
 - مشروع [layer-twins](https://github.com/Aero-by-AI/layer-twins): أي خبراء طبقة يقابلون خبراء طبقة أخرى، من ملف النموذج وحده.
 - مشروع [trail-map](https://github.com/Aero-by-AI/trail-map): كم من الوقت يميل كل رأس SSM في النموذج إلى التذكّر، من ملف النموذج وحده.

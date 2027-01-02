@@ -98,5 +98,6 @@ GGUF फ़ाइल में तभी लिखा जाता है जब
 | `LIVE_WEIGHTS_START` | कुछ नहीं | मॉडल चालू करने वाला command, जैसे `systemctl start my-model`। मॉडल बंद हो तो **Prepare for editing** इसे चलाता है। इसके बिना मॉडल आपको खुद चालू करना होता है |
 | `LIVE_WEIGHTS_MODEL` | कुछ नहीं | इंजन को भेजा जाने वाला मॉडल का नाम, उसके अपने बताए नाम की जगह |
 | `LIVE_WEIGHTS_API_KEY` | कुछ नहीं | इंजन की API key, अगर वह माँगता हो |
+| `HF_TOKEN` | कुछ नहीं | **Fine-tune changes** में सीमित पहुँच वाले (gated) मॉडलों के लिए Hugging Face token। यह सिर्फ़ huggingface.co को भेजा जाता है |
 
 आगे: [हर टैब क्या करता है](tabs.md)।

@@ -140,6 +140,8 @@ No escribas desde la línea de comandos mientras el panel está en ejecución. E
 
 Un agente conectado de esta forma puede leer tensores, ver qué expertos usa un texto, medir el modelo y leer el registro. Las herramientas que editan, aunque sea por un momento, se rechazan fuera de la [jaula](internals.md#la-jaula).
 
+Para conectar la IA que ya usas, [weights-mcp](https://github.com/Aero-by-AI/weights-mcp) es más fácil de instalar. Lee archivos GGUF y este panel, y puede editar el modelo en marcha si lo activas. Su edición solo se probó con un panel simulado.
+
 | Herramientas | Para |
 |---|---|
 | `modelo_resumo`, `tensor_ler`, `tensor_estatisticas`, `mapa_de_camadas` | Leer los pesos |

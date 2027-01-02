@@ -35,5 +35,6 @@ Il codice è fatto di pochi file grandi, divisi in sezioni. Ogni sezione cominci
 | `engine/gufo-capture/` | La patch per catturare l'attenzione, spegnere le teste e spingere lo stato, per Gufo 0.42.0 e Qwen4-35B-A3B, con il proprio README |
 | `engine/layer-spy/` | Un piccolo programma C che copia lo stato di ogni layer dal motore in esecuzione. Sola lettura, nessuna patch. Viene compilato al primo uso. Lo usano le schede Pulse e Trace |
 | `docs/minimal-edit-rules.md` | Le 16 regole che Qwen4 ha ricevuto prima di modificare i propri pesi |
+| `findings/` | Le note tecniche: che cosa abbiamo misurato, che cosa no e dove ogni risultato fallisce |
 | `examples/self-edit/` | L'esecuzione in cui il modello ha scelto una modifica ai propri pesi: lo script, le regole così come il modello le ha ricevute, la verifica e i log completi di due esecuzioni |
 | `examples/answer-swap/` | Esempio svolto: leggere lo stato nascosto finale di una domanda e sostituirne la risposta. Eseguito sul modello precedente |

@@ -140,6 +140,8 @@ Ne pišite iz naredbenog retka dok panel radi. Panel vodi vlastiti popis izmjena
 
 Tako povezan agent može čitati tenzore, vidjeti koje eksperte neki tekst koristi, mjeriti model i čitati dnevnik. Alati koji mijenjaju težine, makar i na trenutak, odbijaju se izvan [kaveza](internals.md#kavez).
 
+Za povezivanje AI-ja koji već koristite lakše je instalirati [weights-mcp](https://github.com/Aero-by-AI/weights-mcp). Čita GGUF datoteke i ovaj panel, a može i mijenjati model koji radi, ako to uključite. Mijenjanje je isprobano samo sa simuliranim panelom.
+
 | Alati | Čemu služe |
 |---|---|
 | `modelo_resumo`, `tensor_ler`, `tensor_estatisticas`, `mapa_de_camadas` | Čitanje težina |

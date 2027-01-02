@@ -35,5 +35,6 @@ The code is a few large files, split into sections. Each section starts with a h
 | `engine/gufo-capture/` | The patch for attention capture, heads off and state push, for Gufo 0.42.0 and Qwen4-35B-A3B, with its own README |
 | `engine/layer-spy/` | A small C program that copies the state of each layer out of the running engine. Read only, no patch. Built on first use. The Pulse and Trace tabs use it |
 | `docs/minimal-edit-rules.md` | The 16 rules Qwen4 received before editing its own weights |
+| `findings/` | The technical notes: what we measured, what we did not and where each result fails |
 | `examples/self-edit/` | The run in which the model picked an edit to its own weights: the script, the rules as the model received them, the check and the full logs of two runs |
 | `examples/answer-swap/` | Worked example: read the final hidden state of a question and swap its answer. Run on the earlier model |

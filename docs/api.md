@@ -140,6 +140,8 @@ Do not write from the command line while the panel is running. The panel keeps i
 
 An agent connected this way can read tensors, see which experts a text uses, measure the model and read the log. Tools that edit, even for a moment, are refused outside the [cage](internals.md#the-cage).
 
+To connect the AI you already use, [weights-mcp](https://github.com/Aero-by-AI/weights-mcp) is easier to install. It reads GGUF files and this panel, and can edit the running model if you turn that on. Its editing was tested only against a simulated panel.
+
 | Tools | For |
 |---|---|
 | `modelo_resumo`, `tensor_ler`, `tensor_estatisticas`, `mapa_de_camadas` | Reading the weights |

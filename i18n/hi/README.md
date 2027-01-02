@@ -189,7 +189,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 |---|---|
 | **पूरा Qwen4** | Weight editor, Pulse, Activation trace, Trace comparison, Outlier scan, Tensor names, Attention heads, Damage map, और Layer translator के पीछे के माप |
 | **Qwen4 की फ़ाइल, चलते हुए मॉडल के बिना** | Model inspection, 3D architecture, Coordinates and words, Twin layers, Trail map, MoE scanner, Weight shapes, Layer tracks |
-| **4 लेयर तक काटा गया Qwen4** | Debugger |
+| **4 लेयर तक काटा गया Qwen4** | Debugger. पूरे मॉडल पर सिर्फ़ एक बार रोकना जाँचा गया, लेयर 20 पर |
 | **llama.cpp (`llama-server`)** | Weight editor, GPU (Vulkan) पर Qwen3-4B और CPU पर एक बहुत छोटे test मॉडल के साथ। Compare and repair, CPU पर Qwen3-4B के साथ |
 | **कोई दूसरा मॉडल** | Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load और Agent sandbox, पिछले मॉडल Qwen3.8-Flash-Next पर |
 | **सिर्फ़ simulated मॉडल** | Fix an answer, Effect test, Edit strength, Two edits together, Tensors behind the effect, Restore by layer, Creativity, Make a circuit; Activation trace में "Compare with the original", expert breakpoint और "See what decided" |
@@ -236,7 +236,11 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 - [eval-mutation](https://github.com/Aero-by-AI/eval-mutation): मॉडल को जान-बूझकर नुकसान पहुँचाकर अपने tests को परखें।
 - [gguf-diff](https://github.com/Aero-by-AI/gguf-diff): दो GGUF फ़ाइलों के बीच क्या बदला, tensor दर tensor।
 - [finetune-diff](https://github.com/Aero-by-AI/finetune-diff): किसी fine-tune ने क्या बदला, उसे download किए बिना। यही Fine-tune changes tab भी है।
-- [weights-mcp](https://github.com/Aero-by-AI/weights-mcp): आप जो AI पहले से इस्तेमाल करते हैं, उससे GGUF फ़ाइलें पढ़वाएँ, उनकी तुलना और जाँच करवाएँ, और इस पैनल में चल रहे मॉडल को पढ़वाएँ।
+- [weights-mcp](https://github.com/Aero-by-AI/weights-mcp): आप जो AI पहले से इस्तेमाल करते हैं, उससे GGUF फ़ाइलें पढ़वाएँ, उनकी तुलना और जाँच करवाएँ, और इस पैनल में चल रहे मॉडल को पढ़वाएँ। चालू करने पर यह उस मॉडल को edit भी कर सकता है।
+- [demiurge](https://github.com/Aero-by-AI/demiurge): एक इंजन जो Qwen4 को disk से चलाता है, दिखाता है कि किन हिस्सों ने कोई शब्द चुना, और जाँचने के लिए उन्हें हटाता है।
+- [pulse-core](https://github.com/Aero-by-AI/pulse-core): ऐसे circuit लिखने की छोटी भाषा जो मॉडल में जाते हैं और फिर बाहर आ जाते हैं। वे Demiurge में चलते हैं।
+- [qwen4-reversed](https://github.com/Aero-by-AI/qwen4-reversed): Qwen4-35B-A3B खोलकर रखा हुआ: हर tensor, उसके समीकरण और हर दावे की जाँच कैसे हुई।
+- [road-to-rsi](https://github.com/Aero-by-AI/road-to-rsi): इन tools के पीछे recursive self-improvement की खोज, आँकड़ों और ग़लतियों के साथ।
 - [Learn AI](https://github.com/Aero-by-AI/Didactic-AI-Tools-Learn-AI): interactive 3D पेजों से सीखें कि मॉडल अंदर से कैसे काम करता है।
 - [layer-twins](https://github.com/Aero-by-AI/layer-twins): एक layer के कौन से expert दूसरी layer के experts से मेल खाते हैं, सिर्फ़ मॉडल की फ़ाइल से।
 - [trail-map](https://github.com/Aero-by-AI/trail-map): मॉडल का हर SSM head आम तौर पर कितनी देर याद रखता है, सिर्फ़ मॉडल की फ़ाइल से।

@@ -35,5 +35,6 @@
 | `engine/gufo-capture/` | Attention capture करने, heads बंद करने और state में धक्का देने का patch, Gufo 0.42.0 और Qwen4-35B-A3B के लिए, अपने README के साथ |
 | `engine/layer-spy/` | एक छोटा C प्रोग्राम जो चलते हुए इंजन से हर लेयर की state copy करता है। सिर्फ़ पढ़ता है, patch नहीं चाहिए। पहली बार इस्तेमाल पर build होता है। Pulse और Trace टैब इसे इस्तेमाल करते हैं |
 | `docs/minimal-edit-rules.md` | वे 16 नियम जो Qwen4 को अपने weights edit करने से पहले मिले |
+| `findings/` | तकनीकी नोट: हमने क्या मापा, क्या नहीं मापा और हर नतीजा कहाँ नाकाम होता है |
 | `examples/self-edit/` | वह run जिसमें मॉडल ने अपने ही weights के लिए एक edit चुना: स्क्रिप्ट, नियम जैसे मॉडल को मिले थे, जाँच और दो runs के पूरे log |
 | `examples/answer-swap/` | पूरा किया हुआ उदाहरण: किसी सवाल की अंतिम hidden state पढ़ें और उसका जवाब बदल दें। पिछले मॉडल पर चलाया गया |

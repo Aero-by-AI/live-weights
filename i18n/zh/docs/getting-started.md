@@ -98,5 +98,6 @@ sudo venv/bin/python -u live_weights_server.py
 | `LIVE_WEIGHTS_START` | 无 | 启动模型的命令，例如 `systemctl start my-model`。模型未运行时，**Prepare for editing** 会执行它。不设置时，由你自己启动模型 |
 | `LIVE_WEIGHTS_MODEL` | 无 | 发送给引擎的模型名称，代替引擎自己报告的名称 |
 | `LIVE_WEIGHTS_API_KEY` | 无 | 引擎的 API 密钥（如果需要） |
+| `HF_TOKEN` | 无 | Hugging Face 令牌，用于 **Fine-tune changes** 中需要授权的模型。只会发送到 huggingface.co |
 
 下一步：[每个标签页做什么](tabs.md)。

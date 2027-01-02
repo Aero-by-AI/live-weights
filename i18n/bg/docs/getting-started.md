@@ -98,5 +98,6 @@ sudo venv/bin/python -u live_weights_server.py
 | `LIVE_WEIGHTS_START` | няма | Команда, която стартира модела, например `systemctl start my-model`. **Prepare for editing** я изпълнява, когато моделът не работи. Без нея стартирате модела сами |
 | `LIVE_WEIGHTS_MODEL` | няма | Име на модела, което се изпраща на енджина вместо това, което той съобщава |
 | `LIVE_WEIGHTS_API_KEY` | няма | API ключ на енджина, ако изисква такъв |
+| `HF_TOKEN` | няма | Токен за Hugging Face, за модели с ограничен достъп в **Fine-tune changes**. Изпраща се само до huggingface.co |
 
 Следва: [какво прави всеки раздел](tabs.md).
