@@ -43,13 +43,13 @@
 
 ## आप क्या कर सकते हैं
 
-पैनल में 47 tools हैं, काम के क्रम में। ऊपर लिखा गया सवाल इन सबमें साझा रहता है। [टैब की guide](docs/tabs.md) हर एक को समझाती है।
+पैनल में 48 tools हैं, काम के क्रम में। ऊपर लिखा गया सवाल इन सबमें साझा रहता है। [टैब की guide](docs/tabs.md) हर एक को समझाती है।
 
 | चरण | किस काम का है | Tools |
 |---|---|---|
 | **पूछें (Ask)** | जवाब का लेयर-दर-लेयर पीछा करें: हर शब्द की संभावना, कौन-से expert इस्तेमाल हुए, हर attention head किस पर ध्यान देता है, किन लेयर ने फ़ैसला किया | Activation trace, Answer grid, Expert board, Word circuit, Attention heads, Layer translator, Creativity, Make a circuit, Trace comparison |
 | **इलाक़ा (Region)** | ढूँढें कि कोई विषय या माप मॉडल में कहाँ अलग से उभरता है | Subjects, State map, Layer tracks, Twin layers |
-| **हिस्सा (Part)** | किसी tensor के नंबर पढ़ें और edit करें, weights को आकृतियों के रूप में देखें, हर expert को scan करें, पढ़ें कि फ़ाइल क्या बताती है | Weight editor, Outlier scan, Weight shapes, MoE scanner, Trail map, Tensor names, Part cards, Model manual, Model inspection, Fine-tune changes, Tensor map, Word set, Extra input (PLE), Coordinates and words, Words and experts |
+| **हिस्सा (Part)** | किसी tensor के नंबर पढ़ें और edit करें, weights को आकृतियों के रूप में देखें, हर expert को scan करें, पढ़ें कि फ़ाइल क्या बताती है | Weight editor, Outlier scan, Weight shapes, MoE scanner, Trail map, Tensor names, Part cards, Model manual, Model inspection, 3D architecture, Fine-tune changes, Tensor map, Word set, Extra input (PLE), Coordinates and words, Words and experts |
 | **Edit करें (Edit)** | ग़लत जवाब से एक छोटे, test किए हुए edit तक पहुँचें, एक जवाब की जगह दूसरा लाएँ, steer करें, prune करें, अच्छी फ़ाइल से tensor copy करें | Fix an answer, Compare and repair, Targeted answer edit, Steering directions, Expert pruning, Edit presets, Pulse |
 | **मंज़ूर करें (Approve)** | किसी edit को मापें: उसका असर है या नहीं, उसकी strength कितनी होनी चाहिए, असर किससे आता है, वह held-out सवालों में पास होता है या नहीं | Validation, Effect test, Edit strength, Two edits together, Tensors behind the effect, Restore by layer |
 | **बनाए रखें (Keep)** | मॉडल के reload होने पर चुने हुए edit फिर से लगाएँ, और हर write को क्रम से देखें | Persistent edits, Timeline |
@@ -159,6 +159,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | `PESOS_AGENTE` | PATH में मौजूद `claude` | Sandbox के अंदर चलने वाला agent प्रोग्राम |
 | `PESOS_MODELS` | `~/models` | आपकी GGUF फ़ाइलों वाले folders, `:` से अलग |
 | `LIVE_WEIGHTS_URL` | (कोई नहीं) | इंजन का पता, जब पैनल उस तक उसके अपने पोर्ट से न पहुँच सके (container, दूसरी मशीन)। अगर इंजन का process इस मशीन पर नहीं है, तो सवाल पूछे जा सकते हैं, पर edit नहीं हो सकता |
+| `LIVE_WEIGHTS_START` | (कोई नहीं) | मॉडल चालू करने वाला command, जैसे `systemctl start my-model`। मॉडल बंद हो तो **Prepare for editing** इसे चलाता है। इसके बिना मॉडल आपको खुद चालू करना होता है |
 | `LIVE_WEIGHTS_MODEL` | (कोई नहीं) | इंजन को भेजा जाने वाला मॉडल का नाम, उसके अपने बताए नाम की जगह |
 | `LIVE_WEIGHTS_API_KEY` | (कोई नहीं) | इंजन की API key, अगर वह माँगता हो |
 | `PESOS_ENGINE_SOURCES` | (कुछ नहीं) | इंजनों के source folders, `:` से अलग। Part cards वहाँ वह line ढूँढता है जो किसी tensor को इस्तेमाल करती है |
@@ -187,7 +188,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | किस पर चला | Tools |
 |---|---|
 | **पूरा Qwen4** | Weight editor, Pulse, Activation trace, Trace comparison, Outlier scan, Tensor names, Attention heads, Damage map, और Layer translator के पीछे के माप |
-| **Qwen4 की फ़ाइल, चलते हुए मॉडल के बिना** | Model inspection, Coordinates and words, Twin layers, Trail map, MoE scanner, Weight shapes, Layer tracks |
+| **Qwen4 की फ़ाइल, चलते हुए मॉडल के बिना** | Model inspection, 3D architecture, Coordinates and words, Twin layers, Trail map, MoE scanner, Weight shapes, Layer tracks |
 | **4 लेयर तक काटा गया Qwen4** | Debugger |
 | **llama.cpp (`llama-server`)** | Weight editor, GPU (Vulkan) पर Qwen3-4B और CPU पर एक बहुत छोटे test मॉडल के साथ। Compare and repair, CPU पर Qwen3-4B के साथ |
 | **कोई दूसरा मॉडल** | Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load और Agent sandbox, पिछले मॉडल Qwen3.8-Flash-Next पर |
