@@ -92,7 +92,8 @@ Jeder Tab hat eigene Routen, denen sein Name vorangestellt ist. `*_estado` liefe
 |---|---|
 | Targeted answer edit | `answer_edit_estado`, `_criar`, `_ligar`, `_apagar`, `_perguntar`, `_bateria` |
 | Steering directions | `steering_estado`, `_criar`, `_ligar`, `_apagar`, `_testar` |
-| Pulse | `pulse_estado`, `_mapa`, `_iniciar`, `_parar`, `_abrir`, `_medir`, `_medidas` |
+| Pulse | `pulse_estado`, `_mapa`, `_iniciar`, `_parar`, `_abrir`, `_medir`, `_medidas`, `_kl`, `_salvar`, `_canais` |
+| Prepare for editing | `preparar_estado`, `_iniciar` |
 | Validation | `validation_estado`, `_salvar`, `_julgar`, `_preencher` |
 | Edit presets | `presets_estado`, `_ligar`, `_medir` |
 | Expert pruning | `expert_pruning_estado`, `_ligar` |
@@ -106,7 +107,7 @@ Jeder Tab hat eigene Routen, denen sein Name vorangestellt ist. `*_estado` liefe
 | Agent sandbox | `agent_sandbox_*`, `grader_*`, `conhecer_*`, `caminho_*`, `sandbox_*` |
 | Ansichten einer Antwort | `layer_tracks_estado`, `edit_timeline_estado`, `edit_timeline_trecho`. Answer grid, Expert board und Word circuit benutzen die Trace-Routen |
 | Capture-Engine | `attention_heads_estado`, `_ler`, `_escanear`, `_medir`, `_desligar`; `creativity_estado`, `_rodar`, `_parar`; `layer_translator_estado`, `_abrir`, `_ler`, `_coletar`, `_treinar`, `_parar`; `circuit_maker_*` |
-| Das Modell lesen | `model_inspection_*`, `finetune_diff_*`, `weight_shapes_*`, `moe_scanner_*`, `tensor_map_*`, `word_set_*`, `coord_tokens_*`, `part_cards_*`, `model_manual_estado`, `retention_map_*`, `layer_twins_*`, `token_experts_*`, `ple_reader_*`, `subject_map_*` |
+| Das Modell lesen | `model_inspection_*`, `architecture_3d_*`, `finetune_diff_*`, `weight_shapes_*`, `moe_scanner_*`, `tensor_map_*`, `word_set_*`, `coord_tokens_*`, `part_cards_*`, `model_manual_estado`, `retention_map_*`, `layer_twins_*`, `token_experts_*`, `ple_reader_*`, `subject_map_*` |
 | Eine Änderung machen | `fix_answer_estado`, `_iniciar`, `_parar`, `_abrir`; `diff_repair_estado`, `_comparar`, `_procurar`, `_parar`, `_copiar`, `_desfazer`, `_medir`, `_salvar`, `_casos` |
 | Eine Änderung messen | `damage_map_estado`, `_iniciar`, `_parar`, `_bateria`; `effect_test_*`, `edit_dose_*`, `edit_pair_*`, `edit_bisect_*`, `layer_restore_*`, `family_effect_*` |
 

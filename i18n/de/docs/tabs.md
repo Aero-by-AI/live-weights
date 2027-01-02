@@ -6,6 +6,8 @@ Zurück zur [Dokumentation](README.md). Damit du bearbeiten kannst, lies zuerst 
 
 Im ganzen Panel kann immer nur ein Job die Gewichte benutzen. Läuft schon ein anderer, steht in der Ablehnung, welcher und seit wann.
 
+**Prepare for editing**, oben im Panel, prüft fünf Dinge der Reihe nach: Die Gewichte sind frei, das Modell läuft, seine Tensoren liegen auf der GPU, die Gewichte sind wieder im Original und der Port ist für die anderen Programme offen. Beim ersten Schritt, der scheitert, bleibt es stehen und nennt den Grund. Jede aktive Änderung wird dabei rückgängig gemacht.
+
 | Tab | Ändert er die Gewichte? | Bleibt es danach eingeschaltet? |
 |---|---|---|
 | [Weight editor](#weight-editor) | Ja | Ja, bis du es rückgängig machst |
@@ -88,6 +90,8 @@ Die kleinste Änderung finden, die das Modell zu einer vorgegebenen Antwort brin
 5. **Pulse** sucht, vergleicht das Ergebnis mit Zufallskontrollen und stellt die Gewichte wieder her.
 
 Das Ergebnis wird als Fall gespeichert. **Start from** beginnt eine neue Suche, die auf einem gespeicherten Fall aufbaut. Wie du eine gute Frage auswählst, steht in den [16 Regeln](minimal-edit-rules.md).
+
+**Save edit**, unter dem Ergebnis, legt die Änderung in der Liste des Weight editor ab, mit der Stärke aus der Suche oder einer anderen von 0,25 bis 8. Das geladene Modell bleibt unberührt.
 
 Nur Qwen4 auf Gufo.
 
@@ -206,6 +210,7 @@ Die letzten vier benutzen eine zweite Kopie des Modells auf der [Capture-Engine]
 - **MoE scanner:** durchsucht jeden Experten in der Datei und zeigt die auffälligen.
 - **Tensor map:** was sich bearbeiten lässt, was bearbeitet ist und warum der Rest nicht geht. **Check against the file** vergleicht die Bytes.
 - **Model inspection:** Vokabular, Metadaten und Tensoren jeder GGUF-Datei und der Unterschied zwischen zweien davon.
+- **3D architecture:** jedes Teil des Modells, in seiner Schicht gezeichnet: Experten, Köpfe, Router, Speicher. Der Tab liest nur den Kopf der Datei. Die Farbe zeigt, was die anderen Tabs an derselben Datei schon gemessen haben, und ein Klick zeigt die Zahlen.
 - **Fine-tune changes:** was ein Finetuning auf Hugging Face an seinem Basismodell geändert hat, Teil für Teil und Schicht für Schicht, ohne eines der beiden herunterzuladen. Der Tab liest aus dem Internet und lässt das geladene Modell in Ruhe. Dasselbe Programm gibt es auch einzeln: [finetune-diff](https://github.com/Aero-by-AI/finetune-diff).
 - **Model manual:** der Weg eines Tokens durch das Modell, in der Reihenfolge, in der die Engine ihn berechnet.
 - **Part cards:** was jede Tensorart tut. Eine Karte, die das Modell geschrieben hat, bleibt ein Entwurf, bis du sie freigibst.
