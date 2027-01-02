@@ -6,6 +6,8 @@ Natrag na [dokumentaciju](README.md). Da biste mogli mijenjati, najprije pročit
 
 U cijelom panelu težine istodobno može koristiti samo jedan posao. Ako već radi neki drugi, poruka o odbijanju kaže koji i otkad.
 
+**Prepare for editing**, na vrhu panela, redom provjerava pet stvari: težine su slobodne, model radi, njegovi su tenzori na GPU-u, težine su vraćene na izvorne i port je otvoren drugim programima. Staje na prvoj koja ne uspije i kaže zašto. Poništava svaku uključenu izmjenu.
+
 | Kartica | Mijenja li težine? | Ostaje li uključeno nakon završetka? |
 |---|---|---|
 | [Weight editor](#weight-editor) | Da | Da, dok ne poništite |
@@ -88,6 +90,8 @@ Pronađite najmanju izmjenu koja model dovodi do zadanog odgovora i gledajte pre
 5. **Pulse** traži, uspoređuje rezultat s nasumičnim kontrolama i vraća težine.
 
 Rezultat se sprema kao slučaj. **Start from** započinje novu pretragu povrh spremljenog slučaja. Kako odabrati dobro pitanje, piše u [16 pravila](minimal-edit-rules.md).
+
+**Save edit**, ispod rezultata, sprema izmjenu na popis u Weight editoru, s jačinom iz pretrage ili nekom drugom od 0,25 do 8. Ne dira učitani model.
 
 Samo Qwen4 na Gufu.
 
@@ -206,6 +210,7 @@ Zadnje četiri koriste drugu kopiju modela na [engineu za snimanje](../../../eng
 - **MoE scanner:** pregledava svakog eksperta u datoteci i ističe neobične.
 - **Tensor map:** što se može mijenjati, što je izmijenjeno i zašto se ostalo ne može. **Check against the file** uspoređuje bajtove.
 - **Model inspection:** vokabular, metapodaci i tenzori bilo kojeg GGUF-a te razlika između dvaju njih.
+- **3D architecture:** svaki dio modela nacrtan u svojem sloju: eksperti, glave, usmjerivači, memorija. Čita samo zaglavlje datoteke. Boja pokazuje što su druge kartice već izmjerile na toj istoj datoteci, a klik prikazuje brojeve.
 - **Fine-tune changes:** što je fino podešavanje s Hugging Facea promijenilo u svojem osnovnom modelu, dio po dio i sloj po sloj, bez preuzimanja ijednoga. Čita s interneta i ne dira učitani model. Isti program postoji i zasebno: [finetune-diff](https://github.com/Aero-by-AI/finetune-diff).
 - **Model manual:** put tokena kroz model, redoslijedom kojim ga engine računa.
 - **Part cards:** što radi svaka vrsta tenzora. Opis koji je napisao model ostaje skica dok ga ne odobrite.

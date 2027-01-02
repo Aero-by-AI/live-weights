@@ -95,6 +95,7 @@ U GGUF datoteku piše se samo ako upotrijebite **Export to the GGUF**.
 | `PESOS_API` | `http://127.0.0.1:8198/api/` | Gdje `mcp_server.py` pronalazi panel |
 | `PESOS_EXPORTS` | `exports/` | Kamo idu izvezene kopije modela |
 | `LIVE_WEIGHTS_URL` | ništa | Adresa enginea, kad panel ne može do njega preko njegova porta (kontejner, drugo računalo). Ako proces enginea nije na ovom računalu, možete postavljati pitanja, ali ne i mijenjati težine |
+| `LIVE_WEIGHTS_START` | ništa | Naredba koja pokreće model, na primjer `systemctl start my-model`. **Prepare for editing** je izvršava kad model ne radi. Bez nje model pokrećete sami |
 | `LIVE_WEIGHTS_MODEL` | ništa | Naziv modela koji se šalje engineu, umjesto onoga koji sam javlja |
 | `LIVE_WEIGHTS_API_KEY` | ništa | API ključ enginea, ako ga traži |
 
