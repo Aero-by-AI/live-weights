@@ -95,6 +95,7 @@ sudo venv/bin/python -u live_weights_server.py
 | `PESOS_API` | `http://127.0.0.1:8198/api/` | `mcp_server.py` 在哪里找到面板 |
 | `PESOS_EXPORTS` | `exports/` | 导出的模型副本存放的位置 |
 | `LIVE_WEIGHTS_URL` | 无 | 引擎的地址，用于面板无法通过引擎自己的端口访问它的情况（容器、另一台机器）。如果引擎的进程不在本机上，可以提问，但不能编辑 |
+| `LIVE_WEIGHTS_START` | 无 | 启动模型的命令，例如 `systemctl start my-model`。模型未运行时，**Prepare for editing** 会执行它。不设置时，由你自己启动模型 |
 | `LIVE_WEIGHTS_MODEL` | 无 | 发送给引擎的模型名称，代替引擎自己报告的名称 |
 | `LIVE_WEIGHTS_API_KEY` | 无 | 引擎的 API 密钥（如果需要） |
 
