@@ -43,13 +43,13 @@ Isprobati jednu ideju na težinama modela obično znači izmijeniti checkpoint, 
 
 ## Što možete raditi
 
-Panel ima 47 alata, poredanih redoslijedom rada. Pitanje koje upišete na vrhu zajedničko im je. Svaki je objašnjen u dokumentu [Kartice](docs/tabs.md).
+Panel ima 48 alata, poredanih redoslijedom rada. Pitanje koje upišete na vrhu zajedničko im je. Svaki je objašnjen u dokumentu [Kartice](docs/tabs.md).
 
 | Faza | Čemu služi | Alati |
 |---|---|---|
 | **Pitanje (Ask)** | Pratite odgovor kroz slojeve: vjerojatnost svake riječi, eksperte koje je koristio, što gleda svaka glava pažnje, koji su slojevi odlučili | Activation trace, Answer grid, Expert board, Word circuit, Attention heads, Layer translator, Creativity, Make a circuit, Trace comparison |
 | **Područje (Region)** | Pronađite gdje se u modelu ističe neka tema ili mjera | Subjects, State map, Layer tracks, Twin layers |
-| **Dio (Part)** | Čitajte i mijenjajte brojeve tenzora, gledajte težine kao oblike, pregledajte sve eksperte, pročitajte što kaže datoteka | Weight editor, Outlier scan, Weight shapes, MoE scanner, Trail map, Tensor names, Part cards, Model manual, Model inspection, Fine-tune changes, Tensor map, Word set, Extra input (PLE), Coordinates and words, Words and experts |
+| **Dio (Part)** | Čitajte i mijenjajte brojeve tenzora, gledajte težine kao oblike, pregledajte sve eksperte, pročitajte što kaže datoteka | Weight editor, Outlier scan, Weight shapes, MoE scanner, Trail map, Tensor names, Part cards, Model manual, Model inspection, 3D architecture, Fine-tune changes, Tensor map, Word set, Extra input (PLE), Coordinates and words, Words and experts |
 | **Izmjena (Edit)** | Dođite od pogrešnog odgovora do male ispitane izmjene, zamijenite odgovor, upravljajte modelom, obrezujte, kopirajte tenzore iz ispravne datoteke | Fix an answer, Compare and repair, Targeted answer edit, Steering directions, Expert pruning, Edit presets, Pulse |
 | **Odobravanje (Approve)** | Izmjerite izmjenu: ima li učinak, koliko jaka treba biti, što je nosi, prolazi li na izdvojenim pitanjima | Validation, Effect test, Edit strength, Two edits together, Tensors behind the effect, Restore by layer |
 | **Čuvanje (Keep)** | Vratite odabrane izmjene kad se model ponovno učita i pogledajte svaki upis, redom | Persistent edits, Timeline |
@@ -159,6 +159,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | `PESOS_AGENTE` | `claude` u PATH-u | Program agenta koji se pokreće u sandboxu |
 | `PESOS_MODELS` | `~/models` | Mape s vašim GGUF datotekama, odvojene znakom `:` |
 | `LIVE_WEIGHTS_URL` | (ništa) | Adresa enginea, kad panel ne može do njega preko njegova porta (kontejner, drugo računalo). Ako proces enginea nije na ovom računalu, možete postavljati pitanja, ali ne i mijenjati težine |
+| `LIVE_WEIGHTS_START` | (ništa) | Naredba koja pokreće model, na primjer `systemctl start my-model`. **Prepare for editing** je izvršava kad model ne radi. Bez nje model pokrećete sami |
 | `LIVE_WEIGHTS_MODEL` | (ništa) | Naziv modela koji se šalje engineu, umjesto onoga koji sam javlja |
 | `LIVE_WEIGHTS_API_KEY` | (ništa) | API ključ enginea, ako ga traži |
 | `PESOS_ENGINE_SOURCES` | (ništa) | Mape s izvornim kodom enginea, odvojene znakom `:`. Part cards ondje traži redak koji koristi neki tenzor |
@@ -187,7 +188,7 @@ Pri prvom pokretanju poslužitelj stvara vlasnički ključ u `/etc/pesos-vivo/pe
 | Pokrenuto na | Alati |
 |---|---|
 | **Cijeli Qwen4** | Weight editor, Pulse, Activation trace, Trace comparison, Outlier scan, Tensor names, Attention heads, Damage map, mjerenja iza kartice Layer translator |
-| **Datoteka modela Qwen4, bez pokrenutog modela** | Model inspection, Coordinates and words, Twin layers, Trail map, MoE scanner, Weight shapes, Layer tracks |
+| **Datoteka modela Qwen4, bez pokrenutog modela** | Model inspection, 3D architecture, Coordinates and words, Twin layers, Trail map, MoE scanner, Weight shapes, Layer tracks |
 | **Qwen4 skraćen na 4 sloja** | Debugger |
 | **llama.cpp (`llama-server`)** | Weight editor, s modelom Qwen3-4B na GPU-u (Vulkan) i sićušnim testnim modelom na CPU-u. Compare and repair, s modelom Qwen3-4B na CPU-u |
 | **Drugi model** | Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load i Agent sandbox, na ranijem modelu Qwen3.8-Flash-Next |
