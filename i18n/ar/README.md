@@ -45,13 +45,13 @@
 
 ## ما الذي يمكنك فعله
 
-تضم اللوحة 47 أداة، مرتّبة بحسب تسلسل العمل. والسؤال الذي تكتبه في الأعلى مشترك بينها. تشرح صفحة [التبويبات](docs/tabs.md) كل أداة منها.
+تضم اللوحة 48 أداة، مرتّبة بحسب تسلسل العمل. والسؤال الذي تكتبه في الأعلى مشترك بينها. تشرح صفحة [التبويبات](docs/tabs.md) كل أداة منها.
 
 | المرحلة | الغرض منها | الأدوات |
 |---|---|---|
 | **السؤال** (Ask) | تتبّع إجابة عبر الطبقات: احتمال كل كلمة، والخبراء الذين استخدمتهم، وما ينظر إليه كل رأس انتباه، والطبقات التي حسمت | Activation trace، Answer grid، Expert board، Word circuit، Attention heads، Layer translator، Creativity، Make a circuit، Trace comparison |
 | **المنطقة** (Region) | العثور على الموضع الذي يبرز فيه موضوع أو قياس داخل النموذج | Subjects، State map، Layer tracks، Twin layers |
-| **الجزء** (Part) | قراءة أرقام موتّر وتعديلها، ورؤية الأوزان على هيئة أشكال، ومسح كل الخبراء، وقراءة ما يقوله الملف | Weight editor، Outlier scan، Weight shapes، MoE scanner، Trail map، Tensor names، Part cards، Model manual، Model inspection، Fine-tune changes، Tensor map، Word set، Extra input (PLE)، Coordinates and words، Words and experts |
+| **الجزء** (Part) | قراءة أرقام موتّر وتعديلها، ورؤية الأوزان على هيئة أشكال، ومسح كل الخبراء، وقراءة ما يقوله الملف | Weight editor، Outlier scan، Weight shapes، MoE scanner، Trail map، Tensor names، Part cards، Model manual، Model inspection، 3D architecture، Fine-tune changes، Tensor map، Word set، Extra input (PLE)، Coordinates and words، Words and experts |
 | **التعديل** (Edit) | الانتقال من إجابة خاطئة إلى تعديل صغير مختبَر، واستبدال إجابة بأخرى، والتوجيه، والتقليم، ونسخ موتّرات من ملف سليم | Fix an answer، Compare and repair، Targeted answer edit، Steering directions، Expert pruning، Edit presets، Pulse |
 | **الاعتماد** (Approve) | قياس تعديل: هل له أثر، وكم ينبغي أن تكون شدته، وما الذي يحمل أثره، وهل يجتاز الأسئلة المحجوبة | Validation، Effect test، Edit strength، Two edits together، Tensors behind the effect، Restore by layer |
 | **الحفظ** (Keep) | إعادة تطبيق التعديلات المختارة عند إعادة تحميل النموذج، ورؤية كل كتابة بالترتيب | Persistent edits، Timeline |
@@ -176,6 +176,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | `PESOS_AGENTE` | `claude` الموجود في PATH | برنامج الوكيل الذي يعمل داخل البيئة المعزولة |
 | `PESOS_MODELS` | <code dir="ltr">&#126;/models</code> | المجلدات التي تضم ملفات GGUF لديك، مفصولة بـ <code dir="ltr">:</code> |
 | `LIVE_WEIGHTS_URL` | (لا شيء) | عنوان المحرّك، عندما لا تستطيع اللوحة الوصول إليه عبر منفذه (حاوية أو جهاز آخر). إذا لم تكن عملية المحرّك على هذا الجهاز، فيمكنك طرح الأسئلة لكن لا يمكنك التعديل |
+| `LIVE_WEIGHTS_START` | (لا شيء) | الأمر الذي يشغّل النموذج، مثل `systemctl start my-model`. يشغّله **Prepare for editing** عندما يكون النموذج متوقفًا. ومن دونه تشغّل النموذج بنفسك |
 | `LIVE_WEIGHTS_MODEL` | (لا شيء) | اسم النموذج الذي يُرسل إلى المحرّك، بدلًا من الاسم الذي يعلنه |
 | `LIVE_WEIGHTS_API_KEY` | (لا شيء) | مفتاح API الخاص بالمحرّك، إن كان يطلبه |
 | `PESOS_ENGINE_SOURCES` | (لا شيء) | مجلدات الشيفرة المصدرية للمحرّكات، مفصولة بـ <code dir="ltr">:</code>. يبحث فيها Part cards عن السطر الذي يستخدم الموتّر |
@@ -204,7 +205,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | شُغِّلت على | الأدوات |
 |---|---|
 | **نموذج Qwen4 الكامل** | Weight editor، Pulse، Activation trace، Trace comparison، Outlier scan، Tensor names، Attention heads، Damage map، والقياسات التي يقوم عليها Layer translator |
-| **ملف Qwen4، من دون تشغيل النموذج** | Model inspection، Coordinates and words، Twin layers، Trail map، MoE scanner، Weight shapes، Layer tracks |
+| **ملف Qwen4، من دون تشغيل النموذج** | Model inspection، 3D architecture، Coordinates and words، Twin layers، Trail map، MoE scanner، Weight shapes، Layer tracks |
 | **نسخة من Qwen4 مقتطعة إلى 4 طبقات** | Debugger |
 | **llama.cpp (`llama-server`)** | أداة Weight editor، على Qwen3-4B يعمل على GPU (Vulkan) وعلى نموذج اختبار صغير جدًا يعمل على CPU. وأداة Compare and repair، على Qwen3-4B يعمل على CPU |
 | **نموذج آخر** | أدوات Targeted answer edit وSteering directions وState map وValidation وExpert pruning وEdit presets وPersistent edits وPartial load وAgent sandbox، على النموذج السابق Qwen3.8-Flash-Next |
