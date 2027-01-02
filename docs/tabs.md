@@ -6,6 +6,8 @@ Back to the [documentation](README.md). To be able to edit, read [who can edit](
 
 Only one job at a time can use the weights, in the whole panel. If another one is running, the refusal says which and since when.
 
+**Prepare for editing**, at the top of the panel, checks five things in order: the weights are free, the model is up, its tensors are on the GPU, the weights are back to the original, and the port is open to the other programs. It stops at the first one that fails and says why. It undoes any edit that is on.
+
 | Tab | Changes the weights? | Stays on after it ends? |
 |---|---|---|
 | [Weight editor](#weight-editor) | Yes | Yes, until you undo |
@@ -88,6 +90,8 @@ Find the smallest edit that brings the model to a given answer, and watch the se
 5. **Pulse** searches, compares the result with random controls and puts the weights back.
 
 The result is saved as a case. **Start from** begins a new search on top of a saved one. How to choose a good question is in the [16 rules](minimal-edit-rules.md).
+
+**Save edit**, under the result, keeps the edit in the list of the Weight editor, at the strength of the search or another one from 0.25 to 8. It does not touch the loaded model.
 
 Only Qwen4 on Gufo.
 
@@ -206,6 +210,7 @@ The last four use a second copy of the model on the [capture engine](../engine/g
 - **MoE scanner:** scans every expert in the file and points out the odd ones.
 - **Tensor map:** what can be edited, what is edited and why the rest cannot be. **Check against the file** compares the bytes.
 - **Model inspection:** vocabulary, metadata and tensors of any GGUF, and the difference between two of them.
+- **3D architecture:** every part of the model drawn in its layer: experts, heads, routers, memory. It reads only the header of the file. The color says what the other tabs have already measured on that same file, and a click shows the numbers.
 - **Fine-tune changes:** what a fine-tune on Hugging Face changed in its base, part by part and layer by layer, without downloading either. It reads from the internet and does not touch the loaded model. The same program is on its own at [finetune-diff](https://github.com/Aero-by-AI/finetune-diff).
 - **Model manual:** the path of a token through the model, in the order the engine computes it.
 - **Part cards:** what each type of tensor does. A card written by the model stays a draft until you approve it.

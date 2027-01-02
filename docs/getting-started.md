@@ -95,6 +95,7 @@ The GGUF file is only written if you use **Export to the GGUF**.
 | `PESOS_API` | `http://127.0.0.1:8198/api/` | Where `mcp_server.py` finds the panel |
 | `PESOS_EXPORTS` | `exports/` | Where exported copies of the model go |
 | `LIVE_WEIGHTS_URL` | none | Address of the engine, when the panel cannot reach it on its own port (a container, another machine). If the engine's process is not on this machine, you can ask questions but not edit |
+| `LIVE_WEIGHTS_START` | none | Command that starts the model, such as `systemctl start my-model`. **Prepare for editing** runs it when the model is down. Without it, you start the model yourself |
 | `LIVE_WEIGHTS_MODEL` | none | Model name to send to the engine, instead of the one it reports |
 | `LIVE_WEIGHTS_API_KEY` | none | API key of the engine, if it asks for one |
 
