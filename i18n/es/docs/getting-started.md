@@ -95,6 +95,7 @@ Solo se escribe en el archivo GGUF si usas **Export to the GGUF**.
 | `PESOS_API` | `http://127.0.0.1:8198/api/` | Dónde encuentra `mcp_server.py` el panel |
 | `PESOS_EXPORTS` | `exports/` | Dónde se guardan las copias exportadas del modelo |
 | `LIVE_WEIGHTS_URL` | ninguno | Dirección del motor, cuando el panel no puede llegar a él por su propio puerto (un contenedor, otra máquina). Si el proceso del motor no está en esta máquina, puedes hacer preguntas, pero no editar |
+| `LIVE_WEIGHTS_START` | ninguno | Comando que arranca el modelo, como `systemctl start my-model`. **Prepare for editing** lo ejecuta cuando el modelo está parado. Sin él, arrancas tú el modelo |
 | `LIVE_WEIGHTS_MODEL` | ninguno | Nombre del modelo que se envía al motor, en lugar del que este indica |
 | `LIVE_WEIGHTS_API_KEY` | ninguno | Clave de API del motor, si la pide |
 
