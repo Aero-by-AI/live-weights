@@ -14,6 +14,7 @@ import mmap
 import os
 import random
 import re
+import shlex
 import shutil
 import struct
 import subprocess
@@ -23,6 +24,7 @@ import threading
 import time
 import unicodedata
 import urllib.request
+import zipfile
 import zlib
 from collections import namedtuple
 from pathlib import Path
@@ -2500,6 +2502,271 @@ def persistent_edits_ligar(srv):
     threading.Thread(target=_vigia, daemon=True).start()
 
 
+# ===== preparar (1 Jan) =====
+"""Prepare for editing: the one-button step by step of the panel. The run does five steps in order and stops at the first
+one that fails, saying why; at the end the panel is ready for edits.
+  livre     nobody is using the weights: takes the panel's single reservation (taken = nothing is touched)
+  modelo    model up and answering: if it is down, runs the command in LIVE_WEIGHTS_START, when there is one
+  mapa      the tensor address map is closed: waits for the engine to finish putting the tensors on the GPU
+  original  weights back to the file on disk: the same as "Restore all" in the Editor, and it enters its Undo
+  porta     the model port is open to the other programs
+Outside a run, preparar_estado only looks: it does not call the model and writes nothing."""
+
+preparar_SRV = None
+
+preparar_PASTA = os.path.join(AQUI, 'preparar')
+PREP_LIGAR = os.environ.get('LIVE_WEIGHTS_START', '')             # the command that starts the model, e.g. "systemctl start my-model"
+PREP_PASSOS = [('livre', 'Weights free'), ('modelo', 'Model up'), ('mapa', 'Tensor map'), ('original', 'Weights at original'),
+          ('porta', 'Port open')]
+PREP_NOME = dict(PREP_PASSOS)
+PREP_ESPERA_MODELO, PREP_ESPERA_MAPA, PREP_ESPERA_PORTA, PREP_MOSTRA_FALHA = 330, 150, 25, 120
+preparar_JOB = {'rodando': False, 'passo': '', 'pct': 0, 'erro': '', 'fim': ''}
+PREP_VEZ = {'feitos': {}, 'atual': None, 'diz': '', 'falhou': None, 'erro': '', 'quando': 0}      # the last time the run happened
+PREP_OLHO = {'t': 0, 'v': None}
+PREP_MAPAS = {}
+
+
+# ---------------------------------------------------------------- pieces
+
+def _prep_curto(modelo):
+    return re.sub(r'(-\d{5}-of-\d{5})?\.gguf$', '', os.path.basename(modelo or ''))
+
+
+def _prep_processo():
+    """(pid, model, start) of the engine chosen in the panel, otherwise the one found; None if no engine has a model on the GPU."""
+    for pid in ([preparar_SRV.SES['pid']] if preparar_SRV.SES.get('pid') else []) + [None]:
+        try:
+            return pv.achar_processo(pid)
+        except (SystemExit, OSError):
+            continue
+    return None
+
+
+def _prep_responde(pid):
+    try:
+        return urllib.request.urlopen(urllib.request.Request(pv.url_motor(pv.info_motor(pid)[1]) + '/health', headers=pv.cabecalhos()), timeout=4).status == 200
+    except Exception:
+        return False
+
+
+def _prep_maior_mapa(modelo, n=None):
+    """The largest map ever seen for this model file; with n, keeps it if larger."""
+    arq = os.path.join(preparar_PASTA, 'mapas.json')
+    if not PREP_MAPAS:
+        try:
+            PREP_MAPAS.update(json.load(open(arq, encoding='utf-8')))
+        except (OSError, ValueError):
+            pass
+        PREP_MAPAS.setdefault('', 0)
+    k = os.path.basename(modelo or '')
+    if n and n > PREP_MAPAS.get(k, 0):
+        PREP_MAPAS[k] = n
+        os.makedirs(preparar_PASTA, exist_ok=True)
+        json.dump(PREP_MAPAS, open(arq + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        os.replace(arq + '.tmp', arq)
+    return PREP_MAPAS.get(k, 0)
+
+
+def _prep_texto_mapa(s):
+    n, antes = len(s.ende), _prep_maior_mapa(s.modelo)
+    if n < antes:
+        return 'aviso', f'{n} of {len(s.tensores)} tensors on the GPU; it used to be {antes}'
+    return 'ok', f'{n} of {len(s.tensores)} tensors on the GPU'
+
+
+def _prep_plural(n, um, varios):
+    return f'{n} {um if n == 1 else varios}'
+
+
+def _prep_diz(texto):
+    PREP_VEZ['diz'] = texto
+
+
+# ---------------------------------------------------------------- the steps of the run: return (state, text) or stop with pv.fim
+
+def _prep_p_modelo():
+    p = _prep_processo()
+    if p is None:
+        if not PREP_LIGAR:
+            pv.fim('The model is down. Start it and press play again, or set LIVE_WEIGHTS_START to the command that starts it.')
+        _prep_diz('starting the model (takes up to 5 min)')
+        r = subprocess.run(shlex.split(PREP_LIGAR), capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
+        if r.returncode:
+            pv.fim('The model did not start: ' + ((r.stderr or r.stdout).strip()[-200:] or f'code {r.returncode}'))
+        preparar_SRV._diario(evento='prepare: model started')
+    t0 = time.time()
+    while True:
+        p = _prep_processo()
+        if p and _prep_responde(p[0]):
+            return 'ok', _prep_curto(p[1])
+        if time.time() - t0 > PREP_ESPERA_MODELO:
+            pv.fim('The model did not answer in 5 min' + (': the process exists but is still loading.' if p else ': no process with a model on the GPU.'))
+        if p:
+            _prep_diz('waiting for the model to answer')
+        time.sleep(2)
+
+
+def _prep_p_mapa():
+    t0 = time.time()
+    while True:
+        with preparar_SRV.TRAVA:
+            s = preparar_SRV.sessao()
+        n = len(s.ende)
+        if not s.est.get('carregando'):
+            break
+        if time.time() - t0 > PREP_ESPERA_MAPA:
+            pv.fim(f'The map did not close: the engine is still putting tensors on the GPU ({n} found).')
+        _prep_diz(f'the engine is still putting tensors on the GPU ({n} found)')
+        time.sleep(3.2)                                       # the session only redoes the map every 3 seconds
+    if not n:
+        pv.fim('No tensor of the model was found on the GPU.')
+    r = _prep_texto_mapa(s)
+    _prep_maior_mapa(s.modelo, n)
+    return r
+
+
+def _prep_p_original():
+    with preparar_SRV.TRAVA:
+        s = preparar_SRV.sessao()
+        nomes = list(s.est['editados'])
+        if not nomes:
+            if s.est.pop('conceitos', None) is not None:
+                s.salvar()
+            return 'ok', 'nothing was edited'
+        with preparar_SRV.Operacao(s, 'restaurar', {'t': 'tudo'}):
+            for i, n in enumerate(nomes):
+                _prep_diz(f'putting back {i + 1} of {len(nomes)}: {n}')
+                pv.posse_restaurar(s, n)
+            s.est.pop('conceitos', None)             # only after everything went back, as in Restore all
+            pv.livro(s)
+            s.salvar()
+        sobra = len(s.est['editados'])
+    preparar_SRV._diario(evento='prepare: weights put back to the original', tensores=nomes)
+    if sobra:
+        pv.fim(f'{_prep_plural(sobra, "tensor was", "tensors were")} still edited after putting back.')
+    return 'ok', _prep_plural(len(nomes), 'tensor', 'tensors') + ' put back to the original'
+
+
+def _prep_porque_fechada():
+    s = preparar_SRV.SES.get('s')
+    if s is not None and s.est['editados']:
+        n = len(s.est['editados'])
+        return f'{_prep_plural(n, "tensor is", "tensors are")} still edited.'
+    if preparar_SRV.ENSAIO['info']:
+        return 'a concept trial is on.'
+    if os.path.exists(measurements._arq('andamento.json')):
+        return 'an Agent sandbox measurement is running.'
+    return 'the port watcher did not reopen it.'
+
+
+def _prep_p_porta():
+    t0 = time.time()
+    while preparar_SRV.sandbox.estado_janela()['fechada']:
+        if time.time() - t0 > PREP_ESPERA_PORTA:
+            pv.fim('The model port is still closed: ' + _prep_porque_fechada())
+        _prep_diz('waiting for the port to reopen')
+        time.sleep(0.5)
+    p = _prep_processo()
+    if not p or not _prep_responde(p[0]):
+        pv.fim('The port opened, but the model did not answer.')
+    return 'ok', 'open, the model answers'
+
+
+PREP_FAZ = [('modelo', _prep_p_modelo), ('mapa', _prep_p_mapa), ('original', _prep_p_original), ('porta', _prep_p_porta)]
+
+
+def _preparar_roda():
+    for i, (pid, fn) in enumerate(PREP_FAZ):
+        PREP_VEZ.update(atual=pid, diz='')
+        preparar_JOB.update(passo=PREP_NOME[pid], pct=20 * (i + 1))
+        try:
+            PREP_VEZ['feitos'][pid] = fn()
+        except (Exception, SystemExit) as e:
+            PREP_VEZ.update(atual=None, falhou=pid, erro=pv._erro(e), quando=time.time())
+            raise
+    PREP_VEZ.update(atual=None, diz='')
+    preparar_JOB['pct'] = 100
+    PREP_OLHO['t'] = 0
+    preparar_SRV._diario(evento='prepare: ready for editing', passos={k: v[1] for k, v in PREP_VEZ['feitos'].items()})
+
+
+# ---------------------------------------------------------------- what the screen sees
+
+def _preparar_olha():
+    """The state right now, step by step. Does not call the model; only opens the session if nobody holds the lock."""
+    if time.time() - PREP_OLHO['t'] < 2 and PREP_OLHO['v']:
+        return PREP_OLHO['v']
+    v, oc, p = {}, pv.ocupado(), _prep_processo()
+    v['livre'] = ('nao', oc) if oc else ('ok', 'free')
+    v['modelo'] = ('ok', _prep_curto(p[1])) if p else ('nao', 'down')
+    s = preparar_SRV.SES.get('s')
+    if p and (s is None or s.pid != p[0] or s.inicio != p[2] or s.est.get('carregando')) and preparar_SRV.TRAVA.acquire(timeout=0.2):
+        try:
+            s = preparar_SRV.sessao()
+        except (Exception, SystemExit):
+            s = None
+        finally:
+            preparar_SRV.TRAVA.release()
+    if not p:
+        v['mapa'] = v['original'] = ('espera', 'the model is down')
+    elif s is None or s.pid != p[0] or s.inicio != p[2]:
+        v['mapa'] = v['original'] = ('nao', 'not read yet')
+    else:
+        v['mapa'] = ('nao', f'incomplete: {len(s.ende)} found, the engine is still loading') if s.est.get('carregando') else _prep_texto_mapa(s)
+        ed = len(s.est['editados'])
+        v['original'] = ('nao', _prep_plural(ed, 'tensor', 'tensors') + ' edited') if ed else ('ok', 'nothing edited')
+    v['porta'] = ('nao', 'closed to the other programs') if preparar_SRV.sandbox.estado_janela()['fechada'] else ('ok', 'open')
+    PREP_OLHO.update(t=time.time(), v=v)
+    return v
+
+
+def preparar_r_estado(_, q):
+    rod = preparar_JOB['rodando']
+    if rod:
+        v = {pid: PREP_VEZ['feitos'].get(pid) or (('rodando', PREP_VEZ['diz']) if pid == PREP_VEZ['atual'] else ('espera', '')) for pid, _n in PREP_PASSOS}
+    else:
+        v = dict(_preparar_olha())
+        f = PREP_VEZ['falhou']
+        # what stopped the run is already solved. For the model, looking from outside is weaker than the run (it asks the model
+        # nothing): there the failure stays 2 minutes on screen before the look counts.
+        if f and v[f][0] in ('ok', 'aviso') and (f != 'modelo' or time.time() - PREP_VEZ['quando'] > PREP_MOSTRA_FALHA):
+            PREP_VEZ['falhou'] = f = None
+        if f:
+            v[f] = ('falhou', PREP_VEZ['erro'])
+    passos = [{'id': pid, 'nome': nome, 'estado': v[pid][0], 'texto': v[pid][1]} for pid, nome in PREP_PASSOS]
+    pronto = not rod and all(p['estado'] in ('ok', 'aviso') for p in passos)
+    if pronto:
+        frase = 'Ready for editing'
+    else:
+        p = next((p for p in passos if p['estado'] in (('rodando',) if rod else ('falhou', 'nao', 'espera'))), None) or passos[0]
+        frase = p['texto'] if p['estado'] == 'falhou' else f"{p['nome']}: {p['texto']}" if p['texto'] else p['nome']
+    return {'passos': passos, 'rodando': rod, 'pronto': pronto, 'falhou': bool(not rod and PREP_VEZ['falhou']), 'frase': frase}
+
+
+def preparar_r_iniciar(_, q):
+    if preparar_JOB['rodando']:
+        return {'ok': False, 'erro': 'The panel is already being prepared.'}
+    PREP_OLHO['t'] = 0
+    try:
+        return pv.iniciar(preparar_JOB, _preparar_roda, 'Prepare', 'getting the panel ready for editing',
+                          antes=lambda: PREP_VEZ.update(feitos={'livre': ('ok', 'free')}, atual=None, diz='', falhou=None, erro=''),
+                          passo=PREP_NOME['livre'])
+    except SystemExit as e:
+        PREP_VEZ.update(feitos={}, atual=None, diz='', falhou='livre', erro=pv._erro(e), quando=time.time())
+        return {'ok': False, 'erro': PREP_VEZ['erro']}
+
+
+def preparar_rotas():
+    return {'preparar_estado': preparar_r_estado, 'preparar_iniciar': preparar_r_iniciar}
+
+
+def preparar_ligar(srv):
+    global preparar_SRV
+    preparar_SRV = srv
+    srv.SEM_TRAVA.update(preparar_rotas())
+    srv.SO_DONO.add('preparar_iniciar')
+
+
 # ===== expert_usage (was expert_usage.py) =====
 _expert_usage_doc = """How concentrated a mixture-of-experts model's routing is, from a trace.
 
@@ -4106,7 +4373,7 @@ def pulse_ligar(srv):
     global pulse_SRV
     pulse_SRV = srv
     srv.SEM_TRAVA.update(pulse_rotas())
-    srv.SO_DONO.update({'pulse_iniciar', 'pulse_parar', 'pulse_abrir', 'pulse_medir', 'pulse_kl'})
+    srv.SO_DONO.update({'pulse_iniciar', 'pulse_parar', 'pulse_abrir', 'pulse_medir', 'pulse_kl', 'pulse_salvar'})
 
 
 # ---------------------------------------------------------------- cases on disk
@@ -4141,14 +4408,14 @@ def _lista():
     return sai
 
 
-def _direcoes(i):
-    """{layer: [(direction, strength)]} of a saved case, with what it already had underneath."""
+def _direcoes(i, forca=None):
+    """{layer: [(direction, strength)]} of a saved case, with what it already had underneath. forca = another one in place of the strength the case kept; the case underneath keeps its own."""
     if not i:
         return {}
     c = json.load(open(_pulse_arq(_id({'id': i}), '.json'), encoding='utf-8'))
     d, V = _direcoes(c.get('base')), np.load(_pulse_arq(i, '.npy'))
     for a in c.get('ajuste') or []:
-        d.setdefault(a['camada'], []).append((V[a['camada']], c['dose'] if a['modo'] == 'afrouxar' else -c['dose']))
+        d.setdefault(a['camada'], []).append((V[a['camada']], (forca or c['dose']) * (1 if a['modo'] == 'afrouxar' else -1)))
     return d
 
 
@@ -4795,8 +5062,66 @@ def _copia():
     return {}
 
 
+def _pulse_nome(c):
+    """Name of the saved edit: the start of the question and the number of the case. Saving the same case again writes the same file."""
+    return f"pulse-{re.sub(r'[^A-Za-z0-9]+', '-', unicodedata.normalize('NFKD', c['pergunta']).encode('ascii', 'ignore').decode()).strip('-')[:30].strip('-') or 'case'}-{c['id']}"
+
+
+def pulse_r_salvar(_, q):
+    """The adjustment of the case becomes an edit of the Weight editor. It comes from the model file and the stored direction: the loaded weights are not touched.
+    forca = save with another strength, in place of the one the case kept; the name says which, and the case does not change."""
+    i, srv, forca = _id(q), pulse_SRV, None
+    if q.get('forca') not in (None, ''):
+        try:
+            forca = float(q['forca'])
+        except (TypeError, ValueError):
+            forca = 0
+        if not .25 <= forca <= 8:
+            pv.fim('The strength to save goes from 0.25 to 8.')
+    try:
+        c = json.load(open(_pulse_arq(i, '.json'), encoding='utf-8'))
+    except (OSError, ValueError):
+        pv.fim('unknown case')
+    if not c.get('ajuste'):
+        pv.fim('This case kept no adjustment to save.')
+    with srv.TRAVA:
+        s = srv.sessao()
+    ps = srv.model_tabs._mt_camadas_do_pulso(s, i, forca)
+    if not ps:
+        pv.fim('The adjustment of this case was made on another model: it does not fit the loaded one.')
+    os.makedirs(srv.EDICOES, exist_ok=True)
+    arq = srv._arq_edicao(_pulse_nome(c) + (f'-strength-{forca:g}'.replace('.', '-') if forca else ''))
+    tmp = f'{arq}.{threading.get_ident()}.tmp'
+    man = {'modelo': os.path.basename(s.modelo), 'criado': time.strftime('%d/%m/%Y %H:%M'), 'tensores': []}
+    try:
+        with zipfile.ZipFile(tmp, 'w', zipfile.ZIP_STORED, allowZip64=True) as z:
+            for k, (n, ds) in enumerate(ps.items()):
+                t = s.tensores[n]
+                disco = pv.amostra_disco(t, 0, t['bytes'])
+                novo = srv.model_tabs._mt_direcao(t, disco, ds)
+                z.writestr(f't{k}', zlib.compress(np.bitwise_xor(np.frombuffer(novo, 'u1'), np.frombuffer(disco, 'u1')).tobytes(), 1))
+                man['tensores'].append({'nome': n, 'bytes': t['bytes'], 'tipo': t['tipo'], 'arquivo': f't{k}', 'notas': [time.strftime('%d/%m %H:%M:%S ') + 'pulse: case ' + i + (f', strength {forca:g}' if forca else '')]})
+            z.writestr('manifesto.json', json.dumps(man))
+        os.replace(tmp, arq)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+    r = {'nome': os.path.basename(arq)[:-4], 'tensores': len(ps), 'mb': round(os.path.getsize(arq) / 2**20, 1)}
+    srv._diario(evento='pulse: saved an edit', caso=i, **r)
+    return r
+
+
+def _pulse_salva(c):
+    """Name of the edit already saved from this case, or ''."""
+    if not c.get('ajuste') or not c.get('fim'):
+        return ''
+    a = pulse_SRV._arq_edicao(_pulse_nome(c))
+    return os.path.basename(a)[:-4] if os.path.exists(a) else ''
+
+
 def pulse_r_estado(_, q):
-    return {'job': {k: pulse_JOB[k] for k in ('rodando', 'passo', 'pct', 'erro', 'fim')}, 'caso': _copia(), 'rascunho': RASCUNHO.get('n', 0) if pulse_JOB['rodando'] and RASCUNHO.get('id') == CASO.get('id') else 0, 'casos': _lista(), 'ocupado': '' if pulse_JOB['rodando'] else pv.ocupado()}
+    c = _copia()
+    return {'job': {k: pulse_JOB[k] for k in ('rodando', 'passo', 'pct', 'erro', 'fim')}, 'caso': c, 'salva': _pulse_salva(c), 'rascunho': RASCUNHO.get('n', 0) if pulse_JOB['rodando'] and RASCUNHO.get('id') == CASO.get('id') else 0, 'casos': _lista(), 'ocupado': '' if pulse_JOB['rodando'] else pv.ocupado()}
 
 
 def pulse_r_iniciar(_, q):
@@ -4872,6 +5197,53 @@ def pulse_r_kl(_, q):
     return pv.iniciar(pulse_JOB, _pulse_kl, pulse_ABA, 'measuring KL on common text', PARAR.clear)
 
 
+def _pulse_canais(i, n):
+    """(words, state: words x layers x streams x width) of combination n of the last measurement that kept every stream."""
+    try:
+        with np.load(_pulse_arq(i, f'-caminho{int(n)}.npz')) as z:
+            if 'cheio' not in z.files:
+                pv.fim('This reading kept only the mean of the streams: ask for the combination with "cheio": true.')
+            H, D = z['cheio'], z['H'].shape[-1]
+            return [str(p) for p in z['pecas']], H.reshape(H.shape[0], H.shape[1], -1, D)
+    except (OSError, ValueError, KeyError):
+        pv.fim('No reading is stored for this combination: measure it with "caminho" and "cheio".')
+
+
+def _pulse_rasgadas(H):
+    """[word, layer] read in the middle of a write. The layer adds two outputs, each with one weight per stream: the sum has rank 2, and what goes past that is state from another moment.
+    A layer that goes past in every word (3 or more) is not a bad reading: it adds one more thing, like layer 1 of Qwen 4, and stays off the list.
+    None when the math does not hold for this model (fewer than 3 streams, or another way of adding)."""
+    if H.shape[2] < 3 or not np.isfinite(H).all():
+        return None
+    v = np.linalg.svd(np.diff(H.astype(np.float64), axis=1), compute_uv=False)
+    r = v[..., 2] / np.maximum(v[..., 0], 1e-30)
+    ruim = r >= 1e-6
+    if len(r) >= 3:
+        ruim &= ~ruim.all(0)
+    return [[int(p), int(c) + 1] for p, c in np.argwhere(ruim)] if np.median(r) < 1e-6 else None
+
+
+def pulse_r_canais(_, q):
+    """The state of each stream at the end of each layer, from the last measurement with "cheio". com = another combination of the same measurement: how much the state changed, in % of the size of the whole state (also in mudou_canal, to compare the streams)."""
+    i, n = _id(q), int(q.get('n') or 0)
+    pal, H = _pulse_canais(i, n)
+    P, C, F, _ = H.shape
+    if q.get('camada') not in (None, ''):                          # the numbers of one word in one stream
+        p, c, f = int(q.get('palavra') or 0), int(q['camada']), int(q.get('canal') or 0)
+        if not (0 <= p < P and 0 <= c < C and 0 <= f < F):
+            pv.fim(f'Outside the reading: word 0 to {P - 1}, layer 0 to {C - 1}, stream 0 to {F - 1}.')
+        return {'palavra': pal[p], 'camada': c, 'canal': f, 'valores': [round(float(x), 5) for x in H[p, c, f]]}
+    casas = lambda x: np.round(x.astype(np.float64), 3).tolist()
+    sai = {'palavras': pal, 'camadas': C, 'canais': F, 'tamanho': casas(np.linalg.norm(H, axis=3).mean(0)), 'rasgadas': _pulse_rasgadas(H)}
+    if q.get('com') not in (None, ''):
+        pal2, B = _pulse_canais(i, q['com'])
+        if pal2 != pal or B.shape != H.shape:
+            pv.fim('The two combinations read different words: give both the same "texto".')
+        d, t, r = H - B, np.maximum(np.linalg.norm(B.reshape(P, C, -1), axis=2), 1e-12), _pulse_rasgadas(B)
+        sai.update(com=int(q['com']), mudou=casas(100 * np.linalg.norm(d.reshape(P, C, -1), axis=2) / t), mudou_canal=casas((100 * np.linalg.norm(d, axis=3) / t[..., None]).mean(0)), rasgadas_com=r)
+    return sai
+
+
 def r_medidas(_, q):
     return dict(MED, rodando=pulse_JOB['rodando'])
 
@@ -4905,7 +5277,8 @@ def pulse_r_mapa(_, q):
 
 
 def pulse_rotas():
-    return {'pulse_estado': pulse_r_estado, 'pulse_mapa': pulse_r_mapa, 'pulse_iniciar': pulse_r_iniciar, 'pulse_parar': r_parar, 'pulse_abrir': r_abrir, 'pulse_medir': pulse_r_medir, 'pulse_medidas': r_medidas, 'pulse_kl': pulse_r_kl}
+    return {'pulse_estado': pulse_r_estado, 'pulse_mapa': pulse_r_mapa, 'pulse_iniciar': pulse_r_iniciar, 'pulse_parar': r_parar, 'pulse_abrir': r_abrir, 'pulse_medir': pulse_r_medir, 'pulse_medidas': r_medidas, 'pulse_kl': pulse_r_kl,
+            'pulse_salvar': pulse_r_salvar, 'pulse_canais': pulse_r_canais}
 
 
 # ===== debugger (was debugger.py) =====

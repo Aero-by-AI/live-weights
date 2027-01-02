@@ -3,7 +3,7 @@
 <html lang="en"><head><meta charset="utf-8"><title>Live weights</title>
 <link rel="stylesheet" href="/panel.css"><style>
 html,body{height:100%;margin:0}
-body{display:grid;grid-template:"topo topo" 36px "trilho palco" minmax(0,1fr) "rodape rodape" 24px / 216px minmax(0,1fr);overflow:hidden;font-size:13.5px;line-height:1.35}
+body{display:grid;grid-template:"topo topo" 36px "prep prep" auto "trilho palco" minmax(0,1fr) "rodape rodape" 24px / 216px minmax(0,1fr);overflow:hidden;font-size:13.5px;line-height:1.35}
 body button{white-space:nowrap}
 #topo{grid-area:topo;display:flex;align-items:center;gap:12px;padding:0 12px;background:var(--caixa);border-bottom:1px solid var(--bl);min-width:0}
 #topo>span{flex:1}
@@ -33,16 +33,28 @@ iframe.on{display:block}
 #pt{flex:none}#pt::before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;background:var(--ok)}
 #pt.fechada{color:var(--er)}#pt.fechada::before{background:var(--er)}
 #modo button{border:1px solid var(--b)!important}
+#prep{grid-area:prep;display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;padding:6px 12px;border-bottom:1px solid var(--bl);min-width:0}
+#pb{flex:none;font-weight:600;background:var(--realce);border-color:var(--realce);color:var(--sobre);padding:3px 11px}
+#pb:hover{background:var(--realce);border-color:var(--t)}#pb:disabled{opacity:.6;cursor:default}
+#pp{display:flex;align-items:center;gap:4px 16px;flex-wrap:wrap;min-width:0}
+.ps{display:flex;align-items:center;gap:6px;color:var(--m);white-space:nowrap;cursor:default}
+.ps::before{content:"";width:7px;height:7px;flex:none;background:var(--b)}
+.ps.ok{color:var(--t)}.ps.ok::before{background:var(--ok)}
+.ps.aviso,.ps.nao{color:var(--t)}.ps.aviso::before,.ps.nao::before{background:var(--realce)}
+.ps.falhou{color:var(--er)}.ps.falhou::before{background:var(--er)}
+.ps.rodando{color:var(--t)}.ps.rodando::before{background:var(--t);animation:pspisca .7s infinite alternate}
+@keyframes pspisca{to{opacity:.2}}@media(prefers-reduced-motion:reduce){.ps.rodando::before{animation:none}}
 @media(max-width:1250px){body{grid-template-columns:180px minmax(0,1fr)}#foco .r{display:none}}
 </style></head><body>
 <div id="topo"><div id="marca"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="0" y="0" width="4" height="4"/><rect x="7" y="0" width="4" height="4"/><rect x="14" y="0" width="4" height="4"/><rect x="0" y="7" width="4" height="4"/><rect class="v" x="6" y="6" width="6" height="6"/><rect x="14" y="7" width="4" height="4"/><rect x="0" y="14" width="4" height="4"/><rect x="7" y="14" width="4" height="4"/><rect x="14" y="14" width="4" height="4"/></svg>Live weights</div><div id="foco"><span class="r">In focus</span><input id="fq" placeholder="Write a question to follow in every tab"><button id="fb">Ask</button><div id="fe"></div></div><span></span><i id="porta" hidden></i></div>
+<div id="prep"><button type="button" id="pb" title="Runs the five steps in order and stops at the first one that fails, saying why. Puts edited weights back to the original.">▶ Prepare for editing</button><div id="pp"></div></div>
 <nav id="trilho"></nav>
 <div id="palco"></div>
 <div id="rodape"><span id="pd"></span><span id="pt">model available</span><button type="button" id="aboutOpen">About</button></div>
 <script>
-const ABAS=[['outlier_scan','Outlier scan','/outlier_scan'],['state_map','State map','/state_map'],['subjects','Subjects','/subjects'],['weight_editor','Weight editor','/weight_editor'],['weight_shapes','Weight shapes','/weight_shapes'],['moe_scanner','MoE scanner','/moe_scanner'],['trace','Activation trace','/trace'],['attention_heads','Attention heads','/attention_heads'],['creativity','Creativity','/creativity'],['trace_compare','Trace comparison','/trace_compare'],['debugger','Debugger','/debugger'],['answer_edit','Targeted answer edit','/answer_edit'],['steering','Steering directions','/steering'],['pulse','Pulse','/pulse'],['validation','Validation','/validation'],['expert_pruning','Expert pruning','/expert_pruning'],['presets','Edit presets','/presets'],['persistent_edits','Persistent edits','/persistent_edits'],['partial_load','Partial load','/partial_load'],['tensor_names','Tensor names','/tensor_names'],['part_cards','Part cards','/part_cards'],['model_inspection','Model inspection','/model_inspection'],['agent_sandbox','Agent sandbox','/agent_sandbox'],['answer_grid','Answer grid','/answer_grid'],['expert_board','Expert board','/expert_board'],['word_circuit','Word circuit','/word_circuit'],['layer_tracks','Layer tracks','/layer_tracks'],['edit_timeline','Timeline','/edit_timeline'],['tensor_map','Tensor map','/tensor_map'],['word_set','Word set','/word_set'],['coord_tokens','Coordinates and words','/coord_tokens'],['effect_test','Effect test','/effect_test'],['edit_pair','Two edits together','/edit_pair'],['edit_bisect','Tensors behind the effect','/edit_bisect'],['edit_dose','Edit strength','/edit_dose'],['layer_restore','Restore by layer','/layer_restore'],['fix_answer','Fix an answer','/fix_answer'],['damage_map','Damage map','/damage_map'],['finetune_diff','Fine-tune changes','/finetune_diff'],['diff_repair','Compare and repair','/diff_repair'],['circuit_maker','Make a circuit','/circuit_maker'],['layer_translator','Layer translator','/layer_translator'],['ple_reader','Extra input (PLE)','/ple_reader'],['token_experts','Words and experts','/token_experts'],['layer_twins','Twin layers','/layer_twins'],['retention_map','Trail map','/retention_map'],['model_manual','Model manual','/model_manual']];
+const ABAS=[['outlier_scan','Outlier scan','/outlier_scan'],['state_map','State map','/state_map'],['subjects','Subjects','/subjects'],['weight_editor','Weight editor','/weight_editor'],['weight_shapes','Weight shapes','/weight_shapes'],['moe_scanner','MoE scanner','/moe_scanner'],['trace','Activation trace','/trace'],['attention_heads','Attention heads','/attention_heads'],['creativity','Creativity','/creativity'],['trace_compare','Trace comparison','/trace_compare'],['debugger','Debugger','/debugger'],['answer_edit','Targeted answer edit','/answer_edit'],['steering','Steering directions','/steering'],['pulse','Pulse','/pulse'],['validation','Validation','/validation'],['expert_pruning','Expert pruning','/expert_pruning'],['presets','Edit presets','/presets'],['persistent_edits','Persistent edits','/persistent_edits'],['partial_load','Partial load','/partial_load'],['tensor_names','Tensor names','/tensor_names'],['part_cards','Part cards','/part_cards'],['model_inspection','Model inspection','/model_inspection'],['agent_sandbox','Agent sandbox','/agent_sandbox'],['answer_grid','Answer grid','/answer_grid'],['expert_board','Expert board','/expert_board'],['word_circuit','Word circuit','/word_circuit'],['layer_tracks','Layer tracks','/layer_tracks'],['edit_timeline','Timeline','/edit_timeline'],['tensor_map','Tensor map','/tensor_map'],['word_set','Word set','/word_set'],['coord_tokens','Coordinates and words','/coord_tokens'],['effect_test','Effect test','/effect_test'],['edit_pair','Two edits together','/edit_pair'],['edit_bisect','Tensors behind the effect','/edit_bisect'],['edit_dose','Edit strength','/edit_dose'],['layer_restore','Restore by layer','/layer_restore'],['fix_answer','Fix an answer','/fix_answer'],['damage_map','Damage map','/damage_map'],['finetune_diff','Fine-tune changes','/finetune_diff'],['diff_repair','Compare and repair','/diff_repair'],['circuit_maker','Make a circuit','/circuit_maker'],['layer_translator','Layer translator','/layer_translator'],['ple_reader','Extra input (PLE)','/ple_reader'],['token_experts','Words and experts','/token_experts'],['layer_twins','Twin layers','/layer_twins'],['retention_map','Trail map','/retention_map'],['model_manual','Model manual','/model_manual'],['architecture_3d','3D architecture','/architecture_3d']];
 // the side list shows every tool, grouped by the stage of the work
-const GRUPOS=[['ask','trace answer_grid expert_board word_circuit attention_heads layer_translator creativity circuit_maker trace_compare'],['region','subjects state_map layer_tracks layer_twins'],['part','weight_editor outlier_scan weight_shapes moe_scanner retention_map tensor_names part_cards model_manual finetune_diff model_inspection tensor_map word_set ple_reader coord_tokens token_experts'],['edit','fix_answer diff_repair answer_edit steering expert_pruning presets pulse'],['approve','validation effect_test edit_dose edit_pair edit_bisect layer_restore'],['keep','persistent_edits edit_timeline'],['lab','partial_load agent_sandbox debugger damage_map']].map(([n,a])=>[n,a.split(' ')]);
+const GRUPOS=[['ask','trace answer_grid expert_board word_circuit attention_heads layer_translator creativity circuit_maker trace_compare'],['region','subjects state_map layer_tracks layer_twins'],['part','weight_editor outlier_scan weight_shapes moe_scanner retention_map tensor_names part_cards model_manual finetune_diff model_inspection architecture_3d tensor_map word_set ple_reader coord_tokens token_experts'],['edit','fix_answer diff_repair answer_edit steering expert_pruning presets pulse'],['approve','validation effect_test edit_dose edit_pair edit_bisect layer_restore'],['keep','persistent_edits edit_timeline'],['lab','partial_load agent_sandbox debugger damage_map']].map(([n,a])=>[n,a.split(' ')]);
 const trilho=document.getElementById('trilho'),grupoDe=id=>GRUPOS.findIndex(g=>g[1].includes(id));
 GRUPOS.forEach(([n,ids],i)=>{const h=document.createElement('h4');h.id='g_'+i;h.textContent=n;trilho.appendChild(h);
  for(const id of ids){const a=ABAS.find(x=>x[0]==id),c=document.createElement('button');c.id='b_'+id;c.textContent=a[1];c.title=a[1];c.onclick=()=>{location.hash=id};trilho.appendChild(c)}});
@@ -90,6 +102,22 @@ faixa('fq').onchange=()=>mudaFoco({pergunta:faixa('fq').value.trim()},'painel');
 faixa('fb').onclick=()=>{const t=faixa('fq').value.trim();if(t)irFoco('trace',{pergunta:t,rodar:1},'painel');else faixa('fq').focus()};
 faixa('fq').onkeydown=e=>{if(e.key=='Enter')faixa('fb').onclick()};
 desenhaFoco();
+// the one-button step by step: five lights, and the run that gets the panel ready for editing
+const PREP={frase:null,rod:null,aviso:0,t:0};
+function prepDesenha(j){const pp=faixa('pp'),pd=faixa('pd'),pb=faixa('pb');
+ if(!pp.children.length)j.passos.forEach(p=>{const d=document.createElement('div');d.id='ps_'+p.id;d.textContent=p.nome;pp.appendChild(d)});
+ for(const p of j.passos){const d=faixa('ps_'+p.id),c='ps '+p.estado;if(d.className!=c)d.className=c;if(d.dataset.t!==p.texto){d.dataset.t=p.texto;d.title=p.texto}}
+ if(PREP.rod!==j.rodando){PREP.rod=j.rodando;pb.disabled=j.rodando;pb.textContent=j.rodando?'Preparing…':'▶ Prepare for editing'}
+ if(Date.now()<PREP.aviso)return;
+ const c=j.pronto?'ok':j.falhou?'falhou':'';if(pd.className!=c)pd.className=c;
+ if(PREP.frase!==j.frase){PREP.frase=j.frase;pd.textContent=j.frase;pd.title=j.frase}}
+async function prep(){clearTimeout(PREP.t);let j=null;try{j=await (await fetch('/api/preparar_estado')).json();if(j.passos)prepDesenha(j);else j=null}catch(e){}
+ clearTimeout(PREP.t);PREP.t=setTimeout(prep,j&&j.rodando?1000:4000)}
+faixa('pb').onclick=async()=>{const pb=faixa('pb'),pd=faixa('pd');pb.disabled=true;PREP.rod=null;PREP.aviso=0;
+ try{const r=await fetch('/api/preparar_iniciar',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}),j=await r.json();
+  if(!r.ok){PREP.aviso=Date.now()+8000;PREP.frase=null;pd.className='falhou';pd.textContent=pd.title=j.erro||'The run did not start.'}}catch(e){}
+ prep()};
+prep();
 </script>
 
 <!-- ABOUT --><style>
@@ -103,7 +131,7 @@ desenhaFoco();
 <p>Edits the weights of a language model while it runs.</p>
 <dl><dt>Made by</dt><dd><a href="https://github.com/Aero-by-AI" target="_blank" rel="noopener">Josué Iñaki Pico (Aero-by-AI)</a></dd><dt>GitHub</dt><dd><a href="https://github.com/Aero-by-AI/live-weights" target="_blank" rel="noopener">Aero-by-AI/live-weights</a></dd><dt>License</dt><dd>AGPL-3.0</dd></dl>
 <h3>Updates</h3>
-<dl><dt>Dec 27, 2026</dt><dd>30 new tabs, from the answer grid to the model manual. Every write is now checked against the request. Check restore compares the original model before and after an edit.</dd><dt>Dec 26, 2026</dt><dd>Fixed: a large edit could write into the next tensor.</dd></dl>
+<dl><dt>Jan 1, 2027</dt><dd>3D architecture tab. Prepare for editing, in one click. The Pulse saves its edit, at any strength from 0.25 to 8.</dd><dt>Dec 27, 2026</dt><dd>30 new tabs, from the answer grid to the model manual. Every write is now checked against the request. Check restore compares the original model before and after an edit.</dd><dt>Dec 26, 2026</dt><dd>Fixed: a large edit could write into the next tensor.</dd></dl>
 <form method="dialog"><a href="https://github.com/Aero-by-AI/live-weights/commits/main" target="_blank" rel="noopener">All updates</a><button>Close</button></form></dialog>
 <script>document.getElementById('aboutOpen').onclick=()=>document.getElementById('about').showModal()</script><!-- /ABOUT -->
 <script>window.SO_IDIOMA=1</script><script src="/bindings.js"></script></body></html>
@@ -405,14 +433,14 @@ table{border-collapse:collapse;width:100%;table-layout:fixed}td,th{text-align:le
 <section class="col" id="sPal" hidden><h2>Right path, word by word</h2><p id="ondeSai"></p><div id="palavras"></div><div class="leg"><span><i style="background:#c25a63"></i>below 5%</span><span><i style="background:#7a3d48"></i>below 20%</span><span id="legDep" hidden><b style="color:var(--ok)">green</b> with the edit</span></div></section>
 <section class="col" id="sCam" hidden><h2>Pulse through the layers</h2><p>How much the chance of the stretch grows when each layer is touched. Only what beats the random control stays.</p><p>In ablation, strength 1 erases the direction (directional ablation) and strength 2 inverts it (reflection). In amplification, the layer writes more of it.</p><p id="varre" hidden></p><div id="grafs"></div><div id="dica"></div>
 <div class="leg"><span><i style="background:var(--realce)"></i>ablation</span><span><i style="background:#ffc44d"></i>amplification</span><span><i style="background:var(--m2)"></i>random control</span><span><i style="background:var(--realce);opacity:.35"></i>faded: not kept</span></div></section>
-<section class="col" id="sRes" hidden><h2>Result</h2><div class="nums" id="nums"></div><p id="partida" hidden><span>On top of the edit from:</span> <span id="qBase"></span></p><p id="ajuste"></p><p id="menor" hidden></p><div class="linha" id="klCx" hidden><button id="kl" title="Turns the edit on, measures the next word at 300 points of common text, compares with the original and with the random control, and gives the weights back">Measure KL</button><span id="klTx" class="fraco"></span></div><div class="nums" id="klN" hidden></div><details id="duvidas" hidden><summary></summary><p class="fraco">None of these answers has a right word or a wrong word, so the pulse did not approve the part. If one of them is right or wrong, add a word that shows it to the fields and run again.</p><div></div></details><table><thead><tr><th style="width:22%">Question</th><th id="cAntes">Original</th><th>With the edit</th><th>With the random control</th></tr></thead><tbody id="resp"></tbody></table></section>
+<section class="col" id="sRes" hidden><h2>Result</h2><div class="nums" id="nums"></div><p id="partida" hidden><span>On top of the edit from:</span> <span id="qBase"></span></p><p id="ajuste"></p><p id="menor" hidden></p><div class="linha" id="svCx" hidden><button id="sv" title="Keeps the edit in the list of the Weight editor, to turn on whenever you want. Does not touch the loaded model">Save edit</button><label>Strength <select id="svF"></select></label><span id="svTx" class="fraco" role="status"></span></div><div class="linha" id="klCx" hidden><button id="kl" title="Turns the edit on, measures the next word at 300 points of common text, compares with the original and with the random control, and gives the weights back">Measure KL</button><span id="klTx" class="fraco"></span></div><div class="nums" id="klN" hidden></div><details id="duvidas" hidden><summary></summary><p class="fraco">None of these answers has a right word or a wrong word, so the pulse did not approve the part. If one of them is right or wrong, add a word that shows it to the fields and run again.</p><div></div></details><table><thead><tr><th style="width:22%">Question</th><th id="cAntes">Original</th><th>With the edit</th><th>With the random control</th></tr></thead><tbody id="resp"></tbody></table></section>
 </div>
 <script>
 const $=i=>document.getElementById(i),esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 const num=(x,c=1)=>x.toFixed(c),porc=x=>x<.001?'<0.1%':x<.1?num(100*x)+'%':Math.round(100*x)+'%';
 const vezes=g=>{const v=Math.exp(g);return '×'+(v>=100?Math.round(v).toLocaleString('en-US'):num(v,v<10?2:1))};
 async function api(r,c){const x=await fetch('/api/'+r,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c||{})}),j=await x.json();if(!x.ok)throw new Error(j.erro||'error');return j}
-let E=null,ponto=null,visto='',feito='';
+let E=null,ponto=null,visto='',feito='',salvando=false;
 const erro=t=>{$('aviso').hidden=!t;$('aviso').textContent=t||''};
 const mesma=()=>E&&E.caso.palavras&&E.caso.pergunta==$('pergunta').value.trim()&&E.caso.certa==$('certa').value.trim()&&(E.caso.base||'')==$('base').value;
 
@@ -420,12 +448,13 @@ async function estado(){let s;try{s=await api('pulse_estado')}catch(e){return}
  const j=s.job,c=s.caso;E=s;
  $('andando').hidden=!j.rodando;$('passo').textContent=j.passo;$('pct').style.width=(j.pct||0)+'%';
  for(const i of ['percorrer','pulsar','kl']){$(i).disabled=j.rodando||!!s.ocupado}
+ $('sv').disabled=j.rodando||salvando;if(!salvando&&!$('svTx').dataset.nome)$('svTx').textContent=s.salva?'Saved as '+s.salva+'. To turn it on: Weight editor, saved edits.':'';
  $('pulsar').title=s.ocupado||'Edits in memory, measures and puts the weights back at the end';
  if(j.erro!=feito){feito=j.erro;erro(j.erro)}
  const l=JSON.stringify(s.casos);if($('casos').dataset.l!=l){$('casos').dataset.l=l;$('casos').innerHTML='<option value="">choose</option>'+s.casos.map(x=>'<option value="'+x.id+'">'+esc(x.quando+' · '+(x.pulso?'pulse':'walk')+' · '+x.pergunta.slice(0,60))+'</option>').join('')}
  const bs=s.casos.filter(x=>x.ajuste),lb=JSON.stringify(bs);if($('base').dataset.l!=lb){const v=$('base').value;$('base').dataset.l=lb;$('base').innerHTML='<option value="">original weights</option>'+bs.map(x=>'<option value="'+x.id+'">'+esc(x.quando+' · '+x.pergunta.slice(0,60))+'</option>').join('');$('base').value=v}
  $('lCasos').hidden=!s.casos.length;$('casos').disabled=j.rodando;$('casos').value=s.casos.some(x=>x.id==c.id)?c.id:'';
- if(c.id&&c.id!=visto){if(visto||!$('pergunta').value){$('pergunta').value=c.pergunta;$('certa').value=c.certa;const ac=c.acerto||{},er=c.errou||{},jn=o=>(o||[]).join(', ');$('acerto').value=jn(ac[c.pergunta]);$('errou').value=jn(er[c.pergunta]);$('conferir').value=(c.conferir||[]).map(x=>x+(ac[x]?' | '+jn(ac[x]):'')+(jn(er[x])?' | '+jn(er[x]):'')).join('\n');$('dose').value=String(c.dose||2);$('base').value=c.base||''}visto=c.id;ponto=null}
+ if(c.id&&c.id!=visto){if(visto||!$('pergunta').value){$('pergunta').value=c.pergunta;$('certa').value=c.certa;const ac=c.acerto||{},er=c.errou||{},jn=o=>(o||[]).join(', ');$('acerto').value=jn(ac[c.pergunta]);$('errou').value=jn(er[c.pergunta]);$('conferir').value=(c.conferir||[]).map(x=>x+(ac[x]?' | '+jn(ac[x]):'')+(jn(er[x])?' | '+jn(er[x]):'')).join('\n');$('dose').value=String(c.dose||2);$('base').value=c.base||''}visto=c.id;ponto=null;$('svTx').dataset.nome='';$('svF').innerHTML='<option value="">'+esc(c.dose||2)+' (from the pulse)</option>'+[.25,.5,1,1.5,2,3,4,6,8].filter(x=>x!=(c.dose||2)).map(x=>'<option>'+x+'</option>').join('')}
  desenha(c);cena(s)}
 
 let ultimo='';
@@ -462,7 +491,7 @@ function resultado(c){const bq=E.casos.find(x=>x.id==c.base);$('partida').hidden
  $('nums').innerHTML=a.length?'<div><b>'+vezes(g[1]-g[0])+'</b>chance of the right stretch, with the edit</div><div><b>'+vezes(c.placar_acaso-g[0])+'</b>with the random control in the same layers</div><div><b>'+pc+'</b>matrices in '+a.length+(a.length==1?' layer':' layers')+'</div>'+(c.acaso_acertos?'<div><b>'+c.acaso_acertos[0]+' of '+c.acaso_acertos[1]+'</b>right with a random perturbation</div>':''):'';
  $('ajuste').textContent=(c.fim.parou?'Stopped before the end. ':'')+(a.length?[['Ablation: layers ',jt('afrouxar')],['Amplification: layers ',jt('tensionar')]].filter(x=>x[1]).map(x=>x[0]+x[1]).join('. ')+'. Weights back to the original.':c.reprovado?'No part approved: none got the question firmly right. Nothing was kept and the weights went back to the original.':'No layer beat the random control. Weights back to the original.');
  const ct=c.contra;$('menor').hidden=!ct&&!c.segura;if(ct)$('menor').textContent='Smallest part approved: also right with the strength 10% above and below. In the questions to check, it lost '+ct.perdeu+' of '+ct.tinha+' that were right and won '+ct.ganhou+' of '+ct.faltava+' that were not.';else if(c.segura)$('menor').textContent='Smallest part that gets the question right. Holds '+c.segura[0]+' of '+c.segura[1]+' checks.';if(c.acaso_acima!=null){const n=c.acaso_acertos;$('menor').append(document.createElement('br'),'The chance of the right stretch was above '+c.acaso_acima+' of '+n[1]+' random perturbations.'+(n[0]?' The random control was also right in '+n[0]+' of '+n[1]+': here, being right does not prove the edit. Either the question was already on the edge, or the right words are weak.':''))}
- const K=c.kl&&c.kl.ajuste?c.kl:null,ka=K?K.acaso:[],km=ka.length?ka.reduce((s,x)=>s+x[0],0)/ka.length:0;$('klCx').hidden=!a.length;$('klN').hidden=!K;$('klTx').textContent=K?'measured on '+K.quando:'';
+ const K=c.kl&&c.kl.ajuste?c.kl:null,ka=K?K.acaso:[],km=ka.length?ka.reduce((s,x)=>s+x[0],0)/ka.length:0;$('klCx').hidden=$('svCx').hidden=!a.length;$('klN').hidden=!K;$('klTx').textContent=K?'measured on '+K.quando:'';
  if(K)$('klN').innerHTML='<div><b>'+num(K.ajuste[0],4)+'</b>mean KL on common text, with the edit</div>'+(ka.length?'<div><b>'+num(km,4)+'</b>with a random direction in the same layers ('+ka.length+' of '+K.de+')</div>':'')+(km>0?'<div><b>×'+num(K.ajuste[0]/km)+'</b>the edit against the random control</div>':'')+'<div><b>'+num(100*K.ajuste[1])+'%</b>of the '+K.pontos+' points changed their most likely word</div>';
  const dv=(c.duvidas||[]).slice().sort((a,b)=>b.acertou_na_dose-a.acertou_na_dose),D=$('duvidas');D.hidden=!dv.length;if(dv.length){D.querySelector('summary').textContent='Answers that could not be judged: '+dv.length;D.querySelector('div').innerHTML=dv.map(d=>'<p><b>'+esc('layers '+d.camadas.join(', ')+' · strength '+d.dose)+'</b><br>'+esc(d.texto)+'</p>').join('')}
  const mk=(r,k)=>r.ok&&r.ok[k]!=null?(r.ok[k]=='?'?'<div class="fraco">inconclusive</div>':'<div class="'+(r.ok[k]?'ok':'ruim')+'">'+(r.ok[k]?'right':'wrong')+'</div>'):'';
@@ -537,6 +566,7 @@ async function manda(pulso){erro('');feito='';try{const b={pergunta:$('pergunta'
  await api('pulse_iniciar',b);if(window.Foco)Foco.mudar({pergunta:b.pergunta.trim()})}catch(e){erro(e.message)}estado()}
 $('percorrer').onclick=()=>manda(false);$('pulsar').onclick=()=>manda(true);
 $('parar').onclick=async()=>{try{await api('pulse_parar')}catch(e){erro(e.message)}};
+$('sv').onclick=async()=>{const t=$('svTx');erro('');salvando=true;$('sv').disabled=true;t.textContent='saving…';t.dataset.nome='';try{const r=await api('pulse_salvar',{id:E.caso.id,forca:$('svF').value});t.dataset.nome=r.nome;t.textContent='Saved as '+r.nome+'. To turn it on: Weight editor, saved edits.'}catch(e){t.textContent='';erro(e.message)}salvando=false;estado()};
 $('kl').onclick=async()=>{erro('');feito='';try{await api('pulse_kl',{id:E.caso.id})}catch(e){erro(e.message)}estado()};
 $('casos').onchange=async()=>{const i=$('casos').value;if(!i)return;erro('');try{await api('pulse_abrir',{id:i});visto=visto||'-'}catch(e){erro(e.message)}estado()};
 addEventListener('load',async()=>{await estado();if(!$('pergunta').value&&window.Foco&&Foco.atual.pergunta)$('pergunta').value=Foco.atual.pergunta;setInterval(()=>{if(!document.hidden)estado()},1500)});
@@ -5396,6 +5426,274 @@ $('ir').onclick=async()=>{nao='';$('ir').disabled=true;try{await api('finetune_d
 $('mo').onkeydown=$('ba').onkeydown=e=>{if(e.key=='Enter'&&!$('ir').disabled)$('ir').click()};
 $('pa').onclick=()=>api('finetune_diff_parar',{}).then(puxa).catch(e=>{nao=e.message;puxa()});
 addEventListener('load',()=>{puxa();setInterval(puxa,1500)});
+</script></body></html>
+
+<!-- ===== TAB architecture_3d (page architecture_3d.html) ===== -->
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>3D architecture - Live weights</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--fundo,#121212);color:var(--t,#e6e3dc);font:13px var(--fonte,Bahnschrift,"Segoe UI",sans-serif)}
+#palco{position:absolute;left:0;top:0;right:300px;bottom:0}
+#gl,#rot{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+#rot{pointer-events:none}
+#dica{position:absolute;display:none;pointer-events:none;background:var(--caixa,#191919);border:1px solid var(--b,#363636);padding:4px 7px;font:12px var(--mono,Consolas,monospace);white-space:nowrap;z-index:5}
+#ajuda{position:absolute;left:0;bottom:0;padding:6px 10px;background:var(--fundo,#121212);color:var(--m2,#6a665e);font-size:12px;pointer-events:none}
+#lado{position:absolute;top:0;right:0;bottom:0;width:300px;box-sizing:border-box;border-left:1px solid var(--bl,#2a2a2a);background:var(--caixa,#191919);padding:12px 14px;overflow:auto}
+#lado h3{margin:0 0 2px;font-size:15px;font-weight:600}
+#lado h4{margin:16px 0 6px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--m,#8f8b81)}
+.m{color:var(--m,#8f8b81)} .n{font-family:var(--mono,Consolas,monospace)}
+#feito{font:22px var(--mono,Consolas,monospace);margin-top:8px}
+#barra{height:6px;background:var(--campo,#0d0d0d);margin:6px 0 2px;display:flex}
+#barra i{display:block;height:100%}
+table{border-collapse:collapse;width:100%}
+td{padding:2px 0;vertical-align:middle} td.n{text-align:right;padding-left:8px}
+.q{display:inline-block;width:10px;height:10px;margin-right:7px;vertical-align:-1px}
+.tb{display:flex;height:4px;width:54px;background:var(--campo,#0d0d0d)} .tb i{display:block;height:100%}
+#peca{display:none}
+#peca .id{font:13px var(--mono,Consolas,monospace);color:var(--realce,#f2a43a);word-break:break-all}
+#p_irmas a{display:inline-block;font:11px var(--mono,Consolas,monospace);color:var(--t,#e6e3dc);border:1px solid var(--b,#363636);padding:1px 5px;margin:0 3px 3px 0;cursor:pointer}#p_irmas a:hover{border-color:var(--realce,#f2a43a)}
+#p_dados td.m{padding-right:8px}
+#peca ul{margin:4px 0 0;padding:0;list-style:none;font:11px var(--mono,Consolas,monospace);color:var(--m,#8f8b81);word-break:break-all}
+#aviso{position:absolute;left:0;right:300px;top:40%;text-align:center;color:var(--m,#8f8b81)}
+#qual{width:100%;margin-top:4px}
+</style>
+<link rel="stylesheet" href="/panel.css?6"></head><body>
+<div id="palco"><canvas id="gl"></canvas><canvas id="rot"></canvas><div id="dica"></div>
+<div id="ajuda">drag to rotate · wheel to zoom · right button to move · click opens the part · double click centers<br>bright layer number = attention, dark = memory</div></div>
+<div id="aviso">reading the list of parts…</div>
+<div id="lado">
+ <h3>Architecture</h3><select id="qual" aria-label="Model"></select>
+ <div id="feito"></div><div class="m" id="feito2"></div><div id="barra"></div>
+ <h4>State of the part</h4><table id="estados"></table>
+ <div id="peca"><h4>Part</h4><div class="id" id="p_id"></div><div id="p_tipo"></div><table id="p_dados"></table><ul id="p_tens"></ul><div id="p_irmas"></div><div id="p_fontes"></div></div>
+ <h4>By kind</h4><table id="tipos"></table>
+ <div class="m" id="falhas" style="margin-top:14px"></div>
+</div>
+<script>
+'use strict';
+const ESTADOS=[null,['unknown',[.42,.47,.52]],['measured in the weights',[.33,.55,.72]],['seen in use',[.56,.88,.75]]];
+const NOMES={expert:'expert',memory_head:'memory head',attention_head:'attention head',router:'router',shared_expert:'shared expert',dense:'feed-forward',mixer_block:'mixer before the block',mixer_experts:'mixer before the experts',memory_block:'memory block (SSM)',attention_block:'attention block',indexer:'indexer',ngram_head:'extra input head',ngram_block:'extra input (PLE)',ngram_table:'extra input table',mixer_output:'output mixer',output:'output',word_table:'word table',other:'other'};
+const PASSO=4,ERGUE=31,AMBAR=[.95,.64,.23];
+const hex=c=>'#'+c.map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('');
+const num=v=>v.toLocaleString('en-US');
+const $=id=>document.getElementById(id);
+
+let P=[],TIPOS=[],MARCA=null,porId={},camadas=[],atencao={},quantas={},alto=28.5,canais=0,modelo='',sel=-1,selCamada=null,sobre=-1,sujo=true,nx=0;
+let tem={},ergue={},alvoErgue={};
+const cam={yaw:-.55,pit:.38,dist:170,alvo:[80,12,0]};
+
+// ---- layout: one board for each layer, in the order the layer works (bottom to top), layers side by side ----
+function lugar(p){
+ const x=p.camada*PASSO,k=TIPOS[p.tipo],n=p.indice,col=(i,t)=>-(t-1)/2+i;
+ if(p.camada<0){
+  if(k=='word_table')return [-8,6.5,0,2.2,5,8];
+  if(k=='ngram_table')return [-8,-3,0,2.2,2,8];
+  if(k=='mixer_output')return [nx*PASSO+1+p.solto*1.5,2+p.solto*0,0,.4,.35,8];
+  if(k=='output')return [nx*PASSO+10,6.5,0,2.2,5,8];
+  return [nx*PASSO+16+p.solto*1.5,6.5,0,.5,5,8];
+ }
+ if(k=='mixer_block')return [x,2,0,.35,.35,8];
+ if(k=='memory_block'||k=='attention_block')return [x,3.1,0,.35,.18,8];
+ if(k=='memory_head')return [x,4.1+(n>>4),col(n&15,16),.35,.4,.4];
+ if(k=='attention_head'){const q=16/Math.max(16,quantas[p.camada]||16);return [x,4.6,col(n,Math.max(16,quantas[p.camada]||16))*q,.35,.9,.4*q]}
+ if(k=='indexer')return [x,6.15,0,.35,.18,4];
+ if(k=='mixer_experts')return [x,7.2,0,.35,.35,8];
+ if(k=='router')return [x,8.4,0,.35,.35,8];
+ if(k=='shared_expert'||k=='dense')return [x,9.6,0,.35,.35,8];
+ if(k=='expert')return [x,11+(n>>4),col(n&15,16),.35,.4,.4];
+ if(k=='ngram_block')return [x,-1.6,0,.35,.35,8];
+ if(k=='ngram_head')return [x,-2.8,col(n,16),.35,.4,.4];
+ return [x,alto+p.solto,0,.35,.35,8];
+}
+const SECOES=[['experts',18.5,'expert'],['feed-forward',9.6,'dense'],['shared expert',9.6,'shared_expert'],['router',8.4,'router'],['stream mixer',7.2,'mixer_experts'],['memory',4.6,'memory_block'],['attention',4.6,'attention_block'],['stream mixer',2,'mixer_block']];
+
+function monta(d){
+ TIPOS=d.tipos;P=[];porId={};atencao={};quantas={};tem={};canais=d.canais;const soltos={};let maior=-1,mx=0;
+ for(const [id,tipo,camada,estado] of d.pecas){
+  const m=/\.(\d+)$/.exec(id),chave=camada+':'+tipo;
+  const p={id,tipo,camada,estado,indice:m&&camada>=0?+m[1]:0,solto:soltos[chave]||0,pisca:0};
+  soltos[chave]=p.solto+1;porId[id]=P.length;P.push(p);
+  if(camada>maior)maior=camada;const k=TIPOS[tipo];if(k=='attention_block')atencao[camada]=1;if(k=='attention_head')quantas[camada]=(quantas[camada]||0)+1;if(k=='expert')mx=Math.max(mx,p.indice);tem[camada+k]=1;
+ }
+ nx=maior+1;alto=Math.max(28.5,12.5+(mx>>4));camadas=[];for(let i=0;i<nx;i++)camadas.push(i);
+ for(const p of P)p.b=lugar(p);
+ enquadra();
+ modelo=d.id;$('qual').replaceChildren(...d.modelos.map(([i,n])=>new Option(n,i,false,i==d.id)));$('aviso').style.display='none';
+}
+
+function enquadra(){cam.alvo=[(nx-1)*PASSO/2-3,12,0];const t=Math.tan(16*Math.PI/180);cam.dist=Math.max(70,(nx*PASSO/2+16)*Math.cos(cam.yaw)/(t*L/A)+44,30/t)}
+// ---- side panel ----
+function lado(d){
+ const porE=[0,0,0,0],porT={};
+ for(const p of P){porE[p.estado]++;const t=porT[p.tipo]||(porT[p.tipo]=[0,0,0,0]);t[p.estado]++;t[0]++}
+ const feitas=P.length-porE[1];
+ $('feito').textContent=num(feitas)+' / '+num(P.length);
+ $('feito2').textContent='parts with some measure ('+(100*feitas/P.length).toFixed(1)+'%)';
+ $('barra').innerHTML=[3,2].map(e=>'<i style="width:'+100*porE[e]/P.length+'%;background:'+hex(ESTADOS[e][1])+'"></i>').join('');
+ $('estados').innerHTML=[1,2,3].map(e=>'<tr><td><span class="q" style="background:'+(e==1?'transparent;outline:1px solid '+hex(ESTADOS[1][1])+';outline-offset:-1px':hex(ESTADOS[e][1]))+'"></span>'+e+' · '+ESTADOS[e][0]+'</td><td class="n">'+num(porE[e])+'</td></tr>').join('');
+ $('tipos').innerHTML=Object.keys(porT).sort((a,b)=>porT[b][0]-porT[a][0]).map(t=>{const c=porT[t];
+  return '<tr><td>'+(NOMES[TIPOS[t]]||TIPOS[t])+'</td><td class="n">'+num(c[0])+'</td><td style="padding-left:8px"><span class="tb">'+[3,2].map(e=>'<i style="width:'+100*c[e]/c[0]+'%;background:'+hex(ESTADOS[e][1])+'"></i>').join('')+'</span></td></tr>'}).join('');
+ $('falhas').textContent=d.falhas.length?'Could not read: '+d.falhas.join(' · '):'';
+}
+async function ficha(i){
+ const p=P[i];$('peca').style.display='block';$('p_id').textContent=p.id;
+ $('p_tipo').textContent=(NOMES[TIPOS[p.tipo]]||TIPOS[p.tipo])+(p.camada>=0?' · layer '+p.camada+(atencao[p.camada]?' (attention)':tem[p.camada+'memory_block']?' (memory)':''):'');
+ $('p_dados').innerHTML='<tr><td class="m">state</td><td class="n">'+p.estado+' · '+ESTADOS[p.estado][0]+'</td></tr>';$('p_tens').innerHTML='';
+ let r;try{r=await (await fetch('/api/architecture_3d_peca?id='+encodeURIComponent(p.id)+'&modelo='+encodeURIComponent(modelo))).json()}catch(e){return}
+ if(sel!=i||r.erro)return;
+ const linhas=[['state',p.estado+' · '+ESTADOS[p.estado][0]]];
+ if(r.bytes!=null)linhas.push(['size',r.bytes>=1048576?num(Math.round(r.bytes/1048576))+' MB':num(r.bytes)+' bytes']);
+ if(r.dentro_de)linhas.push(['inside',r.dentro_de]);
+ if(r.previsor)linhas.push(['role','predictor: outside the main layers']);
+ const val=v=>typeof v=='number'?v.toLocaleString('en-US',{maximumSignificantDigits:4}):String(v);
+ for(const g of ['medidas_pesos','medidas_uso'])for(const k in (r[g]||{}))linhas.push([k,val(r[g][k])]);
+ $('p_dados').innerHTML=linhas.map(([a,b])=>'<tr><td class="m">'+a+'</td><td class="n">'+b+'</td></tr>').join('');
+ $('p_tens').innerHTML=(r.tensores||[]).map(t=>'<li>'+t+'</li>').join('');
+ $('p_irmas').innerHTML=r.irmas&&r.irmas.length?'<h4>Twins in other layers</h4>'+r.irmas.map(x=>'<a data-id="'+x+'">'+x+'</a>').join(' '):'';
+ $('p_fontes').innerHTML=r.evidencias&&r.evidencias.length?'<h4>Measured by</h4><ul>'+r.evidencias.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'';
+ P[i].tensores=r.tensores;
+}
+
+// ---- WebGL ----
+const tela=$('gl'),rot=$('rot'),gl=tela.getContext('webgl2',{antialias:true,alpha:false}),c2=rot.getContext('2d');
+function prog(v,f){const p=gl.createProgram();for(const [t,s] of [[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(o);gl.attachShader(p,o)}gl.linkProgram(p);return p}
+let pr,vao,bufInst,uVP,nSolido=0,nVidro=0,dados=new Float32Array(0);
+if(gl){
+ pr=prog(`#version 300 es
+in vec3 p;in vec3 n;in vec3 ic;in vec3 ih;in vec4 cor;uniform mat4 vp;out vec4 c;
+void main(){float l=.50+.50*max(dot(n,normalize(vec3(-.35,.8,.5))),0.);if(n.y<-.5)l=.35;c=vec4(cor.rgb*l,cor.a);gl_Position=vp*vec4(ic+p*ih,1.);}`,
+ `#version 300 es
+precision mediump float;in vec4 c;out vec4 o;void main(){o=c;}`);
+ const F=[[1,0,0,[0,1,0],[0,0,1]],[-1,0,0,[0,0,1],[0,1,0]],[0,1,0,[0,0,1],[1,0,0]],[0,-1,0,[1,0,0],[0,0,1]],[0,0,1,[1,0,0],[0,1,0]],[0,0,-1,[0,1,0],[1,0,0]]],v=[];
+ for(const [a,b,c,u,w] of F)for(const [s,t] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]])v.push(a+u[0]*s+w[0]*t,b+u[1]*s+w[1]*t,c+u[2]*s+w[2]*t,a,b,c);
+ vao=gl.createVertexArray();gl.bindVertexArray(vao);
+ const cubo=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,cubo);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v),gl.STATIC_DRAW);
+ const A=n=>gl.getAttribLocation(pr,n);
+ gl.enableVertexAttribArray(A('p'));gl.vertexAttribPointer(A('p'),3,gl.FLOAT,false,24,0);
+ gl.enableVertexAttribArray(A('n'));gl.vertexAttribPointer(A('n'),3,gl.FLOAT,false,24,12);
+ bufInst=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bufInst);
+ for(const [n,t,o] of [['ic',3,0],['ih',3,12],['cor',4,24]]){gl.enableVertexAttribArray(A(n));gl.vertexAttribPointer(A(n),t,gl.FLOAT,false,40,o);gl.vertexAttribDivisor(A(n),1)}
+ uVP=gl.getUniformLocation(pr,'vp');
+}else $('aviso').textContent='this browser has no WebGL 2';
+
+function yDe(p){return p.b[1]+(p.camada>=0?(ergue[p.camada]||0):0)}
+function enche(agora){
+ // solid pieces first, then the glass ones (state 1) and the four channel rails
+ const total=P.length+canais;if(dados.length<total*10)dados=new Float32Array(total*10);
+ let o=0;const poe=(x,y,z,hx,hy,hz,r,g,b,a)=>{dados[o++]=x;dados[o++]=y;dados[o++]=z;dados[o++]=hx;dados[o++]=hy;dados[o++]=hz;dados[o++]=r;dados[o++]=g;dados[o++]=b;dados[o++]=a};
+ const cor=(p,i)=>{let c=ESTADOS[p.estado][1],r=c[0],g=c[1],b=c[2];
+  if(p.pisca>agora){const f=(p.pisca-agora)/1800;r+=(1-r)*f;g+=(1-g)*f;b+=(1-b)*f}
+  if(i==sel)return AMBAR;if(i==sobre)return [Math.min(1,r+.3),Math.min(1,g+.3),Math.min(1,b+.3)];return [r,g,b]};
+ nSolido=0;
+ for(let i=0;i<P.length;i++){const p=P[i];if(p.estado==1&&i!=sel&&i!=sobre&&!(p.pisca>agora))continue;const b=p.b,c=cor(p,i);poe(b[0],yDe(p),b[2],b[3],b[4],b[5],c[0],c[1],c[2],1);nSolido++}
+ nVidro=0;
+ for(let i=0;i<P.length;i++){const p=P[i];if(!(p.estado==1&&i!=sel&&i!=sobre&&!(p.pisca>agora)))continue;const b=p.b,c=ESTADOS[1][1],a=selCamada==null||p.camada==selCamada?.34:.07;poe(b[0],yDe(p),b[2],b[3],b[4],b[5],c[0],c[1],c[2],a);nVidro++}
+ for(let k=0;k<canais;k++){poe((nx-1)*PASSO/2,.6,(k-(canais-1)/2)*16/canais,(nx+3)*PASSO/2,.06,.06,.6,.6,.6,.35);nVidro++}
+ gl.bindBuffer(gl.ARRAY_BUFFER,bufInst);gl.bufferData(gl.ARRAY_BUFFER,dados.subarray(0,o),gl.DYNAMIC_DRAW);
+}
+
+// ---- camera ----
+let VP=new Float32Array(16),olho=[0,0,0],eF=[0,0,1],eR=[1,0,0],eU=[0,1,0],L=1,A=1;const FOV=32*Math.PI/180;
+function camera(){
+ const cp=Math.cos(cam.pit),sp=Math.sin(cam.pit),cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw);
+ olho=[cam.alvo[0]+cam.dist*sy*cp,cam.alvo[1]+cam.dist*sp,cam.alvo[2]+cam.dist*cy*cp];
+ eF=[-sy*cp,-sp,-cy*cp];eR=[cy,0,-sy];eU=[-sy*sp,cp,-cy*sp];
+ const f=1/Math.tan(FOV/2),asp=L/A,nr=Math.max(.5,cam.dist/60),fr=cam.dist*6+400,d=v=>-(v[0]*olho[0]+v[1]*olho[1]+v[2]*olho[2]);
+ const V=[eR[0],eU[0],-eF[0],0,eR[1],eU[1],-eF[1],0,eR[2],eU[2],-eF[2],0,d(eR),d(eU),-d(eF),1];
+ const Pm=[f/asp,0,0,0,0,f,0,0,0,0,(fr+nr)/(nr-fr),-1,0,0,2*fr*nr/(nr-fr),0];
+ for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=Pm[k*4+r]*V[c*4+k];VP[c*4+r]=s}
+}
+function naTela(x,y,z){const w=VP[3]*x+VP[7]*y+VP[11]*z+VP[15];if(w<=0)return null;
+ return [(.5+.5*(VP[0]*x+VP[4]*y+VP[8]*z+VP[12])/w)*L,(.5-.5*(VP[1]*x+VP[5]*y+VP[9]*z+VP[13])/w)*A,w]}
+function acha(px,py){
+ const t=Math.tan(FOV/2),nxp=(2*px/L-1)*t*L/A,nyp=(1-2*py/A)*t,d=[eF[0]+eR[0]*nxp+eU[0]*nyp,eF[1]+eR[1]*nxp+eU[1]*nyp,eF[2]+eR[2]*nxp+eU[2]*nyp];
+ let melhor=-1,perto=1e9;
+ for(let i=0;i<P.length;i++){const p=P[i],b=p.b,c=[b[0],yDe(p),b[2]];let t0=0,t1=perto,ok=true;
+  for(let a=0;a<3;a++){const h=b[3+a]+.08;if(Math.abs(d[a])<1e-9){if(Math.abs(olho[a]-c[a])>h){ok=false;break}continue}
+   let u=(c[a]-h-olho[a])/d[a],w=(c[a]+h-olho[a])/d[a];if(u>w){const s=u;u=w;w=s}if(u>t0)t0=u;if(w<t1)t1=w;if(t0>t1){ok=false;break}}
+  if(ok&&t0<perto){perto=t0;melhor=i}}
+ return melhor}
+
+function tamanho(){const r=$('palco').getBoundingClientRect(),dp=Math.min(2,window.devicePixelRatio||1);L=Math.max(10,r.width);A=Math.max(10,r.height);
+ for(const c of [tela,rot]){c.width=Math.round(L*dp);c.height=Math.round(A*dp)}c2.setTransform(dp,0,0,dp,0,0);sujo=true}
+window.addEventListener('resize',tamanho);
+
+function rotulos(){
+ c2.clearRect(0,0,L,A);if(!P.length)return;
+ c2.font='11px Consolas,monospace';c2.textAlign='center';c2.textBaseline='top';
+ const a=naTela(0,-5,9),b=naTela(PASSO,-5,9),passo=a&&b?Math.hypot(a[0]-b[0],a[1]-b[1]):0,cada=passo>17?1:passo>8?2:4;
+ for(const i of camadas){if(i%cada&&i!=selCamada)continue;const s=naTela(i*PASSO,-5,9);if(!s)continue;
+  c2.fillStyle=i==selCamada?'#f2a43a':atencao[i]?'#e6e3dc':'#6a665e';c2.fillText(i,s[0],s[1])}
+ c2.fillStyle='#8f8b81';c2.font='12px Bahnschrift,"Segoe UI",sans-serif';
+ let s=naTela(-8,13,0);if(s)c2.fillText('input',s[0],s[1]-16);
+ s=naTela(nx*PASSO+10,13,0);if(s)c2.fillText('output',s[0],s[1]-16);
+ if(selCamada!=null&&(ergue[selCamada]||0)>ERGUE*.9){c2.textAlign='right';c2.textBaseline='middle';c2.fillStyle='#e6e3dc';
+  let antes=-99;for(const [n,y,k] of SECOES){if(!tem[selCamada+k])continue;const t=naTela(selCamada*PASSO,y+ergue[selCamada],-9.3);if(!t||Math.abs(t[1]-antes)<13)continue;antes=t[1];c2.fillText(n,t[0]-4,t[1])}}
+}
+
+function quadro(agora){
+ requestAnimationFrame(quadro);if(!gl||!P.length)return;
+ let mexe=false;
+ for(const i of camadas){const al=i==selCamada?ERGUE:0,at=ergue[i]||0;if(Math.abs(al-at)>.02){ergue[i]=at+(al-at)*.18;mexe=true}else if(at!=al)ergue[i]=al,mexe=true}
+ for(const p of P)if(p.pisca>agora){mexe=true;break}
+ if(!mexe&&!sujo)return;sujo=false;
+ camera();enche(agora);
+ gl.viewport(0,0,tela.width,tela.height);gl.clearColor(.0706,.0706,.0706,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.useProgram(pr);gl.uniformMatrix4fv(uVP,false,VP);gl.bindVertexArray(vao);
+ gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.depthMask(true);
+ const passa=(de,n)=>{if(!n)return;gl.bindBuffer(gl.ARRAY_BUFFER,bufInst);const Aq=q=>gl.getAttribLocation(pr,q);
+  gl.vertexAttribPointer(Aq('ic'),3,gl.FLOAT,false,40,de*40);gl.vertexAttribPointer(Aq('ih'),3,gl.FLOAT,false,40,de*40+12);gl.vertexAttribPointer(Aq('cor'),4,gl.FLOAT,false,40,de*40+24);
+  gl.drawArraysInstanced(gl.TRIANGLES,0,36,n)};
+ passa(0,nSolido);
+ gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+ passa(nSolido,nVidro);gl.depthMask(true);
+ rotulos();
+}
+
+// ---- mouse ----
+let arrasta=null,andou=0;
+tela.addEventListener('contextmenu',e=>e.preventDefault());
+tela.addEventListener('pointerdown',e=>{arrasta={x:e.clientX,y:e.clientY,b:e.button||(e.shiftKey?2:0)};andou=0;tela.setPointerCapture(e.pointerId)});
+tela.addEventListener('pointermove',e=>{
+ const r=tela.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+ if(arrasta){const dx=e.clientX-arrasta.x,dy=e.clientY-arrasta.y;arrasta.x=e.clientX;arrasta.y=e.clientY;andou+=Math.abs(dx)+Math.abs(dy);
+  if(arrasta.b==2){const k=cam.dist*Math.tan(FOV/2)*2/A;for(let a=0;a<3;a++)cam.alvo[a]+=(-eR[a]*dx+eU[a]*dy)*k}
+  else{cam.yaw-=dx*.006;cam.pit=Math.max(-1.45,Math.min(1.45,cam.pit+dy*.006))}
+  sujo=true;$('dica').style.display='none';return}
+ const i=acha(px,py);if(i!=sobre){sobre=i;sujo=true}
+ const d=$('dica');if(i<0){d.style.display='none';tela.style.cursor='grab';return}
+ const p=P[i];d.textContent=p.id+' · '+(NOMES[TIPOS[p.tipo]]||TIPOS[p.tipo])+' · '+ESTADOS[p.estado][0];
+ d.style.display='block';d.style.left=Math.min(px+14,L-d.offsetWidth-4)+'px';d.style.top=(py+16)+'px';tela.style.cursor='pointer'});
+tela.addEventListener('pointerleave',()=>{if(sobre>=0){sobre=-1;sujo=true}$('dica').style.display='none'});
+tela.addEventListener('pointerup',e=>{const era=arrasta;arrasta=null;if(!era||andou>4||era.b==2)return;
+ const r=tela.getBoundingClientRect();escolhe(acha(e.clientX-r.left,e.clientY-r.top),true)});
+tela.addEventListener('dblclick',e=>{const r=tela.getBoundingClientRect(),i=acha(e.clientX-r.left,e.clientY-r.top);if(i<0)return;
+ const p=P[i];cam.alvo=[p.b[0],yDe(p),p.b[2]];cam.dist=Math.min(cam.dist,60);sujo=true});
+tela.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.max(6,Math.min(900,cam.dist*Math.exp(e.deltaY*.0012)));sujo=true},{passive:false});
+
+function escolhe(i,avisa){
+ sel=i;sujo=true;
+ if(i<0){selCamada=null;$('peca').style.display='none';return}
+ const p=P[i];selCamada=p.camada>=0?p.camada:null;ficha(i);
+ if(avisa&&window.Foco&&p.camada>=0){const f={camada:p.camada};if(TIPOS[p.tipo]=='expert')f.esp=p.indice;try{Foco.mudar(f)}catch(e){}}
+}
+function ligaFoco(){if(!window.Foco)return;try{Foco.ouvir(f=>{if(!P.length||f.camada==null||f.camada===''||+f.camada==selCamada)return;
+ const c=+f.camada,id='L'+String(c).padStart(2,'0')+(f.esp!=null&&f.esp!==''?'.expert.'+f.esp:atencao[c]?'.attention':'.memory');if(id in porId)escolhe(porId[id],false)})}catch(e){}}
+
+// ---- data: read once, then ask every 5 s whether a file changed ----
+async function le(){
+ let d;try{d=await (await fetch('/api/architecture_3d_estado'+'?modelo='+encodeURIComponent(modelo)+(MARCA!=null?'&desde='+MARCA:''))).json()}catch(e){return}
+ if(d.erro){$('aviso').style.display='block';$('aviso').textContent=d.erro;return}
+ if(d.igual)return;
+ if(MARCA==null||d.id!=modelo||d.pecas.length!=P.length){const tinha=sel>=0?P[sel].id:null;monta(d);sel=-1;selCamada=null;if(tinha&&tinha in porId)escolhe(porId[tinha],false)}
+ else{const agora=performance.now();for(const [id,,,estado] of d.pecas){const p=P[porId[id]];if(p&&p.estado!=estado){p.estado=estado;p.pisca=agora+1800}}
+  if(sel>=0)ficha(sel)}
+ MARCA=d.marca;lado(d);sujo=true;
+}
+$('qual').onchange=e=>{modelo=e.target.value;MARCA=null;sel=-1;selCamada=null;$('peca').style.display='none';le()};
+$('p_irmas').addEventListener('click',e=>{const id=e.target.dataset&&e.target.dataset.id;if(id&&id in porId)escolhe(porId[id],true)});
+tamanho();requestAnimationFrame(quadro);
+le().then(()=>{ligaFoco();setInterval(()=>{if(!document.hidden)le()},5000)});
 </script></body></html>
 
 <!-- ===== TAB layer_twins (page layer_twins.html) ===== -->

@@ -1783,6 +1783,7 @@ ROTAS.update(tabs.expert_pruning_rotas())
 ROTAS.update(tabs.persistent_edits_rotas())
 ROTAS.update(tabs.partial_load_rotas())
 ROTAS.update(tabs.pulse_rotas())
+ROTAS.update(tabs.preparar_rotas())
 ROTAS.update(tabs.debugger_rotas())
 ROTAS.update(tabs.trace_rotas())
 ROTAS.update(tabs.model_inspection_rotas())
@@ -1807,6 +1808,7 @@ ROTAS.update(model_tabs.token_experts_rotas())
 ROTAS.update(model_tabs.layer_twins_rotas())
 ROTAS.update(model_tabs.retention_map_rotas())
 ROTAS.update(model_tabs.model_manual_rotas())
+ROTAS.update(model_tabs.architecture_3d_rotas())
 SEM_TRAVA |= set(measurements.agent_sandbox_rotas()) | set(measurements.conhecer_rotas()) | set(sandbox.rotas()) | set(measurements.caminho_rotas()) | set(measurements.grader_rotas()) | set(model_tabs.moe_scanner_aba_rotas()) | set(model_tabs.visuals_rotas())
 
 
@@ -1842,7 +1844,7 @@ def _pagina(nome):
 NOVAS = {'moe_scanner', 'weight_shapes', 'model_inspection', 'answer_grid', 'expert_board', 'word_circuit', 'layer_tracks', 'edit_timeline',
          'tensor_map', 'word_set', 'coord_tokens', 'effect_test', 'edit_pair', 'edit_bisect', 'fix_answer', 'damage_map',
          'diff_repair', 'finetune_diff', 'part_cards', 'attention_heads', 'creativity', 'model_manual', 'retention_map', 'layer_twins', 'token_experts',
-         'ple_reader', 'layer_translator', 'circuit_maker', 'edit_dose', 'layer_restore', 'subjects'}      # tabs served from panel.html by their own name
+         'ple_reader', 'layer_translator', 'circuit_maker', 'edit_dose', 'layer_restore', 'subjects', 'architecture_3d'}      # tabs served from panel.html by their own name
 
 
 class Pedido(BaseHTTPRequestHandler):
@@ -1947,6 +1949,7 @@ if __name__ == '__main__':
     tabs.persistent_edits_ligar(sys.modules[__name__])
     tabs.partial_load_ligar(sys.modules[__name__])
     tabs.pulse_ligar(sys.modules[__name__])
+    tabs.preparar_ligar(sys.modules[__name__])
     tabs.debugger_ligar(sys.modules[__name__])
     tabs.trace_ligar(sys.modules[__name__])
     tabs.model_inspection_ligar(sys.modules[__name__])
@@ -1969,4 +1972,5 @@ if __name__ == '__main__':
     model_tabs.layer_twins_ligar(sys.modules[__name__])
     model_tabs.retention_map_ligar(sys.modules[__name__])
     model_tabs.model_manual_ligar(sys.modules[__name__])
+    model_tabs.architecture_3d_ligar(sys.modules[__name__])
     ThreadingHTTPServer(('0.0.0.0', PORTA), Pedido).serve_forever()

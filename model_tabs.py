@@ -243,19 +243,20 @@ def _forma(A, k=3):
     """A (M, n) with n <= M. Returns the M points and the n points, each cloud centered and seen along its k strongest directions,
     and how much of each cloud's variation lies in each direction."""
     M, n = A.shape
-    G0 = np.zeros((n, n), np.float64)
-    passo = max(1, (256 << 20) // (n * 4))
-    for i in range(0, M, passo):
-        b = A[i:i + passo]
-        G0 += (b.T @ b).astype(np.float64)
     mu = A.mean(0, dtype=np.float64)
     nu = A.mean(1, dtype=np.float64)
-    lam, V = np.linalg.eigh(G0 - M * np.outer(mu, mu))
+    G, G2 = np.zeros((n, n), np.float64), np.zeros((n, n), np.float64)
+    passo = max(1, (64 << 20) // (n * 4))
+    for i in range(0, M, passo):                        # takes the mean out BEFORE the product: taking it out afterwards leaves rounding
+        b = A[i:i + passo].astype(np.float64)           # residue, which in an almost constant matrix showed up as variation
+        c = (b - mu).astype(np.float32)
+        G += (c.T @ c).astype(np.float64)
+        c = (b - nu[i:i + passo, None]).astype(np.float32)
+        G2 += (c.T @ c).astype(np.float64)
+    lam, V = np.linalg.eigh(G)
     lam, V = np.maximum(lam[::-1], 0), V[:, ::-1]
     grande = (A @ V[:, :k].astype(np.float32)) - (mu @ V[:, :k]).astype(np.float32)
-    a = (nu.astype(np.float32) @ A).astype(np.float64)
-    um = np.ones(n)
-    lam2, V2 = np.linalg.eigh(G0 - np.outer(a, um) - np.outer(um, a) + float(nu @ nu) * np.outer(um, um))
+    lam2, V2 = np.linalg.eigh(G2)
     lam2, V2 = np.maximum(lam2[::-1], 0), V2[:, ::-1]
     pequeno = (V2[:, :k] * np.sqrt(lam2[:k])).astype(np.float32)
     return grande, pequeno, (lam / (lam.sum() or 1)).astype(np.float32), (lam2 / (lam2.sum() or 1)).astype(np.float32)
@@ -2124,10 +2125,10 @@ def effect_test_r_iniciar(_, q):
 
 # ---------------------------------------------------------------- saved edits: those of the Weight editor (.pvz) and the Pulse adjustments
 
-def _mt_camadas_do_pulso(s, i):
-    """{tensor: [(direction, strength)]} of the adjustment, or {} if it was made on another model."""
+def _mt_camadas_do_pulso(s, i, forca=None):
+    """{tensor: [(direction, strength)]} of the adjustment, or {} if it was made on another model. forca = another one in place of the strength the case kept."""
     try:
-        d = tabs._direcoes(i)
+        d = tabs._direcoes(i, forca)
     except (OSError, ValueError, KeyError, IndexError):
         return {}
     sai = {}
@@ -6873,3 +6874,243 @@ def finetune_diff_rotas():
 def finetune_diff_ligar(srv):
     srv.SEM_TRAVA.update(finetune_diff_rotas())
     srv.SO_DONO.update({'finetune_diff_comparar', 'finetune_diff_parar'})
+
+
+# ===== architecture_3d (1 Jan) =====
+"""3D architecture: every part of the model as a block in space, layer by layer. The list of parts comes from the header of the GGUF; the color says
+what has already been measured about each one, taken from what the other tabs saved for this same file. It only reads files: nothing goes through the model."""
+architecture_3d_SRV = None
+A3_TRAVA = threading.Lock()
+_A3 = {'marca': None, 'pecas': {}, 'curto': None}
+
+
+def _a3_pecas(meta, ts):
+    """The inventory, from the header alone. meta = header keys; ts = {tensor: {'bytes': ...}}. One row per part, in the order of the layers."""
+    a = meta.get('general.architecture') or ''
+
+    def g(c):                                                    # a list in the header (one value per layer) counts as not stated
+        v = meta.get(f'{a}.{c}')
+        return v if isinstance(v, int) else 0
+    blocos, cabecas, memoria, canais = g('block_count'), g('attention.head_count'), g('ssm.time_step_rank'), g('hyper_connection.count')
+    ngrama = max(0, g('ple.ngram_size') - 1) * g('ple.heads_per_ngram')
+    camadas, soltos, pecas = {}, [], []
+    for n, t in ts.items():
+        m = re.match(r'blk\.(\d+)\.(.+)$', n)
+        if m:
+            camadas.setdefault(int(m[1]), {})[m[2]] = t
+        else:
+            soltos.append((n, t))
+
+    def poe(pid, tipo, camada, nomes, tam=None, **mais):
+        pecas.append({'id': pid, 'tipo': tipo, 'camada': camada, 'tensores': nomes, 'bytes': tam, 'estado': 1, 'medidas_pesos': {}, 'medidas_uso': {}, 'irmas': [], 'evidencias': [], **mais})
+    for c in sorted(camadas):
+        resto, L = dict(camadas[c]), f'L{c:02d}'
+        previsor = {'previsor': True} if blocos and c >= blocos else {}
+
+        def tira(padrao):
+            return [(n, resto.pop(n)) for n in list(resto) if re.search(padrao, n)]
+
+        def junta(pid, tipo, achados, **mais):
+            if achados:
+                poe(f'{L}.{pid}', tipo, c, [f'blk.{c}.{n}' for n, _ in achados], sum(t['bytes'] for _, t in achados), **previsor, **mais)
+            return achados
+
+        def cabeca(tipo, quantas, dentro, achados):
+            for h in range(quantas):
+                poe(f'{L}.{tipo}.{h}', tipo, c, [f'blk.{c}.{n}' for n, _ in achados], dentro_de=f'{L}.{dentro}', **previsor)
+        tem_ssm, tem_atencao = any(n.startswith('ssm_') for n in resto), 'attn_output.weight' in resto
+        junta('mixer_block', 'mixer_block', tira(r'^hc_attn'))
+        junta('mixer_experts', 'mixer_experts', tira(r'^hc_ffn'))
+        if tem_ssm:
+            n_mem = resto['ssm_a']['dims'][0] if 'ssm_a' in resto else memoria
+            cabeca('memory_head', n_mem, 'memory', junta('memory', 'memory_block', tira(r'^(ssm_|attn_qkv_gate)')))
+        if tem_atencao:
+            junta('indexer', 'indexer', tira(r'^indexer'))
+            cabeca('attention_head', cabecas, 'attention', junta('attention', 'attention_block', tira(r'^attn_')))
+        junta('router', 'router', tira(r'^ffn_gate_inp\.weight$'))
+        esp = tira(r'^ffn_(gate|up|down)_exps')
+        quantos = max((t['dims'][2] for _, t in esp if len(t['dims']) == 3), default=0)
+        for e in range(quantos):
+            poe(f'{L}.expert.{e}', 'expert', c, [f'blk.{c}.{n}' for n, _ in esp], sum(t['bytes'] for _, t in esp) // quantos, **previsor)
+        junta('shared_expert', 'shared_expert', tira(r'shexp'))
+        junta('dense', 'dense', tira(r'^ffn_(gate|up|down)\.'))
+        extra = junta('ngram', 'ngram_block', tira(r'^(ple_|per_layer_token_embd)'))
+        cabeca('ngram_head', ngrama if extra else 0, 'ngram', extra)
+        for n, t in resto.items():
+            poe(f'{L}.other.{n}', 'other', c, [f'blk.{c}.{n}'], t['bytes'], **previsor)
+    for n, t in soltos:
+        poe(n, 'word_table' if n.startswith('token_embd') else 'output' if n.startswith('output.') else 'mixer_output' if n.startswith('output_hc')
+            else 'ngram_table' if n.startswith(('per_layer_token_embd', 'ple')) else 'other', None, [n], t['bytes'])
+    return pecas, canais
+
+
+def _a3_num(x):
+    return None if x is None or not np.isfinite(float(x)) else float(f'{float(x):.4g}')
+
+
+def _a3_fontes(m):
+    """[(tab, reader, file)]: what the other tabs saved for this same model file. Each tab keeps its own rule for "same file"."""
+    sai, real = [], os.path.realpath(m['id'])
+    nome, tam = next(((n, x['tam']) for n, x in tabs._insp_modelos().items() if os.path.realpath(x['id']) == real), (None, 0))
+    for titulo, le, arq in (('Trail map', _a3_rastro, _rm_arq), ('Twin layers', _a3_irmas, _lt_arq)):
+        if nome and os.path.exists(arq(nome)):
+            sai.append((titulo, lambda p, le=le: le(p, tam), arq(nome)))
+    pasta, _ = _lidas().get(real, (None, None))
+    if pasta:
+        sai.append(('MoE scanner', _a3_varredura, os.path.join(pasta, 'indice.json')))
+        ind = _te_arq(os.path.basename(pasta), '.sqlite')
+        r = _te_resumo(os.path.basename(pasta))
+        if r and r.get('assina') == _te_assina(pasta):
+            sai.append(('Words and experts', _a3_palavras, ind))
+    a = _ah()
+    curto = re.sub(r'(-\d{5}-of-\d{5})?\.gguf$', '', os.path.basename(real))
+    for r in a.readings():
+        if r.get('model') == curto:
+            sai.append(('Attention heads, reading', _a3_leitura, os.path.join(a.READINGS, r['id'] + '.json')))
+            sai += [('Attention heads, measured', _a3_cabecas, p) for p in sorted(glob.glob(os.path.join(a.MEASURES, glob.escape(r['id']) + '-*.json')))]
+    return sai
+
+
+# ---------------------------------------------------------------- one reader per tab: each yields (part, state 2 or 3, weight measures, measures in use, twins)
+
+def _a3_json(p):
+    with open(p, encoding='utf-8') as f:
+        return json.load(f)
+
+
+def _a3_rastro(p, tam):
+    d = _a3_json(p)
+    for c in d['camadas'] if d['tam'] == tam else ():
+        yield f"L{c['l']:02d}.memory", 2, {'median half-life (tokens)': c['mediana'], 'long-memory heads': c['muito'], 'median alpha norm': c['alfa']}, {}, ()
+        for h, meia, mais, menos, a, dt, w in c['h']:
+            yield f"L{c['l']:02d}.memory_head.{h}", 2, {'half-life (tokens)': meia, 'half-life with alpha +2': mais, 'half-life with alpha -2': menos, 'a': a, 'dt': dt, 'alpha norm': w}, {}, ()
+
+
+def _a3_irmas(p, tam):
+    d = _a3_json(p)
+    for par, achados in d['pares'].items() if d['tam'] == tam else ():
+        a, b = map(int, par.split('-'))
+        for ea, eb, _ in achados:
+            ia, ib = f'L{a:02d}.expert.{ea}', f'L{b:02d}.expert.{eb}'
+            yield ia, 2, {}, {}, (ib,)
+            yield ib, 2, {}, {}, (ia,)
+
+
+def _a3_varredura(p):
+    pasta, nomes = os.path.dirname(p), {'norma': 'write norm', 'estavel': 'stable rank', 'efetivo': 'effective rank', 'curtose': 'kurtosis', 'absmax': 'largest weight', 'sqnr_int8': 'SQNR at 8 bits (dB)', 'sqnr_int4': 'SQNR at 4 bits (dB)'}
+    for c in _a3_json(p)['camadas']:
+        um = {}
+        for q, chaves in (('escrita', ('norma', 'estavel', 'efetivo')), ('forma', ('curtose', 'absmax')), ('quant', ('sqnr_int8', 'sqnr_int4'))):
+            if os.path.exists(E._arq(pasta, q, c)):
+                with np.load(E._arq(pasta, q, c)) as z:
+                    um.update({k: z[k] for ch in chaves for k in (ch, 'c_' + ch) if k in z.files})
+        for e in range(len(um.get('norma', ()))):
+            yield f'L{c:02d}.expert.{e}', 2, {n: _a3_num(um[k][e]) for k, n in nomes.items() if k in um}, {}, ()
+        comum = {n: _a3_num(np.ravel(um['c_' + k])[0]) for k, n in nomes.items() if 'c_' + k in um}
+        if comum:
+            yield f'L{c:02d}.shared_expert', 2, comum, {}, ()
+    r = os.path.join(pasta, 'roteador.npz')
+    if os.path.exists(r):
+        with np.load(r) as z:
+            z = {k: z[k] for k in z.files}
+        for i, c in enumerate(z['camadas']):
+            yield f'L{c:02d}.router', 2, {'effective rank': _a3_num(z['efetivo'][i]), 'stable rank': _a3_num(z['estavel'][i]), 'key norm (median)': _a3_num(np.median(z['norma'][i]))}, {}, ()
+            for e in range(z['viz'].shape[1]):
+                yield f'L{c:02d}.expert.{e}', 2, {'closest key in the layer': f"expert {int(z['viz'][i][e])} (cosine {_a3_num(z['cos'][i][e])})", 'key norm': _a3_num(z['norma'][i][e])}, {}, ()
+
+
+def _a3_palavras(p):
+    import sqlite3
+    db = sqlite3.connect(Path(p).absolute().as_uri() + '?mode=ro', uri=True)
+    try:
+        for c, e, n in db.execute('select layer, expert, count(*) from links where method=1 group by 1, 2'):
+            yield f'L{c:02d}.expert.{e}', 2, {'words it writes above chance': n}, {}, ()
+    finally:
+        db.close()
+
+
+def _a3_leitura(p):
+    d = _a3_json(p)
+    for c in d['layers']:
+        yield f'L{int(c):02d}.attention', 3, {}, {'read on real text': 'yes'}, ()
+        for h in range(d['heads']):
+            yield f'L{int(c):02d}.attention_head.{h}', 3, {}, {'read on real text': 'yes'}, ()
+
+
+def _a3_cabecas(p):
+    d = _a3_json(p)
+    for h, x in enumerate(d['heads']):
+        yield f"L{int(d['layer']):02d}.attention_head.{h}", 3, {}, {'change in the answer with the head removed': _a3_num(x.get('change'))}, ()
+
+
+# ---------------------------------------------------------------- what the page asks for
+
+def _a3_modelo(q):
+    s = _dr_sessao()
+    ms = _dr_modelos(s, _dr_do_motor(s))
+    m = next((m for m in ms if m['id'] == q.get('modelo')), None) or next((m for m in ms if m['carregado']), None) or next(iter(ms), None)
+    return ms, m or pv.fim('No model was found on the disk.')
+
+
+def _a3_le(m):
+    """The parts of a model with what has been measured on top. Read again only when a file changes."""
+    marcas, fontes = _dr_marcas(m['id']), _a3_fontes(m)
+    marca = hashlib.md5(json.dumps([marcas, [[p, os.stat(p).st_size, os.stat(p).st_mtime_ns] for _, _, p in fontes]]).encode()).hexdigest()[:16]
+    with A3_TRAVA:
+        if _A3['marca'] == marca:
+            return _A3
+        meta = {}
+        for p, _, _ in marcas:
+            meta = {**_pc_escritor().cabecalho(p)[0], **meta}
+        lista, canais = _a3_pecas(meta, _dr_tabela(marcas))
+        pecas, falhas = {p['id']: p for p in lista}, []
+        for titulo, le, arq in fontes:
+            quando = titulo + ', ' + time.strftime('%d %b %Y', time.localtime(os.path.getmtime(arq)))
+            try:
+                for pid, estado, pesos, uso, irmas in le(arq):
+                    p = pecas.get(pid)
+                    if p is None:
+                        continue
+                    p['estado'] = max(p['estado'], estado)
+                    p['medidas_pesos'].update({k: v for k, v in pesos.items() if v is not None})
+                    p['medidas_uso'].update({k: v for k, v in uso.items() if v is not None})
+                    p['irmas'] += [i for i in irmas if i not in p['irmas']]
+                    if quando not in p['evidencias']:
+                        p['evidencias'].append(quando)
+            except Exception as e:                               # one bad file does not take the drawing down; the page says which one
+                falhas.append(f'{titulo}: {type(e).__name__}: {str(e)[:200]}')
+        tipos = list(dict.fromkeys(p['tipo'] for p in lista))
+        curto = {'id': m['id'], 'modelo': m['nome'], 'marca': marca, 'canais': canais, 'tipos': tipos, 'falhas': falhas,
+                 'pecas': [[p['id'], tipos.index(p['tipo']), -1 if p['camada'] is None else p['camada'], p['estado']] for p in lista]}
+        _A3.update(marca=marca, pecas=pecas, curto=curto)
+        return _A3
+
+
+def architecture_3d_r_estado(_, q):
+    """Every part with its kind, layer and state. With the mark the page already has, it only answers that nothing changed."""
+    try:
+        ms, m = _a3_modelo(q)
+        d = _a3_le(m)
+    except (OSError, ValueError, KeyError, IndexError, TypeError, struct.error) as e:
+        return {'erro': 'The parts of this file could not be listed: ' + (str(e) or type(e).__name__)}
+    except SystemExit as e:
+        return {'erro': pv._erro(e)}
+    if q.get('desde') == d['marca']:
+        return {'igual': 1, 'marca': d['marca']}
+    return {**d['curto'], 'modelos': [[x['id'], x['nome']] for x in ms]}
+
+
+def architecture_3d_r_peca(_, q):
+    """One part: its tensors, its size and every measure, with the tab and the day it came from."""
+    d = _a3_le(_a3_modelo(q)[1])
+    return d['pecas'].get(str(q.get('id'))) or pv.fim('Part not found: ' + str(q.get('id')))
+
+
+def architecture_3d_rotas():
+    return {'architecture_3d_estado': architecture_3d_r_estado, 'architecture_3d_peca': architecture_3d_r_peca}
+
+
+def architecture_3d_ligar(srv):
+    global architecture_3d_SRV
+    architecture_3d_SRV = srv
+    srv.SEM_TRAVA.update(architecture_3d_rotas())

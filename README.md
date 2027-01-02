@@ -56,13 +56,13 @@ Trying one idea on a model's weights usually means editing the checkpoint, conve
 
 ## What you can do
 
-The panel has 47 tools, in the order of the work. The question you write at the top is shared between them. [The tabs](docs/tabs.md) explains each one.
+The panel has 48 tools, in the order of the work. The question you write at the top is shared between them. [The tabs](docs/tabs.md) explains each one.
 
 | Stage | What it is for | Tools |
 |---|---|---|
 | **Ask** | Follow an answer through the layers: the chance of each word, the experts it used, what each attention head looks at, which layers decided | Activation trace, Answer grid, Expert board, Word circuit, Attention heads, Layer translator, Creativity, Make a circuit, Trace comparison |
 | **Region** | Find where in the model a subject or a measure stands out | Subjects, State map, Layer tracks, Twin layers |
-| **Part** | Read and edit the numbers of a tensor, see the weights as shapes, scan every expert, read what the file says | Weight editor, Outlier scan, Weight shapes, MoE scanner, Trail map, Tensor names, Part cards, Model manual, Model inspection, Fine-tune changes, Tensor map, Word set, Extra input (PLE), Coordinates and words, Words and experts |
+| **Part** | Read and edit the numbers of a tensor, see the weights as shapes, scan every expert, read what the file says | Weight editor, Outlier scan, Weight shapes, MoE scanner, Trail map, Tensor names, Part cards, Model manual, Model inspection, 3D architecture, Fine-tune changes, Tensor map, Word set, Extra input (PLE), Coordinates and words, Words and experts |
 | **Edit** | Go from a wrong answer to a small tested edit, swap an answer, steer, prune, copy tensors from a good file | Fix an answer, Compare and repair, Targeted answer edit, Steering directions, Expert pruning, Edit presets, Pulse |
 | **Approve** | Measure an edit: whether it has an effect, how strong it should be, what carries it, whether it passes held-out questions | Validation, Effect test, Edit strength, Two edits together, Tensors behind the effect, Restore by layer |
 | **Keep** | Put chosen edits back when the model reloads, and see every write in order | Persistent edits, Timeline |
@@ -172,6 +172,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | `PESOS_AGENTE` | `claude` on the PATH | Agent program run inside the sandbox |
 | `PESOS_MODELS` | `~/models` | Folders with your GGUF files, separated by `:` |
 | `LIVE_WEIGHTS_URL` | (none) | Address of the engine, when the panel cannot reach it on its own port (a container, another machine). If the engine's process is not on this machine, you can ask questions but not edit |
+| `LIVE_WEIGHTS_START` | (none) | Command that starts the model, such as `systemctl start my-model`. **Prepare for editing** runs it when the model is down. Without it, you start the model yourself |
 | `LIVE_WEIGHTS_MODEL` | (none) | Model name to send to the engine, instead of the one it reports |
 | `LIVE_WEIGHTS_API_KEY` | (none) | API key of the engine, if it asks for one |
 | `PESOS_ENGINE_SOURCES` | (none) | Source folders of the engines, separated by `:`. Part cards looks there for the line that uses a tensor |
@@ -200,7 +201,7 @@ What each file does: [`docs/files.md`](docs/files.md).
 | Run on | Tools |
 |---|---|
 | **The full Qwen4** | Weight editor, Pulse, Activation trace, Trace comparison, Outlier scan, Tensor names, Attention heads, Damage map, the measurements behind Layer translator |
-| **Qwen4's file, without the running model** | Model inspection, Coordinates and words, Twin layers, Trail map, MoE scanner, Weight shapes, Layer tracks |
+| **Qwen4's file, without the running model** | Model inspection, 3D architecture, Coordinates and words, Twin layers, Trail map, MoE scanner, Weight shapes, Layer tracks |
 | **Qwen4 cut down to 4 layers** | Debugger |
 | **llama.cpp (`llama-server`)** | Weight editor, with Qwen3-4B on the GPU (Vulkan) and a tiny test model on the CPU. Compare and repair, with Qwen3-4B on the CPU |
 | **Another model** | Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load and Agent sandbox, on the earlier Qwen3.8-Flash-Next |

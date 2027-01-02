@@ -555,8 +555,9 @@ def j_triagem(q):
         agent_sandbox_SRV._diario(**reg)
     if relato:
         g, pe = sum(x['ganhos'] for x in por_dom.values()), sum(x['perdas'] for x in por_dom.values())
+        exato = pv.mcnemar(pe, g, unilateral=True)
         c = {'de': len(doms) * n, 'original': sum(x['campeao'] for x in por_dom.values()), 'editado': sum(x['candidato'] for x in por_dom.values()),
-             'ganhou': g, 'perdeu': pe, 'p': round(pv.mcnemar(pe, g, unilateral=True), 4)}
+             'ganhou': g, 'perdeu': pe, 'p': round(exato, 4), 'p_exato': exato}
         relato['previsao'] = ensaio('triagem', {'descricao': str(q.get('hipotese') or '')[:100], 'tensores': tocados[:8]}, c, q, c['de'],
                                          relato['segundos'], ident)[1]
     hist = _le('triagens.json') or []
@@ -786,15 +787,16 @@ def responder(lista):
 
 
 def pareado(orig, novo):
-    """Compares two lists of (answer, correct, score) for the SAME questions."""
+    """Compares two lists of (answer, correct, score) for the SAME questions. `p` is for showing; whoever decides uses `p_exato`."""
     n = len(orig)
     g = sum(1 for a, b in zip(orig, novo) if not a[1] and b[1])
     p = sum(1 for a, b in zip(orig, novo) if a[1] and not b[1])
     d = [b[2] - a[2] for a, b in zip(orig, novo)]
     media = sum(d) / max(1, n)
     dp = math.sqrt(sum((x - media) ** 2 for x in d) / max(1, n - 1)) if n > 1 else 0.0
+    exato = pv.mcnemar(p, g, unilateral=True)
     return {'original': sum(a[1] for a in orig), 'editado': sum(b[1] for b in novo), 'de': n, 'ganhou': g, 'perdeu': p,
-            'p': round(pv.mcnemar(p, g, unilateral=True), 4),
+            'p': round(exato, 4), 'p_exato': exato,
             'iguais': round(sum(extrair(a[0]) == extrair(b[0]) for a, b in zip(orig, novo)) / max(1, n), 3),
             'nota_original': round(sum(a[2] for a in orig) / max(1, n), 3), 'nota_editado': round(sum(b[2] for b in novo) / max(1, n), 3),
             'nota_dif': round(media, 3), 'z': round(media / (dp / math.sqrt(n)), 2) if dp > 0 else 0.0}
@@ -1862,7 +1864,7 @@ def a_confirmar(_, q):
         resto = _fim(nomes)
     t = c['total']
     saldo = t['ganhou'] - t['perdeu']
-    aprovada = bool(saldo >= cat['alvo']['ganho_liquido_minimo'] and t['p'] <= cat['alvo']['p_maximo'] and all(crit) and not resto
+    aprovada = bool(saldo >= cat['alvo']['ganho_liquido_minimo'] and t['p_exato'] <= cat['alvo']['p_maximo'] and all(crit) and not resto
                     and min(c[g]['ganhou'] - c[g]['perdeu'] for g in ('novas', 'conhecidas')) >= 0)
     conf = _le('confirmacoes.json') or []
     ident_c = 'c%03d' % (len(conf) + 1)

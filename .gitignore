@@ -43,6 +43,7 @@ method_tools/*
 damage_map/runs/
 diff_repair/runs/
 finetune_diff/runs/
+preparar/
 attention_heads/data/
 attention_heads/readings/
 attention_heads/measures/
