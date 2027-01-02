@@ -43,13 +43,13 @@
 
 ## 能做什么
 
-面板有 47 个工具，按工作的先后顺序排列。你在顶部写下的问题由它们共用。[标签页说明](docs/tabs.md)逐一介绍了每个工具。
+面板有 48 个工具，按工作的先后顺序排列。你在顶部写下的问题由它们共用。[标签页说明](docs/tabs.md)逐一介绍了每个工具。
 
 | 阶段 | 用途 | 工具 |
 |---|---|---|
 | **提问（Ask）** | 跟踪一个回答穿过各层：每个词的概率、用到的专家、每个注意力头在看什么、由哪些层决定 | Activation trace、Answer grid、Expert board、Word circuit、Attention heads、Layer translator、Creativity、Make a circuit、Trace comparison |
 | **区域（Region）** | 找出某个主题或某项测量值在模型的哪个位置最突出 | Subjects、State map、Layer tracks、Twin layers |
-| **部件（Part）** | 读取和编辑张量的数值，把权重看成形状，扫描每个专家，查看文件里写了什么 | Weight editor、Outlier scan、Weight shapes、MoE scanner、Trail map、Tensor names、Part cards、Model manual、Model inspection、Fine-tune changes、Tensor map、Word set、Extra input (PLE)、Coordinates and words、Words and experts |
+| **部件（Part）** | 读取和编辑张量的数值，把权重看成形状，扫描每个专家，查看文件里写了什么 | Weight editor、Outlier scan、Weight shapes、MoE scanner、Trail map、Tensor names、Part cards、Model manual、Model inspection、3D architecture、Fine-tune changes、Tensor map、Word set、Extra input (PLE)、Coordinates and words、Words and experts |
 | **编辑（Edit）** | 从一个错误回答得到一个经过测试的小编辑，替换回答，引导，剪枝，从好文件中复制张量 | Fix an answer、Compare and repair、Targeted answer edit、Steering directions、Expert pruning、Edit presets、Pulse |
 | **审核（Approve）** | 测量一个编辑：有没有效果，强度应该多大，效果由什么承载，能否通过留出题 | Validation、Effect test、Edit strength、Two edits together、Tensors behind the effect、Restore by layer |
 | **保留（Keep）** | 模型重新加载时重新应用选定的编辑，并按顺序查看每一次写入 | Persistent edits、Timeline |
@@ -159,6 +159,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | `PESOS_AGENTE` | PATH 中的 `claude` | 在沙箱内运行的智能体程序 |
 | `PESOS_MODELS` | `~/models` | 存放 GGUF 文件的文件夹，用 `:` 分隔 |
 | `LIVE_WEIGHTS_URL` | （无） | 引擎的地址，用于面板无法通过引擎自己的端口访问它的情况（容器、另一台机器）。如果引擎的进程不在本机上，可以提问，但不能编辑 |
+| `LIVE_WEIGHTS_START` | （无） | 启动模型的命令，例如 `systemctl start my-model`。模型未运行时，**Prepare for editing** 会执行它。不设置时，由你自己启动模型 |
 | `LIVE_WEIGHTS_MODEL` | （无） | 发送给引擎的模型名称，代替引擎自己报告的名称 |
 | `LIVE_WEIGHTS_API_KEY` | （无） | 引擎的 API 密钥（如果需要） |
 | `PESOS_ENGINE_SOURCES` | （无） | 引擎的源代码文件夹，用 `:` 分隔。Part cards 在其中查找使用某个张量的那一行代码 |
@@ -187,7 +188,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | 运行对象 | 工具 |
 |---|---|
 | **完整的 Qwen4** | Weight editor、Pulse、Activation trace、Trace comparison、Outlier scan、Tensor names、Attention heads、Damage map，以及 Layer translator 背后的测量 |
-| **Qwen4 的文件，不运行模型** | Model inspection、Coordinates and words、Twin layers、Trail map、MoE scanner、Weight shapes、Layer tracks |
+| **Qwen4 的文件，不运行模型** | Model inspection、3D architecture、Coordinates and words、Twin layers、Trail map、MoE scanner、Weight shapes、Layer tracks |
 | **裁剪到 4 层的 Qwen4** | Debugger |
 | **llama.cpp (`llama-server`)** | Weight editor：GPU（Vulkan）上的 Qwen3-4B，以及 CPU 上的一个微型测试模型。Compare and repair：CPU 上的 Qwen3-4B |
 | **其他模型** | Targeted answer edit、Steering directions、State map、Validation、Expert pruning、Edit presets、Persistent edits、Partial load 和 Agent sandbox：在早期模型 Qwen3.8-Flash-Next 上 |
