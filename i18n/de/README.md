@@ -43,13 +43,13 @@ Wer eine Idee an den Gewichten eines Modells ausprobieren will, muss normalerwei
 
 ## Was du tun kannst
 
-Das Panel hat 47 Tools, angeordnet in der Reihenfolge der Arbeit. Die Frage, die du oben eingibst, gilt für alle gemeinsam. Die Seite [Die Tabs](docs/tabs.md) erklärt jedes einzelne.
+Das Panel hat 48 Tools, angeordnet in der Reihenfolge der Arbeit. Die Frage, die du oben eingibst, gilt für alle gemeinsam. Die Seite [Die Tabs](docs/tabs.md) erklärt jedes einzelne.
 
 | Phase | Wofür sie da ist | Tools |
 |---|---|---|
 | **Fragen (Ask)** | Einer Antwort durch die Schichten folgen: die Wahrscheinlichkeit jedes Wortes, die benutzten Experten, worauf jeder Attention-Kopf schaut, welche Schichten den Ausschlag gaben | Activation trace, Answer grid, Expert board, Word circuit, Attention heads, Layer translator, Creativity, Make a circuit, Trace comparison |
 | **Bereich (Region)** | Finden, wo im Modell ein Thema oder ein Messwert heraussticht | Subjects, State map, Layer tracks, Twin layers |
-| **Teil (Part)** | Die Zahlen eines Tensors lesen und bearbeiten, die Gewichte als Formen sehen, alle Experten scannen, lesen, was die Datei aussagt | Weight editor, Outlier scan, Weight shapes, MoE scanner, Trail map, Tensor names, Part cards, Model manual, Model inspection, Fine-tune changes, Tensor map, Word set, Extra input (PLE), Coordinates and words, Words and experts |
+| **Teil (Part)** | Die Zahlen eines Tensors lesen und bearbeiten, die Gewichte als Formen sehen, alle Experten scannen, lesen, was die Datei aussagt | Weight editor, Outlier scan, Weight shapes, MoE scanner, Trail map, Tensor names, Part cards, Model manual, Model inspection, 3D architecture, Fine-tune changes, Tensor map, Word set, Extra input (PLE), Coordinates and words, Words and experts |
 | **Bearbeiten (Edit)** | Von einer falschen Antwort zu einer kleinen, getesteten Änderung kommen, eine Antwort austauschen, steuern, prunen, Tensoren aus einer guten Datei kopieren | Fix an answer, Compare and repair, Targeted answer edit, Steering directions, Expert pruning, Edit presets, Pulse |
 | **Prüfen (Approve)** | Eine Änderung messen: ob sie eine Wirkung hat, wie stark sie sein sollte, was sie trägt, ob sie zurückgehaltene Fragen besteht | Validation, Effect test, Edit strength, Two edits together, Tensors behind the effect, Restore by layer |
 | **Behalten (Keep)** | Ausgewählte Änderungen erneut anwenden, wenn das Modell neu geladen wird, und jeden Schreibzugriff der Reihe nach sehen | Persistent edits, Timeline |
@@ -159,6 +159,7 @@ sudo venv/bin/python live_weights.py restaurar <tensor>  # undo
 | `PESOS_AGENTE` | `claude` im PATH | Agentenprogramm, das in der Sandbox läuft |
 | `PESOS_MODELS` | `~/models` | Ordner mit deinen GGUF-Dateien, durch `:` getrennt |
 | `LIVE_WEIGHTS_URL` | (keine) | Adresse der Engine, wenn das Panel sie nicht über ihren eigenen Port erreicht (ein Container, ein anderer Rechner). Läuft der Prozess der Engine nicht auf diesem Rechner, kannst du Fragen stellen, aber nichts bearbeiten |
+| `LIVE_WEIGHTS_START` | (keine) | Befehl, der das Modell startet, etwa `systemctl start my-model`. **Prepare for editing** führt ihn aus, wenn das Modell nicht läuft. Ohne ihn startest du das Modell selbst |
 | `LIVE_WEIGHTS_MODEL` | (keine) | Modellname, der an die Engine geschickt wird, statt des von ihr gemeldeten |
 | `LIVE_WEIGHTS_API_KEY` | (keine) | API-Schlüssel der Engine, falls sie einen verlangt |
 | `PESOS_ENGINE_SOURCES` | (nicht gesetzt) | Quellcode-Ordner der Engines, durch `:` getrennt. Part cards sucht dort die Zeile, die einen Tensor benutzt |
@@ -187,7 +188,7 @@ Was jede Datei tut: [`docs/files.md`](docs/files.md).
 | Ausgeführt mit | Tools |
 |---|---|
 | **Dem vollständigen Qwen4** | Weight editor, Pulse, Activation trace, Trace comparison, Outlier scan, Tensor names, Attention heads, Damage map, die Messungen hinter Layer translator |
-| **Der Datei von Qwen4, ohne das laufende Modell** | Model inspection, Coordinates and words, Twin layers, Trail map, MoE scanner, Weight shapes, Layer tracks |
+| **Der Datei von Qwen4, ohne das laufende Modell** | Model inspection, 3D architecture, Coordinates and words, Twin layers, Trail map, MoE scanner, Weight shapes, Layer tracks |
 | **Einem auf 4 Schichten gekürzten Qwen4** | Debugger |
 | **llama.cpp (`llama-server`)** | Weight editor, mit Qwen3-4B auf der GPU (Vulkan) und einem winzigen Testmodell auf der CPU. Compare and repair, mit Qwen3-4B auf der CPU |
 | **Einem anderen Modell** | Targeted answer edit, Steering directions, State map, Validation, Expert pruning, Edit presets, Persistent edits, Partial load und Agent sandbox, mit dem früheren Qwen3.8-Flash-Next |
