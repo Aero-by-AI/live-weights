@@ -112,6 +112,7 @@ sudo venv/bin/python -u live_weights_server.py
 | `PESOS_API` | <code dir="ltr">http://127.0.0.1:8198/api/</code> | العنوان الذي يجد فيه `mcp_server.py` اللوحة |
 | `PESOS_EXPORTS` | <code dir="ltr">exports/</code> | المكان الذي توضع فيه نسخ النموذج المُصدَّرة |
 | `LIVE_WEIGHTS_URL` | لا شيء | عنوان المحرّك، عندما لا تستطيع اللوحة الوصول إليه عبر منفذه (حاوية أو جهاز آخر). إذا لم تكن عملية المحرّك على هذا الجهاز، فيمكنك طرح الأسئلة لكن لا يمكنك التعديل |
+| `LIVE_WEIGHTS_START` | لا شيء | الأمر الذي يشغّل النموذج، مثل `systemctl start my-model`. يشغّله **Prepare for editing** عندما يكون النموذج متوقفًا. ومن دونه تشغّل النموذج بنفسك |
 | `LIVE_WEIGHTS_MODEL` | لا شيء | اسم النموذج الذي يُرسل إلى المحرّك، بدلًا من الاسم الذي يعلنه |
 | `LIVE_WEIGHTS_API_KEY` | لا شيء | مفتاح API الخاص بالمحرّك، إن كان يطلبه |
 
